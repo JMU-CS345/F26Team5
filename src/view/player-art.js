@@ -30,6 +30,15 @@ const PLAYER_ART = Object.freeze({
       up: [1, 0, 2, 0],
       right: [1, 0, 2, 0],
       left: [1, 0, 2, 0]
+    },
+    // The jumping frames, below the turning row, for each way the player faces: the row, the
+    // columns to show in order (sequence), and how many times the whole sequence plays during one
+    // jump (cycles). The tall model holds one pose per direction for the whole jump.
+    jump: {
+      down: { row: 9, sequence: [0], cycles: 1 },
+      up: { row: 10, sequence: [0], cycles: 1 },
+      right: { row: 11, sequence: [0], cycles: 1 },
+      left: { row: 12, sequence: [0], cycles: 1 }
     }
   },
   Short: {
@@ -52,9 +61,29 @@ const PLAYER_ART = Object.freeze({
       up: [1, 0, 2, 0],
       right: [1, 0],
       left: [1, 0]
+    },
+    // The short model tumbles through the air. Forwards is a somersault of 5 pictures: the face,
+    // the face tipping, the blank back of the head (held for 4, so it is 8 steps in all), the eyes coming over the
+    // top, the face again. Backwards uses the same row, played in reverse. To the right or left
+    // it is an 8 picture roll, so all four ways last 8 steps. It all plays twice per jump, so the tumbling is quick.
+    jump: {
+      down: { row: 9, sequence: [0, 1, 2, 2, 2, 2, 3, 4], cycles: 2 },
+      up: { row: 9, sequence: [4, 3, 2, 2, 2, 2, 1, 0], cycles: 2 },
+      right: { row: 10, sequence: [0, 1, 2, 3, 4, 5, 6, 7], cycles: 2 },
+      left: { row: 11, sequence: [0, 1, 2, 3, 4, 5, 6, 7], cycles: 2 }
     }
   }
 });
+
+// The frame of the jumping animation to draw: { row, col }. progress is how far through the jump
+// the player is, 0 at takeoff up to (not including) 1 at landing. The sequence plays cycles times
+// over it, each step lasting the same time.
+function getJumpFrame(modelName, facing, progress) {
+  const jump = PLAYER_ART[modelName].jump[facing];
+  const throughCycle = (Math.max(0, progress) * jump.cycles) % 1;
+  const step = Math.min(jump.sequence.length - 1, Math.floor(throughCycle * jump.sequence.length));
+  return { row: jump.row, col: jump.sequence[step] };
+}
 
 // The layers drawn over the body sheet, bottom to top. Pants go under the shirt, and the eyes
 // go on top of everything. Each one has a sheet in PLAYER_ART[model].layerSheets.

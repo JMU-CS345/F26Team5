@@ -32,7 +32,7 @@ class Run {
   // when the player walks onto an entrance (see enterDungeon). overworld can also be a list of
   // overworlds, in the order the player reaches them; the run starts in the first. finalRoom is
   // where the boss room of the last overworld's dungeon leads (see advance).
-  constructor(dungeon, mageClass, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null) {
+  constructor(dungeon, mageClass, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null, profile = null) {
     this.dungeon = dungeon;
     this.overworlds = Array.isArray(overworld) ? overworld : overworld ? [overworld] : [];
     this.stage = 0; // which of the overworlds the player is on (or has just come out of)
@@ -52,7 +52,8 @@ class Run {
       spawn.y - PLAYER_WIDTH / 2,
       mageClass,
       modelName,
-      appearance
+      appearance,
+      profile || undefined // the profile the game keeps between runs, or a new one
     );
     // Where the player stands after coming through the door (or starting). A fall into a pit
     // respawns them here.
@@ -314,6 +315,7 @@ class Run {
     const dead = removeDeadEnemies(room);
     for (const enemy of dead) {
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
+      player.gainXp(xpForEnemy(enemy)); // and experience, straight to the player
     }
     if (findDeadBosses(dead).length > 0) {
       room.bossDefeated = true;

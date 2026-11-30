@@ -4,6 +4,7 @@ const PROJECTILE_LENGTH = 8;
 const PROJECTILE_WIDTH = 8;
 const PROJECTILE_SPEED = 5; // pixels per frame (the sketch runs at 60 fps)
 const PROJECTILE_DAMAGE = 1;
+const PROJECTILE_HEIGHT = 8; // pixels tall, flying along the ground: short enough to jump over
 
 class Projectile {
   constructor(x, y, dir, damage = PROJECTILE_DAMAGE, speed = PROJECTILE_SPEED) {
@@ -12,6 +13,8 @@ class Projectile {
     this.damage = damage;
     this.pos = new p5.Vector(x - this.length / 2, y - this.width / 2);
     this.vel = dir.copy().setMag(speed);
+    this.z = 0; // pixels off the ground its bottom is, and how tall it is (see height.js)
+    this.height = PROJECTILE_HEIGHT;
     this.alive = true;
     this.age = 0; // frames flown, for animated pictures
     this.shooter = null; // name of the enemy type that fired it, so the view can pick its picture
@@ -90,6 +93,7 @@ class LightningStrike extends Projectile {
     this.warn = warn;
     this.active = active;
     this.isStrike = true; // the view draws these differently from a flying shot
+    this.height = Infinity; // it comes down from the sky, so there is no jumping over it
     this.hasHit = false;
   }
 

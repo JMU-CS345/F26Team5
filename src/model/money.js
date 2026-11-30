@@ -20,30 +20,36 @@ const MONEY_IDS = Object.freeze(
 );
 
 // How much a monster pays: its power times GOLD_PER_POWER, then up to GOLD_VARIANCE (a fraction)
-// more or less, rounded to the nearest 10 and never under 10 (the smallest coin).
+// more or less, rounded to the nearest 5 and never under 10 (the smallest coin). It has to round
+// to 5, not 10: an ingot is worth 25, so an ingot only turns up in an amount ending in 5 (35 is an
+// ingot and a coin, 75 a gem and an ingot). Amounts that are all multiples of 10 never contain one.
 const GOLD_PER_POWER = 5;
 const GOLD_VARIANCE = 0.25;
-const GOLD_ROUNDING = 10;
+const GOLD_ROUNDING = 5;
 
-// A dead enemy tosses its money out. Each piece starts MONEY_START_HEIGHT pixels up, is thrown
-// upward at MONEY_TOSS_UP and sideways at a speed between MONEY_TOSS_SPEED_MIN and _MAX (pixels
-// per frame), and falls with MONEY_GRAVITY until it lands. A lone piece is tossed straight up.
+// A dead enemy tosses its money out. Each piece starts in the air (at the middle of the enemy's
+// height, or MONEY_START_HEIGHT pixels up when no height is given), is thrown upward at
+// MONEY_TOSS_UP and sideways at a speed between MONEY_TOSS_SPEED_MIN and _MAX (pixels per frame),
+// and falls with MONEY_GRAVITY until it lands. A lone piece is tossed straight up. Money falls
+// more gently than the player jumps (GRAVITY in height.js).
 const MONEY_START_HEIGHT = 4;
 const MONEY_TOSS_UP = 2.4;
-const MONEY_GRAVITY = 0.2;
+const MONEY_GRAVITY = 0.16;
 const MONEY_TOSS_SPEED_MIN = 0.6;
 const MONEY_TOSS_SPEED_MAX = 1.2;
 
-// Named loot pools an enemy type can use through its lootTable. goldMultiplier scales the pay.
+// Named loot pools an enemy type can use through its lootTable. goldMultiplier scales the gold it
+// pays, and xpMultiplier the experience (see experience.js).
 const LOOT_TABLES = Object.freeze({
-  boss: Object.freeze({ goldMultiplier: 3 })
+  boss: Object.freeze({ goldMultiplier: 3, xpMultiplier: 3 })
 });
 
 // A drop in the world. It is an ordinary gold ItemDrop worth `value` gold, with its own size
 // and picture, so picking it up needs no new code. It does not bob: once it has landed it lies on
-// the floor. With a toss ({ vx, vy }, pixels per frame) it starts in the air and falls out first;
-// z is its height above the floor and it cannot be picked up until it has landed. Without a toss
-// it is already lying on the floor.
+// the floor. With a toss ({ vx, vy, z }, pixels per frame, z pixels up: MONEY_START_HEIGHT when
+// left out) it starts in the air and falls out first, by the same z and vz every ItemDrop has (see
+// height.js). It cannot be picked up until it has landed, and then only by a player at its height:
+// one jumping over it does not get it. Without a toss it is already lying on the floor.
 class MoneyDrop extends ItemDrop {
   constructor(x, y, moneyId, toss = null) {
     const money = MONEY_TYPES[moneyId];
@@ -55,8 +61,9 @@ class MoneyDrop extends ItemDrop {
     this.size = Math.max(money.w, money.h);
     this.vx = toss ? toss.vx : 0;
     this.vy = toss ? toss.vy : 0;
-    this.z = toss ? MONEY_START_HEIGHT : 0;
+    this.z = toss ? (toss.z === undefined ? MONEY_START_HEIGHT : toss.z) : 0;
     this.vz = toss ? MONEY_TOSS_UP : 0;
+    this.height = money.h;
     this.landed = toss === null;
   }
 
@@ -89,13 +96,9 @@ class MoneyDrop extends ItemDrop {
     } else {
       this.vy = 0;
     }
-    this.vz -= MONEY_GRAVITY;
-    this.z += this.vz;
-    if (this.z <= 0) {
-      this.z = 0;
+    if (stepHeight(this, MONEY_GRAVITY)) {
       this.vx = 0;
       this.vy = 0;
-      this.vz = 0;
       this.landed = true;
     }
   }
@@ -129,6 +132,16 @@ function makeChange(amount) {
   return best[amount].sort((a, b) => MONEY_TYPES[b].value - MONEY_TYPES[a].value);
 }
 
+// True when some pieces of money add up to exactly this much gold.
+function canMakeChange(amount) {
+  try {
+    makeChange(amount);
+    return true;
+  } catch (error) {
+    return false;
+  }
+}
+
 // How many gold an attack adds to its enemy's power: its damage times the shots it fires at once.
 function attackPower(attack) {
   if (!attack) {
@@ -158,7 +171,12 @@ function rollGoldDrop(enemy, rng = Math.random) {
   const multiplier = table ? table.goldMultiplier : 1;
   const base = enemyPower(enemy.type, enemy.maxHealth) * GOLD_PER_POWER * multiplier;
   const varied = base * (1 - GOLD_VARIANCE + rng() * 2 * GOLD_VARIANCE);
-  return Math.max(GOLD_ROUNDING, Math.round(varied / GOLD_ROUNDING) * GOLD_ROUNDING);
+  let amount = Math.max(GOLD_ROUNDING, Math.round(varied / GOLD_ROUNDING) * GOLD_ROUNDING);
+  // 5 and 15 cannot be made out of coins (10) and ingots (25): pay the next amount up instead.
+  while (!canMakeChange(amount)) {
+    amount += GOLD_ROUNDING;
+  }
+  return amount;
 }
 
 // True when a w by h box with its top-left at (x, y) sits clear of walls and pits.
@@ -176,19 +194,21 @@ function dropMoneyFor(enemy, room, rng = Math.random) {
   }
   const pieces = makeChange(rollGoldDrop(enemy, rng));
   const center = enemy.getCenter();
-  return tossMoney(pieces, center.x, center.y, rng);
+  // The money comes out of the middle of the enemy's body, however tall it is.
+  const startHeight = Math.max(MONEY_START_HEIGHT, enemy.z + enemy.height / 2);
+  return tossMoney(pieces, center.x, center.y, rng, startHeight);
 }
 
 // Makes drops for the given money ids (a list from makeChange), all starting in the air on the point
 // (cx, cy) and tossed out in different directions. One piece goes straight up and lands in place.
-function tossMoney(ids, cx, cy, rng = Math.random) {
+function tossMoney(ids, cx, cy, rng = Math.random, startHeight = MONEY_START_HEIGHT) {
   return ids.map((id, i) => {
     const money = MONEY_TYPES[id];
-    let toss = { vx: 0, vy: 0 };
+    let toss = { vx: 0, vy: 0, z: startHeight };
     if (ids.length > 1) {
       const angle = (i / ids.length) * Math.PI * 2 - Math.PI / 2;
       const speed = MONEY_TOSS_SPEED_MIN + rng() * (MONEY_TOSS_SPEED_MAX - MONEY_TOSS_SPEED_MIN);
-      toss = { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed };
+      toss = { vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, z: startHeight };
     }
     return new MoneyDrop(cx - money.w / 2, cy - money.h / 2, id, toss);
   });

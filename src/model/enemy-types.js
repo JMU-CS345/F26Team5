@@ -84,6 +84,10 @@
 //   hopRest, hopFrames, hopSpeed  only for the move "hop": frames resting,
 //                  frames dashing, and pixels per frame while dashing
 //   bounce         the move "bounce" needs a melee attack and a speed above 0. It never rests.
+//   height         pixels tall, for the jump: a player higher than this does not touch it. Leave it out
+//                  for DEFAULT_ENEMY_HEIGHT, which no jump clears.
+//   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
+//   bouncePeriod   frames between the bounces of a "bounce" move (default 30).
 
 const ENEMY_TYPES = Object.freeze({
   Jelly: {
@@ -97,6 +101,8 @@ const ENEMY_TYPES = Object.freeze({
     hopRest: 40,
     hopFrames: 14,
     hopSpeed: 2.2,
+    hopHeight: 10, // how high the hop lifts it, so it really hops (see height.js)
+    height: 12, // short: a jumping player higher than this goes over it
     attack: null,
     boss: false,
     weakTo: ["Ice"],
@@ -181,6 +187,8 @@ const ENEMY_TYPES = Object.freeze({
     detectionRange: 220,
     contactDamage: 1,
     move: "bounce",
+    hopHeight: 8, // it bounces along, lifting off the ground and landing again
+    bouncePeriod: 30,
     noKnockback: true,
     attack: { kind: "melee", cooldown: 34, damage: 1, reach: 34, windup: 8, recover: 12 },
     boss: false,
@@ -397,6 +405,9 @@ function checkEnemyAttack(attackTable, bad) {
     bad("attack.inLine is only for a shoot or a zap");
   }
   if (attack.kind === "shoot") {
+    if (attack.shotHeight !== undefined && !isNumberAtLeast(attack.shotHeight, 0)) {
+      bad("attack.shotHeight must be at least 0 or left out");
+    }
     if (attack.windup !== undefined && !isNumberAtLeast(attack.windup, 0)) {
       bad("attack.windup must be at least 0");
     }
@@ -552,6 +563,14 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     }
     if (type.move === "keepDistance" && !isNumberAtLeast(type.keepRange, 1)) {
       bad("keepDistance needs keepRange above 0");
+    }
+    for (const key of ["height", "hopHeight"]) {
+      if (type[key] !== undefined && !isNumberAtLeast(type[key], 0)) {
+        bad(key + " must be a number of at least 0 or left out");
+      }
+    }
+    if (type.bouncePeriod !== undefined && !isNumberAtLeast(type.bouncePeriod, 2)) {
+      bad("bouncePeriod must be a number of at least 2 or left out");
     }
     if (type.move === "hop") {
       for (const key of ["hopRest", "hopFrames", "hopSpeed"]) {

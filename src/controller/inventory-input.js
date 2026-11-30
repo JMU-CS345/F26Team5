@@ -186,6 +186,10 @@ function inventoryItemInformation(item) {
     lines.push(`Attack: ${item.attackType}`);
   } else if (item instanceof Armor) {
     lines.push(`Defense: ${item.defense}`);
+    for (const [statName, amount] of Object.entries(item.statBonuses)) {
+      const label = statName.charAt(0).toUpperCase() + statName.slice(1);
+      lines.push(`${label}: ${amount > 0 ? "+" : ""}${amount}`);
+    }
     const equipmentName = equipmentNameForItem(item);
     if (equipmentName !== null) {
       lines.push(`Slot: ${PLAYER_EQUIPMENT_LABELS[equipmentName]}`);

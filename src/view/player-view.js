@@ -48,6 +48,9 @@ function drawPlayerSprite(modelName, appearance, col, row, x, y, w, h, alpha = 2
 // Which row and column of the player's sheet to draw.
 function getPlayerFrame(player) {
   const model = PLAYER_ART[player.modelName];
+  if (player.isAirborne()) {
+    return getJumpFrame(player.modelName, player.facing, player.getJumpProgress());
+  }
   const phase = player.getSlashPhase();
   if (phase === "windup" || phase === "spin") {
     // The turning frame: before a swing, and for every quarter turn of a spin.
@@ -89,8 +92,9 @@ function drawPlayer(player) {
   const left = player.pos.x + (sw - w) / 2;
   const top = player.pos.y - (sh - player.width) + (sh - h) / 2;
 
+  // Faint while drilling: the player is underground, and the dirt is drawn over them.
   drawPlayerSprite(player.modelName, player.appearance, f.col, f.row, left, top, w, h,
-    lerp(255, 0, deathT));
+    lerp(255, 0, deathT) * (player.isDrilling() ? 0.35 : 1));
 }
 
 function drawHealthBar(player) {
@@ -107,6 +111,19 @@ function drawHealthBar(player) {
 
 function goldHudText(inventory) {
   return `Gold: ${inventory.gold}`;
+}
+
+function xpHudText(player) {
+  return `XP: ${player.xp}`;
+}
+
+// The experience counter, to the right of the gold.
+function drawXpHud(player) {
+  noStroke();
+  fill(255);
+  textSize(24);
+  textAlign(LEFT, CENTER);
+  text(xpHudText(player), 560, 34);
 }
 
 function drawGoldHud(inventory) {

@@ -65,12 +65,12 @@ describe("what monsters pay", function () {
     expect(enemyPower(ENEMY_TYPES.DemonKnight)).toBe(47); // its best phase is a spread of three
   });
 
-  it("pays a weak monster in coins and a strong one in gems", function () {
+  it("pays a weak monster in coins and ingots and a strong one in gems", function () {
     expect(pay("Bat")).toBe(20);
     expect(makeChange(pay("Bat"))).toEqual(["coin", "coin"]);
-    expect(pay("Jelly")).toBe(30);
-    expect(pay("PeeperJr")).toBeGreaterThanOrEqual(50);
-    expect(makeChange(pay("PeeperJr"))).toContain("blueGem");
+    expect(pay("Jelly")).toBe(25);
+    expect(makeChange(pay("Jelly"))).toEqual(["ingot"]);
+    expect(makeChange(pay("PeeperJr"))).toEqual(["ingot", "coin", "coin"]); // 45
   });
 
   it("pays a stronger monster more than a weaker one", function () {
@@ -85,8 +85,43 @@ describe("what monsters pay", function () {
   });
 
   it("pays the boss three times its power, enough for green gems", function () {
-    expect(pay("DemonKnight")).toBe(710);
+    expect(pay("DemonKnight")).toBe(705);
     expect(makeChange(pay("DemonKnight"))).toContain("greenGem");
+  });
+
+  it("pays something that can be made out of money, whatever the roll", function () {
+    for (const name of ENEMY_TYPE_NAMES) {
+      for (let roll = 0; roll <= 1; roll += 0.01) {
+        const gold = pay(name, () => roll);
+        expect(canMakeChange(gold)).toBe(true);
+        expect(gold).not.toBe(5);
+        expect(gold).not.toBe(15);
+      }
+    }
+  });
+
+  it("pays 20 instead of 15, and 10 instead of 5, which no coins can make", function () {
+    const weak = new Enemy(0, 0, "Bat");
+    weak.type = { ...weak.type, maxHealth: 0, contactDamage: 0, attack: null };
+    weak.maxHealth = 1; // power 1, so 5 gold before the roll
+    expect(rollGoldDrop(weak, () => 0.5)).toBe(10);
+    weak.maxHealth = 3; // power 3, so 15 gold
+    expect(rollGoldDrop(weak, () => 0.5)).toBe(20);
+  });
+
+  it("drops ingots: some enemy types pay an amount with one in it, and it comes out as an ingot", function () {
+    const withIngot = ENEMY_TYPE_NAMES.filter((name) => {
+      for (let roll = 0; roll <= 1; roll += 0.01) {
+        if (makeChange(pay(name, () => roll)).includes("ingot")) {
+          return true;
+        }
+      }
+      return false;
+    });
+    expect(withIngot.length).toBeGreaterThan(3);
+    expect(withIngot).toContain("Jelly");
+    const pieces = dropMoneyFor(new Enemy(0, 0, "Jelly"), new NormalRoom(0, 0, 160, 160), middle);
+    expect(pieces.map((drop) => drop.money.id)).toEqual(["ingot"]);
   });
 
   it("pays more for an enemy a room spawned with extra health", function () {
@@ -95,13 +130,13 @@ describe("what monsters pay", function () {
     expect(rollGoldDrop(tough, middle)).toBeGreaterThan(pay("Jelly"));
   });
 
-  it("varies by a quarter either way, always in tens and never under 10", function () {
+  it("varies by a quarter either way, always in fives and never under 10", function () {
     expect(pay("Ghoul", () => 0)).toBeLessThan(pay("Ghoul", () => 1));
     for (const name of ENEMY_TYPE_NAMES) {
       const base = enemyPower(ENEMY_TYPES[name]) * GOLD_PER_POWER * (name === "DemonKnight" ? 3 : 1);
       for (const roll of [0, 0.25, 0.5, 0.75, 1]) {
         const gold = pay(name, () => roll);
-        expect(gold % 10).toBe(0);
+        expect(gold % 5).toBe(0);
         expect(gold).toBeGreaterThanOrEqual(10);
         expect(gold).toBeGreaterThanOrEqual(base * 0.75 - 5);
         expect(gold).toBeLessThanOrEqual(base * 1.25 + 5);
@@ -145,13 +180,13 @@ describe("dropMoneyFor", function () {
   });
 
   it("tosses a single piece straight up, so it lands where the enemy died", function () {
-    const enemy = new Enemy(64, 64, "PeeperJr"); // 45 pays 50, one blue gem
-    const [gem] = dropMoneyFor(enemy, room, () => 0.5);
-    const start = { x: gem.x, y: gem.y };
-    expect(gem.money.id).toBe("blueGem");
-    settle(gem, room);
-    expect(gem.landed).toBe(true);
-    expect({ x: gem.x, y: gem.y }).toEqual(start);
+    const enemy = new Enemy(64, 64, "Jelly"); // 25 gold, one ingot
+    const [piece] = dropMoneyFor(enemy, room, () => 0.5);
+    const start = { x: piece.x, y: piece.y };
+    expect(piece.money.id).toBe("ingot");
+    settle(piece, room);
+    expect(piece.landed).toBe(true);
+    expect({ x: piece.x, y: piece.y }).toEqual(start);
   });
 
   it("tosses a pile outward, so the pieces land apart from each other and from the start", function () {

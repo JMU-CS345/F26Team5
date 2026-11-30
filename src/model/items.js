@@ -135,6 +135,18 @@ class Armor extends Item {
     const defense = options.defense === undefined ? 0 : options.defense;
     requireNonNegativeNumber(defense, "defense");
     this.defense = defense;
+    // Stats this armor adds while it is worn, like { resolve: 1 }. The names are the stats in
+    // player-stats.js (BASE_STATS); the player adds them up (see applyStatBonuses).
+    const statBonuses = options.statBonuses === undefined ? {} : options.statBonuses;
+    if (statBonuses === null || typeof statBonuses !== "object" || Array.isArray(statBonuses)) {
+      throw new TypeError("statBonuses must be an object like { resolve: 1 }");
+    }
+    for (const [statName, amount] of Object.entries(statBonuses)) {
+      if (!Number.isFinite(amount)) {
+        throw new TypeError("the " + statName + " bonus must be a number");
+      }
+    }
+    this.statBonuses = Object.freeze({ ...statBonuses });
   }
 }
 

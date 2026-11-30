@@ -499,29 +499,30 @@ describe("Player stats", () => {
     expect(player.speed).toBe(player.stats.speed);
   });
 
-  it("builds stats from its class", () => {
-    expect(new Player(0, 0, "Ice").stats.constitution).toBe(3);
-    expect(new Player(0, 0, "Mind").stats.intelligence).toBe(3);
+  it("builds its base stats from its class", () => {
+    expect(new Player(0, 0, "Ice").baseStats.constitution).toBe(3);
+    expect(new Player(0, 0, "Mind").baseStats.intelligence).toBe(3);
   });
 
   it("does not share its stats object with other players", () => {
     const a = new Player(0, 0, "Fire");
     const b = new Player(0, 0, "Fire");
-    a.stats.resolve = 99;
-    expect(b.stats.resolve).toBe(3);
+    a.baseStats.resolve = 99;
+    expect(b.baseStats.resolve).toBe(3);
   });
 
   it("scales damage by the matching stat", () => {
     const player = new Player(0, 0, "Fire");
-    expect(player.getDamage(1, "Fire")).toBeCloseTo(1.5);
+    // resolve 6: 3 from the class and 3 from the starting set, so 1 + 5 * 0.25
+    expect(player.getDamage(1, "Fire")).toBeCloseTo(2.25);
     expect(player.getDamage(1, "Ice")).toBeCloseTo(1);
   });
 
   it("fires projectiles with damage scaled to its class", () => {
     const fire = new Player(0, 0, "Fire").fire(new p5.Vector(1, 0));
     const ice = new Player(0, 0, "Ice").fire(new p5.Vector(1, 0));
-    expect(fire.damage).toBeCloseTo(1.5);
-    expect(ice.damage).toBeCloseTo(1.5);
+    expect(fire.damage).toBeCloseTo(2.25);
+    expect(ice.damage).toBeCloseTo(2.25);
   });
 });
 

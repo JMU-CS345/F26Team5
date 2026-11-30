@@ -22,6 +22,7 @@ class Game {
     this.menuIndex = 0; // which choice is highlighted on the playermodel or class screen
     this.hexBuffer = null; // the hex digits typed so far in the character creator, or null when not typing one
     this.appearance = makeAppearance(); // kept between runs, so it starts as last time's look
+    this.profile = new Profile(); // experience, levels and skills, kept between runs (profile.js)
   }
 
   // The choices on the current menu screen: the playermodels (left to right) on the model screen, the
