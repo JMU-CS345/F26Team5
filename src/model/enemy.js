@@ -68,6 +68,7 @@ class Enemy {
     this.facingAngle = Math.PI / 2; // radians toward the player, 0 is right and y grows down
     this.swingHit = false; // true once the current swing has hurt the player
     this.alertTimer = 0; // frames left of hunting the last place the player was seen
+    this.statuses = new StatusEffects(); // burn, slow and stun from elemental hits
     this.home = this.pos.copy(); // where it spawned, which a patrol route is measured from
     this.patrolPath = null; // this enemy's own patrol route, or null to use the type's
     this.patrolIndex = 0; // which stop of the route it is walking to
@@ -116,11 +117,12 @@ class Enemy {
   }
 
   getSpeed() {
+    let speed = this.speed;
     const phase = this.getPhase();
     if (phase && typeof phase.speed === "number") {
-      return phase.speed;
+      speed = phase.speed;
     }
-    return this.speed;
+    return speed * this.statuses.getSpeedFactor();
   }
 
   justChangedPhase() {
@@ -188,6 +190,16 @@ class Enemy {
     if (amount > 0 && !this.type.boss) {
       this.interrupt(); // a hit breaks a windup or a dash. Bosses are heavy and keep going.
     }
+    if (amount > 0) {
+      this.statuses.apply(element);
+    }
+    this.loseHealth(amount);
+    return true;
+  }
+
+  // Takes health off and reacts to a phase change. Burn damage comes straight here, so it does not
+  // flash, shove or interrupt.
+  loseHealth(amount) {
     const phaseBefore = this.getPhase();
     this.health = Math.max(0, this.health - amount);
     if (this.getPhase() !== phaseBefore) {
@@ -198,7 +210,6 @@ class Enemy {
         this.attackTimer = Math.min(this.attackTimer, attack.cooldown);
       }
     }
-    return true;
   }
 
   // Shoves the enemy along dir (any length). Bosses are heavy and move half as far.
@@ -255,7 +266,8 @@ class Enemy {
 
   // The speed while the player is in sight: type.sightSpeed when it has one, else the normal speed.
   getSightSpeed() {
-    return Math.max(this.getSpeed(), this.type.sightSpeed || 0);
+    const sightSpeed = (this.type.sightSpeed || 0) * this.statuses.getSpeedFactor();
+    return Math.max(this.getSpeed(), sightSpeed);
   }
 
   getBounds() {
@@ -456,6 +468,13 @@ class Enemy {
       return;
     }
     this.age++;
+    const burn = this.statuses.update();
+    if (burn > 0) {
+      this.loseHealth(burn);
+      if (this.isDead()) {
+        return;
+      }
+    }
     if (this.isSpawning()) {
       this.spawnTimer--;
       this.walkFrames = 0;
@@ -488,7 +507,7 @@ class Enemy {
       moveWithCollision(this, this.knockback.x, this.knockback.y, room);
       this.knockback.mult(ENEMY_KNOCKBACK_DECAY);
       this.knockbackTimer--;
-    } else if (this.recoverTimer === 0 && !this.isPlanted()) {
+    } else if (this.recoverTimer === 0 && !this.isPlanted() && !this.statuses.isStunned()) {
       ENEMY_MOVES[moveName].run(this, player, room);
       this.separate(room);
     }
@@ -664,6 +683,9 @@ class Enemy {
     if (this.isDead() || this.isSpawning() || this.isWaking() || !attack) {
       return [];
     }
+    if (this.statuses.isStunned()) {
+      return [];
+    }
     return ENEMY_ATTACKS[attack.kind].run(this, player, room);
   }
 
@@ -672,6 +694,9 @@ class Enemy {
   meleeHit(player) {
     const attack = this.getAttack();
     if (this.isDead() || player.isFalling() || !attack || (attack.kind !== "melee" && attack.kind !== "zap")) {
+      return false;
+    }
+    if (this.statuses.isStunned()) {
       return false;
     }
     if (this.state !== "attack" || this.swingHit || this.damageCooldown > 0) {
