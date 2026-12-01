@@ -1,6 +1,6 @@
 describe("Credits data", function () {
   // Keep in step with the credits in assets/CREDITS.md: its table rows plus the line under it.
-  const CREDITS_MD_ROWS = 2;
+  const CREDITS_MD_ROWS = 6;
 
   it("has an entry for every credit, with no empty field", function () {
     expect(ASSET_CREDITS.length).toBe(CREDITS_MD_ROWS);

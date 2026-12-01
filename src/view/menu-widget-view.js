@@ -11,11 +11,11 @@ function drawMenu(menu, x, y) {
   for (let i = 0; i < menu.items.length; i++) {
     const item = menu.items[i];
     let label = item.label;
-    fill(255);
+    fill(PALETTE.white);
     if (item.disabled) {
-      fill(110);
+      fill(PALETTE.grey);
     } else if (i === menu.selected) {
-      fill(255, 220, 80);
+      fill(PALETTE.highlight);
       label = "> " + label + " <";
     }
     text(label, x, y + i * MENU_ROW_HEIGHT);

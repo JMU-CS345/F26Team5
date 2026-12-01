@@ -5,9 +5,9 @@
 function drawScreenHeading(title, size = 56) {
   push();
   noStroke();
-  fill(0, 0, 0, 190);
+  fill(...PALETTE.black, 190);
   rect(0, 0, width, height);
-  fill(255);
+  fill(PALETTE.white);
   textAlign(CENTER, CENTER);
   textStyle(BOLD);
   textSize(size);
@@ -18,7 +18,7 @@ function drawScreenHeading(title, size = 56) {
 function drawScreenHint(hint) {
   push();
   noStroke();
-  fill(180, 180, 215);
+  fill(PALETTE.hint);
   textAlign(CENTER, CENTER);
   textSize(20);
   text(hint, width / 2, 664);
@@ -49,7 +49,7 @@ function drawCreditsScreen(firstLine) {
   const lines = getCreditsLines();
   push();
   noStroke();
-  fill(255);
+  fill(PALETTE.white);
   textAlign(CENTER, CENTER);
   textSize(24);
   lines.slice(firstLine, firstLine + CREDITS_VISIBLE_LINES).forEach((line, i) => {

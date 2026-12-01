@@ -22,7 +22,7 @@ function getRarityColor(id) {
 function drawPrompt(label, centerX, y) {
   push();
   noStroke();
-  fill(255, 235, 120);
+  fill(PALETTE.prompt);
   textSize(8);
   textAlign(CENTER, BOTTOM);
   text(label, centerX, y);
@@ -78,36 +78,36 @@ function drawCompareCard(weapon, equipped, keyName) {
   push();
   stroke(...getRarityColor(weapon.rarity || "common"));
   strokeWeight(2);
-  fill(18, 20, 30, 235);
+  fill(...PALETTE.panel, 235);
   rect(x, y, w, 336, 6);
   noStroke();
   fill(...getRarityColor(weapon.rarity || "common"));
   textAlign(LEFT, TOP);
   textSize(18);
   text(weapon.name, x + 14, y + 12, w - 28, 48);
-  fill(200);
+  fill(PALETTE.lightGrey);
   textSize(13);
   text((weapon.rarity || "common") + ", " + (weapon.element || "no") + " element", x + 14, y + 62);
   text("vs " + equippedName, x + 14, y + 80, w - 28, 18);
   textSize(15);
   rows.forEach((row, i) => {
     const rowY = y + 108 + i * 24;
-    fill(255);
+    fill(PALETTE.white);
     text(row.label, x + 14, rowY);
     text(formatStat(row.value), x + 150, rowY);
     const arrowX = x + w - 30;
     if (row.change > 0) {
-      fill(90, 220, 90);
+      fill(PALETTE.green);
       triangle(arrowX, rowY + 12, arrowX + 6, rowY + 2, arrowX + 12, rowY + 12);
     } else if (row.change < 0) {
-      fill(230, 80, 70);
+      fill(PALETTE.hurtRed);
       triangle(arrowX, rowY + 2, arrowX + 6, rowY + 12, arrowX + 12, rowY + 2);
     }
   });
-  fill(255, 190, 80);
+  fill(PALETTE.peach);
   textSize(13);
   text(weapon.description, x + 14, y + 258, w - 28, 40);
-  fill(255, 235, 120);
+  fill(PALETTE.prompt);
   text("[" + keyName + "] Swap", x + 14, y + 308);
   pop();
 }
@@ -119,9 +119,9 @@ function drawShopScreen(menu, title, gold, message) {
   noStroke();
   textAlign(CENTER, CENTER);
   textSize(24);
-  fill(245, 195, 45);
+  fill(PALETTE.gold);
   text("Your gold: " + gold, width / 2, 220);
-  fill(255);
+  fill(PALETTE.white);
   text(message, width / 2, 580);
   pop();
   drawMenu(menu, width / 2, 290);

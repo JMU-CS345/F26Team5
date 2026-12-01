@@ -10,6 +10,7 @@ let camera; // which part of the overworld the screen shows (model/camera.js)
 let roomGraphics = new Map(); // room -> { graphic, version }, the room's picture and the room.tileVersion it shows
 let settings; // the saved settings (model/settings.js)
 let bindings; // the keys of the chosen controls preset (controller/key-bindings.js)
+let gameAudio; // sound effects and music (view/audio.js)
 let titleMenu;
 let pauseMenu;
 let settingsMenu;
@@ -105,6 +106,7 @@ function handleMenuKey(key) {
   }
   if (action.type === "move") {
     game.moveMenuCursor(action.step);
+    gameAudio.playSfx("menu");
   } else if (action.type === "back") {
     game.menuBack();
   } else {
@@ -125,6 +127,7 @@ function pauseGame() {
   if (!game || !game.pause()) {
     return;
   }
+  gameAudio.pauseMusic(); // now, because draw() stops in a hidden tab
   debugMenu.close();
   pauseMenu = buildPauseMenu({
     resume: resumeGame,
@@ -157,6 +160,7 @@ function openSettingsScreen() {
 function applySettings() {
   saveSettings(getBrowserStorage(), settings);
   bindings = new KeyBindings(settings.preset);
+  gameAudio.applyVolume();
 }
 
 // True when the NPC runs the shop of the room the player is in.
@@ -207,12 +211,14 @@ function interact() {
   }
   const chest = run.room.chests.find((c) => !c.opened && c.isPlayerNear(run.player));
   if (chest) {
+    gameAudio.playSfx("chest");
     return chest.open(run);
   }
   const drop = findChoiceDrop(run.player, run.room);
   if (drop) {
     swapWeapon(run.player, run.room, drop);
     recordFoundItem(run.stats, drop.item);
+    gameAudio.playSfx("pickup");
     return true;
   }
   return false;
@@ -244,6 +250,7 @@ async function setup() {
   await loadWeaponSprites();
   await loadChestSprite();
   createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
+  pixelDensity(1); // one canvas pixel per game pixel, so high density screens do not blur the art
   fitToWindow();
   noSmooth();
   camera = new Camera(CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -253,6 +260,7 @@ async function setup() {
   activeDialogue = new DialogueBox();
   settings = loadSettings(getBrowserStorage());
   bindings = new KeyBindings(settings.preset);
+  gameAudio = new GameAudio(settings);
   titleMenu = buildTitleMenu({
     newRun: () => game.startNewRun(),
     settings: openSettingsScreen,
@@ -290,6 +298,7 @@ function draw() {
   if (!setupDone) {
     return;
   }
+  gameAudio.setMusicPlaying(!game.isRunOnHold());
   background(0);
   updateBackground();
   drawBackground();
@@ -372,6 +381,10 @@ function draw() {
       frozen: debugMenu.open,
       halted
     });
+    // each sound once a frame, however many things made it
+    for (const name of new Set(run.sounds)) {
+      gameAudio.playSfx(name);
+    }
     if (!halted) {
       worldFrame++;
       run.effects.update();
@@ -516,6 +529,10 @@ function drawFirstBossBar(room) {
 }
 
 function keyPressed() {
+  if (!setupDone) {
+    return;
+  }
+  gameAudio.retryMusic();
   if (game.isPlaying() && isDebugMenuToggleKey(key, keyCode)) {
     debugMenu.toggle();
     resumeInputBlocked = !debugMenu.open; // keys still held when it closes do not move the player
@@ -531,7 +548,11 @@ function keyPressed() {
   }
   const menu = getScreenMenu();
   if (menu !== null) {
+    const selected = menu.selected;
     if (handleWidgetMenuKey(menu, keyCode)) {
+      if (menu.selected !== selected) {
+        gameAudio.playSfx("menu");
+      }
       return false;
     }
     return;
@@ -577,8 +598,10 @@ function keyPressed() {
     }
     if (action.type === "row") {
       game.moveMenuCursor(action.step);
+      gameAudio.playSfx("menu");
     } else if (action.type === "color") {
       game.cycleHighlightedColor(action.step);
+      gameAudio.playSfx("menu");
     } else if (action.type === "hex") {
       game.startHexEntry();
     } else {
@@ -638,6 +661,7 @@ function handleInventoryKey(keyCode) {
   const inventory = run.player.inventory;
   if (action.type === "move") {
     inventoryCursor = moveInventoryCursor(inventory, inventoryCursor, action.dx, action.dy);
+    gameAudio.playSfx("menu");
   } else if (action.type === "use") {
     useInventorySlot(inventory, run.player, inventoryCursorSlot(inventory, inventoryCursor));
   } else {

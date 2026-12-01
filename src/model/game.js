@@ -92,6 +92,11 @@ class Game {
     return this.state === GAME_STATES.PAUSED;
   }
 
+  // True while a run waits behind the pause menu, or the settings opened from it.
+  isRunOnHold() {
+    return this.isPaused() || (this.isSettings() && this.settingsReturn === GAME_STATES.PAUSED);
+  }
+
   // New Run on the title screen: on to the start of the character creator.
   startNewRun() {
     if (!this.isTitle()) {

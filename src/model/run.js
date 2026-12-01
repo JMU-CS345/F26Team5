@@ -49,6 +49,7 @@ class Run {
     this.chestsSinceRare = 0; // bad-luck protection (chest.js)
     this.feel = new GameFeel(); // hitstop, shake and damage numbers
     this.effects = new Effects(); // hit sparks and death poofs
+    this.sounds = []; // names of the sounds this frame made, for the sketch to play (audio.js)
     this.enterRoom(this.overworld || dungeon.start);
     const spawn = this.room.getPlayerSpawn(); // the @ in the start room's (or overworld's) drawing
     this.player = new Player(
@@ -201,6 +202,7 @@ class Run {
     if (dealt <= 0) {
       return;
     }
+    this.sounds.push("hit");
     const center = enemy.getCenter();
     this.feel.addHit(center.x, center.y, dealt, melee);
     this.effects.add("spark", center.x, center.y);
@@ -271,6 +273,8 @@ class Run {
   // Returns the enemies that died this frame, so the view can play their death.
   update({ move, fire, melee = false, dash = false, frozen = false, halted = false }) {
     const player = this.player;
+    this.sounds = [];
+    const healthBefore = player.health;
     if (halted) {
       player.walkFrames = 0;
       return [];
@@ -316,6 +320,7 @@ class Run {
     }
     for (const drop of pickupItemDrops(player, room)) {
       recordFoundItem(this.stats, drop.item);
+      this.sounds.push("pickup");
     }
 
     if (!player.isDead()) {
@@ -330,8 +335,13 @@ class Run {
     }
 
     if (!frozen) {
+      const swinging = player.isSlashing();
       const shot = player.fire(fire, melee);
+      if (!swinging && player.isSlashing()) {
+        this.sounds.push("swing");
+      }
       if (shot) {
+        this.sounds.push("shoot");
         this.projectiles.push(...[].concat(shot)); // one shot, or a fan of them
       }
     }
@@ -364,6 +374,10 @@ class Run {
       projectileHitsPlayer(p, player);
     }
     this.enemyProjectiles = this.enemyProjectiles.filter((p) => p.alive);
+
+    if (player.health < healthBefore) {
+      this.sounds.push("hurt");
+    }
 
     const dead = removeDeadEnemies(room);
     this.stats.kills += dead.length;
