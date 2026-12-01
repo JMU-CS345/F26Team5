@@ -274,6 +274,94 @@ function inventoryContextActionAt(inventory, player, selection, x, y) {
   return menu.actions.find((action) => inventoryPointInRect(x, y, action)) || null;
 }
 
+// A key while the inventory is open: movement keys or arrows move the cursor, Enter uses the item,
+// X drops it and Escape closes. Returns { type: "move", dx, dy }, { type: "use" | "drop" |
+// "close" }, or null.
+function getInventoryKeyAction(keyCode, bindings) {
+  const action = bindings.getAction(keyCode);
+  if (keyCode === 38 || action === "moveUp") {
+    return { type: "move", dx: 0, dy: -1 };
+  }
+  if (keyCode === 40 || action === "moveDown") {
+    return { type: "move", dx: 0, dy: 1 };
+  }
+  if (keyCode === 37 || action === "moveLeft") {
+    return { type: "move", dx: -1, dy: 0 };
+  }
+  if (keyCode === 39 || action === "moveRight") {
+    return { type: "move", dx: 1, dy: 0 };
+  }
+  if (keyCode === 13) {
+    return { type: "use" };
+  }
+  if (keyCode === 88) {
+    return { type: "drop" };
+  }
+  if (action === "pause") {
+    return { type: "close" };
+  }
+  return null;
+}
+
+// The slot under the keyboard cursor. The cursor counts the equipment slots first, then the bag.
+function inventoryCursorSlot(inventory, cursor) {
+  const layout = inventoryUiLayout(inventory);
+  return [...layout.equipmentSlots, ...layout.bagSlots][cursor];
+}
+
+// The cursor after one step in the direction (dx, dy): the nearest slot that way, favouring the
+// ones in line with it. At an edge it stays where it is.
+function moveInventoryCursor(inventory, cursor, dx, dy) {
+  const layout = inventoryUiLayout(inventory);
+  const slots = [...layout.equipmentSlots, ...layout.bagSlots];
+  const from = slots[cursor];
+  let best = cursor;
+  let bestScore = Infinity;
+  slots.forEach((slot, index) => {
+    const ahead = (slot.x - from.x) * dx + (slot.y - from.y) * dy;
+    const aside = Math.abs((slot.x - from.x) * dy) + Math.abs((slot.y - from.y) * dx);
+    if (ahead > 0 && ahead + 2 * aside < bestScore) {
+      best = index;
+      bestScore = ahead + 2 * aside;
+    }
+  });
+  return best;
+}
+
+// Enter on a slot: equips or consumes a bag item, unequips an equipped one. Returns whether it did.
+function useInventorySlot(inventory, player, slot) {
+  const selection = inventorySelectionAt(inventory, slot.x, slot.y);
+  const action = inventoryContextActions(inventory, player, selection)
+    .find((candidate) => candidate.id !== "view");
+  if (action === undefined) {
+    return false;
+  }
+  return performInventoryContextAction(inventory, player, selection, action.id).success;
+}
+
+// Takes the slot's whole stack out of the inventory and puts it on the floor at the player's
+// feet. Returns the new ItemDrop, or null for an empty slot.
+function dropInventorySlot(inventory, player, room, slot) {
+  const { item, quantity } = slot;
+  if (item === null) {
+    return null;
+  }
+  if (slot.kind === "equipment") {
+    inventory.removeEquipped(slot.equipmentName);
+  } else {
+    inventory.remove(item, quantity);
+  }
+  const drop = new ItemDrop(
+    player.pos.x + (player.length - ITEM_DROP_SIZE) / 2,
+    player.pos.y + player.width - ITEM_DROP_SIZE,
+    item,
+    quantity
+  );
+  drop.heldBack = true; // or it would be picked straight back up
+  room.items.push(drop);
+  return drop;
+}
+
 function inventoryHudButtonAt(x, y) {
   return inventoryPointInRect(x, y, INVENTORY_HUD_BUTTON);
 }

@@ -27,6 +27,13 @@ class NormalRoom extends Room {
   }
 }
 
+// A game that has left the title screen, so it is on the model screen.
+function newGameAtModel() {
+  const game = new Game();
+  game.startNewRun();
+  return game;
+}
+
 // A small deterministic random source, so wandering specs repeat exactly.
 function makeRng(seed) {
   let state = seed;

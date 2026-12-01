@@ -91,7 +91,7 @@ class Player {
 
   // How charged the shot (or the sword's spin) is, from 0 to 1.
   getChargeRatio() {
-    if (this.swordCharge > 0) {
+    if (this.swordCharge > 0 && this.getMeleeWeapon() !== null) {
       return Math.min(1, this.swordCharge / this.getMeleeWeapon().spin.chargeFrames);
     }
     const weapon = this.getRangedWeapon();

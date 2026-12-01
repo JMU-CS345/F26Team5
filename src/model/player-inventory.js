@@ -198,6 +198,16 @@ class PlayerInventory extends Inventory {
     return slot.empty ? null : slot._stack.item;
   }
 
+  // Takes the item out of an equipment slot altogether, without putting it in the bag. Returns
+  // it, or null when the slot is empty.
+  removeEquipped(equipmentName) {
+    const item = this.getEquipped(equipmentName);
+    if (item !== null) {
+      this._equipmentSlots[equipmentName].remove();
+    }
+    return item;
+  }
+
   consume(itemOrId, target) {
     const matchingSlot = this._slots.find((slot) => (
       !slot.empty && this._matches(slot._stack.item, itemOrId)

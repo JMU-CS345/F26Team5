@@ -626,7 +626,7 @@ describe("Appearance", function () {
 
 describe("Customization in the character creator", function () {
   function gameAtCustomize(mageClass = "Fire") {
-    const game = new Game();
+    const game = newGameAtModel();
     game.selectModel("Tall");
     game.selectClass(mageClass);
     return game;
@@ -659,7 +659,7 @@ describe("Customization in the character creator", function () {
   });
 
   it("only changes the look on the customization screen", function () {
-    const game = new Game();
+    const game = newGameAtModel();
     expect(game.changeAppearance("body", "#000000")).toBe(false);
     game.selectModel("Tall");
     game.selectClass("Ice");
@@ -674,7 +674,7 @@ describe("Customization in the character creator", function () {
   });
 
   it("cannot finish customization from another screen", function () {
-    expect(new Game().finishCustomization()).toBe(false);
+    expect(newGameAtModel().finishCustomization()).toBe(false);
   });
 
   it("saves the chosen look on the player", function () {
@@ -716,6 +716,7 @@ describe("Customization in the character creator", function () {
     game.finishCustomization();
     game.playerDied();
     game.newRun();
+    game.startNewRun();
     game.selectModel("Short");
     game.selectClass("Mind");
     expect(game.appearance).toEqual(look);

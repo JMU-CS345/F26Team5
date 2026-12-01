@@ -37,6 +37,13 @@ function getStatsForClass(mageClass) {
   return stats;
 }
 
+// The stat blurb on a class card.
+function getClassStatLine(mageClass) {
+  const stats = getStatsForClass(mageClass);
+  return "HP " + stats.health + "  SPD " + stats.speed + "  RES " + stats.resolve
+    + "  CON " + stats.constitution + "  INT " + stats.intelligence;
+}
+
 // Damage for an attack of a given element, scaled by the matching stat.
 // Unknown elements (or null) are not scaled.
 function scaleDamage(baseDamage, element, stats) {

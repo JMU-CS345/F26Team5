@@ -20,6 +20,6 @@ function drawNpc(npc, player = null, isDialogueActive = false) {
     fill(255, 235, 120);
     textSize(8);
     textAlign(CENTER, BOTTOM);
-    text("[Space] Talk", npc.pos.x + npc.length / 2, npc.pos.y - 12);
+    text("[E] Talk", npc.pos.x + npc.length / 2, npc.pos.y - 12);
   }
 }

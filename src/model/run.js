@@ -45,6 +45,7 @@ class Run {
     this.room = null;
     this.projectiles = []; // the player's shots
     this.enemyProjectiles = [];
+    this.stats = makeRunStats();
     this.enterRoom(this.overworld || dungeon.start);
     const spawn = this.room.getPlayerSpawn(); // the @ in the start room's (or overworld's) drawing
     this.player = new Player(
@@ -227,9 +228,14 @@ class Run {
   //   fire    p5.Vector, the direction to attack: shoots the projectile weapon or swings the melee
   //           weapon that way, whichever the player has out (see Player.switchWeapon)
   //   frozen  true while something (a dialogue) has the player's attention: no walking or shooting
+  //   halted  true while the whole world stands still (pause, dialogue): nothing moves at all
   // Returns the enemies that died this frame, so the view can play their death.
-  update({ move, fire, frozen = false }) {
+  update({ move, fire, frozen = false, halted = false }) {
     const player = this.player;
+    if (halted) {
+      player.walkFrames = 0;
+      return [];
+    }
 
     // Standing in a door tile means the player is leaving the room (or, in a house, going back
     // outside). Standing on a dungeon entrance or a house door in the overworld means they are
@@ -265,7 +271,9 @@ class Run {
     for (const drop of room.items) {
       drop.update(room); // money drops use the room to stop at walls while they fall
     }
-    pickupItemDrops(player, room);
+    for (const drop of pickupItemDrops(player, room)) {
+      recordFoundItem(this.stats, drop.item);
+    }
 
     if (!player.isDead()) {
       for (const e of room.enemies) {
@@ -312,6 +320,7 @@ class Run {
     this.enemyProjectiles = this.enemyProjectiles.filter((p) => p.alive);
 
     const dead = removeDeadEnemies(room);
+    this.stats.kills += dead.length;
     for (const enemy of dead) {
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
     }
@@ -320,6 +329,9 @@ class Run {
     }
     if (!room.cleared && room.enemies.every((e) => e.isDead())) {
       room.onClear(); // opens the doors
+      if (dead.length > 0) {
+        this.stats.roomsCleared++; // rooms that never had enemies do not count
+      }
     }
     return dead;
   }

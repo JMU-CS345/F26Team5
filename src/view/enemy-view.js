@@ -16,7 +16,7 @@ async function loadEnemySheets() {
 }
 
 function drawEnemySprite(enemy, sprite, alpha = 255) {
-  const frame = enemySpriteFrame(enemy, sprite, frameCount);
+  const frame = enemySpriteFrame(enemy, sprite, worldFrame);
   const w = frame.w || ENEMY_SPRITE_SIZE;
   const h = frame.h || ENEMY_SPRITE_SIZE;
   const ax = frame.ax || w / 2; // the art x that sits at the center of the hitbox
@@ -25,7 +25,7 @@ function drawEnemySprite(enemy, sprite, alpha = 255) {
   push();
   translate(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width);
   if (enemy.state === "windup") {
-    translate(sin(frameCount * 2) * 1.5, 0); // a small shake telegraphs the swing
+    translate(sin(worldFrame * 2) * 1.5, 0); // a small shake telegraphs the swing
   }
   // Plain sprites face right and flip. Art that picks its own direction must not flip.
   if (enemy.facingLeft && !sprite.directions && !sprite.aimFrames && !sprite.walk && !sprite.noFlip) {
@@ -110,7 +110,7 @@ function drawEnemyZap(enemy) {
     return;
   }
   const frames = art.zap.frames;
-  const frame = frames[Math.floor(frameCount / art.zap.frameTime) % frames.length];
+  const frame = frames[Math.floor(worldFrame / art.zap.frameTime) % frames.length];
   const turns = { down: 0, left: HALF_PI, up: PI, right: -HALF_PI };
   const center = enemy.getCenter();
   // Pointing left or right, the bolt comes out of the hands, which sit sideRaise pixels above the

@@ -123,7 +123,7 @@ function drawChargeBar(player) {
   noStroke();
   fill(0, 0, 0, 170);
   rect(x - 1, y - 1, width + 2, height + 2);
-  if (ratio >= 1 && Math.floor(frameCount / 4) % 2 === 0) {
+  if (ratio >= 1 && Math.floor(worldFrame / 4) % 2 === 0) {
     fill(255);
   } else {
     fill(r, g, b);

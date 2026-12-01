@@ -7,9 +7,14 @@ let game;
 let run; // the run in progress: run.player, run.room, run.dungeon and the shots (model/run.js)
 let overworlds; // the three big outdoor areas of the run, in order (model/overworld.js)
 let camera; // which part of the overworld the screen shows (model/camera.js)
-let restartButton;
 let roomGraphics = new Map(); // room -> { graphic, version }, the room's picture and the room.tileVersion it shows
-let restartShown = false;
+let settings; // the saved settings (model/settings.js)
+let bindings; // the keys of the chosen controls preset (controller/key-bindings.js)
+let titleMenu;
+let pauseMenu;
+let settingsMenu;
+let inventoryCursor = 0; // the slot the keyboard is on in the inventory
+let worldFrame = 0; // frames the world has moved, so animations stop with it
 let inventoryDrag = null;
 let inventorySelection = null;
 let inventoryInfoLines = [];
@@ -95,13 +100,12 @@ function startRun() {
   inventoryDrag = null;
   inventorySelection = null;
   inventoryInfoLines = [];
+  inventoryCursor = 0;
   resumeInputBlocked = false;
   activeDialogue.close();
-  restartShown = false;
-  restartButton.hide();
 }
 
-// A key on the playermodel or class screen: A and D move the highlight, Enter or Space picks it.
+// A key on the playermodel or class screen: move the highlight, pick it, or go back.
 // Returns true when the key was one of those, so the page does not scroll on Space.
 function handleMenuKey(key) {
   const action = getMenuAction(key);
@@ -110,6 +114,8 @@ function handleMenuKey(key) {
   }
   if (action.type === "move") {
     game.moveMenuCursor(action.step);
+  } else if (action.type === "back") {
+    game.menuBack();
   } else {
     game.confirmMenuChoice();
   }
@@ -123,15 +129,57 @@ function finishCustomizing() {
   }
 }
 
-// Ends the run and goes back to the start of the character creator.
-function showMenu() {
-  if (activeDialogue) {
-    activeDialogue.close();
-  }
-  if (!game.newRun()) {
+// Puts a run on hold and shows the pause menu. Does nothing outside a run.
+function pauseGame() {
+  if (!game || !game.pause()) {
     return;
   }
-  restartButton.hide();
+  debugMenu.close();
+  pauseMenu = buildPauseMenu({
+    resume: resumeGame,
+    settings: openSettingsScreen,
+    restart: () => {
+      if (game.restartRun()) {
+        startRun();
+      }
+    },
+    quit: () => {
+      activeDialogue.close();
+      game.quitToTitle();
+    }
+  });
+}
+
+function resumeGame() {
+  if (game.resume()) {
+    resumeInputBlocked = true; // keys still held from the menu do not move the player
+  }
+}
+
+function openSettingsScreen() {
+  if (game.openSettings()) {
+    settingsMenu = buildSettingsMenu(settings, applySettings, () => game.closeSettings());
+  }
+}
+
+// Saves the settings and puts them to use at once.
+function applySettings() {
+  saveSettings(getBrowserStorage(), settings);
+  bindings = new KeyBindings(settings.preset);
+}
+
+// The menu of the screen being shown, or null on a screen without one.
+function getScreenMenu() {
+  if (game.isTitle()) {
+    return titleMenu;
+  }
+  if (game.isPaused()) {
+    return pauseMenu;
+  }
+  if (game.isSettings()) {
+    return settingsMenu;
+  }
+  return null;
 }
 
 async function setup() {
@@ -149,16 +197,18 @@ async function setup() {
   frameRate(60); // movement is pixels per frame, so keep the frame rate fixed
   game = new Game();
   activeDialogue = new DialogueBox();
-  restartButton = createButton("Restart");
-  restartButton.size(220, 64);
-  restartButton.style("font-size", "24px");
-  restartButton.position(CANVAS_WIDTH / 2 - 110, CANVAS_HEIGHT / 2 + 30);
-  restartButton.mousePressed(showMenu);
-  restartButton.hide();
+  settings = loadSettings(getBrowserStorage());
+  bindings = new KeyBindings(settings.preset);
+  titleMenu = buildTitleMenu({
+    newRun: () => game.startNewRun(),
+    settings: openSettingsScreen,
+    credits: () => game.openCredits()
+  });
+  window.addEventListener("blur", pauseGame); // switching away from the window pauses a run
   setupDone = true;
 }
 
-// Scales the whole page (canvas and buttons) to fit the window and centers it.
+// Scales the whole page (canvas and any DOM controls) to fit the window and centers it.
 // Runs on load and whenever the window changes size, which includes browser zoom.
 function fitToWindow() {
   pageScale = min(window.innerWidth / CANVAS_WIDTH, window.innerHeight / CANVAS_HEIGHT);
@@ -181,14 +231,37 @@ function canvasPointer() {
 
 function draw() {
   // p5 starts calling draw() while the async setup() is still loading images. If draw()
-  // throws, p5 stops its loop for good, so nothing is ever drawn (only the DOM buttons
-  // exist). Skip frames until setup() has finished.
+  // throws, p5 stops its loop for good, so nothing is ever drawn.
+  // Skip frames until setup() has finished.
   if (!setupDone) {
     return;
   }
   background(0);
   updateBackground();
   drawBackground();
+  if (debugMenu.open && !game.isPlaying()) {
+    debugMenu.close();
+  }
+  if (game.isTitle()) {
+    drawTitleScreen(titleMenu);
+    return;
+  }
+  if (game.isCredits()) {
+    drawCreditsScreen(game.creditsScroll);
+    return;
+  }
+  if (game.isPaused()) {
+    drawRunScene(run);
+    drawPauseScreen(pauseMenu);
+    return;
+  }
+  if (game.isSettings()) {
+    if (game.settingsReturn === GAME_STATES.PAUSED) {
+      drawRunScene(run);
+    }
+    drawSettingsScreen(settingsMenu);
+    return;
+  }
   if (game.isModelSelect()) {
     drawModelMenu(game);
     return;
@@ -212,27 +285,32 @@ function draw() {
       inventorySelection,
       inventoryInfoLines,
       pointer.x,
-      pointer.y
+      pointer.y,
+      inventoryCursorSlot(run.player.inventory, inventoryCursor)
     );
     drawInventoryHudButton(true);
     return;
   }
 
-  const heldInputBlocked = resumeInputBlocked && isGameplayInputHeld(keyIsDown);
+  const heldInputBlocked = resumeInputBlocked && isGameplayInputHeld(keyIsDown, bindings);
   if (resumeInputBlocked && !heldInputBlocked) {
     resumeInputBlocked = false;
   }
-  if (debugMenu.open && !game.isPlaying()) {
-    debugMenu.close();
-  }
-  // With the debug menu open the player stands still, but the room keeps running.
+  // With the debug menu open the player stands still, but the room keeps running. A dialogue
+  // stops the whole room.
   const inputBlocked = heldInputBlocked || debugMenu.open;
   const none = new p5.Vector(0, 0);
+  const halted = activeDialogue.isActive();
+  const facing = run.player.facingVector();
   const dead = run.update({
-    move: inputBlocked ? none : getMoveDirection(keyIsDown),
-    fire: inputBlocked ? none : getFireDirection(keyIsDown),
-    frozen: activeDialogue.isActive() || debugMenu.open
+    move: inputBlocked ? none : getMoveDirection(keyIsDown, bindings),
+    fire: inputBlocked ? none : getFireDirection(keyIsDown, bindings, facing),
+    frozen: debugMenu.open,
+    halted
   });
+  if (!halted) {
+    worldFrame++;
+  }
   if (debugTools.invincible && !run.player.isDead()) {
     run.player.health = run.player.maxHealth;
   }
@@ -249,11 +327,7 @@ function draw() {
     game.playerDied();
   }
   if (game.isDead()) {
-    drawDeathScreen();
-    if (!restartShown) {
-      restartButton.show();
-      restartShown = true;
-    }
+    drawDeathScreen(run.stats);
   }
 }
 
@@ -303,7 +377,7 @@ function drawRunWorld(run) {
   for (const npc of room.npcs) {
     drawNpc(npc, player, activeDialogue.isActive());
   }
-  drawDyingEnemies(!game.isInventory());
+  drawDyingEnemies(game.isPlaying() || game.isDead()); // they hold still on any menu
   pop();
 }
 
@@ -369,6 +443,23 @@ function keyPressed() {
       return false; // the game ignores every key while the menu is open
     }
   }
+  const menu = getScreenMenu();
+  if (menu !== null) {
+    if (handleWidgetMenuKey(menu, keyCode)) {
+      return false;
+    }
+    return;
+  }
+  if (game.isCredits()) {
+    if (keyCode === UP_ARROW || keyCode === 87) {
+      game.scrollCredits(-1);
+    } else if (keyCode === DOWN_ARROW || keyCode === 83) {
+      game.scrollCredits(1);
+    } else if (keyCode === ESCAPE || keyCode === BACKSPACE) {
+      game.closeCredits();
+    }
+    return false;
+  }
   if (game.isModelSelect() || game.isMenu()) {
     if (handleMenuKey(key)) {
       return false; // Space would scroll the page
@@ -409,24 +500,26 @@ function keyPressed() {
     }
     return false; // Space would scroll the page
   }
-  if ((game.isPlaying() || game.isInventory()) && key.toLowerCase() === "i") {
+  const action = bindings.getAction(keyCode);
+  if ((game.isPlaying() || game.isInventory()) && action === "inventory") {
     toggleInventoryMenu();
     return false;
   }
   if (game.isInventory()) {
-    if (keyCode === ESCAPE) {
-      inventorySelection = null;
-      inventoryInfoLines = [];
-    }
+    handleInventoryKey(keyCode);
     return false;
   }
   if (game.isPlaying()) {
-    if (isWeaponSwitchKey(key) && !activeDialogue.isActive()) {
+    if (action === "pause") {
+      pauseGame();
+      return false;
+    }
+    if (isWeaponSwitchKey(key, bindings) && !activeDialogue.isActive()) {
       run.player.switchWeapon();
       return false;
     }
-    // Interaction: Space (32) or F
-    if (keyCode === 32 || key.toLowerCase() === "f") {
+    // Interaction: E or F, and Space when the preset does not use it for combat
+    if (action === "interact") {
       if (activeDialogue.isActive()) {
         activeDialogue.advance();
         return false;
@@ -443,7 +536,7 @@ function keyPressed() {
     //player.takeDamage(1);
   //}
   if (game.isDead() && keyCode === ENTER) {
-    showMenu();
+    game.newRun(); // back to the title
   }
   if (
     keyCode === LEFT_ARROW || keyCode === RIGHT_ARROW ||
@@ -451,6 +544,35 @@ function keyPressed() {
     keyCode === 32
   ) {
     return false;
+  }
+}
+
+// A key while the inventory is open (see getInventoryKeyAction).
+function handleInventoryKey(keyCode) {
+  const action = getInventoryKeyAction(keyCode, bindings);
+  if (action === null) {
+    return;
+  }
+  if (action.type === "close") {
+    toggleInventoryMenu();
+    return;
+  }
+  const inventory = run.player.inventory;
+  if (action.type === "move") {
+    inventoryCursor = moveInventoryCursor(inventory, inventoryCursor, action.dx, action.dy);
+  } else if (action.type === "use") {
+    useInventorySlot(inventory, run.player, inventoryCursorSlot(inventory, inventoryCursor));
+  } else {
+    dropInventorySlot(inventory, run.player, run.room,
+      inventoryCursorSlot(inventory, inventoryCursor));
+  }
+  // the keyboard takes over from the mouse, and the box describes the item under the cursor
+  inventorySelection = null;
+  inventoryDrag = null;
+  inventoryInfoLines = [];
+  const item = inventoryCursorSlot(inventory, inventoryCursor).item;
+  if (item !== null) {
+    inventoryInfoLines = inventoryItemInformation(item);
   }
 }
 

@@ -18,7 +18,7 @@
 // piece. validateOverworldTemplate() checks all of it, and the specs run it.
 //
 // npcs: { name, col, row, dialogue: [pages] } stands on grass at that tile, and talks when the
-// player presses Space or F next to it. Houses have their own npcs, with col and row inside the house.
+// player presses E or F next to it. Houses have their own npcs, with col and row inside the house.
 const OVERWORLD_TEMPLATES = Object.freeze([
   {
     name: "first-meadow",
