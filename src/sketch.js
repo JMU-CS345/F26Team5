@@ -13,6 +13,8 @@ let bindings; // the keys of the chosen controls preset (controller/key-bindings
 let titleMenu;
 let pauseMenu;
 let settingsMenu;
+let shopMenu;
+let shopMessage = ""; // how the last purchase went
 let inventoryCursor = 0; // the slot the keyboard is on in the inventory
 let worldFrame = 0; // frames the world has moved, so animations stop with it
 let inventoryDrag = null;
@@ -68,19 +70,8 @@ function makeDungeon(entrance, fromOverworld) {
   const spawn = dungeon.start.getPlayerSpawn();
   // Placeholder pickups in the first dungeon, until room data supplies item placement.
   dungeon.start.items = fromOverworld.index > 0 ? [] : [
-    new ItemDrop(spawn.x + 48, spawn.y - 48, new ChestArmor({
-      id: "apprentice-robe",
-      name: "Apprentice Robe",
-      defense: 1,
-      description: "A light robe with basic protection."
-    })),
-    new ItemDrop(spawn.x - 48, spawn.y + 48, new Consumable({
-      id: "health-potion",
-      name: "Health Potion",
-      maxStackSize: 5,
-      healthRestore: 2,
-      description: "A small restorative potion."
-    }))
+    new ItemDrop(spawn.x + 48, spawn.y - 48, SHOP_ITEMS["apprentice-robe"]()),
+    new ItemDrop(spawn.x - 48, spawn.y + 48, SHOP_ITEMS["health-potion"]())
   ];
   clearDyingEnemies();
   return dungeon;
@@ -168,6 +159,65 @@ function applySettings() {
   bindings = new KeyBindings(settings.preset);
 }
 
+// True when the NPC runs the shop of the room the player is in.
+function isMerchant(npc) {
+  return Boolean(run.room.shop) && run.room.shop.merchant === npc.name;
+}
+
+function openShopScreen(merchant) {
+  if (!game.openShop()) {
+    return;
+  }
+  shopMessage = "";
+  const leave = () => {
+    game.closeShop();
+    resumeInputBlocked = true;
+  };
+  shopMenu = buildShopMenu(
+    run.room.shop.stock,
+    (entry) => {
+      shopMessage = buyStock(run.player.inventory, entry);
+    },
+    () => {
+      leave();
+      activeDialogue.start(merchant);
+    },
+    leave
+  );
+}
+
+// The interact key: moves a dialogue on, or else talks to a merchant or another NPC, opens a chest
+// or swaps to the weapon underfoot. Returns whether it did anything.
+function interact() {
+  if (run.player.isDead()) {
+    return false;
+  }
+  if (activeDialogue.isActive()) {
+    activeDialogue.advance();
+    return true;
+  }
+  const npc = run.room.npcs.find((n) => n.isPlayerNear(run.player));
+  if (npc) {
+    if (isMerchant(npc)) {
+      openShopScreen(npc);
+    } else {
+      activeDialogue.start(npc);
+    }
+    return true;
+  }
+  const chest = run.room.chests.find((c) => !c.opened && c.isPlayerNear(run.player));
+  if (chest) {
+    return chest.open(run);
+  }
+  const drop = findChoiceDrop(run.player, run.room);
+  if (drop) {
+    swapWeapon(run.player, run.room, drop);
+    recordFoundItem(run.stats, drop.item);
+    return true;
+  }
+  return false;
+}
+
 // The menu of the screen being shown, or null on a screen without one.
 function getScreenMenu() {
   if (game.isTitle()) {
@@ -179,6 +229,9 @@ function getScreenMenu() {
   if (game.isSettings()) {
     return settingsMenu;
   }
+  if (game.isShop()) {
+    return shopMenu;
+  }
   return null;
 }
 
@@ -189,6 +242,7 @@ async function setup() {
   await loadMoneySprites();
   await loadItemSprites();
   await loadWeaponSprites();
+  await loadChestSprite();
   createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
   fitToWindow();
   noSmooth();
@@ -260,6 +314,11 @@ function draw() {
       drawRunScene(run);
     }
     drawSettingsScreen(settingsMenu);
+    return;
+  }
+  if (game.isShop()) {
+    drawRunScene(run);
+    drawShopScreen(shopMenu, run.room.name, run.player.inventory.gold, shopMessage);
     return;
   }
   if (game.isModelSelect()) {
@@ -366,6 +425,10 @@ function drawRunWorld(run) {
   const shake = run.feel.getOffset(settings);
   translate(shake.x - camera.x, shake.y - camera.y);
   drawRoom(room, getRoomGraphic(room));
+  const interactKey = bindings.getKeyName("interact");
+  for (const chest of room.chests) {
+    drawChest(chest, player, interactKey);
+  }
   for (const drop of room.items) {
     drawItemDrop(drop);
   }
@@ -386,7 +449,11 @@ function drawRunWorld(run) {
     }
   }
   for (const npc of room.npcs) {
-    drawNpc(npc, player, activeDialogue.isActive());
+    let verb = "Talk";
+    if (isMerchant(npc)) {
+      verb = "Shop";
+    }
+    drawNpc(npc, player, activeDialogue.isActive(), "[" + interactKey + "] " + verb);
   }
   drawDyingEnemies(game.isPlaying() || game.isDead()); // they hold still on any menu
   drawEffects(run.effects.list);
@@ -407,6 +474,12 @@ function drawRunHud(run) {
   }
   if (game.isPlaying() || game.isInventory()) {
     drawInventoryHudButton(game.isInventory());
+  }
+  const choice = findChoiceDrop(player, room);
+  if (choice && game.isPlaying() && !player.isDead() && !activeDialogue.isActive()) {
+    const slot = weaponSlotName(choice.item);
+    drawCompareCard(choice.item, player.inventory.getEquipped(slot),
+      bindings.getKeyName("interact"));
   }
   if (run.inOverworld()) {
     // The overworld is bigger than the screen, so the box goes where a room would sit.
@@ -532,16 +605,8 @@ function keyPressed() {
       return false;
     }
     // Interaction: E or F, and Space when the preset does not use it for combat
-    if (action === "interact") {
-      if (activeDialogue.isActive()) {
-        activeDialogue.advance();
-        return false;
-      }
-      const nearbyNpc = run.room.npcs.find((n) => n.isPlayerNear(run.player));
-      if (nearbyNpc) {
-        activeDialogue.start(nearbyNpc);
-        return false;
-      }
+    if (action === "interact" && interact()) {
+      return false;
     }
   }
   // Temporary damage key for testing the death screen, commented out currently.

@@ -447,16 +447,27 @@ class Player {
   }
 
   // The shots of one press: a single shot, or an array of them fanned evenly across the weapon's
-  // spread (radians, the whole fan) when its count is above 1.
+  // spread (radians, the whole fan) when its count is above 1. A weapon's onFire hook may then
+  // change the shots or add more.
   makeShots(dir, weapon) {
-    if (weapon === null || weapon.count <= 1) {
+    if (weapon === null) {
       return this.makeShot(dir, weapon);
     }
     const shots = [];
-    for (let i = 0; i < weapon.count; i++) {
-      const turn = weapon.spread * (i / (weapon.count - 1) - 0.5);
-      const angle = Math.atan2(dir.y, dir.x) + turn;
-      shots.push(this.makeShot(new p5.Vector(Math.cos(angle), Math.sin(angle)), weapon));
+    if (weapon.count <= 1) {
+      shots.push(this.makeShot(dir, weapon));
+    } else {
+      for (let i = 0; i < weapon.count; i++) {
+        const turn = weapon.spread * (i / (weapon.count - 1) - 0.5);
+        const angle = Math.atan2(dir.y, dir.x) + turn;
+        shots.push(this.makeShot(new p5.Vector(Math.cos(angle), Math.sin(angle)), weapon));
+      }
+    }
+    if (weapon.onFire) {
+      weapon.onFire(shots, this, dir, weapon);
+    }
+    if (shots.length === 1) {
+      return shots[0];
     }
     return shots;
   }

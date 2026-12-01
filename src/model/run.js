@@ -46,6 +46,7 @@ class Run {
     this.projectiles = []; // the player's shots
     this.enemyProjectiles = [];
     this.stats = makeRunStats();
+    this.chestsSinceRare = 0; // bad-luck protection (chest.js)
     this.feel = new GameFeel(); // hitstop, shake and damage numbers
     this.effects = new Effects(); // hit sparks and death poofs
     this.enterRoom(this.overworld || dungeon.start);
@@ -224,8 +225,12 @@ class Run {
       damage: player.getSlashDamage(),
       knockback: player.getSlashKnockback(),
       element: sword.element,
-      duration: player.getStatusBonus(sword.element)
+      duration: player.getStatusBonus(sword.element),
+      onHit: null
     });
+    if (sword.onHit) {
+      player.slashBox.onHit = (targets) => sword.onHit(this, targets);
+    }
     for (const { target, dealt } of player.slashBox.resolve(this.room.enemies)) {
       this.recordHit(target, dealt, true, sword.lifeSteal);
     }
@@ -306,6 +311,9 @@ class Run {
     for (const drop of room.items) {
       drop.update(room); // money drops use the room to stop at walls while they fall
     }
+    for (const chest of room.chests) {
+      chest.update();
+    }
     for (const drop of pickupItemDrops(player, room)) {
       recordFoundItem(this.stats, drop.item);
     }
@@ -365,6 +373,7 @@ class Run {
         this.effects.add("poof", center.x, center.y);
       }
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
+      room.items.push(...dropGearFor(enemy, this.stage + 1)); // elites and bosses
     }
     if (findDeadBosses(dead).length > 0) {
       room.bossDefeated = true;

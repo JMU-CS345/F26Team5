@@ -23,6 +23,10 @@ describe("generateWeapon", function () {
       const rarity = RARITIES.find((r) => r.id === weapon.rarity);
       bases.add(base.id);
       rarities.add(rarity.id);
+      if (weapon.legendaryId !== undefined) {
+        expect(rarity.id).toBe("legendary"); // handmade, so no rolled stats or affixes
+        continue;
+      }
       if (base.kind === "melee") {
         expect(weapon instanceof MeleeWeapon).toBe(true);
         expect(weapon.swing.reaches.length).toBe(SWORD_SWING.reaches.length);

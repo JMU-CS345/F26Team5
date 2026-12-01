@@ -13,6 +13,7 @@
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
 //   P  purple Shadow Wizard   Y  yellow Shadow Wizard   G  green Shadow Wizard (32x32)
 //   @  where the player starts (start rooms only, exactly one)
+//   C  a treasure chest, on floor (leave plain floor below it for the weapon it holds)
 //
 // Walls can also stick out of the outer wall into the room, drawn with more #. They have wall
 // art with sloped corners, so each one must be at least 2 tiles thick. Use x for anything thinner.
@@ -608,7 +609,7 @@ const ROOM_TEMPLATES = [
     // Small blocks of wall stick out of every side, making alcoves with Spark Barks in two of them.
     rows: [
       "###############++###############",
-      "#...##.T.##..........##...##...#",
+      "#.C.##.T.##..........##...##...#",
       "#...##...##..........##...##...#",
       "###..........................###",
       "###..........................###",
@@ -753,7 +754,7 @@ const ROOM_TEMPLATES = [
     rows: [
       "################",
       "#..............#",
-      "#..............#",
+      "#............C.#",
       "#..............#",
       "+........Z.....#",
       "+..............#",
@@ -771,7 +772,7 @@ const ROOM_TEMPLATES = [
     rows: [
       "################",
       "#..............#",
-      "#..............#",
+      "#.C............#",
       "#..............#",
       "#..............+",
       "#....J....J....+",
@@ -795,7 +796,7 @@ const ROOM_TEMPLATES = [
       "#....B....B....#",
       "#..............#",
       "#..............#",
-      "#..............#",
+      "#.......C......#",
       "#..............#",
       "################"
     ]
@@ -807,7 +808,7 @@ const ROOM_TEMPLATES = [
     rows: [
       "################",
       "#..............#",
-      "#..............#",
+      "#.......C......#",
       "#..............#",
       "#..............#",
       "#......S.......#",

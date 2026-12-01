@@ -79,30 +79,32 @@ const RARITIES = Object.freeze([
 // `luck` is added to the depth, and tiers below `floor` (an index in RARITIES) never drop.
 const LOOT_SOURCES = Object.freeze({
   chest: { luck: 0, floor: 0 },
-  elite: { luck: 2, floor: 0 },
+  elite: { luck: 2, floor: 1 },
   boss: { luck: 4, floor: 2 }
 });
 
 // Each point of luck raises a tier's weight by this fraction, times the tier's index.
 const RARITY_LUCK_BONUS = 0.15;
 
-// How likely each tier is, in the order of RARITIES. depth starts at 1.
-function getRarityWeights(depth, source) {
+// How likely each tier is, in the order of RARITIES. depth starts at 1. floor is the id of the
+// worst tier allowed, on top of the source's own floor.
+function getRarityWeights(depth, source, floor = "common") {
   const from = LOOT_SOURCES[source];
   if (from === undefined) {
     throw new RangeError("unknown loot source: " + source);
   }
   const luck = depth - 1 + from.luck;
+  const lowest = Math.max(from.floor, RARITIES.findIndex((r) => r.id === floor));
   return RARITIES.map((rarity, i) => {
-    if (i < from.floor) {
+    if (i < lowest) {
       return 0;
     }
     return rarity.weight * (1 + RARITY_LUCK_BONUS * luck * i);
   });
 }
 
-function rollRarity(rng, { depth = 1, source = "chest" } = {}) {
-  return weightedPick(RARITIES, getRarityWeights(depth, source), rng);
+function rollRarity(rng, { depth = 1, source = "chest", floor = "common" } = {}) {
+  return weightedPick(RARITIES, getRarityWeights(depth, source, floor), rng);
 }
 
 // Affixes. `name` goes before the base name (a prefix) or after it (a suffix). A weapon gets at
@@ -264,9 +266,13 @@ function makeGeneratedWeapon(rng, base, rarity) {
   return weapon;
 }
 
-// A random weapon for a chest or a drop. The same rng seed, depth and source give the same weapon
-// (apart from its instanceId, which is always new).
-function generateWeapon(rng, { depth = 1, source = "chest" } = {}) {
-  const rarity = rollRarity(rng, { depth, source });
+// A random weapon for a chest or a drop. The same rng seed, depth, source and floor give the same
+// weapon (apart from its instanceId, which is always new). A legendary roll gives one of the
+// handmade ones (legendaries.js).
+function generateWeapon(rng, { depth = 1, source = "chest", floor = "common" } = {}) {
+  const rarity = rollRarity(rng, { depth, source, floor });
+  if (rarity.id === "legendary") {
+    return createLegendary(pick(LEGENDARIES, rng).id);
+  }
   return makeGeneratedWeapon(rng, pick(WEAPON_BASES, rng), rarity);
 }

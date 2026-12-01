@@ -358,6 +358,9 @@ function dropInventorySlot(inventory, player, room, slot) {
     quantity
   );
   drop.heldBack = true; // or it would be picked straight back up
+  if (item.rarity !== undefined) {
+    drop.collectible = false; // generated weapons are picked up by choice (see compare.js)
+  }
   room.items.push(drop);
   return drop;
 }

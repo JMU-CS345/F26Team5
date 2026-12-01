@@ -8,8 +8,9 @@ class Hitbox {
   // knockback how hard the shove is, 1 is normal
   // duration  how much longer than normal the element's effect lasts, 1 is normal
   // life      how many more times it can resolve
+  // onHit     called with the targets, once, the first time the box hits anything
   constructor({ owner = null, rect = null, dir = null, damage = 0, knockback = 1,
-    element = null, duration = 1, life = Infinity } = {}) {
+    element = null, duration = 1, life = Infinity, onHit = null } = {}) {
     this.owner = owner;
     this.rect = rect;
     this.dir = dir;
@@ -19,6 +20,8 @@ class Hitbox {
     this.duration = duration;
     this.life = life;
     this.hit = new Set();
+    this.onHit = onHit;
+    this.triggered = false; // true once onHit has run
   }
 
   isAlive() {
@@ -43,6 +46,10 @@ class Hitbox {
         this.hit.add(target);
         hits.push({ target, dealt: before - target.health });
       }
+    }
+    if (hits.length > 0 && this.onHit !== null && !this.triggered) {
+      this.triggered = true;
+      this.onHit(hits.map((one) => one.target));
     }
     return hits;
   }

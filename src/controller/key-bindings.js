@@ -45,6 +45,11 @@ class KeyBindings {
     }
   }
 
+  // The name of an action's first key, for prompts. For letter keys only.
+  getKeyName(action) {
+    return String.fromCharCode(this.keys[action][0]);
+  }
+
   // The action a key is bound to, or null. Space also interacts when nothing else uses it.
   getAction(keyCode) {
     for (const action of Object.keys(this.keys)) {
