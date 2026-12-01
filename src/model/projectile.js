@@ -4,6 +4,7 @@ const PROJECTILE_LENGTH = 8;
 const PROJECTILE_WIDTH = 8;
 const PROJECTILE_SPEED = 5; // pixels per frame (the sketch runs at 60 fps)
 const PROJECTILE_DAMAGE = 1;
+const TRAIL_LENGTH = 10; // past positions a shot remembers, for the view's trail
 
 class Projectile {
   constructor(x, y, dir, damage = PROJECTILE_DAMAGE, speed = PROJECTILE_SPEED) {
@@ -27,6 +28,7 @@ class Projectile {
     this.returns = false; // true turns the shot back once at the end of its range
     this.statusBonus = 1; // how much longer than normal its element's effect lasts
     this.lifeSteal = 0; // fraction of its damage that heals the player
+    this.trail = []; // where its middle was on recent frames, oldest first
   }
 
   // Makes the shot a bit bigger or smaller around its middle. Keeps the picture in step.
@@ -56,6 +58,10 @@ class Projectile {
   
   update(room) {
     this.age++;
+    this.trail.push({ x: this.pos.x + this.length / 2, y: this.pos.y + this.width / 2 });
+    if (this.trail.length > TRAIL_LENGTH) {
+      this.trail.shift();
+    }
     this.pos.add(this.vel);
     this.travelled += this.vel.mag();
     if (this.range > 0 && this.travelled >= this.range) {

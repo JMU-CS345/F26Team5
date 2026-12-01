@@ -3,6 +3,7 @@
 // The room stays 640x400 (a multiple of 16 for the wall tiles) in the middle of it.
 const CANVAS_WIDTH = 1280;
 const CANVAS_HEIGHT = 720;
+const WORLD_ZOOM = 2; // the world is drawn this many times bigger than its pixels; the HUD is not
 let game;
 let run; // the run in progress: run.player, run.room, run.dungeon and the shots (model/run.js)
 let overworlds; // the three big outdoor areas of the run, in order (model/overworld.js)
@@ -253,7 +254,7 @@ async function setup() {
   pixelDensity(1); // one canvas pixel per game pixel, so high density screens do not blur the art
   fitToWindow();
   noSmooth();
-  camera = new Camera(CANVAS_WIDTH, CANVAS_HEIGHT);
+  camera = new Camera(CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM);
   buildBackground();
   frameRate(60); // movement is pixels per frame, so keep the frame rate fixed
   game = new Game();
@@ -414,15 +415,10 @@ function draw() {
   }
 }
 
-// Points the camera at the player while they are out in the overworld, which is bigger than the
-// screen. A dungeon room always fits on the screen, so there the camera stays put.
+// Points the camera at the player. An area smaller than the zoomed view is centered instead.
 function updateCamera() {
-  if (run.inOverworld()) {
-    const center = run.player.getCenter();
-    camera.follow(center.x, center.y, run.room);
-  } else {
-    camera.reset();
-  }
+  const center = run.player.getCenter();
+  camera.follow(center.x, center.y, run.room);
 }
 
 // Draws the whole run: the world, then the HUD on top of it.
@@ -437,6 +433,7 @@ function drawRunWorld(run) {
   const { player, room } = run;
   push();
   const shake = run.feel.getOffset(settings);
+  scale(WORLD_ZOOM);
   translate(shake.x - camera.x, shake.y - camera.y);
   drawRoom(room, getRoomGraphic(room));
   const interactKey = bindings.getKeyName("interact");
@@ -495,12 +492,11 @@ function drawRunHud(run) {
     drawCompareCard(choice.item, player.inventory.getEquipped(slot),
       bindings.getKeyName("interact"));
   }
-  if (run.inOverworld()) {
-    // The overworld is bigger than the screen, so the box goes where a room would sit.
-    drawDialogueBox(activeDialogue, ROOM_X, ROOM_Y, ROOM_WIDTH, ROOM_HEIGHT);
-  } else {
-    drawDialogueBox(activeDialogue, room.x, room.y, room.width, room.height);
-  }
+  // zoomed like the world, so the text is big enough to read
+  push();
+  scale(WORLD_ZOOM);
+  drawDialogueBox(activeDialogue, 0, 0, CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM);
+  pop();
 }
 
 function clearInventoryUiState() {
