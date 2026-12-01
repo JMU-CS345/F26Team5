@@ -69,13 +69,9 @@ function compareWeapons(candidate, equipped) {
 
 // Equips the drop's weapon and leaves the old one, if any, lying where it was.
 function swapWeapon(player, room, drop) {
-  const inventory = player.inventory;
-  const old = inventory.getEquipped(weaponSlotName(drop.item));
-  inventory.add(drop.item);
-  inventory.equip(drop.item); // the old weapon goes to the bag
+  const old = player.inventory.replaceEquipped(drop.item);
   room.items = room.items.filter((d) => d !== drop);
   if (old !== null) {
-    inventory.remove(old);
     room.items.push(makeWeaponDrop(drop.x, drop.y, old));
   }
   player.cancelCharge(); // a charge built with the old weapon does not carry over

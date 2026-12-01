@@ -117,6 +117,9 @@ function drawChargeBar(player) {
   if (player.swordCharge > 0) {
     weapon = player.getMeleeWeapon(); // the melee key charges the sword with it put away
   }
+  if (weapon === null) {
+    return; // taken away in the inventory, and the player has not moved since
+  }
   const ratio = player.getChargeRatio();
   const [r, g, b] = ELEMENT_COLORS[weapon.element] || SWORD_CHARGE_COLOR;
   const { width, height, gap } = CHARGE_BAR;

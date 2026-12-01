@@ -268,10 +268,12 @@ class Run {
   //           weapon that way, whichever the player has out (see Player.switchWeapon)
   //   melee   true while the melee key is held: swings the sword whichever weapon is out
   //   dash    true while the dash key is held: dashes the way move points
+  //   strafe  true while the strafe key is held: walking does not turn the player
   //   frozen  true while something (a dialogue) has the player's attention: no walking or shooting
   //   halted  true while the whole world stands still (pause, dialogue): nothing moves at all
   // Returns the enemies that died this frame, so the view can play their death.
-  update({ move, fire, melee = false, dash = false, frozen = false, halted = false }) {
+  update({ move, fire, melee = false, dash = false, strafe = false, frozen = false,
+    halted = false }) {
     const player = this.player;
     this.sounds = [];
     const healthBefore = player.health;
@@ -310,7 +312,7 @@ class Run {
       player.walkFrames = 0;
     } else {
       player.pressDash(dash, move); // before walking and attacking, so a dash wins over both
-      player.move(move, room);
+      player.move(move, room, strafe);
     }
     for (const drop of room.items) {
       drop.update(room); // money drops use the room to stop at walls while they fall

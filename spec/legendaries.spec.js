@@ -47,7 +47,13 @@ describe("Legendaries", function () {
   it("runs a hitbox's onHit once, however often it hits", function () {
     let calls = 0;
     const box = new Hitbox({ rect: {}, onHit: () => calls++ });
-    const target = () => ({ health: 5, damageFromSlash: () => true });
+    const target = () => ({
+      health: 5,
+      damageFromSlash() {
+        this.health -= 1;
+        return true;
+      }
+    });
     box.resolve([target()]);
     box.resolve([target()]);
     expect(calls).toBe(1);

@@ -8,6 +8,8 @@ const PLAYER_EQUIPMENT_TYPES = Object.freeze({
   legs: LegArmor
 });
 
+const PLAYER_BAG_SIZE = 16; // the slots the inventory screen shows
+
 class PlayerInventory extends Inventory {
   constructor(capacityOrOptions = {}) {
     super(capacityOrOptions);
@@ -188,6 +190,19 @@ class PlayerInventory extends Inventory {
       this._restoreState(state);
       return null;
     }
+  }
+
+  // Equips an item from outside the bag and hands back the one it replaces (or null), so a full
+  // bag does not stop a swap.
+  replaceEquipped(item) {
+    const slot = this._equipmentSlots[this._equipmentNameFor(item)];
+    let previous = null;
+    if (!slot.empty) {
+      previous = slot._stack.item;
+      slot.remove();
+    }
+    slot.insert(new ItemStack(item));
+    return previous;
   }
 
   getEquipped(equipmentName) {

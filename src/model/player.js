@@ -36,7 +36,7 @@ class Player {
     this.speed = this.stats.speed;
     this.maxHealth = this.stats.health;
     this.health = this.maxHealth;
-    this.inventory = new PlayerInventory();
+    this.inventory = new PlayerInventory(PLAYER_BAG_SIZE);
     giveStartingWeapons(this.inventory, mageClass);
     this.deathFrames = 0; // frames spent dead
     this.fireCooldown = 0; // frames until the player can fire again
@@ -707,14 +707,16 @@ class Player {
     return this.deathFrames >= DEATH_FRAMES;
   }
 
-  move(dir, room) {
+  // strafe keeps the player facing the same way while walking.
+  move(dir, room, strafe = false) {
+    this.forgetRemovedWeapons();
     this.vel.set(0, 0);
     if (this.isDead() || this.isFalling() || this.isKnockedBack() || this.isDashing()
         || dir.magSq() === 0) {
       this.walkFrames = 0; // a shove takes the steering away until it fades
       return;
     }
-    if (!this.isArmUp() && !this.isSlashing()) {
+    if (!strafe && !this.isArmUp() && !this.isSlashing()) {
       this.faceToward(dir); // keep the shot or swing direction while the arm is up
     }
     this.walkFrames++;
@@ -723,6 +725,19 @@ class Player {
     const startY = this.pos.y;
     moveWithCollision(this, step.x, step.y, room);
     this.vel.set(this.pos.x - startX, this.pos.y - startY);
+  }
+
+  // The inventory can take a weapon away halfway through its swing or charge.
+  forgetRemovedWeapons() {
+    if (this.getMeleeWeapon() === null) {
+      this.slashFrames = 0;
+      this.swordCharge = 0;
+      this.swordLatch = false;
+      this.swingBuffer = 0;
+    }
+    if (this.getRangedWeapon() === null) {
+      this.cancelCharge();
+    }
   }
 
   getBounds() {

@@ -47,9 +47,10 @@ class Hitbox {
         hits.push({ target, dealt: before - target.health });
       }
     }
-    if (hits.length > 0 && this.onHit !== null && !this.triggered) {
+    const landed = hits.filter((one) => one.dealt > 0); // a blocked swing triggers nothing
+    if (landed.length > 0 && this.onHit !== null && !this.triggered) {
       this.triggered = true;
-      this.onHit(hits.map((one) => one.target));
+      this.onHit(landed.map((one) => one.target));
     }
     return hits;
   }

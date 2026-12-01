@@ -93,7 +93,7 @@ function startRun() {
   inventorySelection = null;
   inventoryInfoLines = [];
   inventoryCursor = 0;
-  resumeInputBlocked = false;
+  resumeInputBlocked = true; // a key held to start the run does not attack
   activeDialogue.close();
 }
 
@@ -378,6 +378,7 @@ function draw() {
       fire: inputBlocked ? none : getFireDirection(keyIsDown, bindings, facing),
       melee: !inputBlocked && isAnyKeyDown(keyIsDown, bindings.keys.melee),
       dash: !inputBlocked && isAnyKeyDown(keyIsDown, bindings.keys.dash),
+      strafe: isAnyKeyDown(keyIsDown, bindings.keys.strafe),
       frozen: debugMenu.open,
       halted
     });
