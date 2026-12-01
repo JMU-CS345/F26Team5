@@ -38,7 +38,8 @@ function drawEnemySprite(enemy, sprite, alpha = 255) {
   } else if (enemy.state === "windup") {
     tint(255, 200, 120, alpha);
   } else {
-    tint(255, alpha);
+    const [r, g, b] = getElementColor(enemy.statuses.getTintElement()) || [255, 255, 255];
+    tint(r, g, b, alpha); // an enemy with an effect running takes its element's color
   }
   image(
     enemySheets[frame.sheet],
@@ -49,7 +50,7 @@ function drawEnemySprite(enemy, sprite, alpha = 255) {
 }
 
 function drawEnemySquare(enemy, alpha = 255) {
-  const c = enemy.type.color;
+  const c = getElementColor(enemy.statuses.getTintElement()) || enemy.type.color;
   noStroke();
   fill(c[0], c[1], c[2], alpha);
   rect(enemy.pos.x, enemy.pos.y, enemy.length, enemy.width);
@@ -264,6 +265,44 @@ function drawDyingEnemies(advance = true) {
       dyingEnemies.splice(i, 1);
     }
   }
+}
+
+// Hit sparks (short lines bursting outward) and death poofs (puffs drifting apart), see effects.js.
+function drawEffects(effects) {
+  push();
+  for (const effect of effects) {
+    const t = effect.age / EFFECT_FRAMES[effect.kind];
+    for (let i = 0; i < 6; i++) {
+      const dx = cos((i * TWO_PI) / 6);
+      const dy = sin((i * TWO_PI) / 6);
+      if (effect.kind === "spark") {
+        stroke(255, 240, 150, 255 * (1 - t));
+        strokeWeight(2);
+        const near = 3 + 8 * t;
+        line(effect.x + dx * near, effect.y + dy * near,
+          effect.x + dx * (near + 4), effect.y + dy * (near + 4));
+      } else {
+        noStroke();
+        fill(220, 220, 220, 220 * (1 - t));
+        circle(effect.x + dx * 14 * t, effect.y + dy * 14 * t, 10 * (1 - t) + 2);
+      }
+    }
+  }
+  pop();
+}
+
+// The damage of recent hits, floating up from where they landed (see game-feel.js).
+function drawDamageNumbers(numbers) {
+  push();
+  textAlign(CENTER, BOTTOM);
+  textSize(12);
+  stroke(0);
+  strokeWeight(2);
+  fill(255);
+  for (const number of numbers) {
+    text(Math.round(number.amount * 10) / 10, number.x, number.y - 8 - number.age * 0.5);
+  }
+  pop();
 }
 
 // Debug overlay (from the debug menu): hitbox, what the enemy sees, type name and health. Most

@@ -54,7 +54,7 @@ function isWeaponSwitchKey(key, bindings = new KeyBindings()) {
 function isGameplayInputHeld(isDown, bindings = new KeyBindings()) {
   const actions = [
     "moveUp", "moveDown", "moveLeft", "moveRight",
-    "fire", "fireUp", "fireDown", "fireLeft", "fireRight"
+    "melee", "dash", "fire", "fireUp", "fireDown", "fireLeft", "fireRight"
   ];
   return actions.some((action) => isAnyKeyDown(isDown, bindings.keys[action]));
 }

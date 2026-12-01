@@ -75,6 +75,10 @@ function drawPlayer(player) {
   if (deathT >= 1) {
     return;
   }
+  // Flickers while a hit cannot land: every other 4 frames it is not drawn.
+  if (!player.isDead() && Math.floor(player.invulnFrames / 4) % 2 === 1) {
+    return;
+  }
   const fallT = player.isFalling() ? Math.min(player.fallFrames / PLAYER_FALL_FRAMES, 1) : 0;
   const t = Math.max(deathT, fallT);
   const model = PLAYER_ART[player.modelName];
@@ -102,7 +106,8 @@ function drawHealthBar(player) {
   fill(255);
   textSize(24);
   textAlign(LEFT, CENTER);
-  text(player.health + " / " + player.maxHealth, 276, 34);
+  const shown = Math.round(player.health * 10) / 10; // healing and armor leave fractions
+  text(shown + " / " + player.maxHealth, 276, 34);
 }
 
 function goldHudText(inventory) {

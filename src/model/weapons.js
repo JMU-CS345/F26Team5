@@ -62,7 +62,7 @@ const CHARGE_EFFECTS = Object.freeze({
   pierce: (shot) => {
     shot.damage *= 1.5;
     shot.vel.mult(1.5);
-    shot.pierce = 3;
+    shot.pierce = Math.max(shot.pierce, 3);
   },
   // Curves toward the nearest enemy.
   seek: (shot) => {
@@ -187,7 +187,7 @@ function getHeldWeapon(player) {
   if (player.isDead() || player.isFalling()) {
     return null;
   }
-  if (player.isSlashing()) {
+  if (player.isSlashing() || player.swordCharge > 0) {
     return player.getMeleeWeapon();
   }
   return player.isArmUp() ? player.getActiveWeapon() : null;

@@ -130,7 +130,7 @@ const AFFIXES = Object.freeze([
   { name: "Blazing", group: "element", element: "Fire" },
   { name: "Frozen", group: "element", element: "Ice" },
   { name: "Psychic", group: "element", element: "Mind" },
-  // shortcut: nothing reads lifeSteal yet; combat has to heal this fraction of damage dealt.
+  // The player heals this fraction of the damage the weapon deals (see Run.recordHit).
   { name: "Vampiric", group: "vampiric", apply: (w) => {
     w.lifeSteal = 0.1;
   } },
@@ -182,7 +182,7 @@ function rollAffixes(rng, base, rarity) {
     pool = pool.filter((a) => a.group !== affix.group);
   }
   chosen.sort((a, b) => AFFIXES.indexOf(a) - AFFIXES.indexOf(b));
-  return shuffle(UNIQUE_AFFIXES, rng).slice(0, rarity.uniques).concat(chosen);
+  return shuffled(UNIQUE_AFFIXES, rng).slice(0, rarity.uniques).concat(chosen);
 }
 
 // "Blazing Spear of Reach": prefixes, the base name, then the suffix.
@@ -248,11 +248,9 @@ function makeGeneratedWeapon(rng, base, rarity) {
       art: look.art,
       projectileSpeed: stats.projectileSpeed,
       cooldown: stats.cooldown,
+      range: stats.range,
       charge: { ...WEAPON_DEFS.Fireballer.options.charge, effect: look.effect }
     });
-    // Set after construction so they are kept whether or not the constructor takes them.
-    // spread is in radians, across the whole fan.
-    Object.assign(weapon, { range: stats.range, count: 1, spread: 0, pierce: 0 });
   }
   for (const affix of affixes) {
     if (affix.apply !== undefined) {

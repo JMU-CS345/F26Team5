@@ -11,10 +11,10 @@ describe("Shared RNG", function () {
 
   it("shuffles a copy and keeps every item", function () {
     const list = [1, 2, 3, 4, 5];
-    const mixed = shuffle(list, createRng(3));
+    const mixed = shuffled(list, createRng(3));
     expect(list).toEqual([1, 2, 3, 4, 5]);
     expect(mixed.slice().sort()).toEqual(list);
-    expect(shuffle(list, createRng(3))).toEqual(mixed);
+    expect(shuffled(list, createRng(3))).toEqual(mixed);
   });
 
   it("randInt covers both ends and stays inside", function () {

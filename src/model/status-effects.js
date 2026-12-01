@@ -17,8 +17,8 @@ class StatusEffects {
     this.active = {}; // element -> { frames left, stacks, frames until the next burn tick }
   }
 
-  // Anything that is not an element is ignored.
-  apply(element) {
+  // Anything that is not an element is ignored. duration stretches how long it lasts.
+  apply(element, duration = 1) {
     const effect = STATUS_EFFECTS[element];
     if (!effect) {
       return;
@@ -28,7 +28,7 @@ class StatusEffects {
       this.active[element] = { frames: 0, stacks: 0, tickTimer: BURN_INTERVAL };
     }
     const status = this.active[element];
-    status.frames = effect.frames;
+    status.frames = Math.round(effect.frames * duration);
     status.stacks = Math.min(status.stacks + 1, effect.maxStacks);
   }
 
@@ -41,6 +41,15 @@ class StatusEffects {
       return SLOW_FACTOR;
     }
     return 1;
+  }
+
+  // One element that has an effect running, for tinting, or null.
+  getTintElement() {
+    const elements = Object.keys(this.active);
+    if (elements.length === 0) {
+      return null;
+    }
+    return elements[elements.length - 1];
   }
 
   isStunned() {

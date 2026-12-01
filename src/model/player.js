@@ -9,6 +9,18 @@ const PLAYER_KNOCKBACK_FRAMES = 8; // the player cannot steer for this long afte
 const PLAYER_KNOCKBACK_DECAY = 0.8; // the shove keeps this much of its speed each frame
 const PLAYER_FALL_FRAMES = 40; // how long the fall into a pit lasts before the respawn
 const PIT_FALL_DAMAGE = 1; // health lost by falling into a pit
+const PLAYER_IFRAMES = 45; // no more hits for this long after one lands
+const MIN_HIT_DAMAGE = 0.5; // armor never takes a hit below this
+const MELEE_BUFFER_FRAMES = 8; // a swing pressed this close to the end of one is remembered
+const COMBO_WINDOW_FRAMES = 8; // how soon after a swing the next one still counts toward the combo
+const COMBO_STEPS = 3;
+const FINISHER_KNOCKBACK = 2; // the last swing of a combo shoves this many times as hard
+const DASH_SPEED = 7; // pixels per frame
+const DASH_FRAMES = 8;
+const DASH_IFRAMES = 10;
+const DASH_COOLDOWN = 40; // frames from the start of a dash to the next one
+const CLASS_DAMAGE_BONUS = 1.25; // a weapon of the player's own element hits harder
+const CLASS_DURATION_BONUS = 1.25; // and its effect lasts longer
 
 class Player {
   // mageClass is "Fire", "Ice" or "Mind". It picks the starting stats (see player-stats.js).
@@ -43,7 +55,16 @@ class Player {
     this.chargeDir = null; // the way the player was last aiming while charging
     this.activeSlot = "projectile"; // the weapon that is out: "projectile" or "melee". Q swaps.
     this.slashFrames = 0; // which frame of a sword swing it is (1 and up), 0 when not swinging
-    this.slashHits = []; // enemies this swing already hit, so one swing hurts each only once
+    this.slashBox = null; // this swing's Hitbox, made when it first reaches out (see hitbox.js)
+    this.comboStep = 0; // which swing of the combo this one is, 1 to 3
+    this.comboTimer = 0; // frames left to chain the next swing onto it
+    this.swingBuffer = 0; // frames a swing pressed during a swing is still remembered
+    this.swingDir = null; // and the way it was aimed
+    this.invulnFrames = 0; // frames left in which hits do nothing
+    this.dashFrames = 0; // frames of dash left
+    this.dashCooldown = 0; // frames until the player can dash again
+    this.dashVel = new p5.Vector(0, 0); // pixels per frame while dashing
+    this.dashLatch = false; // true once this key press has dashed, until it is let go
     this.slashKind = "slash"; // "slash" or "spin": which attack slashFrames is counting
     this.spinStart = "down"; // the way the player faced when a spin began
     this.swordCharge = 0; // frames the attack key has been held after a swing, charging the spin
@@ -82,6 +103,7 @@ class Player {
     this.holding = false;
     this.cancelCharge();
     this.swordCharge = 0;
+    this.swingBuffer = 0;
     return true;
   }
 
@@ -122,7 +144,13 @@ class Player {
     }
     this.slashFrames = 1;
     this.slashKind = "slash";
-    this.slashHits = [];
+    this.slashBox = null;
+    if (this.comboTimer > 0) {
+      this.comboStep = (this.comboStep % COMBO_STEPS) + 1;
+    } else {
+      this.comboStep = 1;
+    }
+    this.comboTimer = 0;
     return true;
   }
 
@@ -138,7 +166,9 @@ class Player {
     this.slashKind = "spin";
     this.spinStart = this.facing;
     this.facing = this.getSpinFacing(); // the very first frame already faces the next way round
-    this.slashHits = [];
+    this.slashBox = null;
+    this.comboStep = 0; // a spin is not part of the combo
+    this.comboTimer = 0;
     return true;
   }
 
@@ -212,6 +242,58 @@ class Player {
     return this.isSpinning() ? damage * sword.spin.damageMultiplier : damage;
   }
 
+  // How hard this swing shoves, as a multiple of a normal shove.
+  getSlashKnockback() {
+    if (!this.isSpinning() && this.comboStep === COMBO_STEPS) {
+      return FINISHER_KNOCKBACK;
+    }
+    return 1;
+  }
+
+  isDashing() {
+    return this.dashFrames > 0;
+  }
+
+  // One frame of the dash key. A press dashes once: let go and press again for the next one.
+  pressDash(held, dir) {
+    if (!held) {
+      this.dashLatch = false;
+      return false;
+    }
+    if (this.dashLatch) {
+      return false;
+    }
+    this.dashLatch = true;
+    return this.dash(dir);
+  }
+
+  // Starts a quick move toward dir (the way the player faces when dir is zero), which hits cannot
+  // touch. It breaks off a swing or a charge. Returns false while it is cooling down, or the player
+  // is shoved, dead or falling.
+  dash(dir) {
+    if (this.dashCooldown > 0 || this.isDead() || this.isFalling() || this.isKnockedBack()) {
+      return false;
+    }
+    if (this.isSpinning()) {
+      this.facing = this.spinStart;
+    }
+    if (dir.magSq() > 0) {
+      this.faceToward(dir);
+      this.dashVel = dir.copy().setMag(DASH_SPEED);
+    } else {
+      this.dashVel = this.facingVector().mult(DASH_SPEED);
+    }
+    this.dashFrames = DASH_FRAMES;
+    this.dashCooldown = DASH_COOLDOWN;
+    this.invulnFrames = Math.max(this.invulnFrames, DASH_IFRAMES);
+    this.slashFrames = 0;
+    this.swingBuffer = 0;
+    this.comboTimer = 0;
+    this.swordCharge = 0;
+    this.cancelCharge();
+    return true;
+  }
+
   // Sets facing from a direction vector. On an exact diagonal, faces up/down.
   faceToward(dir) {
     if (Math.abs(dir.x) > Math.abs(dir.y)) {
@@ -230,29 +312,40 @@ class Player {
   // swing, and returns null. A projectile weapon shoots a normal shot as soon as the key is pressed,
   // and only once per press, so there is no rapid fire. One with a charge also builds up if the key
   // is then held on, and shoots a second, charged shot when the key is let go with a full charge.
-  fire(dir) {
+  // A weapon with a count above 1 returns an array of shots instead of one.
+  // melee is true while the melee key is held. It swings the sword whichever weapon is out, toward
+  // dir, or the way the player faces when dir is zero.
+  fire(dir, melee = false) {
     const aiming = dir.magSq() > 0;
     const latched = this.shotLatch; // did this key press already shoot?
     if (!aiming) {
       this.shotLatch = false;
     }
-    if (this.isDead() || this.isFalling()) {
+    if (this.isDead() || this.isFalling() || this.isDashing()) {
       this.holding = false;
       this.cancelCharge();
       this.swordCharge = 0;
       return null; // can't attack, so don't turn either
     }
-    if (this.isMeleeActive()) {
+    // With the sword away, it is still in use until the melee key's swing and charge are over.
+    if (melee || this.isMeleeActive() || this.swordLatch || this.swingBuffer > 0) {
       this.cancelCharge();
-      this.useSword(dir, aiming);
+      let swordHeld = melee;
+      if (this.isMeleeActive() && aiming) {
+        swordHeld = true;
+      }
+      let swordDir = dir;
+      if (!aiming) {
+        swordDir = this.facingVector();
+      }
+      this.useSword(swordDir, swordHeld);
       // The sword stays out, and the player cannot turn, from the swing until the key is let go. The
       // run moves the player before it reads the attack key, so this has to be true on the very
       // frame the swing ends, before the charge has started.
-      this.holding = aiming && (this.swordLatch || this.swordCharge > 0);
+      this.holding = swordHeld && (this.swordLatch || this.swordCharge > 0);
       return null;
     }
     this.swordCharge = 0;
-    this.swordLatch = false;
     this.holding = aiming;
     if (this.isSlashing()) {
       this.cancelCharge();
@@ -267,21 +360,26 @@ class Player {
     }
     this.faceToward(dir);
     this.fireCooldown = weapon === null ? FIRE_COOLDOWN : weapon.cooldown;
-    return this.makeShot(dir, weapon);
+    return this.makeShots(dir, weapon);
   }
 
   // One frame of the attack key with the sword out. Pressing swings the sword toward the key once.
+  // A press during a swing is remembered for a few frames, so presses chain into a combo.
   // Holding it on after the swing charges the spin, and letting go with a full charge spins. Holding
   // does not swing again: let go and press again for that.
   useSword(dir, aiming) {
     const sword = this.getMeleeWeapon();
     if (aiming) {
       if (!this.swordLatch) {
-        if (!this.isSlashing()) {
-          this.faceToward(dir);
+        if (this.isSlashing()) {
+          this.swingBuffer = MELEE_BUFFER_FRAMES;
+          this.swingDir = dir.copy();
+          return;
         }
+        this.faceToward(dir);
         if (this.startSlash()) {
           this.swordLatch = true;
+          this.swingBuffer = 0;
         }
       } else if (!this.isSlashing() && sword.spin !== null) {
         // The player cannot turn while the spin charges: it starts from the way the swing went.
@@ -289,11 +387,20 @@ class Player {
       }
       return;
     }
-    if (sword.spin !== null && this.swordCharge >= sword.spin.chargeFrames) {
+    if (sword !== null && sword.spin !== null && this.swordCharge >= sword.spin.chargeFrames) {
       this.startSpin();
     }
     this.swordCharge = 0;
     this.swordLatch = false;
+    if (this.swingBuffer > 0) {
+      if (this.isSlashing()) {
+        this.swingBuffer--;
+      } else {
+        this.swingBuffer = 0;
+        this.faceToward(this.swingDir);
+        this.startSlash();
+      }
+    }
   }
 
   // One frame of a charge weapon. Pressing the key shoots a normal shot at once (once the cooldown
@@ -310,7 +417,7 @@ class Player {
           this.chargeDir = dir.copy(); // the charged shot goes this way, whatever is pressed later
           this.shotLatch = true;
           this.fireCooldown = weapon.cooldown;
-          return this.makeShot(dir, weapon);
+          return this.makeShots(dir, weapon);
         }
         return null;
       }
@@ -323,8 +430,10 @@ class Player {
     }
     let shot = null;
     if (latched && this.chargeFrames >= charge.frames && this.fireCooldown === 0) {
-      shot = this.makeShot(this.chargeDir, weapon);
-      applyChargeEffect(shot, charge.effect);
+      shot = this.makeShots(this.chargeDir, weapon);
+      for (const one of [].concat(shot)) {
+        applyChargeEffect(one, charge.effect);
+      }
       this.fireCooldown = weapon.cooldown;
     }
     this.cancelCharge();
@@ -335,6 +444,21 @@ class Player {
   cancelCharge() {
     this.chargeFrames = 0;
     this.holdFrames = 0;
+  }
+
+  // The shots of one press: a single shot, or an array of them fanned evenly across the weapon's
+  // spread (radians, the whole fan) when its count is above 1.
+  makeShots(dir, weapon) {
+    if (weapon === null || weapon.count <= 1) {
+      return this.makeShot(dir, weapon);
+    }
+    const shots = [];
+    for (let i = 0; i < weapon.count; i++) {
+      const turn = weapon.spread * (i / (weapon.count - 1) - 0.5);
+      const angle = Math.atan2(dir.y, dir.x) + turn;
+      shots.push(this.makeShot(new p5.Vector(Math.cos(angle), Math.sin(angle)), weapon));
+    }
+    return shots;
   }
 
   // A new shot from the player toward dir. The equipped ranged weapon decides its damage, speed,
@@ -351,12 +475,54 @@ class Player {
     );
     shot.element = weapon === null ? this.mageClass : weapon.element;
     shot.art = weapon === null ? null : weapon.art;
+    shot.statusBonus = this.getStatusBonus(shot.element);
+    if (weapon !== null) {
+      shot.range = weapon.range;
+      shot.pierce = weapon.pierce;
+      shot.lifeSteal = weapon.lifeSteal || 0;
+    }
     return shot;
   }
 
-  // Damage for an attack of the given element, scaled by the matching stat.
+  // Damage for an attack of the given element, scaled by the matching stat, with a bonus when it is
+  // the player's own element.
   getDamage(baseDamage, element) {
-    return scaleDamage(baseDamage, element, this.stats);
+    const damage = scaleDamage(baseDamage, element, this.stats);
+    if (this.matchesClass(element)) {
+      return damage * CLASS_DAMAGE_BONUS;
+    }
+    return damage;
+  }
+
+  matchesClass(element) {
+    return element !== null && element === this.mageClass;
+  }
+
+  // How much longer than normal an element's effect lasts when this player causes it.
+  getStatusBonus(element) {
+    if (this.matchesClass(element)) {
+      return CLASS_DURATION_BONUS;
+    }
+    return 1;
+  }
+
+  // The defense of the armor worn, added up.
+  getDefense() {
+    let defense = 0;
+    for (const name of ["head", "body", "legs"]) {
+      const slot = this.inventory.equipment[name];
+      if (slot !== null) {
+        defense += slot.item.defense;
+      }
+    }
+    return defense;
+  }
+
+  // Gives back health, up to the maximum. The dead stay dead.
+  heal(amount) {
+    if (!this.isDead() && amount > 0) {
+      this.health = Math.min(this.maxHealth, this.health + amount);
+    }
   }
 
   isDead() {
@@ -365,15 +531,16 @@ class Player {
 
   // Enemies and hazards should call this instead of changing health directly.
   // fromDir is the direction the hit travels. Leave it out for damage with no shove.
+  // Armor lowers the damage, and after a hit the player cannot be hit again for a short while.
   takeDamage(amount, fromDir) {
-    this.health = Math.max(0, this.health - amount);
-    if (amount > 0) {
-      this.cancelCharge(); // a hit breaks the charge
-      this.swordCharge = 0;
+    if (amount <= 0 || this.invulnFrames > 0 || this.isDead()) {
+      return;
     }
-    if (amount > 0) {
-      this.shove(fromDir);
-    }
+    this.health = Math.max(0, this.health - Math.max(MIN_HIT_DAMAGE, amount - this.getDefense()));
+    this.invulnFrames = PLAYER_IFRAMES;
+    this.cancelCharge(); // a hit breaks the charge
+    this.swordCharge = 0;
+    this.shove(fromDir);
   }
 
   // Pushes the player along fromDir (any length) with no damage, and takes the steering away until
@@ -436,7 +603,12 @@ class Player {
     if (this.isDead() || this.isFalling()) {
       return;
     }
-    this.takeDamage(PIT_FALL_DAMAGE);
+    // A pit is not a hit: neither armor nor the safe time after a hit saves the player from it.
+    this.health = Math.max(0, this.health - PIT_FALL_DAMAGE);
+    this.cancelCharge();
+    this.swordCharge = 0;
+    this.swingBuffer = 0;
+    this.dashFrames = 0;
     this.fallFrames = 1;
     this.knockbackTimer = 0;
     this.slashFrames = 0;
@@ -463,9 +635,25 @@ class Player {
       this.deathFrames = Math.min(this.deathFrames + 1, DEATH_FRAMES);
       this.knockbackTimer = 0;
       this.slashFrames = 0;
+      this.dashFrames = 0;
     }
     if (this.fireCooldown > 0) {
       this.fireCooldown--;
+    }
+    if (this.invulnFrames > 0) {
+      this.invulnFrames--;
+    }
+    if (this.dashCooldown > 0) {
+      this.dashCooldown--;
+    }
+    if (this.dashFrames > 0) {
+      if (room) {
+        moveWithCollision(this, this.dashVel.x, this.dashVel.y, room);
+      }
+      this.dashFrames--;
+    }
+    if (this.slashFrames === 0 && this.comboTimer > 0) {
+      this.comboTimer--;
     }
     if (this.slashFrames > 0) {
       const sword = this.getMeleeWeapon();
@@ -476,6 +664,9 @@ class Player {
           : sword.swing.windup + sword.swing.reaches.length + sword.swing.recover;
       }
       this.slashFrames = this.slashFrames >= total ? 0 : this.slashFrames + 1;
+      if (this.slashFrames === 0 && this.slashKind === "slash") {
+        this.comboTimer = COMBO_WINDOW_FRAMES;
+      }
       if (this.slashKind === "spin") {
         this.facing = this.slashFrames > 0 ? this.getSpinFacing() : this.spinStart; // turns as it spins
       }
@@ -507,7 +698,8 @@ class Player {
 
   move(dir, room) {
     this.vel.set(0, 0);
-    if (this.isDead() || this.isFalling() || this.isKnockedBack() || dir.magSq() === 0) {
+    if (this.isDead() || this.isFalling() || this.isKnockedBack() || this.isDashing()
+        || dir.magSq() === 0) {
       this.walkFrames = 0; // a shove takes the steering away until it fades
       return;
     }

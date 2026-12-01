@@ -14,8 +14,9 @@ function createRng(seed) {
   };
 }
 
-// A shuffled copy of a list.
-function shuffle(items, rng) {
+// A shuffled copy of a list. Not called shuffle: p5 puts its own shuffle over any global of that
+// name when the sketch starts.
+function shuffled(items, rng) {
   const copy = items.slice();
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));

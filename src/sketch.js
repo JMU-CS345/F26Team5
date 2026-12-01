@@ -302,14 +302,24 @@ function draw() {
   const none = new p5.Vector(0, 0);
   const halted = activeDialogue.isActive();
   const facing = run.player.facingVector();
-  const dead = run.update({
-    move: inputBlocked ? none : getMoveDirection(keyIsDown, bindings),
-    fire: inputBlocked ? none : getFireDirection(keyIsDown, bindings, facing),
-    frozen: debugMenu.open,
-    halted
-  });
+  let dead = [];
+  // A melee hit freezes the world for a few frames.
+  if (halted || !run.feel.consumeHitstop()) {
+    dead = run.update({
+      move: inputBlocked ? none : getMoveDirection(keyIsDown, bindings),
+      fire: inputBlocked ? none : getFireDirection(keyIsDown, bindings, facing),
+      melee: !inputBlocked && isAnyKeyDown(keyIsDown, bindings.keys.melee),
+      dash: !inputBlocked && isAnyKeyDown(keyIsDown, bindings.keys.dash),
+      frozen: debugMenu.open,
+      halted
+    });
+    if (!halted) {
+      worldFrame++;
+      run.effects.update();
+    }
+  }
   if (!halted) {
-    worldFrame++;
+    run.feel.update(); // the shake and the numbers carry on through a freeze
   }
   if (debugTools.invincible && !run.player.isDead()) {
     run.player.health = run.player.maxHealth;
@@ -353,7 +363,8 @@ function drawRunScene(run) {
 function drawRunWorld(run) {
   const { player, room } = run;
   push();
-  translate(-camera.x, -camera.y);
+  const shake = run.feel.getOffset(settings);
+  translate(shake.x - camera.x, shake.y - camera.y);
   drawRoom(room, getRoomGraphic(room));
   for (const drop of room.items) {
     drawItemDrop(drop);
@@ -378,6 +389,8 @@ function drawRunWorld(run) {
     drawNpc(npc, player, activeDialogue.isActive());
   }
   drawDyingEnemies(game.isPlaying() || game.isDead()); // they hold still on any menu
+  drawEffects(run.effects.list);
+  drawDamageNumbers(run.feel.getNumbers(settings));
   pop();
 }
 

@@ -22,6 +22,10 @@ class Projectile {
     this.pierce = 0; // how many more enemies the shot can pass through before it stops
     this.hitEnemies = []; // enemies a piercing shot already hurt, so it hurts each only once
     this.homing = 0; // radians per frame it can turn toward a target (see steerToward)
+    this.range = 0; // pixels it flies before it vanishes, 0 means no limit
+    this.travelled = 0; // pixels flown
+    this.statusBonus = 1; // how much longer than normal its element's effect lasts
+    this.lifeSteal = 0; // fraction of its damage that heals the player
   }
 
   // Makes the shot a bit bigger or smaller around its middle. Keeps the picture in step.
@@ -52,6 +56,10 @@ class Projectile {
   update(room) {
     this.age++;
     this.pos.add(this.vel);
+    this.travelled += this.vel.mag();
+    if (this.range > 0 && this.travelled >= this.range) {
+      this.alive = false;
+    }
     if (room.collidesWithWall(this.getBounds())) {
       this.alive = false;
     }

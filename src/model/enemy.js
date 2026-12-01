@@ -174,8 +174,9 @@ class Enemy {
   // element is "Fire", "Ice" or "Mind" for an elemental hit: the damage is doubled if this enemy is
   // weak to it and halved if it resists (see weakTo and resists in enemy-types.js). Leave it out
   // for a neutral hit.
+  // push is how hard the shove is and duration how long the element's effect lasts, 1 is normal.
   // Returns false when a shield blocked the hit, so it did nothing, and true otherwise.
-  takeDamage(amount, fromDir, element = null) {
+  takeDamage(amount, fromDir, element = null, { push = 1, duration = 1 } = {}) {
     if (amount > 0 && this.blocksHit(fromDir)) {
       this.blockTimer = ENEMY_BLOCK_FRAMES;
       return false;
@@ -185,13 +186,13 @@ class Enemy {
       this.hurtTimer = ENEMY_HURT_FRAMES;
     }
     if (amount > 0 && fromDir) {
-      this.applyKnockback(fromDir);
+      this.applyKnockback(fromDir, ENEMY_KNOCKBACK_SPEED * push);
     }
     if (amount > 0 && !this.type.boss) {
       this.interrupt(); // a hit breaks a windup or a dash. Bosses are heavy and keep going.
     }
     if (amount > 0) {
-      this.statuses.apply(element);
+      this.statuses.apply(element, duration);
     }
     this.loseHealth(amount);
     return true;
@@ -784,7 +785,8 @@ class Enemy {
     if (projectile.hitEnemies.includes(this) || !this.isTouchingProjectile(projectile)) {
       return false;
     }
-    const hurt = this.takeDamage(projectile.damage, projectile.vel, projectile.element);
+    const hurt = this.takeDamage(projectile.damage, projectile.vel, projectile.element,
+      { duration: projectile.statusBonus });
     if (hurt && projectile.pierce > 0) {
       projectile.pierce--; // passes through, and will not hurt this enemy again
       projectile.hitEnemies.push(this);
@@ -797,12 +799,12 @@ class Enemy {
   // The player walks into the enemy with the sword out. If it overlaps the ram area ({ x, y, w, h })
   // it is hurt and shoved along dir, once per cooldown frames. Returns whether it was touched,
   // even when a shield blocked the damage, so the player can be shoved back either way.
-  damageFromRam(hitbox, amount, dir, element, cooldown) {
+  damageFromRam(hitbox, amount, dir, element, cooldown, duration = 1) {
     if (this.isDead() || this.isSpawning() || this.ramCooldown > 0
         || !rectsOverlap(this.getBounds(), hitbox)) {
       return false;
     }
-    this.takeDamage(amount, dir, element);
+    this.takeDamage(amount, dir, element, { duration });
     this.ramCooldown = cooldown;
     return true;
   }
@@ -810,11 +812,11 @@ class Enemy {
   // Hurts the enemy if it overlaps a sword's hitbox ({ x, y, w, h }). dir is the way the swing
   // goes, which shoves the enemy. Returns whether it was touched, so the caller can count one hit
   // per swing.
-  damageFromSlash(hitbox, amount, dir, element = null) {
+  damageFromSlash(hitbox, amount, dir, element = null, options = {}) {
     if (this.isDead() || this.isSpawning() || !rectsOverlap(this.getBounds(), hitbox)) {
       return false;
     }
-    this.takeDamage(amount, dir, element);
+    this.takeDamage(amount, dir, element, options);
     return true;
   }
 }

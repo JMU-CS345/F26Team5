@@ -6,6 +6,7 @@ function drawProjectile(p) {
     return; // a weapon's shot has its own picture
   }
   noStroke();
-  fill(255, 220, 80);
+  const [r, g, b] = getElementColor(p.element) || [255, 220, 80];
+  fill(r, g, b);
   rect(p.pos.x, p.pos.y, p.length, p.width);
 }

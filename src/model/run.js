@@ -46,6 +46,8 @@ class Run {
     this.projectiles = []; // the player's shots
     this.enemyProjectiles = [];
     this.stats = makeRunStats();
+    this.feel = new GameFeel(); // hitstop, shake and damage numbers
+    this.effects = new Effects(); // hit sparks and death poofs
     this.enterRoom(this.overworld || dungeon.start);
     const spawn = this.room.getPlayerSpawn(); // the @ in the start room's (or overworld's) drawing
     this.player = new Player(
@@ -80,6 +82,11 @@ class Run {
     this.room = room;
     this.projectiles = [];
     this.enemyProjectiles = [];
+    this.feel.clear(); // these belong to places in the old room
+    this.effects.clear();
+    if (this.player) {
+      this.player.dashFrames = 0; // a dash ends at the door
+    }
     room.onEnter();
     room.startEnemyDelay(); // enemies by the door hold still a moment, so they cannot hit on arrival
   }
@@ -186,19 +193,41 @@ class Run {
     this.player.vel.set(0, 0);
   }
 
+  // A hit that took dealt health off an enemy: shows it, and heals the player by the weapon's
+  // lifeSteal fraction.
+  // shortcut: burn ticks do not heal, they are not tied to a weapon.
+  recordHit(enemy, dealt, melee, lifeSteal = 0) {
+    if (dealt <= 0) {
+      return;
+    }
+    const center = enemy.getCenter();
+    this.feel.addHit(center.x, center.y, dealt, melee);
+    this.effects.add("spark", center.x, center.y);
+    this.player.heal(dealt * lifeSteal);
+  }
+
   // Hurts every enemy the sword touches this frame, once per enemy per swing.
   resolveSlash() {
     const player = this.player;
-    const hitbox = player.getSlashHitbox();
-    if (hitbox === null) {
+    const rect = player.getSlashHitbox();
+    if (rect === null) {
       return;
     }
     const sword = player.getMeleeWeapon();
-    for (const e of this.room.enemies) {
-      if (!player.slashHits.includes(e)
-          && e.damageFromSlash(hitbox, player.getSlashDamage(), player.facingVector(), sword.element)) {
-        player.slashHits.push(e);
-      }
+    if (player.slashBox === null) {
+      player.slashBox = new Hitbox({ owner: player });
+    }
+    // One box per swing, so each enemy is hit once. It grows, shrinks and turns with the sword.
+    Object.assign(player.slashBox, {
+      rect,
+      dir: player.facingVector(),
+      damage: player.getSlashDamage(),
+      knockback: player.getSlashKnockback(),
+      element: sword.element,
+      duration: player.getStatusBonus(sword.element)
+    });
+    for (const { target, dealt } of player.slashBox.resolve(this.room.enemies)) {
+      this.recordHit(target, dealt, true, sword.lifeSteal);
     }
   }
 
@@ -214,8 +243,11 @@ class Run {
     const dir = player.facingVector();
     let bounced = false;
     for (const e of this.room.enemies) {
-      if (e.damageFromRam(hitbox, player.getRamDamage(), dir, sword.element, sword.ram.cooldown)) {
+      const before = e.health;
+      if (e.damageFromRam(hitbox, player.getRamDamage(), dir, sword.element, sword.ram.cooldown,
+        player.getStatusBonus(sword.element))) {
         bounced = true;
+        this.recordHit(e, before - e.health, true, sword.lifeSteal);
       }
     }
     if (bounced) {
@@ -227,10 +259,12 @@ class Run {
   //   move    p5.Vector, the direction to walk
   //   fire    p5.Vector, the direction to attack: shoots the projectile weapon or swings the melee
   //           weapon that way, whichever the player has out (see Player.switchWeapon)
+  //   melee   true while the melee key is held: swings the sword whichever weapon is out
+  //   dash    true while the dash key is held: dashes the way move points
   //   frozen  true while something (a dialogue) has the player's attention: no walking or shooting
   //   halted  true while the whole world stands still (pause, dialogue): nothing moves at all
   // Returns the enemies that died this frame, so the view can play their death.
-  update({ move, fire, frozen = false, halted = false }) {
+  update({ move, fire, melee = false, dash = false, frozen = false, halted = false }) {
     const player = this.player;
     if (halted) {
       player.walkFrames = 0;
@@ -266,6 +300,7 @@ class Run {
     if (frozen) {
       player.walkFrames = 0;
     } else {
+      player.pressDash(dash, move); // before walking and attacking, so a dash wins over both
       player.move(move, room);
     }
     for (const drop of room.items) {
@@ -287,9 +322,9 @@ class Run {
     }
 
     if (!frozen) {
-      const shot = player.fire(fire);
+      const shot = player.fire(fire, melee);
       if (shot) {
-        this.projectiles.push(shot);
+        this.projectiles.push(...[].concat(shot)); // one shot, or a fan of them
       }
     }
     player.update(room);
@@ -308,7 +343,10 @@ class Run {
       }
       p.update(room);
       for (const e of room.enemies) {
-        e.damageFromProjectile(p);
+        const before = e.health;
+        if (e.damageFromProjectile(p)) {
+          this.recordHit(e, before - e.health, false, p.lifeSteal);
+        }
       }
     }
     this.projectiles = this.projectiles.filter((p) => p.alive);
@@ -322,6 +360,10 @@ class Run {
     const dead = removeDeadEnemies(room);
     this.stats.kills += dead.length;
     for (const enemy of dead) {
+      if (!enemy.fell) {
+        const center = enemy.getCenter();
+        this.effects.add("poof", center.x, center.y);
+      }
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
     }
     if (findDeadBosses(dead).length > 0) {
