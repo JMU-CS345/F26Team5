@@ -11,7 +11,7 @@ const KEY_PRESETS = Object.freeze({
     fire: [75], // K, shoots the way the player faces
     dash: [32],
     strafe: [16],
-    interact: [69, 70], // E or F
+    interact: [70], // F
     inventory: [73],
     pause: [27],
     switchWeapon: [81] // Q
@@ -25,9 +25,8 @@ const KEY_PRESETS = Object.freeze({
     fireDown: [40],
     fireLeft: [37],
     fireRight: [39],
-    melee: [32], // swings toward the aim
     dash: [16],
-    interact: [69, 70], // E or F
+    interact: [70], // F
     inventory: [73],
     pause: [27],
     switchWeapon: [81] // Q
@@ -50,15 +49,12 @@ class KeyBindings {
     return String.fromCharCode(this.keys[action][0]);
   }
 
-  // The action a key is bound to, or null. Space also interacts when nothing else uses it.
+  // The action a key is bound to, or null. Space is not bound to anything here: it jumps (sketch.js).
   getAction(keyCode) {
     for (const action of Object.keys(this.keys)) {
       if (this.keys[action].includes(keyCode)) {
         return action;
       }
-    }
-    if (keyCode === 32) {
-      return "interact";
     }
     return null;
   }

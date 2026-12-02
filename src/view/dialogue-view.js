@@ -91,7 +91,8 @@ function drawDialogueBox(dialogue) {
   fill(180, 200, 230);
   textSize(b.promptSize);
   textAlign(RIGHT, BOTTOM);
-  const promptText = dialogue.isLastPage() ? "[E] Close ✕" : "[E] Next ▼";
+  const interactKey = typeof bindings !== "undefined" ? bindings.getKeyName("interact") : "F";
+  const promptText = dialogue.isLastPage() ? "[" + interactKey + "] Close ✕" : "[" + interactKey + "] Next ▼";
   text(promptText, box.x + box.w - b.padding, box.y + box.h - 10);
 
   pop();

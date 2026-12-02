@@ -9,7 +9,7 @@ describe("KeyBindings", function () {
     moveDown: [83],
     moveLeft: [65],
     moveRight: [68],
-    interact: [69, 70],
+    interact: [70],
     inventory: [73],
     pause: [27],
     switchWeapon: [81]
@@ -28,7 +28,6 @@ describe("KeyBindings", function () {
       fireDown: [40],
       fireLeft: [37],
       fireRight: [39],
-      melee: [32],
       dash: [16]
     });
   });
@@ -46,11 +45,12 @@ describe("KeyBindings", function () {
     }
   });
 
-  it("lets Space interact only while no combat action uses it", function () {
+  it("never makes Space interact, so it is free for jumping", function () {
     const bindings = new KeyBindings("classic");
     expect(bindings.getAction(32)).toBe("dash");
     bindings.rebind("dash", 76);
-    expect(bindings.getAction(32)).toBe("interact");
+    expect(bindings.getAction(32)).toBeNull();
+    expect(new KeyBindings().getAction(32)).toBeNull();
     expect(bindings.getAction(999)).toBeNull();
   });
 
@@ -62,10 +62,10 @@ describe("KeyBindings", function () {
     expect(KEY_PRESETS.classic.melee).toEqual([74]);
   });
 
-  it("takes one of two keys without handing anything back", function () {
+  it("hands an action its rival's old key when its only key is taken", function () {
     const bindings = new KeyBindings("classic");
     bindings.rebind("melee", 70);
-    expect(bindings.keys.interact).toEqual([69]);
+    expect(bindings.keys.interact).toEqual([74]);
     expect(bindings.keys.melee).toEqual([70]);
   });
 

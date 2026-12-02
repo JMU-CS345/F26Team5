@@ -620,11 +620,7 @@ function drawRunHud(run) {
     drawCompareCard(choice.item, player.inventory.getEquipped(slot),
       bindings.getKeyName("interact"));
   }
-  // zoomed like the world, so the text is big enough to read
-  push();
-  scale(WORLD_ZOOM);
-  drawDialogueBox(activeDialogue, 0, 0, CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM);
-  pop();
+  drawDialogueBox(activeDialogue); // laid out on the whole screen, like the HUD, so it is not zoomed
   drawShopMenu(activeShop, player.inventory); // over everything else, like the inventory screen
   drawTrainingMenu(activeTraining, player);
 }
@@ -771,7 +767,7 @@ function keyPressed() {
       run.player.switchWeapon();
       return false;
     }
-    // Interaction uses the active binding; Space remains available for combat presets.
+    // Interaction uses the interact key (F).
     if (action === "interact") {
       if (activeDialogue.isActive()) {
         const speaker = activeDialogue.npc;
@@ -788,6 +784,22 @@ function keyPressed() {
         activeDialogue.start(nearbyNpc);
         return false;
       }
+      if (!run.player.isDead()) {
+        // Nobody to talk to: open a chest within reach, or swap to the weapon underfoot.
+        const chest = run.room.chests.find((c) => !c.opened && c.isPlayerNear(run.player));
+        if (chest) {
+          gameAudio.playSfx("chest");
+          chest.open(run);
+          return false;
+        }
+        const drop = findChoiceDrop(run.player, run.room);
+        if (drop) {
+          swapWeapon(run.player, run.room, drop);
+          recordFoundItem(run.stats, drop.item);
+          gameAudio.playSfx("pickup");
+          return false;
+        }
+      }
     }
     // Skills: E uses the one equipped, Shift moves on to the next one the player knows
     if (key === "e" || key === "E") {
@@ -798,7 +810,7 @@ function keyPressed() {
       run.player.switchSkill();
       return false;
     }
-    // Jump: Space, when there is nobody to talk to
+    // Jump: Space
     if (keyCode === 32) {
       run.player.jump();
       return false;
