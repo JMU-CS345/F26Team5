@@ -9,6 +9,28 @@ let run; // the run in progress: run.player, run.room, run.dungeon and the shots
 let overworlds; // the three big outdoor areas of the run, in order (model/overworld.js)
 let camera; // which part of the overworld the screen shows (model/camera.js)
 let roomGraphics = new Map(); // room -> { graphic, version }, the room's picture and the room.tileVersion it shows
+let bankedGold = 0; // gold a death cannot take, kept between runs (see Run.goldAfterDeath)
+let goldLost = 0; // what the last death cost, for the death screen
+const BANK_KEY = "mageQuest.bankedGold";
+
+// The bank lives in localStorage so it survives a reload. Storage can be blocked (private
+// browsing), and then the bank just lasts until the page closes.
+function loadBank() {
+  try {
+    return readBankedGold(localStorage.getItem(BANK_KEY));
+  } catch (error) {
+    return 0;
+  }
+}
+
+function saveBank(gold) {
+  bankedGold = gold;
+  try {
+    localStorage.setItem(BANK_KEY, gold);
+  } catch (error) {
+    // not saved: see loadBank
+  }
+}
 let settings; // the saved settings (model/settings.js)
 let bindings; // the keys of the chosen controls preset (controller/key-bindings.js)
 let gameAudio; // sound effects and music (view/audio.js)
@@ -102,7 +124,7 @@ function startRun() {
   overworlds = createOverworlds(ROOM_X, ROOM_Y); // houses sit where a dungeon room would
   const finalRoom = new FinalRoom(ROOM_X, ROOM_Y);
   finalRoom.tileTint = DUNGEON_DEFINITIONS[DUNGEON_DEFINITIONS.length - 1].tileTint;
-  run = new Run(null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, finalRoom, game.profile);
+  run = new Run(null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, finalRoom, game.profile, bankedGold);
   updateCamera();
   debugMenu.close();
   clearDyingEnemies();
@@ -339,6 +361,7 @@ async function setup() {
   game = new Game();
   game.profile = loadProfile(browserStorage()); // what the last visit left: experience, levels, skills
   game.profile.onChange = saveCurrentProfile;
+  bankedGold = loadBank();
   activeDialogue = new DialogueBox();
   activeShop = new ShopMenu();
   activeTraining = new TrainingMenu();
@@ -499,10 +522,15 @@ function draw() {
     activeDialogue.close();
     activeShop.close();
     activeTraining.close();
-    game.playerDied();
+    if (game.playerDied()) {
+      goldLost = run.player.inventory.gold - run.goldAfterDeath();
+      saveBank(run.goldAfterDeath());
+    }
+  } else if (game.isPlaying() && run.bankedGold !== bankedGold) {
+    saveBank(run.bankedGold);
   }
   if (game.isDead()) {
-    drawDeathScreen(run.stats);
+    drawDeathScreen(run.stats, bankedGold, goldLost);
   }
 }
 

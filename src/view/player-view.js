@@ -163,7 +163,8 @@ function drawInventoryHudButton(active = false) {
 }
 
 // stats is run.stats (see run-stats.js).
-function drawDeathScreen(stats) {
+// goldKept and goldLost are what the death did to the player's gold (see Run.goldAfterDeath).
+function drawDeathScreen(stats, goldKept, goldLost) {
   noStroke();
   fill(0, 0, 0, 180);
   rect(0, 0, width, height);
@@ -180,6 +181,7 @@ function drawDeathScreen(stats) {
   text("Rooms cleared: " + stats.roomsCleared, width / 2, height / 2 - 30);
   text("Enemies killed: " + stats.kills, width / 2, height / 2 + 15);
   text("Best item found: " + best, width / 2, height / 2 + 60);
+  text("Gold kept: " + goldKept + "   Gold lost: " + goldLost, width / 2, height / 2 + 105);
   textSize(22);
   text("Press Enter to return to the title", width / 2, height / 2 + 140);
 }
