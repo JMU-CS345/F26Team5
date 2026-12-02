@@ -26,13 +26,28 @@ function nearestEnemy(enemies, shot) {
   return best;
 }
 
+// Death costs the gold picked up since the player was last somewhere safe (the overworld or a
+// house). This fraction of it is lost. Gold from before that, the bank, is never lost. Items and
+// equipment are not kept between runs at all, so a death always empties the bag.
+const DEATH_GOLD_LOSS = 0.5;
+
+// The bank as read back from storage (a string, or null when nothing was saved). Anything that is
+// not a whole, non-negative number counts as an empty bank.
+function readBankedGold(saved) {
+  const gold = Math.floor(Number(saved));
+  if (!Number.isFinite(gold) || gold < 0) {
+    return 0;
+  }
+  return gold;
+}
+
 class Run {
   // With just a dungeon, the run starts in the dungeon's start room. With an overworld it starts
   // there instead, and dungeon may be null: dungeonFactory(entrance, overworld) makes the dungeon
   // when the player walks onto an entrance (see enterDungeon). overworld can also be a list of
   // overworlds, in the order the player reaches them; the run starts in the first. finalRoom is
   // where the boss room of the last overworld's dungeon leads (see advance).
-  constructor(dungeon, mageClass, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null) {
+  constructor(dungeon, mageClass, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null, bankedGold = 0) {
     this.dungeon = dungeon;
     this.overworlds = Array.isArray(overworld) ? overworld : overworld ? [overworld] : [];
     this.stage = 0; // which of the overworlds the player is on (or has just come out of)
@@ -62,6 +77,18 @@ class Run {
     // Where the player stands after coming through the door (or starting). A fall into a pit
     // respawns them here.
     this.entrySpot = { x: spawn.x, y: spawn.y };
+    this.bankedGold = bankedGold; // gold that is safe: a death cannot take it
+    if (bankedGold > 0) {
+      this.player.inventory.add(new Gold(), bankedGold);
+    }
+  }
+
+  // The gold the player starts the next run with if they die now: the bank, plus what is left of the
+  // gold picked up since the last safe place after the loss.
+  goldAfterDeath() {
+    const gold = this.player.inventory.gold;
+    const safe = Math.min(gold, this.bankedGold);
+    return safe + Math.floor((gold - safe) * (1 - DEATH_GOLD_LOSS));
   }
 
   // True while the player is out in the overworld, not inside a dungeon.
@@ -307,6 +334,9 @@ class Run {
       }
     }
     const room = this.room;
+    if (!player.isDead() && (this.inOverworld() || this.inHouse())) {
+      this.bankedGold = player.inventory.gold; // out of the dungeon, everything carried is safe
+    }
 
     if (frozen) {
       player.walkFrames = 0;
