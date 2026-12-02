@@ -38,10 +38,11 @@ const MONEY_GRAVITY = 0.16;
 const MONEY_TOSS_SPEED_MIN = 0.6;
 const MONEY_TOSS_SPEED_MAX = 1.2;
 
-// Named loot pools an enemy type can use through its lootTable. goldMultiplier scales the gold it
-// pays, and xpMultiplier the experience (see experience.js).
+// Named loot pools an enemy type can use through its lootTable. goldMultiplier scales its gold,
+// xpMultiplier scales experience, and source (a key of LOOT_SOURCES in weapon-gen.js) sets weapon quality.
 const LOOT_TABLES = Object.freeze({
-  boss: Object.freeze({ goldMultiplier: 3, xpMultiplier: 3 })
+  elite: Object.freeze({ goldMultiplier: 1, xpMultiplier: 1, source: "elite" }),
+  boss: Object.freeze({ goldMultiplier: 3, xpMultiplier: 3, source: "boss" })
 });
 
 // A drop in the world. It is an ordinary gold ItemDrop worth `value` gold, with its own size
@@ -197,6 +198,19 @@ function dropMoneyFor(enemy, room, rng = Math.random) {
   // The money comes out of the middle of the enemy's body, however tall it is.
   const startHeight = Math.max(MONEY_START_HEIGHT, enemy.z + enemy.height / 2);
   return tossMoney(pieces, center.x, center.y, rng, startHeight);
+}
+
+// The weapon a dead elite or boss drops, as a list for room.items. Enemies without a lootTable,
+// and enemies that fell into a pit, drop none.
+function dropGearFor(enemy, depth, rng = Math.random) {
+  const table = LOOT_TABLES[enemy.type.lootTable];
+  if (!table || enemy.fell) {
+    return [];
+  }
+  const center = enemy.getCenter();
+  const weapon = generateWeapon(rng, { depth, source: table.source });
+  const half = ITEM_DROP_SIZE / 2;
+  return [makeWeaponDrop(center.x - half, center.y - half, weapon)];
 }
 
 // Makes drops for the given money ids (a list from makeChange), all starting in the air on the point

@@ -25,6 +25,11 @@
 
   <!-- Code under test: the same order as index.html, but WITHOUT sketch.js -->
   <script src="src/model/player-models.js"></script>
+  <script src="src/model/rng.js"></script>
+  <script src="src/model/menu.js"></script>
+  <script src="src/model/settings.js"></script>
+  <script src="src/controller/key-bindings.js"></script>
+  <script src="src/model/status-effects.js"></script>
   <script src="src/model/tile-types.js"></script>
   <script src="src/model/tile-variants.js"></script>
   <script src="src/model/items.js"></script>
@@ -32,9 +37,19 @@
   <script src="src/model/player-inventory.js"></script>
   <script src="src/model/weapons.js"></script>
   <script src="src/model/item-catalog.js"></script>
+  <script src="src/model/weapon-gen.js"></script>
+  <script src="src/model/legendaries.js"></script>
+  <script src="src/model/hit-area.js"></script>
+  <script src="src/model/game-feel.js"></script>
+  <script src="src/model/effects.js"></script>
+  <script src="src/model/run-stats.js"></script>
+  <script src="src/model/credits-data.js"></script>
   <script src="src/model/item-drop.js"></script>
   <script src="src/model/money.js"></script>
   <script src="src/model/experience.js"></script>
+  <script src="src/model/compare.js"></script>
+  <script src="src/model/chest.js"></script>
+  <script src="src/model/shop.js"></script>
   <script src="src/model/appearance.js"></script>
   <script src="src/model/game.js"></script>
   <script src="src/model/camera.js"></script>
@@ -51,6 +66,7 @@
   <script src="src/model/skills.js"></script>
   <script src="src/controller/input.js"></script>
   <script src="src/controller/menu-input.js"></script>
+  <script src="src/controller/screens.js"></script>
   <script src="src/controller/customize-input.js"></script>
   <script src="src/controller/inventory-input.js"></script>
   <script src="src/controller/debug-tools.js"></script>
@@ -66,6 +82,9 @@
   <script src="src/view/enemy-art.js"></script>
   <script src="src/view/player-art.js"></script>
   <script src="src/view/weapon-art.js"></script>
+  <script src="src/view/palette.js"></script>
+  <script src="src/view/audio.js"></script>
+  <script src="src/view/menu-widget-view.js"></script>
   <script src="src/view/menu-art.js"></script>
   <script src="src/view/background-art.js"></script>
   <script src="src/view/tile-art.js"></script>
@@ -107,7 +126,38 @@
   <script src="spec/height.spec.js"></script>
   <script src="spec/skills.spec.js"></script>
   <script src="spec/trainer.spec.js"></script>
+  <script src="spec/rng.spec.js"></script>
+  <script src="spec/menu.spec.js"></script>
+  <script src="spec/settings.spec.js"></script>
+  <script src="spec/key-bindings.spec.js"></script>
+  <script src="spec/status-effects.spec.js"></script>
+  <script src="spec/weapon-bases.spec.js"></script>
+  <script src="spec/rarity.spec.js"></script>
+  <script src="spec/affixes.spec.js"></script>
+  <script src="spec/generate-weapon.spec.js"></script>
+  <script src="spec/screens.spec.js"></script>
+  <script src="spec/credits-data.spec.js"></script>
+  <script src="spec/run-stats.spec.js"></script>
+  <script src="spec/inventory-cursor.spec.js"></script>
+  <script src="spec/input.spec.js"></script>
+  <script src="spec/hitbox.spec.js"></script>
+  <script src="spec/melee.spec.js"></script>
+  <script src="spec/ranged.spec.js"></script>
+  <script src="spec/dash.spec.js"></script>
+  <script src="spec/game-feel.spec.js"></script>
+  <script src="spec/element-bonus.spec.js"></script>
+  <script src="spec/element-colors.spec.js"></script>
+  <script src="spec/effects.spec.js"></script>
+  <script src="spec/legendaries.spec.js"></script>
+  <script src="spec/chest.spec.js"></script>
+  <script src="spec/drops.spec.js"></script>
+  <script src="spec/compare.spec.js"></script>
+  <script src="spec/bad-luck.spec.js"></script>
   <script src="spec/shop.spec.js"></script>
+  <script src="spec/audio.spec.js"></script>
+  <script src="spec/palette.spec.js"></script>
+  <script src="spec/weapon-removal.spec.js"></script>
+  <script src="spec/trail.spec.js"></script>
 </head>
 <body></body>
 </html>

@@ -78,6 +78,10 @@ function drawPlayer(player) {
   if (deathT >= 1) {
     return;
   }
+  // Flickers while a hit cannot land: every other 4 frames it is not drawn.
+  if (!player.isDead() && Math.floor(player.invulnFrames / 4) % 2 === 1) {
+    return;
+  }
   const fallT = player.isFalling() ? Math.min(player.fallFrames / PLAYER_FALL_FRAMES, 1) : 0;
   const t = Math.max(deathT, fallT);
   const model = PLAYER_ART[player.modelName];
@@ -106,7 +110,8 @@ function drawHealthBar(player) {
   fill(255);
   textSize(24);
   textAlign(LEFT, CENTER);
-  text(player.health + " / " + player.maxHealth, 276, 34);
+  const shown = Math.round(player.health * 10) / 10; // healing and armor leave fractions
+  text(shown + " / " + player.maxHealth, 276, 34);
 }
 
 function goldHudText(inventory) {
@@ -157,13 +162,24 @@ function drawInventoryHudButton(active = false) {
   pop();
 }
 
-// The Restart button is a p5 DOM button, made in sketch.js.
-function drawDeathScreen() {
+// stats is run.stats (see run-stats.js).
+function drawDeathScreen(stats) {
   noStroke();
   fill(0, 0, 0, 180);
   rect(0, 0, width, height);
   fill(220, 50, 50);
   textAlign(CENTER, CENTER);
   textSize(72);
-  text("You died", width / 2, height / 2 - 60);
+  text("You died", width / 2, height / 2 - 130);
+  fill(255);
+  textSize(28);
+  let best = "none";
+  if (stats.bestItem !== null) {
+    best = stats.bestItem.name;
+  }
+  text("Rooms cleared: " + stats.roomsCleared, width / 2, height / 2 - 30);
+  text("Enemies killed: " + stats.kills, width / 2, height / 2 + 15);
+  text("Best item found: " + best, width / 2, height / 2 + 60);
+  textSize(22);
+  text("Press Enter to return to the title", width / 2, height / 2 + 140);
 }

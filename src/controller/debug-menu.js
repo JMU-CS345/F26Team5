@@ -1,5 +1,6 @@
-// The debug menu: F4 (or `) opens a list of things to spawn or do, for testing. The sketch freezes
-// the player while it is open, but the room keeps running, so spawned enemies act and money falls.
+// The debug menu: F3 or F4 (or `) opens a list of things to spawn or do, for testing. The sketch
+// freezes the player while it is open, but the room keeps running, so spawned enemies act and money
+// falls.
 // This file is the menu's logic only (no drawing, see view/debug-menu-view.js), so Jasmine can test it.
 // Load it after debug-tools.js. To add a thing to the menu, add an entry to a category in
 // buildDebugCategories(): { label, run(ctx) }, where label is text or a function giving text, ctx is
@@ -10,7 +11,7 @@ const DEBUG_SHOWER_GOLD = 500; // the gold in the "gold shower"
 
 // What a key does in the menu: { type: "row" | "tab" | "activate" | "close", step? }, or null.
 // W and S or Up and Down pick an entry, A and D or Left and Right change category, PageUp and PageDown
-// jump 8 entries, Enter or Space does it, Escape, F4 and ` close.
+// jump 8 entries, Enter or Space does it, Escape, F3, F4 and ` close.
 function getDebugMenuAction(key, keyCode) {
   const lower = typeof key === "string" ? key.toLowerCase() : "";
   if (keyCode === 38 || lower === "w") {
@@ -40,9 +41,9 @@ function getDebugMenuAction(key, keyCode) {
   return null;
 }
 
-// F4 (115) or the ` key opens and closes the menu.
+// F3 (114), F4 (115) or the ` key opens and closes the menu.
 function isDebugMenuToggleKey(key, keyCode) {
-  return keyCode === 115 || key === "`";
+  return keyCode === 114 || keyCode === 115 || key === "`";
 }
 
 // The text of an entry, which may be a string or a function (for entries that show an on/off state).

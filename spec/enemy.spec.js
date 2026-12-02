@@ -1158,3 +1158,45 @@ describe("Enemy phases", function () {
     });
   });
 });
+
+describe("A halted run", function () {
+  const right = () => new p5.Vector(1, 0);
+  let run;
+  let room;
+
+  beforeEach(function () {
+    const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
+    run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    room = dungeon.rooms.find((r) => r.role === "normal" && r.template.spawns.length > 0);
+    run.enterRoom(room);
+    for (const e of room.enemies) {
+      e.spawnTimer = 0;
+      e.wakeTimer = 0;
+    }
+    run.projectiles.push(new Projectile(400, 300, right()));
+    run.enemyProjectiles.push(new Projectile(400, 300, right()));
+  });
+
+  it("keeps the player, enemies and shots where they are, as during pause or dialogue", function () {
+    const where = () => [run.player, ...room.enemies]
+      .map((thing) => thing.pos.copy())
+      .concat(run.projectiles[0].pos.copy(), run.enemyProjectiles[0].pos.copy());
+    const before = where();
+    for (let i = 0; i < 60; i++) {
+      expect(run.update({ move: right(), fire: right(), halted: true })).toEqual([]);
+    }
+    expect(where()).toEqual(before);
+    expect(run.projectiles.length).toBe(1);
+  });
+
+  it("lets enemies hold still for a while after the room loads, then move", function () {
+    run.enterRoom(room);
+    const enemy = room.enemies[0];
+    expect(enemy.wakeTimer).toBeGreaterThanOrEqual(30);
+    enemy.spawnTimer = 0;
+    for (let i = 0; i < 120; i++) {
+      run.update({ move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) });
+    }
+    expect(enemy.wakeTimer).toBe(0);
+  });
+});

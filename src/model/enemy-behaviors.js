@@ -41,7 +41,7 @@ const ENEMY_MOVES = Object.freeze({
         return;
       }
       enemy.setState("idle", 0);
-      wanderStep(enemy, room, enemy.type.wanderSpeed);
+      wanderStep(enemy, room, enemy.type.wanderSpeed * enemy.statuses.getSpeedFactor());
     }
   },
 
@@ -396,7 +396,7 @@ function hopStep(enemy, player, room, dashState) {
 }
 
 function hopMove(enemy, room) {
-  const speed = enemy.type.hopSpeed;
+  const speed = enemy.type.hopSpeed * enemy.statuses.getSpeedFactor();
   const dir = enemy.memory.hopDir;
   moveWithCollision(enemy, dir.x * speed, dir.y * speed, room);
 }

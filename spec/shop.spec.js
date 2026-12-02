@@ -585,3 +585,5 @@ describe("ShopMenu selling", function () {
     expect(seller.gold).toBe(10);
   });
 });
+  });
+});

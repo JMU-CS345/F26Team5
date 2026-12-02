@@ -627,7 +627,7 @@ describe("Appearance", function () {
 
 describe("Customization in the character creator", function () {
   function gameAtCustomize(mageClass = "Fire") {
-    const game = new Game();
+    const game = newGameAtModel();
     game.selectModel("Tall");
     game.selectClass(mageClass);
     return game;
@@ -660,7 +660,7 @@ describe("Customization in the character creator", function () {
   });
 
   it("only changes the look on the customization screen", function () {
-    const game = new Game();
+    const game = newGameAtModel();
     expect(game.changeAppearance("body", "#000000")).toBe(false);
     game.selectModel("Tall");
     game.selectClass("Ice");
@@ -675,7 +675,7 @@ describe("Customization in the character creator", function () {
   });
 
   it("cannot finish customization from another screen", function () {
-    expect(new Game().finishCustomization()).toBe(false);
+    expect(newGameAtModel().finishCustomization()).toBe(false);
   });
 
   it("saves the chosen look on the player", function () {
@@ -717,6 +717,7 @@ describe("Customization in the character creator", function () {
     game.finishCustomization();
     game.playerDied();
     game.newRun();
+    game.startNewRun();
     game.selectModel("Short");
     game.selectClass("Mind");
     expect(game.appearance).toEqual(look);
@@ -879,5 +880,62 @@ describe("Palette window", function () {
     const inPalette = getPaletteWindow(makeAppearance(), "pants", 1);
     expect(inPalette[0].hex).toBe(cyclePaletteColor(makeAppearance(), "pants", -1).pants);
     expect(inPalette[2].hex).toBe(cyclePaletteColor(makeAppearance(), "pants", 1).pants);
+  });
+});
+
+describe("Player i-frames and armor", function () {
+  const right = () => new p5.Vector(1, 0);
+  let player;
+
+  beforeEach(function () {
+    player = new Player(100, 100, "Fire");
+  });
+
+  const wear = (defense) => {
+    const robe = new ChestArmor({ id: "robe", name: "Robe", defense });
+    player.inventory.add(robe);
+    player.inventory.equip(robe);
+  };
+
+  it("takes no second hit in the same frame, and is shoved", function () {
+    player.takeDamage(1, right());
+    player.takeDamage(1, right());
+    expect(player.health).toBe(player.maxHealth - 1);
+    expect(player.isKnockedBack()).toBe(true);
+  });
+
+  it("can be hit again once the safe frames run out", function () {
+    player.takeDamage(1);
+    for (let i = 0; i < PLAYER_IFRAMES - 1; i++) {
+      player.update();
+    }
+    player.takeDamage(1);
+    expect(player.health).toBe(player.maxHealth - 1);
+    player.update();
+    player.takeDamage(1);
+    expect(player.health).toBe(player.maxHealth - 2);
+  });
+
+  it("lowers damage by armor, never below the minimum", function () {
+    wear(1);
+    player.takeDamage(3);
+    expect(player.health).toBe(player.maxHealth - 2);
+    player.invulnFrames = 0;
+    player.takeDamage(0.25);
+    expect(player.health).toBe(player.maxHealth - 2 - MIN_HIT_DAMAGE);
+  });
+
+  it("does not heal from negative damage", function () {
+    player.health = 2;
+    player.takeDamage(-3);
+    player.takeDamage(0);
+    expect(player.health).toBe(2);
+    expect(player.invulnFrames).toBe(0);
+  });
+
+  it("still loses health to a pit while safe", function () {
+    player.invulnFrames = 10;
+    player.startFall();
+    expect(player.health).toBe(player.maxHealth - 1);
   });
 });

@@ -110,13 +110,19 @@ function getShotFrame(shotArt, age) {
   return Math.floor(age / shotArt.frameTime) % shotArt.frames;
 }
 
-// The colour (red, green, blue) of each element, used for the charge bar.
+// The colour (red, green, blue) of each element, used for the charge bar, plain shots and the tint
+// on an enemy with an effect.
 const SWORD_CHARGE_COLOR = Object.freeze([150, 190, 255]); // the bar while the sword charges a spin
 const ELEMENT_COLORS = Object.freeze({
   Fire: Object.freeze([255, 140, 40]),
   Ice: Object.freeze([120, 210, 255]),
   Mind: Object.freeze([230, 110, 230])
 });
+
+// The colour of an element, or null for no element.
+function getElementColor(element) {
+  return ELEMENT_COLORS[element] || null;
+}
 
 // The charge bar under the player: how wide it is and how far below the hitbox it sits.
 const CHARGE_BAR = Object.freeze({ width: 24, height: 4, gap: 3 });

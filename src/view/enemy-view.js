@@ -16,7 +16,7 @@ async function loadEnemySheets() {
 }
 
 function drawEnemySprite(enemy, sprite, alpha = 255) {
-  const frame = enemySpriteFrame(enemy, sprite, frameCount);
+  const frame = enemySpriteFrame(enemy, sprite, worldFrame);
   const w = frame.w || ENEMY_SPRITE_SIZE;
   const h = frame.h || ENEMY_SPRITE_SIZE;
   const ax = frame.ax || w / 2; // the art x that sits at the center of the hitbox
@@ -25,7 +25,7 @@ function drawEnemySprite(enemy, sprite, alpha = 255) {
   push();
   translate(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width);
   if (enemy.state === "windup") {
-    translate(sin(frameCount * 2) * 1.5, 0); // a small shake telegraphs the swing
+    translate(sin(worldFrame * 2) * 1.5, 0); // a small shake telegraphs the swing
   }
   // Plain sprites face right and flip. Art that picks its own direction must not flip.
   if (enemy.facingLeft && !sprite.directions && !sprite.aimFrames && !sprite.walk && !sprite.noFlip) {
@@ -38,7 +38,8 @@ function drawEnemySprite(enemy, sprite, alpha = 255) {
   } else if (enemy.state === "windup") {
     tint(255, 200, 120, alpha);
   } else {
-    tint(255, alpha);
+    const [r, g, b] = getElementColor(enemy.statuses.getTintElement()) || [255, 255, 255];
+    tint(r, g, b, alpha); // an enemy with an effect running takes its element's color
   }
   image(
     enemySheets[frame.sheet],
@@ -49,7 +50,7 @@ function drawEnemySprite(enemy, sprite, alpha = 255) {
 }
 
 function drawEnemySquare(enemy, alpha = 255) {
-  const c = enemy.type.color;
+  const c = getElementColor(enemy.statuses.getTintElement()) || enemy.type.color;
   noStroke();
   fill(c[0], c[1], c[2], alpha);
   rect(enemy.pos.x, enemy.pos.y, enemy.length, enemy.width);
@@ -110,7 +111,7 @@ function drawEnemyZap(enemy) {
     return;
   }
   const frames = art.zap.frames;
-  const frame = frames[Math.floor(frameCount / art.zap.frameTime) % frames.length];
+  const frame = frames[Math.floor(worldFrame / art.zap.frameTime) % frames.length];
   const turns = { down: 0, left: HALF_PI, up: PI, right: -HALF_PI };
   const center = enemy.getCenter();
   // Pointing left or right, the bolt comes out of the hands, which sit sideRaise pixels above the
@@ -274,6 +275,44 @@ function drawDyingEnemies(advance = true) {
       dyingEnemies.splice(i, 1);
     }
   }
+}
+
+// Hit sparks (short lines bursting outward) and death poofs (puffs drifting apart), see effects.js.
+function drawEffects(effects) {
+  push();
+  for (const effect of effects) {
+    const t = effect.age / EFFECT_FRAMES[effect.kind];
+    for (let i = 0; i < 6; i++) {
+      const dx = cos((i * TWO_PI) / 6);
+      const dy = sin((i * TWO_PI) / 6);
+      if (effect.kind === "spark") {
+        stroke(255, 240, 150, 255 * (1 - t));
+        strokeWeight(2);
+        const near = 3 + 8 * t;
+        line(effect.x + dx * near, effect.y + dy * near,
+          effect.x + dx * (near + 4), effect.y + dy * (near + 4));
+      } else {
+        noStroke();
+        fill(220, 220, 220, 220 * (1 - t));
+        circle(effect.x + dx * 14 * t, effect.y + dy * 14 * t, 10 * (1 - t) + 2);
+      }
+    }
+  }
+  pop();
+}
+
+// The damage of recent hits, floating up from where they landed (see game-feel.js).
+function drawDamageNumbers(numbers) {
+  push();
+  textAlign(CENTER, BOTTOM);
+  textSize(12);
+  stroke(0);
+  strokeWeight(2);
+  fill(255);
+  for (const number of numbers) {
+    text(Math.round(number.amount * 10) / 10, number.x, number.y - 8 - number.age * 0.5);
+  }
+  pop();
 }
 
 // Debug overlay (from the debug menu): hitbox, what the enemy sees, type name and health. Most

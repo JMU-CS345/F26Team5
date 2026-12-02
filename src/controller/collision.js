@@ -36,9 +36,14 @@ function pickupItemDrops(player, room) {
   const collected = [];
   const remaining = [];
   for (const drop of room.items) {
-    // A jumping player flies over what lies on the floor: it has to be at their height too.
-    const overlaps = !player.isDrilling() && rectsOverlap(player.getBounds(), drop.getBounds()) && overlapsInHeight(player, drop);
-    if (drop.collectible === false || !overlaps || !player.inventory.canAdd(drop.item, drop.quantity)) {
+    // A jumping player flies over floor pickups, and a drilling player cannot collect them.
+    const horizontalOverlap = rectsOverlap(player.getBounds(), drop.getBounds());
+    if (!horizontalOverlap) {
+      drop.heldBack = false; // a dropped item can be picked up once the player has stepped off it
+    }
+    const overlaps = !player.isDrilling() && horizontalOverlap && overlapsInHeight(player, drop);
+    if (drop.collectible === false || drop.heldBack || !overlaps
+        || !player.inventory.canAdd(drop.item, drop.quantity)) {
       remaining.push(drop);
       continue;
     }

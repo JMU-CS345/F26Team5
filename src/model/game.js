@@ -3,11 +3,16 @@
 // player picked.
 
 const GAME_STATES = Object.freeze({
+  TITLE: "title", // the first screen
+  SETTINGS: "settings", // opened from the title or the pause menu
+  CREDITS: "credits", // opened from the title
+  PAUSED: "paused", // a run that is on hold
   MODEL: "model", // character creator, step 1: pick a playermodel
   MENU: "menu", // character creator, step 2: pick a class
   CUSTOMIZE: "customize", // character creator, step 3: pick the look (#23)
   PLAYING: "playing",
   INVENTORY: "inventory",
+  SHOP: "shop", // buying from a merchant, with the world on hold
   DEAD: "dead"
 });
 
@@ -16,7 +21,9 @@ const MAGE_CLASSES = Object.freeze(["Fire", "Ice", "Mind"]);
 
 class Game {
   constructor() {
-    this.state = GAME_STATES.MODEL;
+    this.state = GAME_STATES.TITLE;
+    this.settingsReturn = GAME_STATES.TITLE; // the screen Settings goes back to
+    this.creditsScroll = 0; // the first line of the credits on screen
     this.selectedModel = null;
     this.selectedClass = null;
     this.menuIndex = 0; // which choice is highlighted on the playermodel or class screen
@@ -68,6 +75,146 @@ class Game {
       return this.selectClass(this.getHighlightedChoice());
     }
     return false;
+  }
+
+  isTitle() {
+    return this.state === GAME_STATES.TITLE;
+  }
+
+  isSettings() {
+    return this.state === GAME_STATES.SETTINGS;
+  }
+
+  isCredits() {
+    return this.state === GAME_STATES.CREDITS;
+  }
+
+  isPaused() {
+    return this.state === GAME_STATES.PAUSED;
+  }
+
+  // True while a run waits behind the pause menu, or the settings opened from it.
+  isRunOnHold() {
+    return this.isPaused() || (this.isSettings() && this.settingsReturn === GAME_STATES.PAUSED);
+  }
+
+  // New Run on the title screen: on to the start of the character creator.
+  startNewRun() {
+    if (!this.isTitle()) {
+      return false;
+    }
+    this.resetChoices();
+    this.state = GAME_STATES.MODEL;
+    return true;
+  }
+
+  // Back (Esc) in the character creator: the class menu goes to the model screen, and the model
+  // screen to the title. Returns false anywhere else.
+  menuBack() {
+    if (this.isModelSelect()) {
+      this.state = GAME_STATES.TITLE;
+    } else if (this.isMenu()) {
+      this.state = GAME_STATES.MODEL;
+      this.selectedModel = null;
+    } else {
+      return false;
+    }
+    this.menuIndex = 0;
+    return true;
+  }
+
+  openSettings() {
+    if (!this.isTitle() && !this.isPaused()) {
+      return false;
+    }
+    this.settingsReturn = this.state;
+    this.state = GAME_STATES.SETTINGS;
+    return true;
+  }
+
+  closeSettings() {
+    if (!this.isSettings()) {
+      return false;
+    }
+    this.state = this.settingsReturn;
+    return true;
+  }
+
+  openCredits() {
+    if (!this.isTitle()) {
+      return false;
+    }
+    this.creditsScroll = 0;
+    this.state = GAME_STATES.CREDITS;
+    return true;
+  }
+
+  closeCredits() {
+    if (!this.isCredits()) {
+      return false;
+    }
+    this.state = GAME_STATES.TITLE;
+    return true;
+  }
+
+  // Scrolls the credits up (-1) or down (1) a line, stopping at the ends.
+  scrollCredits(step) {
+    if (!this.isCredits()) {
+      return false;
+    }
+    const last = Math.max(0, getCreditsLines().length - CREDITS_VISIBLE_LINES);
+    this.creditsScroll = Math.min(last, Math.max(0, this.creditsScroll + step));
+    return true;
+  }
+
+  isShop() {
+    return this.state === GAME_STATES.SHOP;
+  }
+
+  openShop() {
+    if (!this.isPlaying()) {
+      return false;
+    }
+    this.state = GAME_STATES.SHOP;
+    return true;
+  }
+
+  closeShop() {
+    if (!this.isShop()) {
+      return false;
+    }
+    this.state = GAME_STATES.PLAYING;
+    return true;
+  }
+
+  pause() {
+    if (!this.isPlaying()) {
+      return false;
+    }
+    this.state = GAME_STATES.PAUSED;
+    return true;
+  }
+
+  resume() {
+    if (!this.isPaused()) {
+      return false;
+    }
+    this.state = GAME_STATES.PLAYING;
+    return true;
+  }
+
+  // Restart Run on the pause menu: the same model, class and look. The sketch makes the new run.
+  restartRun() {
+    return this.resume();
+  }
+
+  quitToTitle() {
+    if (!this.isPaused()) {
+      return false;
+    }
+    this.resetChoices();
+    this.state = GAME_STATES.TITLE;
+    return true;
   }
 
   isModelSelect() {
@@ -248,17 +395,22 @@ class Game {
     return true;
   }
 
-  // Starting a new run goes back to the start of the character creator. The appearance is
-  // kept, so the customization screen starts on the last look.
+  // Leaving the death screen goes back to the title, ready for a new run.
   newRun() {
     if (!this.isDead()) {
       return false;
     }
+    this.resetChoices();
+    this.state = GAME_STATES.TITLE;
+    return true;
+  }
+
+  // Forgets the picks made for the last run. The appearance is kept, so the customization screen
+  // starts on the last look.
+  resetChoices() {
     this.selectedModel = null;
     this.selectedClass = null;
     this.menuIndex = 0;
     this.hexBuffer = null;
-    this.state = GAME_STATES.MODEL;
-    return true;
   }
 }

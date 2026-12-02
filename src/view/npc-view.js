@@ -4,7 +4,7 @@ const NPC_COLOR = [240, 220, 60]; // yellow, friendly and distinct from enemies
 const SHOPKEEPER_COLOR = [90, 200, 120]; // green, so a shopkeeper stands out from the other NPCs
 const TRAINER_COLOR = [110, 160, 255]; // blue, for the NPCs who sell levels
 
-function drawNpc(npc, player = null, isDialogueActive = false) {
+function drawNpc(npc, player = null, isDialogueActive = false, prompt = "[E] Talk") {
   // Body: a yellow rectangle.
   noStroke();
   const isShopkeeper = npc instanceof Shopkeeper;
@@ -25,6 +25,6 @@ function drawNpc(npc, player = null, isDialogueActive = false) {
     fill(255, 235, 120);
     textSize(8);
     textAlign(CENTER, BOTTOM);
-    text(isShopkeeper ? "[Space] Shop" : isTrainer ? "[Space] Train" : "[Space] Talk", npc.pos.x + npc.length / 2, npc.pos.y - 12);
+    text(prompt, npc.pos.x + npc.length / 2, npc.pos.y - 12);
   }
 }

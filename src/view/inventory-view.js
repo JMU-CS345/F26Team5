@@ -94,7 +94,8 @@ function drawInventoryMenu(
   selection = null,
   infoLines = [],
   pointerX = 0,
-  pointerY = 0
+  pointerY = 0,
+  cursorSlot = null
 ) {
   noStroke();
   fill(0, 0, 0, 210);
@@ -116,7 +117,8 @@ function drawInventoryMenu(
   text("Inventory", panelX + 40, panelY + 28);
   textSize(18);
   fill(255);
-  text("Press I to resume", panelX + 40, panelY + 82);
+  text("Arrows/WASD: move   Enter: equip or use   X: drop   I or Esc: close",
+    panelX + 40, panelY + 82);
 
   fill(255);
   textAlign(RIGHT, TOP);
@@ -147,6 +149,14 @@ function drawInventoryMenu(
   text("Drag to equip, or click for options", 650, panelY + 176);
   for (const slot of layout.bagSlots) {
     drawInventorySlot(slot, visibleDrag, selection);
+  }
+  if (cursorSlot !== null) {
+    push();
+    noFill();
+    stroke(255, 220, 80);
+    strokeWeight(3);
+    rect(cursorSlot.x - 4, cursorSlot.y - 4, cursorSlot.w + 8, cursorSlot.h + 8);
+    pop();
   }
   drawInventoryInformation(infoLines);
   drawInventoryContextMenu(inventory, player, selection);

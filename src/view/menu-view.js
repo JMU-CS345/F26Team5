@@ -1,6 +1,6 @@
 // Drawing code for the playermodel and class screens, which are picked with the keyboard: A and D
-// move the highlight and Enter or Space picks it (see menu-input.js). Reads the model, never changes
-// it. The customization screen further down still uses p5 DOM controls, made in sketch.js.
+// or the arrows move the highlight, Enter or Space picks it and Esc goes back (menu-input.js). Reads
+// the model, never changes it. The customization screen further down is keyboard only too.
 
 let menuTint = MENU_TINT_WHITE.slice(); // the backdrop's colour right now, eased toward its target
 let menuAccent = MENU_ACCENT.slice(); // the arrows, cards, dots and motes' colour right now, eased the same way
@@ -149,6 +149,8 @@ function drawMenuHints(accent) {
   text("Choose", width / 2 - 170, y + 1);
   drawKeyCap("Enter", width / 2 + 60, y, 84);
   text("Confirm", width / 2 + 116, y + 1);
+  drawKeyCap("Esc", width / 2 + 240, y, 60);
+  text("Back", width / 2 + 278, y + 1);
   const nudge = Math.sin(frameCount / 10) * 5;
   fill(accent[0], accent[1], accent[2], 230);
   triangle(90 - nudge, MENU_CARD_Y, 118 - nudge, MENU_CARD_Y - 22, 118 - nudge, MENU_CARD_Y + 22);
@@ -250,6 +252,11 @@ function drawClassMenu(game) {
     line(-w / 2 + 30, 6, w / 2 - 30, 6);
     noStroke();
     drawClassWeapons(mageClass, accent, selected);
+    textAlign(CENTER, CENTER);
+    textStyle(BOLD);
+    textSize(15);
+    fill(255, 255, 255, selected ? 255 : 160);
+    text(getClassStatLine(mageClass), 0, 182);
     endMenuCard();
   });
   drawMenuHints(accentOfHighlighted);
