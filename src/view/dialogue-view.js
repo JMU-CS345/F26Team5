@@ -43,7 +43,7 @@ function drawDialogueBox(dialogue, roomX, roomY, roomWidth, roomHeight) {
   fill(180, 200, 230);
   textSize(10);
   textAlign(RIGHT, BOTTOM);
-  const promptText = dialogue.isLastPage() ? "[Space] Close ✕" : "[Space] Next ▼";
+  const promptText = dialogue.isLastPage() ? "[E] Close ✕" : "[E] Next ▼";
   text(promptText, boxX + boxWidth - 16, boxY + boxHeight - 8);
 
   pop();

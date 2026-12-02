@@ -68,6 +68,7 @@ class Enemy {
     this.facingAngle = Math.PI / 2; // radians toward the player, 0 is right and y grows down
     this.swingHit = false; // true once the current swing has hurt the player
     this.alertTimer = 0; // frames left of hunting the last place the player was seen
+    this.statuses = new StatusEffects(); // burn, slow and stun from elemental hits
     this.home = this.pos.copy(); // where it spawned, which a patrol route is measured from
     this.patrolPath = null; // this enemy's own patrol route, or null to use the type's
     this.patrolIndex = 0; // which stop of the route it is walking to
@@ -116,11 +117,12 @@ class Enemy {
   }
 
   getSpeed() {
+    let speed = this.speed;
     const phase = this.getPhase();
     if (phase && typeof phase.speed === "number") {
-      return phase.speed;
+      speed = phase.speed;
     }
-    return this.speed;
+    return speed * this.statuses.getSpeedFactor();
   }
 
   justChangedPhase() {
@@ -172,8 +174,9 @@ class Enemy {
   // element is "Fire", "Ice" or "Mind" for an elemental hit: the damage is doubled if this enemy is
   // weak to it and halved if it resists (see weakTo and resists in enemy-types.js). Leave it out
   // for a neutral hit.
+  // push is how hard the shove is and duration how long the element's effect lasts, 1 is normal.
   // Returns false when a shield blocked the hit, so it did nothing, and true otherwise.
-  takeDamage(amount, fromDir, element = null) {
+  takeDamage(amount, fromDir, element = null, { push = 1, duration = 1 } = {}) {
     if (amount > 0 && this.blocksHit(fromDir)) {
       this.blockTimer = ENEMY_BLOCK_FRAMES;
       return false;
@@ -183,11 +186,21 @@ class Enemy {
       this.hurtTimer = ENEMY_HURT_FRAMES;
     }
     if (amount > 0 && fromDir) {
-      this.applyKnockback(fromDir);
+      this.applyKnockback(fromDir, ENEMY_KNOCKBACK_SPEED * push);
     }
     if (amount > 0 && !this.type.boss) {
       this.interrupt(); // a hit breaks a windup or a dash. Bosses are heavy and keep going.
     }
+    if (amount > 0) {
+      this.statuses.apply(element, duration);
+    }
+    this.loseHealth(amount);
+    return true;
+  }
+
+  // Takes health off and reacts to a phase change. Burn damage comes straight here, so it does not
+  // flash, shove or interrupt.
+  loseHealth(amount) {
     const phaseBefore = this.getPhase();
     this.health = Math.max(0, this.health - amount);
     if (this.getPhase() !== phaseBefore) {
@@ -198,7 +211,6 @@ class Enemy {
         this.attackTimer = Math.min(this.attackTimer, attack.cooldown);
       }
     }
-    return true;
   }
 
   // Shoves the enemy along dir (any length). Bosses are heavy and move half as far.
@@ -255,7 +267,8 @@ class Enemy {
 
   // The speed while the player is in sight: type.sightSpeed when it has one, else the normal speed.
   getSightSpeed() {
-    return Math.max(this.getSpeed(), this.type.sightSpeed || 0);
+    const sightSpeed = (this.type.sightSpeed || 0) * this.statuses.getSpeedFactor();
+    return Math.max(this.getSpeed(), sightSpeed);
   }
 
   getBounds() {
@@ -456,6 +469,13 @@ class Enemy {
       return;
     }
     this.age++;
+    const burn = this.statuses.update();
+    if (burn > 0) {
+      this.loseHealth(burn);
+      if (this.isDead()) {
+        return;
+      }
+    }
     if (this.isSpawning()) {
       this.spawnTimer--;
       this.walkFrames = 0;
@@ -488,7 +508,7 @@ class Enemy {
       moveWithCollision(this, this.knockback.x, this.knockback.y, room);
       this.knockback.mult(ENEMY_KNOCKBACK_DECAY);
       this.knockbackTimer--;
-    } else if (this.recoverTimer === 0 && !this.isPlanted()) {
+    } else if (this.recoverTimer === 0 && !this.isPlanted() && !this.statuses.isStunned()) {
       ENEMY_MOVES[moveName].run(this, player, room);
       this.separate(room);
     }
@@ -664,6 +684,9 @@ class Enemy {
     if (this.isDead() || this.isSpawning() || this.isWaking() || !attack) {
       return [];
     }
+    if (this.statuses.isStunned()) {
+      return [];
+    }
     return ENEMY_ATTACKS[attack.kind].run(this, player, room);
   }
 
@@ -672,6 +695,9 @@ class Enemy {
   meleeHit(player) {
     const attack = this.getAttack();
     if (this.isDead() || player.isFalling() || !attack || (attack.kind !== "melee" && attack.kind !== "zap")) {
+      return false;
+    }
+    if (this.statuses.isStunned()) {
       return false;
     }
     if (this.state !== "attack" || this.swingHit || this.damageCooldown > 0) {
@@ -759,7 +785,8 @@ class Enemy {
     if (projectile.hitEnemies.includes(this) || !this.isTouchingProjectile(projectile)) {
       return false;
     }
-    const hurt = this.takeDamage(projectile.damage, projectile.vel, projectile.element);
+    const hurt = this.takeDamage(projectile.damage, projectile.vel, projectile.element,
+      { duration: projectile.statusBonus });
     if (hurt && projectile.pierce > 0) {
       projectile.pierce--; // passes through, and will not hurt this enemy again
       projectile.hitEnemies.push(this);
@@ -772,12 +799,12 @@ class Enemy {
   // The player walks into the enemy with the sword out. If it overlaps the ram area ({ x, y, w, h })
   // it is hurt and shoved along dir, once per cooldown frames. Returns whether it was touched,
   // even when a shield blocked the damage, so the player can be shoved back either way.
-  damageFromRam(hitbox, amount, dir, element, cooldown) {
+  damageFromRam(hitbox, amount, dir, element, cooldown, duration = 1) {
     if (this.isDead() || this.isSpawning() || this.ramCooldown > 0
         || !rectsOverlap(this.getBounds(), hitbox)) {
       return false;
     }
-    this.takeDamage(amount, dir, element);
+    this.takeDamage(amount, dir, element, { duration });
     this.ramCooldown = cooldown;
     return true;
   }
@@ -785,11 +812,11 @@ class Enemy {
   // Hurts the enemy if it overlaps a sword's hitbox ({ x, y, w, h }). dir is the way the swing
   // goes, which shoves the enemy. Returns whether it was touched, so the caller can count one hit
   // per swing.
-  damageFromSlash(hitbox, amount, dir, element = null) {
+  damageFromSlash(hitbox, amount, dir, element = null, options = {}) {
     if (this.isDead() || this.isSpawning() || !rectsOverlap(this.getBounds(), hitbox)) {
       return false;
     }
-    this.takeDamage(amount, dir, element);
+    this.takeDamage(amount, dir, element, options);
     return true;
   }
 }

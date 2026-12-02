@@ -113,7 +113,13 @@ function drawChargeBar(player) {
   if (!player.isCharging()) {
     return;
   }
-  const weapon = player.getActiveWeapon();
+  let weapon = player.getActiveWeapon();
+  if (player.swordCharge > 0) {
+    weapon = player.getMeleeWeapon(); // the melee key charges the sword with it put away
+  }
+  if (weapon === null) {
+    return; // taken away in the inventory, and the player has not moved since
+  }
   const ratio = player.getChargeRatio();
   const [r, g, b] = ELEMENT_COLORS[weapon.element] || SWORD_CHARGE_COLOR;
   const { width, height, gap } = CHARGE_BAR;
@@ -123,7 +129,7 @@ function drawChargeBar(player) {
   noStroke();
   fill(0, 0, 0, 170);
   rect(x - 1, y - 1, width + 2, height + 2);
-  if (ratio >= 1 && Math.floor(frameCount / 4) % 2 === 0) {
+  if (ratio >= 1 && Math.floor(worldFrame / 4) % 2 === 0) {
     fill(255);
   } else {
     fill(r, g, b);

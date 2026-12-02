@@ -127,7 +127,8 @@ describe("Firing the equipped weapon", function () {
   it("scales the damage by the stat for the weapon's element", function () {
     const player = new Player(0, 0, "Fire");
     const shot = player.fire(new p5.Vector(1, 0));
-    expect(shot.damage).toBeCloseTo(scaleDamage(1, "Fire", player.stats));
+    expect(shot.damage)
+      .toBeCloseTo(scaleDamage(1, "Fire", player.stats) * CLASS_DAMAGE_BONUS);
   });
 
   it("uses the weapon's cooldown", function () {
@@ -1193,7 +1194,7 @@ describe("Spin attack hits in a run", function () {
     for (const e of enemies) {
       expect(e.health).toBeCloseTo(100 - damage);
     }
-    expect(player.slashHits.length).toBe(4);
+    expect(player.slashBox.hit.size).toBe(4);
   });
 
   it("spins when the attack key is held after the swing and let go at a full charge", function () {

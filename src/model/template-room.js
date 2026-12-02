@@ -6,7 +6,7 @@
 // it is a wall until the generator opens it. A = is the way out to the overworld (start rooms
 // only): it is open from the start, and never needs another room next to it. A > is the door to
 // the next area (boss rooms only): it is shut until the room is cleared, and no other room is
-// ever placed against it.
+// ever placed against it. A C is a treasure chest standing on floor.
 const ROOM_CHARS = Object.freeze({
   "#": TILE.WALL,
   ".": TILE.FLOOR,
@@ -14,7 +14,8 @@ const ROOM_CHARS = Object.freeze({
   x: TILE.INTERIOR_WALL,
   "+": TILE.WALL,
   "=": TILE.OVERWORLD_EXIT,
-  ">": TILE.DOOR_CLOSED
+  ">": TILE.DOOR_CLOSED,
+  C: TILE.FLOOR
 });
 const ENEMY_CHARS = Object.freeze({
   J: "Jelly",
@@ -34,12 +35,14 @@ const DOOR_CHAR = "+";
 const OVERWORLD_EXIT_CHAR = "=";
 const ONWARD_DOOR_CHAR = ">";
 const PLAYER_START_CHAR = "@";
+const CHEST_CHAR = "C";
 const ROOM_ROLES = Object.freeze(["start", "normal", "boss"]);
 const SIDE_LABELS = Object.freeze({ N: "north", E: "east", S: "south", W: "west" });
 const DOOR_WIDTH = 2; // tiles. Every door is this wide so any two doors can meet.
 
 function isWalkableChar(ch) {
-  return ch === "." || ch === PLAYER_START_CHAR || ch === OVERWORLD_EXIT_CHAR || ENEMY_CHARS[ch] !== undefined;
+  return ch === "." || ch === CHEST_CHAR || ch === PLAYER_START_CHAR
+    || ch === OVERWORLD_EXIT_CHAR || ENEMY_CHARS[ch] !== undefined;
 }
 
 // Finds every run of + (or of another character, such as the = of the overworld exit) along the
@@ -99,6 +102,7 @@ function doorTiles(cols, rows, side, start) {
 //   spawns  [{ type, col, row }] one per enemy letter. An enemy the template gives a route (see
 //           template.patrols) also has patrol: a list of { dx, dy } tile offsets from its own tile
 //   player  { col, row } where @ is, or null
+//   chests  [{ col, row }] one per C
 //   doors   [{ index, side, start, tiles: [{col, row}, ...] }] one per drawn door
 //   overworldExit  { side, start, tiles, inside } for the = way out (tiles in the wall, inside the two
 //           floor tiles next to them), or null
@@ -115,6 +119,7 @@ function parseRoomTemplate(template) {
     grid: [],
     spawns: [],
     player: null,
+    chests: [],
     doors: [],
     overworldExit: null,
     onwardDoor: null
@@ -130,6 +135,9 @@ function parseRoomTemplate(template) {
         parsed.player = { col, row };
         tiles.push(TILE.FLOOR);
       } else {
+        if (ch === CHEST_CHAR) {
+          parsed.chests.push({ col, row });
+        }
         tiles.push(ROOM_CHARS[ch]);
       }
     }
@@ -441,6 +449,10 @@ class TemplateRoom extends Room {
     this.spawned = false;
     this.tileGrid = [];
     this.generateLayout();
+    this.chests = template.chests.map(({ col, row }) => new Chest(
+      x + (col + 0.5) * this.tileSize - CHEST_SIZE / 2,
+      y + (row + 0.5) * this.tileSize - CHEST_SIZE / 2
+    ));
   }
 
   generateLayout() {

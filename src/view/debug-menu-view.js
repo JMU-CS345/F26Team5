@@ -63,7 +63,7 @@ function drawDebugMenu(menu) {
   text(menu.message, x + 16, footerY - 24, w - 32, 20);
   fill(170);
   textSize(12);
-  text("W/S or Up/Down: pick   A/D or Left/Right: category\nEnter or Space: do it   Esc, ` or F4: close\nThe room keeps running while this is open.",
+  text("W/S or Up/Down: pick   A/D or Left/Right: category\nEnter or Space: do it   Esc, `, F3 or F4: close\nThe room keeps running while this is open.",
     x + 16, footerY, w - 32, 66);
   pop();
 }
