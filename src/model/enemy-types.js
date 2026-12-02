@@ -77,7 +77,8 @@
 //                  attack replace the base ones. Every key except below is optional. List
 //                  them from the highest below to the lowest. The lowest matching one wins.
 //   lootTable      optional name of a loot pool in LOOT_TABLES (money.js). Every enemy drops gold
-//                  by its power, and a pool scales that: "boss" pays three times as much
+//                  by its power, and a pool scales that ("boss" pays three times as much) and
+//                  adds a weapon ("elite" or "boss")
 //   color          [r, g, b] square drawn when the type has no sprite in enemy-art.js
 //   wanderSpeed    only for move "wanderChase"
 //   keepRange      only for move "keepDistance"
@@ -183,6 +184,7 @@ const ENEMY_TYPES = Object.freeze({
     move: "bounce",
     noKnockback: true,
     attack: { kind: "melee", cooldown: 34, damage: 1, reach: 34, windup: 8, recover: 12 },
+    lootTable: "elite",
     boss: false,
     weakTo: ["Mind"],
     resists: ["Ice"],
@@ -318,6 +320,7 @@ const ENEMY_TYPES = Object.freeze({
     // Raises its hands, then lightning lands on the spot the player is standing on. The spot is
     // marked for `delay` frames first, so the player can step away.
     attack: { kind: "strike", cooldown: 150, damage: 2, windup: 30, delay: 28, active: 12, size: 24, recover: 12 },
+    lootTable: "elite",
     boss: false,
     weakTo: ["Mind"],
     resists: ["Ice"],

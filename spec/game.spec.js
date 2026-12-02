@@ -7,7 +7,7 @@ describe("Game state", function () {
 
   // A game that has already picked a model, so it is on the class menu.
   function gameAtClassMenu() {
-    const g = new Game();
+    const g = newGameAtModel();
     g.selectModel("Tall");
     return g;
   }
@@ -88,12 +88,12 @@ describe("Game state", function () {
     expect(game.isMenu()).toBe(true);
   });
 
-  it("goes back to the model screen when a new run starts", function () {
+  it("goes back to the title screen when a new run starts", function () {
     game.selectClass("Fire");
     game.finishCustomization();
     game.playerDied();
     expect(game.newRun()).toBe(true);
-    expect(game.isModelSelect()).toBe(true);
+    expect(game.isTitle()).toBe(true);
     expect(game.selectedClass).toBeNull();
   });
 
@@ -110,6 +110,7 @@ describe("Game state", function () {
     game.finishCustomization();
     game.playerDied();
     game.newRun();
+    game.startNewRun();
     game.selectModel("Tall");
     expect(game.selectClass("Mind")).toBe(true);
     expect(game.selectedClass).toBe("Mind");
@@ -133,7 +134,7 @@ describe("Player class", function () {
 
 // A run the way the menu starts it: a class, a small room and a player.
 function makeRun(mageClass, modelName = "Tall") {
-  const game = new Game();
+  const game = newGameAtModel();
   game.selectModel(modelName);
   game.selectClass(mageClass);
   game.finishCustomization();
@@ -144,7 +145,7 @@ function makeRun(mageClass, modelName = "Tall") {
 
 describe("game flow", function () {
   it("starts a run when a model and a class are picked", function () {
-    const game = new Game();
+    const game = newGameAtModel();
     game.selectModel("Tall");
     game.selectClass("Fire");
     game.finishCustomization();
@@ -167,7 +168,7 @@ describe("game flow", function () {
     game.playerDied();
     expect(game.isDead()).toBe(true);
     game.newRun();
-    expect(game.isModelSelect()).toBe(true);
+    expect(game.isTitle()).toBe(true);
   });
 
   it("lets projectiles kill an enemy", function () {
@@ -195,7 +196,7 @@ describe("game flow", function () {
 describe("character creator", () => {
   let game;
   beforeEach(() => {
-    game = new Game();
+    game = newGameAtModel();
   });
 
   it("starts on the model screen", () => {
@@ -234,13 +235,13 @@ describe("character creator", () => {
     expect(game.selectedClass).toBe("Ice");
   });
 
-  it("goes back to the model screen and clears both choices on a new run", () => {
+  it("goes back to the title and clears both choices on a new run", () => {
     game.selectModel("Short");
     game.selectClass("Ice");
     game.finishCustomization();
     game.playerDied();
     expect(game.newRun()).toBe(true);
-    expect(game.isModelSelect()).toBe(true);
+    expect(game.isTitle()).toBe(true);
     expect(game.selectedModel).toBeNull();
     expect(game.selectedClass).toBeNull();
   });
@@ -445,9 +446,15 @@ describe("getMenuAction", function () {
   });
 
   it("ignores the number keys and every other key", function () {
-    for (const key of ["1", "2", "3", "0", "w", "s", "h", "ArrowLeft", "Escape", ""]) {
+    for (const key of ["1", "2", "3", "0", "w", "s", "h", "ArrowUp", ""]) {
       expect(getMenuAction(key)).toBeNull();
     }
+  });
+
+  it("maps the Left and Right arrows to moving the highlight, and Escape to back", function () {
+    expect(getMenuAction("ArrowLeft")).toEqual({ type: "move", step: -1 });
+    expect(getMenuAction("ArrowRight")).toEqual({ type: "move", step: 1 });
+    expect(getMenuAction("Escape")).toEqual({ type: "back" });
   });
 });
 
@@ -455,7 +462,7 @@ describe("Choosing with the highlight", function () {
   let game;
 
   beforeEach(function () {
-    game = new Game();
+    game = newGameAtModel();
   });
 
   it("starts on the first playermodel", function () {
@@ -538,6 +545,7 @@ describe("Choosing with the highlight", function () {
     game.finishCustomization();
     game.playerDied();
     game.newRun();
+    game.startNewRun();
     game.confirmMenuChoice();
     game.confirmMenuChoice();
     expect(game.menuIndex).toBe(0);
@@ -552,7 +560,7 @@ describe("Choosing with the highlight", function () {
     expect(game.moveMenuCursor(1)).toBe(false);
   });
 
-  it("goes back to the first model when a new run starts", function () {
+  it("goes back to the title with the first choice highlighted on a new run", function () {
     game.moveMenuCursor(1);
     game.confirmMenuChoice();
     game.moveMenuCursor(1);
@@ -560,7 +568,7 @@ describe("Choosing with the highlight", function () {
     game.finishCustomization();
     game.playerDied();
     game.newRun();
-    expect(game.isModelSelect()).toBe(true);
+    expect(game.isTitle()).toBe(true);
     expect(game.menuIndex).toBe(0);
   });
 });
@@ -679,7 +687,7 @@ describe("Typing a hex code in the character creator", function () {
   };
 
   beforeEach(function () {
-    game = new Game();
+    game = newGameAtModel();
     game.confirmMenuChoice();
     game.confirmMenuChoice();
     game.moveMenuCursor(1); // eyes
@@ -690,7 +698,7 @@ describe("Typing a hex code in the character creator", function () {
     expect(game.startHexEntry()).toBe(true);
     expect(game.isEnteringHex()).toBe(true);
     expect(game.hexBuffer).toBe("");
-    expect(new Game().startHexEntry()).toBe(false);
+    expect(newGameAtModel().startHexEntry()).toBe(false);
   });
 
   it("types digits in lower case, up to six, and ignores anything that is not a hex digit", function () {
@@ -806,6 +814,92 @@ describe("Typing a hex code in the character creator", function () {
     expect(game.isEnteringHex()).toBe(false);
     game.playerDied();
     game.newRun();
+    game.startNewRun();
     expect(game.isEnteringHex()).toBe(false);
+  });
+});
+
+describe("Title, pause, settings and credits states", function () {
+  // A game in the middle of a run.
+  function playingGame() {
+    const game = newGameAtModel();
+    game.selectModel("Tall");
+    game.selectClass("Ice");
+    game.finishCustomization();
+    return game;
+  }
+
+  it("starts on the title screen and only New Run leads to the model screen", function () {
+    const game = new Game();
+    expect(game.isTitle()).toBe(true);
+    expect(game.selectModel("Tall")).toBe(false);
+    expect(game.startNewRun()).toBe(true);
+    expect(game.isModelSelect()).toBe(true);
+    expect(game.startNewRun()).toBe(false);
+  });
+
+  it("goes back from the class menu to the model screen, then to the title", function () {
+    const game = newGameAtModel();
+    game.selectModel("Tall");
+    expect(game.menuBack()).toBe(true);
+    expect(game.isModelSelect()).toBe(true);
+    expect(game.selectedModel).toBeNull();
+    expect(game.menuBack()).toBe(true);
+    expect(game.isTitle()).toBe(true);
+    expect(game.menuBack()).toBe(false);
+  });
+
+  it("pauses and resumes only a run", function () {
+    expect(new Game().pause()).toBe(false);
+    const game = playingGame();
+    expect(game.resume()).toBe(false);
+    expect(game.pause()).toBe(true);
+    expect(game.isPaused()).toBe(true);
+    expect(game.pause()).toBe(false);
+    expect(game.playerDied()).toBe(false);
+    expect(game.resume()).toBe(true);
+    expect(game.isPlaying()).toBe(true);
+  });
+
+  it("restarts with the same picks, or quits to the title, from the pause menu", function () {
+    const game = playingGame();
+    expect(game.restartRun()).toBe(false);
+    expect(game.quitToTitle()).toBe(false);
+    game.pause();
+    expect(game.restartRun()).toBe(true);
+    expect(game.isPlaying()).toBe(true);
+    expect(game.selectedClass).toBe("Ice");
+    game.pause();
+    expect(game.quitToTitle()).toBe(true);
+    expect(game.isTitle()).toBe(true);
+    expect(game.selectedClass).toBeNull();
+  });
+
+  it("returns from Settings to wherever it was opened", function () {
+    const game = playingGame();
+    expect(game.openSettings()).toBe(false);
+    game.pause();
+    game.openSettings();
+    expect(game.isSettings()).toBe(true);
+    game.closeSettings();
+    expect(game.isPaused()).toBe(true);
+    const fresh = new Game();
+    fresh.openSettings();
+    fresh.closeSettings();
+    expect(fresh.isTitle()).toBe(true);
+  });
+
+  it("opens the credits from the title and scrolls between the two ends", function () {
+    expect(playingGame().openCredits()).toBe(false);
+    const game = new Game();
+    expect(game.openCredits()).toBe(true);
+    game.scrollCredits(-1);
+    expect(game.creditsScroll).toBe(0);
+    for (let i = 0; i < 100; i++) {
+      game.scrollCredits(1);
+    }
+    expect(game.creditsScroll).toBe(getCreditsLines().length - CREDITS_VISIBLE_LINES);
+    game.closeCredits();
+    expect(game.isTitle()).toBe(true);
   });
 });

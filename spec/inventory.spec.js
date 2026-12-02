@@ -625,7 +625,7 @@ describe("ItemDrop", () => {
 // ===== from inventory-ui.spec.js =====
 describe("Inventory controls and context actions", () => {
   function playingGame() {
-    const game = new Game();
+    const game = newGameAtModel();
     game.selectModel("Tall");
     game.selectClass("Fire");
     game.finishCustomization();

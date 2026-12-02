@@ -1,0 +1,129 @@
+// Drawing code for chests, the weapon compare card and the shop screen. Reads the model, never
+// changes it.
+
+// Where the two chests are on the sheet, in pixels.
+const CHEST_CLOSED_CELL = Object.freeze({ x: 1, y: 18 });
+const CHEST_OPEN_CELL = Object.freeze({ x: 17, y: 18 });
+const CHEST_SHAKE_FRAMES = 12; // frames the lid rattles before it is open
+const CHEST_BEAM_FRAMES = 150; // frames the light beam lasts
+const CHEST_BEAM_HEIGHT = 48;
+let chestSheet = null;
+
+// Call once in setup(), with await.
+async function loadChestSprite() {
+  chestSheet = await loadImageFile("assets/object/Chest & Key.png");
+}
+
+function getRarityColor(id) {
+  return RARITIES.find((rarity) => rarity.id === id).color;
+}
+
+// A short prompt above something in the world.
+function drawPrompt(label, centerX, y) {
+  push();
+  noStroke();
+  fill(PALETTE.prompt);
+  textSize(8);
+  textAlign(CENTER, BOTTOM);
+  text(label, centerX, y);
+  pop();
+}
+
+// The chest, its light beam while it opens, and the prompt when the player can open it.
+function drawChest(chest, player, keyName) {
+  let cell = CHEST_CLOSED_CELL;
+  let shake = 0;
+  if (chest.opened && chest.openFrames < CHEST_SHAKE_FRAMES) {
+    shake = 1;
+    if (chest.openFrames % 4 < 2) {
+      shake = -1;
+    }
+  } else if (chest.opened) {
+    cell = CHEST_OPEN_CELL;
+  }
+  const s = chest.size;
+  image(chestSheet, chest.x + shake, chest.y, s, s, cell.x, cell.y, s, s);
+  const age = chest.openFrames - CHEST_SHAKE_FRAMES;
+  if (chest.opened && age >= 0 && age < CHEST_BEAM_FRAMES) {
+    const beamHeight = min(CHEST_BEAM_HEIGHT, age * 4);
+    push();
+    noStroke();
+    fill(...getRarityColor(chest.rarity), map(age, 0, CHEST_BEAM_FRAMES, 170, 0));
+    rect(chest.x + 3, chest.y + 4 - beamHeight, s - 6, beamHeight);
+    pop();
+  }
+  if (!chest.opened && chest.isPlayerNear(player)) {
+    drawPrompt("[" + keyName + "] Open", chest.x + s / 2, chest.y - 2);
+  }
+}
+
+function formatStat(value) {
+  if (value === Infinity) {
+    return "No limit";
+  }
+  return String(Math.round(value * 10) / 10);
+}
+
+// The card for a weapon the player stands on: its stats, each with an arrow against the equipped
+// weapon (up and green is better, down and red is worse).
+function drawCompareCard(weapon, equipped, keyName) {
+  const x = 980;
+  const y = 200;
+  const w = 280;
+  const rows = compareWeapons(weapon, equipped);
+  let equippedName = "nothing";
+  if (equipped !== null) {
+    equippedName = equipped.name;
+  }
+  push();
+  stroke(...getRarityColor(weapon.rarity || "common"));
+  strokeWeight(2);
+  fill(...PALETTE.panel, 235);
+  rect(x, y, w, 336, 6);
+  noStroke();
+  fill(...getRarityColor(weapon.rarity || "common"));
+  textAlign(LEFT, TOP);
+  textSize(18);
+  text(weapon.name, x + 14, y + 12, w - 28, 48);
+  fill(PALETTE.lightGrey);
+  textSize(13);
+  text((weapon.rarity || "common") + ", " + (weapon.element || "no") + " element", x + 14, y + 62);
+  text("vs " + equippedName, x + 14, y + 80, w - 28, 18);
+  textSize(15);
+  rows.forEach((row, i) => {
+    const rowY = y + 108 + i * 24;
+    fill(PALETTE.white);
+    text(row.label, x + 14, rowY);
+    text(formatStat(row.value), x + 150, rowY);
+    const arrowX = x + w - 30;
+    if (row.change > 0) {
+      fill(PALETTE.green);
+      triangle(arrowX, rowY + 12, arrowX + 6, rowY + 2, arrowX + 12, rowY + 12);
+    } else if (row.change < 0) {
+      fill(PALETTE.hurtRed);
+      triangle(arrowX, rowY + 2, arrowX + 6, rowY + 12, arrowX + 12, rowY + 2);
+    }
+  });
+  fill(PALETTE.peach);
+  textSize(13);
+  text(weapon.description, x + 14, y + 258, w - 28, 40);
+  fill(PALETTE.prompt);
+  text("[" + keyName + "] Swap", x + 14, y + 308);
+  pop();
+}
+
+// The buy menu over the dimmed room. message says how the last purchase went.
+function drawShopScreen(menu, title, gold, message) {
+  drawScreenHeading(title);
+  push();
+  noStroke();
+  textAlign(CENTER, CENTER);
+  textSize(24);
+  fill(PALETTE.gold);
+  text("Your gold: " + gold, width / 2, 220);
+  fill(PALETTE.white);
+  text(message, width / 2, 580);
+  pop();
+  drawMenu(menu, width / 2, 290);
+  drawScreenHint("Up/Down: choose   Enter: choose   Esc: leave");
+}

@@ -31,7 +31,11 @@ function pickupItemDrops(player, room) {
   const remaining = [];
   for (const drop of room.items) {
     const overlaps = rectsOverlap(player.getBounds(), drop.getBounds());
-    if (drop.collectible === false || !overlaps || !player.inventory.canAdd(drop.item, drop.quantity)) {
+    if (!overlaps) {
+      drop.heldBack = false; // a dropped item can be picked up once the player has stepped off it
+    }
+    if (drop.collectible === false || drop.heldBack || !overlaps
+        || !player.inventory.canAdd(drop.item, drop.quantity)) {
       remaining.push(drop);
       continue;
     }

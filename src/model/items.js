@@ -115,6 +115,14 @@ class ProjectileWeapon extends Weapon {
     requireNonNegativeNumber(cooldown, "cooldown");
     this.projectileSpeed = speed; // pixels per frame
     this.cooldown = cooldown; // frames after a shot before the next one can be charged
+    const { range = 0, count = 1, spread = 0, pierce = 0 } = options;
+    // range is in pixels (0 means no limit), count is shots per press, spread is the whole fan in
+    // radians and pierce is how many enemies a shot passes through.
+    Object.assign(this, { range, count, spread, pierce });
+    requireNonNegativeNumber(range, "range");
+    requireNonNegativeNumber(count, "count");
+    requireNonNegativeNumber(spread, "spread");
+    requireNonNegativeNumber(pierce, "pierce");
     // { frames, delay, effect }: a press shoots a normal shot at once. Holding the key on for more
     // than `delay` frames charges for up to `frames`, and letting go at a full charge shoots a
     // second shot with the `effect` (see CHARGE_EFFECTS in weapons.js). Null means no charging.

@@ -8,6 +8,8 @@ const PLAYER_EQUIPMENT_TYPES = Object.freeze({
   legs: LegArmor
 });
 
+const PLAYER_BAG_SIZE = 16; // the slots the inventory screen shows
+
 class PlayerInventory extends Inventory {
   constructor(capacityOrOptions = {}) {
     super(capacityOrOptions);
@@ -190,12 +192,35 @@ class PlayerInventory extends Inventory {
     }
   }
 
+  // Equips an item from outside the bag and hands back the one it replaces (or null), so a full
+  // bag does not stop a swap.
+  replaceEquipped(item) {
+    const slot = this._equipmentSlots[this._equipmentNameFor(item)];
+    let previous = null;
+    if (!slot.empty) {
+      previous = slot._stack.item;
+      slot.remove();
+    }
+    slot.insert(new ItemStack(item));
+    return previous;
+  }
+
   getEquipped(equipmentName) {
     const slot = this._equipmentSlots[equipmentName];
     if (slot === undefined) {
       throw new TypeError("unknown equipment slot");
     }
     return slot.empty ? null : slot._stack.item;
+  }
+
+  // Takes the item out of an equipment slot altogether, without putting it in the bag. Returns
+  // it, or null when the slot is empty.
+  removeEquipped(equipmentName) {
+    const item = this.getEquipped(equipmentName);
+    if (item !== null) {
+      this._equipmentSlots[equipmentName].remove();
+    }
+    return item;
   }
 
   consume(itemOrId, target) {
