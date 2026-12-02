@@ -13,6 +13,25 @@ let restartShown = false;
 let bankedGold = 0; // gold a death cannot take, kept between runs (see Run.goldAfterDeath)
 let goldLost = 0; // what the last death cost, for the death screen
 const BANK_KEY = "mageQuest.bankedGold";
+
+// The bank lives in localStorage so it survives a reload. Storage can be blocked (private
+// browsing), and then the bank just lasts until the page closes.
+function loadBank() {
+  try {
+    return readBankedGold(localStorage.getItem(BANK_KEY));
+  } catch (error) {
+    return 0;
+  }
+}
+
+function saveBank(gold) {
+  bankedGold = gold;
+  try {
+    localStorage.setItem(BANK_KEY, gold);
+  } catch (error) {
+    // not saved: see loadBank
+  }
+}
 let inventoryDrag = null;
 let inventorySelection = null;
 let inventoryInfoLines = [];
@@ -151,7 +170,7 @@ async function setup() {
   buildBackground();
   frameRate(60); // movement is pixels per frame, so keep the frame rate fixed
   game = new Game();
-  bankedGold = Number(localStorage.getItem(BANK_KEY)) || 0;
+  bankedGold = loadBank();
   activeDialogue = new DialogueBox();
   restartButton = createButton("Restart");
   restartButton.size(220, 64);
@@ -252,12 +271,10 @@ function draw() {
     activeDialogue.close();
     if (game.playerDied()) {
       goldLost = run.player.inventory.gold - run.goldAfterDeath();
-      bankedGold = run.goldAfterDeath();
-      localStorage.setItem(BANK_KEY, bankedGold);
+      saveBank(run.goldAfterDeath());
     }
   } else if (game.isPlaying() && run.bankedGold !== bankedGold) {
-    bankedGold = run.bankedGold;
-    localStorage.setItem(BANK_KEY, bankedGold);
+    saveBank(run.bankedGold);
   }
   if (game.isDead()) {
     drawDeathScreen(bankedGold, goldLost);

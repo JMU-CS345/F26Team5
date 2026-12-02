@@ -31,6 +31,16 @@ function nearestEnemy(enemies, shot) {
 // equipment are not kept between runs at all, so a death always empties the bag.
 const DEATH_GOLD_LOSS = 0.5;
 
+// The bank as read back from storage (a string, or null when nothing was saved). Anything that is
+// not a whole, non-negative number counts as an empty bank.
+function readBankedGold(saved) {
+  const gold = Math.floor(Number(saved));
+  if (!Number.isFinite(gold) || gold < 0) {
+    return 0;
+  }
+  return gold;
+}
+
 class Run {
   // With just a dungeon, the run starts in the dungeon's start room. With an overworld it starts
   // there instead, and dungeon may be null: dungeonFactory(entrance, overworld) makes the dungeon
