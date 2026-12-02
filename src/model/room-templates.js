@@ -7,6 +7,7 @@
 // Legend
 //   #  wall            .  floor           o  pit        x  interior wall (an obstacle)
 //   +  a door (on the outer wall only, always 2 tiles side by side)
+//   =  the way out to the overworld (on the outer wall only, always 2 tiles side by side)
 //   J  Jelly   Z  Ghoul   S  Skeleton   B  Bat   E  Peeper Jr. (an eye turret)
 //   D  Demon Knight (the boss, 64x64, on floor)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
