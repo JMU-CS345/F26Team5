@@ -141,7 +141,7 @@ function drawInventoryHudButton(active = false) {
 }
 
 // The Restart button is a p5 DOM button, made in sketch.js.
-function drawDeathScreen() {
+function drawDeathScreen(goldKept, goldLost) {
   noStroke();
   fill(0, 0, 0, 180);
   rect(0, 0, width, height);
@@ -149,4 +149,7 @@ function drawDeathScreen() {
   textAlign(CENTER, CENTER);
   textSize(72);
   text("You died", width / 2, height / 2 - 60);
+  textSize(22);
+  fill(235);
+  text("Gold kept: " + goldKept + "   Gold lost: " + goldLost, width / 2, height / 2 - 10);
 }

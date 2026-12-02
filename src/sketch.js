@@ -10,6 +10,9 @@ let camera; // which part of the overworld the screen shows (model/camera.js)
 let restartButton;
 let roomGraphics = new Map(); // room -> { graphic, version }, the room's picture and the room.tileVersion it shows
 let restartShown = false;
+let bankedGold = 0; // gold a death cannot take, kept between runs (see Run.goldAfterDeath)
+let goldLost = 0; // what the last death cost, for the death screen
+const BANK_KEY = "mageQuest.bankedGold";
 let inventoryDrag = null;
 let inventorySelection = null;
 let inventoryInfoLines = [];
@@ -88,7 +91,7 @@ function startRun() {
   overworlds = createOverworlds(ROOM_X, ROOM_Y); // houses sit where a dungeon room would
   const finalRoom = new FinalRoom(ROOM_X, ROOM_Y);
   finalRoom.tileTint = DUNGEON_DEFINITIONS[DUNGEON_DEFINITIONS.length - 1].tileTint;
-  run = new Run(null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, finalRoom);
+  run = new Run(null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, finalRoom, bankedGold);
   updateCamera();
   debugMenu.close();
   clearDyingEnemies();
@@ -148,6 +151,7 @@ async function setup() {
   buildBackground();
   frameRate(60); // movement is pixels per frame, so keep the frame rate fixed
   game = new Game();
+  bankedGold = Number(localStorage.getItem(BANK_KEY)) || 0;
   activeDialogue = new DialogueBox();
   restartButton = createButton("Restart");
   restartButton.size(220, 64);
@@ -246,10 +250,17 @@ function draw() {
   }
   if (run.player.showDeathScreen()) {
     activeDialogue.close();
-    game.playerDied();
+    if (game.playerDied()) {
+      goldLost = run.player.inventory.gold - run.goldAfterDeath();
+      bankedGold = run.goldAfterDeath();
+      localStorage.setItem(BANK_KEY, bankedGold);
+    }
+  } else if (game.isPlaying() && run.bankedGold !== bankedGold) {
+    bankedGold = run.bankedGold;
+    localStorage.setItem(BANK_KEY, bankedGold);
   }
   if (game.isDead()) {
-    drawDeathScreen();
+    drawDeathScreen(bankedGold, goldLost);
     if (!restartShown) {
       restartButton.show();
       restartShown = true;
