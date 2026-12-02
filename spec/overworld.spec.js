@@ -992,8 +992,8 @@ describe("the three dungeons", function () {
       };
       const demon = ENEMY_TYPES.DemonKnight.maxHealth;
       expect(healthOf(0, "boss")).toContain(demon);
-      expect(healthOf(1, "boss")).toContain(Math.round(demon * 1.5));
-      expect(healthOf(2, "boss")).toContain(demon * 2);
+      expect(healthOf(1, "boss")).toContain(Math.round(demon * DUNGEON_DEFINITIONS[1].healthScale));
+      expect(healthOf(2, "boss")).toContain(Math.round(demon * DUNGEON_DEFINITIONS[2].healthScale));
       for (const e of generateDungeonFor(2, { seed: 4, screenX: 320, screenY: 160 }).boss.enemies) {
         expect(e.health).toBe(e.maxHealth);
       }
@@ -1247,7 +1247,7 @@ describe("a run through all of it", function () {
     expect(run.dungeons.size).toBe(3);
   });
 
-  it("ends in the empty final room after the third dungeon", function () {
+  it("ends in the final room, with only the Archmage, after the third dungeon", function () {
     for (let stage = 0; stage < 3; stage++) {
       const dungeon = clearDungeon();
       standOn(run, tileMiddle(dungeon.boss, dungeon.boss.onwardDoor.tiles[0]));
@@ -1260,7 +1260,7 @@ describe("a run through all of it", function () {
     expect(run.dungeon).toBe(null);
     expect(run.player.getCenter().x).toBe(entry.x);
     expect(run.player.getCenter().y).toBe(entry.y);
-    expect(finalRoom.enemies).toEqual([]);
+    expect(finalRoom.enemies.map((e) => e.typeName)).toEqual(["Archmage"]);
     frame(run);
     frame(run);
     expect(run.inFinalRoom()).toBe(true); // nothing sends the player anywhere from here

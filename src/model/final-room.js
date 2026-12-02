@@ -1,13 +1,16 @@
-// The room after the third dungeon, where the final boss is fought. For now it is an empty arena
-// with no way out: the final boss is not in the game yet. When it is, put it in at bossSpawn (see
-// below) when the player walks in, and decide what opening the room up again after the fight does.
+// The room after the third dungeon, where the final boss (the Archmage) is fought. It is an arena
+// with no way out: the boss stands at bossSpawn from the moment the player walks in, and when it
+// dies Run.hasWon() turns true after a short delay. What happens then (the victory screen) is not
+// built here.
 // No p5 drawing calls, so Jasmine can test it without a canvas.
 // Load after room.js and tile-types.js, and before run.js.
 //
 //   #  wall     .  floor
+const FINAL_BOSS_TYPE = "Archmage";
+
 const FINAL_ROOM_TEMPLATE = Object.freeze({
   name: "final-arena",
-  // Where the final boss will stand, as a tile. Nothing spawns there yet.
+  // Where the final boss stands, as a tile.
   bossSpawn: Object.freeze({ col: 18, row: 7 }),
   // Where the player stands on coming in: the middle of the south end.
   entry: Object.freeze({ col: 18, row: 17 }),
@@ -71,7 +74,17 @@ class FinalRoom extends Room {
     };
   }
 
-  // Where the middle of the final boss will stand: nothing spawns there yet.
+  // Puts the boss in, once.
+  onEnter() {
+    if (this.enemies.length > 0) {
+      return;
+    }
+    const type = ENEMY_TYPES[FINAL_BOSS_TYPE];
+    const spot = this.getBossSpawn();
+    this.enemies.push(createEnemy(FINAL_BOSS_TYPE, spot.x - type.length / 2, spot.y - type.width / 2));
+  }
+
+  // Where the middle of the final boss stands when the fight starts.
   getBossSpawn() {
     return {
       x: this.x + (this.template.bossSpawn.col + 0.5) * this.tileSize,

@@ -653,7 +653,8 @@ describe("Every enemy type", function () {
             placePlayerRightOf(enemy, player, type.detectionRange / 2);
             enemy.attackTimer = 0;
             enemy.memory.stareFrames = type.attack.stare || 0; // a staring shooter has stared long enough
-            const shots = tryAttackThroughWindup(enemy, player);
+            // lightning called down with the volley is checked in final-boss.spec.js
+            const shots = tryAttackThroughWindup(enemy, player).filter((s) => !s.isStrike);
             expect(shots.length).toBe(type.attack.count || 1);
             for (const shot of shots) {
               expect(shot instanceof Projectile).toBe(true);

@@ -41,6 +41,10 @@ function readBankedGold(saved) {
   return gold;
 }
 
+const ROOM_CLEAR_HEAL = 1; // health the player gets back for clearing a room
+
+const RUN_WIN_DELAY = 150; // frames between the final boss dying and the victory screen
+
 class Run {
   // With just a dungeon, the run starts in the dungeon's start room. With an overworld it starts
   // there instead, and dungeon may be null: dungeonFactory(entrance, overworld) makes the dungeon
@@ -77,6 +81,7 @@ class Run {
     // Where the player stands after coming through the door (or starting). A fall into a pit
     // respawns them here.
     this.entrySpot = { x: spawn.x, y: spawn.y };
+    this.winFrames = 0; // counts up once the final boss is dead
     this.bankedGold = bankedGold; // gold that is safe: a death cannot take it
     if (bankedGold > 0) {
       this.player.inventory.add(new Gold(), bankedGold);
@@ -94,6 +99,11 @@ class Run {
   // True while the player is out in the overworld, not inside a dungeon.
   inOverworld() {
     return this.overworld !== null && this.room === this.overworld;
+  }
+
+  // True once the final boss has been dead for RUN_WIN_DELAY frames, long enough to watch it fall.
+  hasWon() {
+    return this.winFrames >= RUN_WIN_DELAY;
   }
 
   // True while the player is in the final room, after the last dungeon.
@@ -187,6 +197,7 @@ class Run {
       this.dungeon = null;
       this.enterRoom(this.finalRoom);
       this.placePlayer(this.finalRoom.getEntryPoint());
+      this.player.heal(this.player.maxHealth); // the last fight starts at full health
       return true;
     }
     return false;
@@ -335,6 +346,7 @@ class Run {
     }
     const room = this.room;
     if (!player.isDead() && (this.inOverworld() || this.inHouse())) {
+      player.heal(player.maxHealth); // the overworld is safe: a trip starts at full health
       this.bankedGold = player.inventory.gold; // out of the dungeon, everything carried is safe
     }
 
@@ -412,22 +424,38 @@ class Run {
     }
 
     const dead = removeDeadEnemies(room);
-    this.stats.kills += dead.length;
     for (const enemy of dead) {
+      if (!enemy.summoned) {
+        this.stats.kills++;
+      }
       if (!enemy.fell) {
         const center = enemy.getCenter();
         this.effects.add("poof", center.x, center.y);
+      }
+      if (enemy.summoned) {
+        continue; // called in by a boss: no loot, or it could be farmed
       }
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
       room.items.push(...dropGearFor(enemy, this.stage + 1)); // elites and bosses
     }
     if (findDeadBosses(dead).length > 0) {
       room.bossDefeated = true;
+      if (this.inFinalRoom()) {
+        // The Archmage takes its minions and its shots with it.
+        for (const e of room.enemies) {
+          e.health = 0;
+        }
+        this.enemyProjectiles = [];
+      }
+    }
+    if (this.inFinalRoom() && room.bossDefeated) {
+      this.winFrames++;
     }
     if (!room.cleared && room.enemies.every((e) => e.isDead())) {
       room.onClear(); // opens the doors
       if (dead.length > 0) {
         this.stats.roomsCleared++; // rooms that never had enemies do not count
+        player.heal(ROOM_CLEAR_HEAL); // winning a fight patches you up a little
       }
     }
     return dead;
