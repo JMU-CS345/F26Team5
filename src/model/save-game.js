@@ -1,5 +1,31 @@
-// The saved game: one slot, kept in localStorage. Model code: no p5 drawing calls. Load after
-// items.js, weapons.js, weapon-gen.js, legendaries.js and run.js.
+// The saved game: one slot, kept in localStorage under SAVE_KEY as JSON. Model code: no p5 drawing
+// calls. Load after items.js, weapons.js, weapon-gen.js, legendaries.js, overworld.js and run.js.
+//
+// Save Game on the pause menu saves, but only out in the overworld or inside a house (canSaveRun):
+// dungeons are random and made new, so a save never holds one. Continue on the title screen loads
+// it into a new run (runFromSave). Saving again writes over it; dying, a new run and quitting leave
+// it alone.
+//
+// What a save holds
+//   version         SAVE_VERSION. A save with any other version is not loaded. Change it, and say
+//                   how in this comment, whenever the format changes.
+//   stage           which overworld (an index into OVERWORLD_TEMPLATES)
+//   house           the id of the house the player is in (from overworld-map.js), or null
+//   player          { x, y, facing, activeSlot, health, mageClass, modelName, appearance }. x and y
+//                   are the top-left of the player; a spot outside the room falls back to entrySpot.
+//   entrySpot       { x, y }, where a fall into a pit puts the player back
+//   houseReturn     { x, y }, where the player comes out of the house, or null
+//   bag             one entry per bag slot, in order: null, or { item, quantity }
+//   equipment       { melee, projectile, head, body, legs }: an item each, or null
+//   gold            all the gold carried. It is all banked, as it always is out of a dungeon.
+//   chestsSinceRare bad-luck protection (chest.js)
+//   stats           { roomsCleared, kills, bestItem } for the death screen
+//   talked          the NPCs the player has heard out, as "overworld-1:Wanderer" or
+//                   "overworld-2/house-1:Healer". House ids repeat between overworlds, so the key
+//                   starts with the overworld's id.
+// loadSave checks every field and builds every item before it says a save can be loaded. Anything
+// wrong (bad JSON, a missing field, an item or house that is no longer in the game) and there is no
+// save to load: Continue is greyed out.
 
 // Items hold functions (a weapon's onHit, an affix's apply), so a save cannot keep them as they
 // are. It keeps a small plain object for each one and builds the item again on load:
