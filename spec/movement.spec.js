@@ -60,6 +60,59 @@ describe("moveWithCollision", function () {
     moveWithCollision(e, 5, 0, room);
     expect(e.pos.x).toBe(144); // 176 - 32
   });
+
+  describe("solid NPCs", function () {
+    beforeEach(function () {
+      room.npcs = [new Npc(120, 100, "Guard")]; // covers x 120-136, y 100-116
+    });
+
+    it("stops the player flush on the left of an NPC", function () {
+      const p = new Player(102, 100);
+      moveWithCollision(p, 3, 0, room);
+      expect(p.pos.x).toBe(104);
+    });
+
+    it("stops the player flush on the right of an NPC", function () {
+      const p = new Player(138, 100);
+      moveWithCollision(p, -3, 0, room);
+      expect(p.pos.x).toBe(136);
+    });
+
+    it("stops the player flush above and below an NPC", function () {
+      const above = new Player(120, 82);
+      moveWithCollision(above, 0, 3, room);
+      expect(above.pos.y).toBe(84);
+      const below = new Player(120, 118);
+      moveWithCollision(below, 0, -3, room);
+      expect(below.pos.y).toBe(116);
+    });
+
+    it("lets the player slide along an NPC on the other axis", function () {
+      const p = new Player(104, 100);
+      moveWithCollision(p, 2, 2, room);
+      expect(p.pos.x).toBe(104);
+      expect(p.pos.y).toBe(102);
+    });
+
+    it("lets a player already overlapping an NPC walk out", function () {
+      const p = new Player(125, 100);
+      moveWithCollision(p, -3, 0, room);
+      expect(p.pos.x).toBe(122);
+    });
+
+    it("does not block enemies", function () {
+      const e = new Enemy(102, 100);
+      moveWithCollision(e, 3, 0, room);
+      expect(e.pos.x).toBe(105);
+    });
+
+    it("ignores a room without an npcs list", function () {
+      room.npcs = undefined;
+      const p = new Player(102, 100);
+      moveWithCollision(p, 3, 0, room);
+      expect(p.pos.x).toBe(105);
+    });
+  });
 });
 
 

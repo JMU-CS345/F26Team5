@@ -220,10 +220,10 @@ function interact() {
     return false;
   }
   if (activeDialogue.isActive()) {
-    activeDialogue.advance();
+    advanceDialogue();
     return true;
   }
-  const npc = run.room.npcs.find((n) => n.isPlayerNear(run.player));
+  const npc = findNearestNpc(run.room.npcs, run.player);
   if (npc) {
     if (isMerchant(npc)) {
       openShopScreen(npc);
@@ -245,6 +245,35 @@ function interact() {
     return true;
   }
   return false;
+}
+
+// The interact key in a dialogue: shows the whole page, picks the highlighted choice or goes on.
+// When it closes, keys still held do not act, and a "shop" choice opens the speaker's shop.
+function advanceDialogue() {
+  const speaker = activeDialogue.npc;
+  if (activeDialogue.advance()) {
+    return;
+  }
+  resumeInputBlocked = true;
+  if (activeDialogue.takeAction() === "shop" && speaker && isMerchant(speaker)) {
+    openShopScreen(speaker);
+  }
+}
+
+// A key while a dialogue is open. Interact or Enter moves it on, up and down (W, S or arrows)
+// move the choice highlight, and Escape closes it. Every other key is ignored, so nothing else
+// (the inventory, switching weapons) happens mid-conversation.
+function handleDialogueKey(action, keyCode) {
+  if (action === "pause") {
+    activeDialogue.cancel();
+    resumeInputBlocked = true;
+  } else if (action === "interact" || keyCode === ENTER) {
+    advanceDialogue();
+  } else if (keyCode === UP_ARROW || keyCode === 87) {
+    activeDialogue.moveChoice(-1);
+  } else if (keyCode === DOWN_ARROW || keyCode === 83) {
+    activeDialogue.moveChoice(1);
+  }
 }
 
 // The menu of the screen being shown, or null on a screen without one.
@@ -272,6 +301,7 @@ async function setup() {
   await loadItemSprites();
   await loadWeaponSprites();
   await loadChestSprite();
+  await loadNpcSprites();
   createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
   pixelDensity(1); // one canvas pixel per game pixel, so high density screens do not blur the art
   fitToWindow();
@@ -393,6 +423,7 @@ function draw() {
   const inputBlocked = heldInputBlocked || debugMenu.open;
   const none = new p5.Vector(0, 0);
   const halted = activeDialogue.isActive();
+  activeDialogue.update(); // the typewriter runs while the world is halted
   const facing = run.player.facingVector();
   let dead = [];
   // A melee hit freezes the world for a few frames.
@@ -477,25 +508,33 @@ function drawRunWorld(run) {
   for (const p of run.enemyProjectiles) {
     drawEnemyProjectile(p);
   }
+  // NPCs are tall, so the ones further up the screen than the player go behind them.
+  for (const npc of room.npcs) {
+    if (isNpcBehindPlayer(npc, player)) {
+      drawNpcBody(npc);
+    }
+  }
   drawHeldWeapon(player, true); // behind the player when facing up
   drawPlayer(player);
   drawHeldWeapon(player, false);
   drawChargeBar(player);
+  for (const npc of room.npcs) {
+    if (!isNpcBehindPlayer(npc, player)) {
+      drawNpcBody(npc);
+    }
+  }
   for (const e of room.enemies) {
     drawEnemy(e);
     if (debugTools.overlay) {
       drawEnemyDebug(e, room, player);
     }
   }
-  for (const npc of room.npcs) {
-    let verb = "Talk";
-    if (isMerchant(npc)) {
-      verb = "Shop";
-    }
-    drawNpc(npc, player, activeDialogue.isActive(), "[" + interactKey + "] " + verb);
-  }
   drawDyingEnemies(game.isPlaying() || game.isDead()); // they hold still on any menu
   drawEffects(run.effects.list);
+  for (const npc of room.npcs) {
+    const verb = isMerchant(npc) ? "Shop" : "Talk";
+    drawNpcLabel(npc, player, activeDialogue.isActive(), "[" + interactKey + "] " + verb);
+  }
   drawDamageNumbers(run.feel.getNumbers(settings));
   pop();
 }
@@ -523,7 +562,8 @@ function drawRunHud(run) {
   // zoomed like the world, so the text is big enough to read
   push();
   scale(WORLD_ZOOM);
-  drawDialogueBox(activeDialogue, 0, 0, CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM);
+  drawDialogueBox(activeDialogue, 0, 0, CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM,
+    bindings.getKeyName("interact"));
   pop();
 }
 
@@ -635,6 +675,10 @@ function keyPressed() {
     return false; // Space would scroll the page
   }
   const action = bindings.getAction(keyCode);
+  if (game.isPlaying() && activeDialogue.isActive() && !run.player.isDead()) {
+    handleDialogueKey(action, keyCode);
+    return false; // Space and the arrows would scroll the page
+  }
   if ((game.isPlaying() || game.isInventory()) && action === "inventory") {
     toggleInventoryMenu();
     return false;
@@ -648,7 +692,7 @@ function keyPressed() {
       pauseGame();
       return false;
     }
-    if (isWeaponSwitchKey(key, bindings) && !activeDialogue.isActive()) {
+    if (isWeaponSwitchKey(key, bindings)) {
       run.player.switchWeapon();
       return false;
     }
