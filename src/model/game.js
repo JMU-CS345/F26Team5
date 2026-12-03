@@ -13,7 +13,8 @@ const GAME_STATES = Object.freeze({
   PLAYING: "playing",
   INVENTORY: "inventory",
   SHOP: "shop", // buying from a merchant, with the world on hold
-  DEAD: "dead"
+  DEAD: "dead",
+  COMPLETE: "complete" // the run is won: the completion screen
 });
 
 // Order matters: it is the order shown on the menu, left to right.
@@ -410,6 +411,30 @@ class Game {
       return false;
     }
     this.state = GAME_STATES.DEAD;
+    return true;
+  }
+
+  isComplete() {
+    return this.state === GAME_STATES.COMPLETE;
+  }
+
+  // Called once the final boss is beaten (see Run.hasWon). Shows the completion screen.
+  completeRun() {
+    if (!this.isPlaying()) {
+      return false;
+    }
+    this.state = GAME_STATES.COMPLETE;
+    return true;
+  }
+
+  // Leaving the completion screen goes back to the title (the main menu), ready for a new run.
+  // Like the death screen, the look is kept and the other picks are cleared.
+  closeCompletion() {
+    if (!this.isComplete()) {
+      return false;
+    }
+    this.resetChoices();
+    this.state = GAME_STATES.TITLE;
     return true;
   }
 
