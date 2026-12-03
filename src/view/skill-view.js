@@ -39,7 +39,8 @@ function drawSkillHud(player) {
   textSize(15);
   fill(220);
   textAlign(LEFT, TOP);
-  text("[E] " + def.name, x - 6, y + size + 6);
+  const label = active && def.reuseLabel !== undefined ? def.reuseLabel : def.name; // the drill: "Unearth"
+  text("[E] " + label, x - 6, y + size + 6);
   const known = player.profile.unlockedSkills.filter((skillId) => SKILL_DEFS[skillId] !== undefined);
   if (known.length > 1) {
     fill(160);
@@ -65,22 +66,41 @@ function drawSkillEffects(player) {
     pop();
   }
   if (player.isDrilling()) {
-    // The drill: a mound of dirt over the player, which is drawn faint on top of it.
-    const feet = player.pos.y + player.width;
-    const middle = player.pos.x + player.length / 2;
-    push();
-    noStroke();
-    fill(110, 78, 48, 230);
-    ellipse(middle, feet - 3, player.length * 1.5, player.width * 0.7);
-    fill(80, 56, 34, 230);
-    ellipse(middle, feet - 4, player.length * 0.9, player.width * 0.4);
-    for (let i = 0; i < 4; i++) {
-      const angle = frameCount * 0.3 + i * 1.6;
-      fill(140, 104, 70, 220);
-      circle(middle + Math.cos(angle) * 11, feet - 8 - Math.abs(Math.sin(angle * 1.3)) * 8, 3);
-    }
-    pop();
+    drawDrillDirt(player);
   }
+}
+
+// The drill: churned dirt where the player went in, which grows as they spin down and shrinks as
+// they come back up, and once they are fully buried, a small arrow over it marking where they are.
+function drawDrillDirt(player) {
+  const depth = player.getDrillDepth();
+  const feet = player.pos.y + player.width;
+  const middle = player.pos.x + player.length / 2;
+  const size = 0.5 + 0.5 * depth;
+  push();
+  noStroke();
+  fill(110, 78, 48, 230);
+  ellipse(middle, feet - 3, player.length * 1.5 * size, player.width * 0.7 * size);
+  fill(80, 56, 34, 230);
+  ellipse(middle, feet - 4, player.length * 0.9 * size, player.width * 0.4 * size);
+  // Dirt flying up while they spin; a few grains settling when they are buried.
+  const flying = player.drillPhase === "under" ? 2 : 6;
+  for (let i = 0; i < flying; i++) {
+    const angle = frameCount * 0.3 + i * (6.28 / flying);
+    fill(140, 104, 70, 220);
+    circle(middle + Math.cos(angle) * 11, feet - 8 - Math.abs(Math.sin(angle * 1.3)) * 8, 3);
+  }
+  if (player.isUnderground()) {
+    // The arrow: pointing down at the spot, bobbing a little so it catches the eye.
+    const bob = Math.sin(frameCount * 0.15) * 2;
+    const tip = feet - 12 + bob;
+    stroke(40, 28, 16);
+    strokeWeight(1.5);
+    fill(250, 220, 70);
+    triangle(middle - 5, tip - 7, middle + 5, tip - 7, middle, tip);
+    rect(middle - 2, tip - 14, 4, 7);
+  }
+  pop();
 }
 
 // Stars going round over a stunned enemy's head. Drawn in the same space as the enemy.

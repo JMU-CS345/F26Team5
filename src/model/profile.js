@@ -15,6 +15,9 @@ function wholeNumberOrZero(value) {
   return Number.isInteger(value) && value >= 0 ? value : 0;
 }
 
+// Everybody starts with the dash, on the E key. (skills.js has what it does.)
+const STARTING_SKILL = "dash";
+
 class Profile {
   constructor() {
     this.xp = 0; // experience points not spent yet
@@ -23,8 +26,8 @@ class Profile {
       this.statLevels[statName] = 0;
     }
     this.skillPoints = 0; // points not spent yet, from treasure chests
-    this.unlockedSkills = []; // ids of the skills the player has, in the order they got them
-    this.equippedSkill = null; // the id of the skill the E key uses, or null for none
+    this.unlockedSkills = [STARTING_SKILL]; // ids of the skills the player has, in the order they got them
+    this.equippedSkill = STARTING_SKILL; // the id of the skill the E key uses, or null for none
     this.wins = 0; // how many times the game has been won. Survives the reset
     this.onChange = null; // a function called after every change, so the sketch can save
   }
@@ -165,7 +168,10 @@ class Profile {
         }
       }
     }
-    profile.equippedSkill = profile.hasSkill(data.equippedSkill) ? data.equippedSkill : null;
+    if (!profile.hasSkill(STARTING_SKILL)) {
+      profile.unlockedSkills.unshift(STARTING_SKILL); // saves from before the dash was a skill
+    }
+    profile.equippedSkill = profile.hasSkill(data.equippedSkill) ? data.equippedSkill : STARTING_SKILL;
     return profile;
   }
 }

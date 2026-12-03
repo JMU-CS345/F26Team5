@@ -17,7 +17,7 @@ describe("KeyBindings", function () {
 
   it("has the Classic keys", function () {
     expect(new KeyBindings("classic").keys).toEqual({
-      ...shared, melee: [74], fire: [75], dash: [32], strafe: [16]
+      ...shared, melee: [74], fire: [75], strafe: [16]
     });
   });
 
@@ -27,8 +27,7 @@ describe("KeyBindings", function () {
       fireUp: [38],
       fireDown: [40],
       fireLeft: [37],
-      fireRight: [39],
-      dash: [16]
+      fireRight: [39]
     });
   });
 
@@ -46,12 +45,10 @@ describe("KeyBindings", function () {
   });
 
   it("never makes Space interact, so it is free for jumping", function () {
-    const bindings = new KeyBindings("classic");
-    expect(bindings.getAction(32)).toBe("dash");
-    bindings.rebind("dash", 76);
-    expect(bindings.getAction(32)).toBeNull();
+    // Space jumps (the sketch does that), and the dash is a skill now, so no preset binds it.
+    expect(new KeyBindings("classic").getAction(32)).toBeNull();
     expect(new KeyBindings().getAction(32)).toBeNull();
-    expect(bindings.getAction(999)).toBeNull();
+    expect(new KeyBindings().getAction(999)).toBeNull();
   });
 
   it("swaps keys when rebinding onto a used key, without changing the preset", function () {

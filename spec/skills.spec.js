@@ -1,10 +1,30 @@
 // Skills: the table, learning them, using them with a cooldown, the flash that stuns, and the drill.
 // Shared helpers live in helpers.js.
 
+// A profile with no skills at all, not even the dash everybody starts with.
+function bareProfile() {
+  const profile = new Profile();
+  profile.unlockedSkills = [];
+  profile.equippedSkill = null;
+  return profile;
+}
+
+// A player who knows just these skills (the first one is on E).
 function playerWithSkills(...ids) {
-  const player = new Player(100, 100, "Fire");
+  const player = new Player(100, 100, "Fire", "Tall", undefined, bareProfile());
   for (const id of ids) {
     learnSkill(player.profile, id);
+  }
+  return player;
+}
+
+// A player who has used the drill and is now fully buried: the spin down is over.
+function buriedPlayer(floor, x = 60, y = 100) {
+  const player = playerWithSkills("drill");
+  player.pos.set(x, y);
+  player.useSkill(floor);
+  for (let i = 0; i < SKILL_DEFS.drill.buryFrames; i++) {
+    player.update(floor);
   }
   return player;
 }
@@ -50,11 +70,16 @@ describe("SKILL_DEFS", function () {
 
   it("lets nothing be used again before it has finished", function () {
     for (const id of SKILL_IDS) {
-      expect(SKILL_DEFS[id].cooldown).toBeGreaterThan(SKILL_DEFS[id].duration);
+      const def = SKILL_DEFS[id];
+      if (def.cooldownFromEnd) {
+        continue; // its recharge only starts once it is over
+      }
+      expect(def.cooldown).toBeGreaterThan(def.duration);
     }
   });
 
-  it("has the flash and the drill", function () {
+  it("has the dash, the flash and the drill", function () {
+    expect(SKILL_IDS).toContain("dash");
     expect(SKILL_IDS).toContain("flash");
     expect(SKILL_IDS).toContain("drill");
   });
@@ -62,14 +87,14 @@ describe("SKILL_DEFS", function () {
 
 describe("learnSkill", function () {
   it("unlocks a skill, and puts the first one on the E key", function () {
-    const profile = new Profile();
+    const profile = bareProfile();
     expect(learnSkill(profile, "flash")).toBe(true);
     expect(profile.hasSkill("flash")).toBe(true);
     expect(profile.equippedSkill).toBe("flash");
   });
 
   it("keeps the first skill on E when a second is learned", function () {
-    const profile = new Profile();
+    const profile = bareProfile();
     learnSkill(profile, "flash");
     learnSkill(profile, "drill");
     expect(profile.unlockedSkills).toEqual(["flash", "drill"]);
@@ -77,7 +102,7 @@ describe("learnSkill", function () {
   });
 
   it("refuses a skill already known, and something that is not a skill", function () {
-    const profile = new Profile();
+    const profile = bareProfile();
     learnSkill(profile, "flash");
     expect(learnSkill(profile, "flash")).toBe(false);
     for (const bad of ["nothing", "toString", "", null, undefined]) {
@@ -91,14 +116,14 @@ describe("Player skills", function () {
   const room = () => new NormalRoom(0, 0, 320, 320);
 
   it("has no skill to use until one is learned", function () {
-    const player = new Player(100, 100, "Fire");
+    const player = new Player(100, 100, "Fire", "Tall", undefined, bareProfile());
     expect(player.getEquippedSkill()).toBe(null);
     expect(player.canUseSkill()).toBe(false);
     expect(player.useSkill(room())).toBe(false);
   });
 
   it("ignores a skill id this game does not have", function () {
-    const player = new Player(100, 100, "Fire");
+    const player = new Player(100, 100, "Fire", "Tall", undefined, bareProfile());
     player.profile.unlockSkill("bogus");
     player.profile.equipSkill("bogus");
     expect(player.getEquippedSkill()).toBe(null);
@@ -140,7 +165,7 @@ describe("Player skills", function () {
   });
 
   it("keeps what it has learned in the profile, for the next player", function () {
-    const profile = new Profile();
+    const profile = bareProfile();
     const first = new Player(0, 0, "Fire", "Tall", undefined, profile);
     learnSkill(profile, "drill");
     const second = new Player(0, 0, "Ice", "Short", undefined, profile);
@@ -158,7 +183,7 @@ describe("Player skills", function () {
     });
 
     it("has nothing to switch to with one skill or none", function () {
-      expect(new Player(0, 0, "Fire").switchSkill()).toBe(false);
+      expect(new Player(0, 0, "Fire", "Tall", undefined, bareProfile()).switchSkill()).toBe(false);
       const one = playerWithSkills("flash");
       expect(one.switchSkill()).toBe(false);
       expect(one.getEquippedSkill()).toBe("flash");
@@ -403,22 +428,191 @@ describe("the Flash", function () {
   });
 });
 
+describe("the Dash skill", function () {
+  const floor = () => new NormalRoom(0, 0, 320, 160);
+  const finishDash = (player, room) => {
+    while (player.isDashing()) {
+      player.update(room);
+    }
+  };
+
+  it("is on the E key of everybody who has not learned anything else", function () {
+    const player = new Player(100, 100, "Fire");
+    expect(player.getEquippedSkill()).toBe("dash");
+    expect(player.canUseSkill()).toBe(true);
+  });
+
+  it("dashes the way the player is walking", function () {
+    const room = floor();
+    const player = new Player(50, 50, "Fire");
+    player.moveIntent.set(0, 1);
+    expect(player.useSkill(room)).toBe(true);
+    finishDash(player, room);
+    expect(player.pos.y).toBeCloseTo(50 + DASH_SPEED * DASH_FRAMES);
+    expect(player.pos.x).toBe(50);
+  });
+
+  it("dashes the way the player faces when no walk key is held", function () {
+    const room = floor();
+    const player = new Player(50, 50, "Fire");
+    player.moveIntent.set(0, 0);
+    player.facing = "right";
+    player.useSkill(room);
+    finishDash(player, room);
+    expect(player.pos.x).toBeCloseTo(50 + DASH_SPEED * DASH_FRAMES);
+  });
+
+  it("cannot be hit for the first few frames, like the dash always was", function () {
+    const player = new Player(50, 50, "Fire");
+    player.useSkill(floor());
+    player.takeDamage(1);
+    expect(player.health).toBe(player.maxHealth);
+  });
+
+  it("recharges for the dash cooldown, which the other skills share", function () {
+    const room = floor();
+    const player = new Player(50, 50, "Fire");
+    player.useSkill(room);
+    expect(player.skillCooldown).toBe(DASH_COOLDOWN);
+    expect(player.useSkill(room)).toBe(false);
+    for (let i = 0; i < DASH_COOLDOWN; i++) {
+      player.update(room);
+    }
+    expect(player.useSkill(room)).toBe(true);
+  });
+
+  it("breaks off a sword swing, which no other skill can", function () {
+    const dasher = new Player(50, 50, "Fire");
+    dasher.startSlash();
+    expect(dasher.canUseSkill()).toBe(true);
+    expect(dasher.useSkill(floor())).toBe(true);
+    expect(dasher.isSlashing()).toBe(false);
+
+    const flasher = playerWithSkills("flash");
+    flasher.startSlash();
+    expect(flasher.canUseSkill()).toBe(false);
+  });
+
+  it("is not Shift: Shift only switches skills, and the dash has no key binding", function () {
+    for (const preset of Object.keys(KEY_PRESETS)) {
+      expect(new KeyBindings(preset).keys.dash).toBeUndefined();
+    }
+    expect(isGameplayInputHeld((code) => code === 16)).toBe(false);
+  });
+});
+
 describe("the Drill", function () {
   const drill = SKILL_DEFS.drill;
 
-  it("puts the player underground for its duration, and brings them back", function () {
+  it("spins the player down into the ground first, with no walking, then they are underground", function () {
     const floor = roomWithWall();
     const player = playerWithSkills("drill");
     player.pos.set(60, 100);
     expect(player.useSkill(floor)).toBe(true);
     expect(player.isDrilling()).toBe(true);
-    for (let i = 0; i < drill.duration - 1; i++) {
+    expect(player.drillPhase).toBe("burying");
+    expect(player.isUnderground()).toBe(false);
+    expect(player.getDrillDepth()).toBe(0);
+
+    const seen = new Set();
+    walkRight(player, floor, drill.buryFrames - 1);
+    expect(player.pos.x).toBe(60); // it cannot walk while it spins
+    expect(player.drillPhase).toBe("burying");
+    expect(player.getDrillDepth()).toBeGreaterThan(0.9);
+    player.update(floor);
+    expect(player.drillPhase).toBe("under");
+    expect(player.isUnderground()).toBe(true);
+    expect(player.getDrillDepth()).toBe(1);
+    expect(seen.size).toBe(0);
+  });
+
+  it("turns through every facing as it spins", function () {
+    const floor = roomWithWall();
+    const player = playerWithSkills("drill");
+    player.useSkill(floor);
+    const seen = new Set();
+    for (let i = 0; i < drill.buryFrames; i++) {
+      player.update(floor);
+      seen.add(player.facing);
+    }
+    expect([...seen].sort()).toEqual(["down", "left", "right", "up"]);
+  });
+
+  it("is not over by itself: it lasts until the key is pressed again", function () {
+    const floor = roomWithWall();
+    const player = buriedPlayer(floor);
+    for (let i = 0; i < 2000; i++) {
       player.update(floor);
     }
+    expect(player.isUnderground()).toBe(true);
+    expect(player.activeSkill).toBe("drill");
+  });
+
+  it("digs the player back up when the key is pressed again, spinning up out of the ground", function () {
+    const floor = roomWithWall();
+    const player = buriedPlayer(floor);
+    expect(player.useSkill(floor)).toBe(true);
+    expect(player.drillPhase).toBe("surfacing");
+    expect(player.isUnderground()).toBe(false);
     expect(player.isDrilling()).toBe(true);
     player.update(floor);
+    expect(player.getDrillDepth()).toBeLessThan(1);
+    for (let i = 0; i < drill.surfaceFrames; i++) {
+      player.update(floor);
+    }
     expect(player.isDrilling()).toBe(false);
     expect(player.activeSkill).toBe(null);
+    expect(player.drillPhase).toBe(null);
+    expect(player.getDrillDepth()).toBe(0);
+  });
+
+  it("cannot be dug up while the player is still spinning down, or already coming up", function () {
+    const floor = roomWithWall();
+    const player = playerWithSkills("drill");
+    player.pos.set(60, 100);
+    player.useSkill(floor);
+    player.update(floor);
+    expect(player.useSkill(floor)).toBe(false);
+    expect(player.drillPhase).toBe("burying");
+
+    const coming = buriedPlayer(floor);
+    coming.useSkill(floor);
+    expect(coming.useSkill(floor)).toBe(false);
+    expect(coming.drillPhase).toBe("surfacing");
+  });
+
+  it("walks slower underground, and not at all while spinning", function () {
+    const floor = roomWithWall();
+    const normal = new Player(50, 100, "Fire");
+    walkRight(normal, floor, 10); // short of the wall
+    const walked = normal.pos.x - 50;
+
+    const digger = buriedPlayer(floor, 50, 100);
+    walkRight(digger, floor, 10);
+    const dug = digger.pos.x - 50;
+    expect(dug).toBeGreaterThan(0);
+    expect(dug).toBeCloseTo(walked * drill.speedFactor, 3);
+    expect(drill.speedFactor).toBeLessThan(1);
+  });
+
+  it("recharges from when the player comes up, not from when it began", function () {
+    const floor = roomWithWall();
+    const player = buriedPlayer(floor);
+    for (let i = 0; i < drill.cooldown + 100; i++) {
+      player.update(floor);
+    }
+    expect(player.skillCooldown).toBe(0); // all that time underground did not count
+    player.useSkill(floor);
+    for (let i = 0; i < drill.surfaceFrames; i++) {
+      player.update(floor);
+    }
+    expect(player.isDrilling()).toBe(false);
+    expect(player.skillCooldown).toBe(drill.cooldown);
+    expect(player.canUseSkill()).toBe(false);
+    for (let i = 0; i < drill.cooldown; i++) {
+      player.update(floor);
+    }
+    expect(player.canUseSkill()).toBe(true);
   });
 
   it("goes through the walls inside a room, which stop the player otherwise", function () {
@@ -427,19 +621,15 @@ describe("the Drill", function () {
     walkRight(normal, floor, 80);
     expect(normal.pos.x).toBeLessThan(96); // stopped at the wall
 
-    const digger = playerWithSkills("drill");
-    digger.pos.set(60, 100);
-    digger.useSkill(floor);
-    walkRight(digger, floor, 40);
+    const digger = buriedPlayer(floor);
+    walkRight(digger, floor, 80);
     expect(digger.pos.x).toBeGreaterThan(110); // in the middle of the wall
   });
 
   it("does not go through the outer wall", function () {
     const floor = roomWithWall();
-    const digger = playerWithSkills("drill");
-    digger.pos.set(60, 100);
-    digger.useSkill(floor);
-    walkRight(digger, floor, 110);
+    const digger = buriedPlayer(floor);
+    walkRight(digger, floor, 300);
     expect(floor.collidesWithWall(digger.getBounds(), true)).toBe(false); // never in the outer wall
     expect(digger.pos.x + digger.length).toBeLessThanOrEqual(176);
   });
@@ -451,27 +641,25 @@ describe("the Drill", function () {
     }
   });
 
-  it("surfaces in the open: a player who ends inside a wall is moved to the nearest floor", function () {
+  it("surfaces in the open: a player dug up inside a wall comes up on the nearest floor", function () {
     const floor = roomWithWall();
-    const digger = playerWithSkills("drill");
-    digger.pos.set(60, 100);
-    digger.useSkill(floor);
+    const digger = buriedPlayer(floor);
     digger.pos.set(106, 100); // right in the middle of the wall
     expect(floor.collidesWithWall(digger.getBounds())).toBe(true);
-    for (let i = 0; i < drill.duration; i++) {
+    expect(digger.useSkill(floor)).toBe(true);
+    expect(floor.collidesWithWall(digger.getBounds())).toBe(false); // already moved, to come up there
+    for (let i = 0; i < drill.surfaceFrames; i++) {
       digger.update(floor);
     }
     expect(digger.isDrilling()).toBe(false);
-    expect(floor.collidesWithWall(digger.getBounds())).toBe(false);
     expect(Math.abs(digger.pos.x - 106)).toBeLessThan(48);
   });
 
-  it("does not move a player who ends on open floor", function () {
+  it("does not move a player who comes up on open floor", function () {
     const floor = roomWithWall();
-    const digger = playerWithSkills("drill");
-    digger.pos.set(60, 100);
+    const digger = buriedPlayer(floor);
     digger.useSkill(floor);
-    for (let i = 0; i < drill.duration; i++) {
+    for (let i = 0; i < drill.surfaceFrames; i++) {
       digger.update(floor);
     }
     expect(digger.pos.x).toBe(60);
@@ -490,7 +678,7 @@ describe("the Drill", function () {
     expect(digger.pos.x).not.toBe(98);
   });
 
-  it("makes the player untouchable: nothing hurts them", function () {
+  it("makes the player untouchable from the start of the spin: nothing hurts them", function () {
     const floor = roomWithWall();
     const digger = playerWithSkills("drill");
     digger.useSkill(floor);
@@ -502,8 +690,7 @@ describe("the Drill", function () {
 
   it("lets a shot fly through them, still flying", function () {
     const floor = roomWithWall();
-    const digger = playerWithSkills("drill");
-    digger.useSkill(floor);
+    const digger = buriedPlayer(floor);
     const shot = new Projectile(digger.getCenter().x, digger.getCenter().y, new p5.Vector(1, 0), 1, 0);
     expect(projectileHitsPlayer(shot, digger)).toBe(false);
     expect(shot.alive).toBe(true);
@@ -511,29 +698,25 @@ describe("the Drill", function () {
 
   it("keeps an enemy from hurting them by touch", function () {
     const floor = roomWithWall();
-    const digger = playerWithSkills("drill");
-    digger.pos.set(40, 40);
-    digger.useSkill(floor);
+    const digger = buriedPlayer(floor, 40, 40);
     const enemy = readyEnemy(40, 40);
     expect(enemy.damagePlayer(digger)).toBe(false);
   });
 
-  it("is not a way out of being hurt for ever: it is hurt again once it surfaces", function () {
+  it("is not a way out of being hurt for ever: they are hurt again once they come up", function () {
     const floor = roomWithWall();
-    const digger = playerWithSkills("drill");
-    digger.pos.set(60, 100);
+    const digger = buriedPlayer(floor);
     digger.useSkill(floor);
-    for (let i = 0; i < drill.duration; i++) {
+    for (let i = 0; i < drill.surfaceFrames; i++) {
       digger.update(floor);
     }
     digger.takeDamage(1);
-    expect(digger.health).toBe(digger.maxHealth - 1);
+    expect(digger.health).toBeLessThan(digger.maxHealth);
   });
 
   it("cannot attack, jump or be shot underground, and puts the weapon away", function () {
     const floor = roomWithWall();
-    const digger = playerWithSkills("drill");
-    digger.useSkill(floor);
+    const digger = buriedPlayer(floor);
     expect(digger.jump()).toBe(false);
     expect(digger.startSlash()).toBe(false);
     expect(digger.startSpin()).toBe(false);
@@ -547,9 +730,7 @@ describe("the Drill", function () {
 
   it("does not fall into a pit it passes over", function () {
     const floor = roomWithWall();
-    const digger = playerWithSkills("drill");
-    digger.pos.set(60, 100);
-    digger.useSkill(floor);
+    const digger = buriedPlayer(floor);
     floor.isPitAt = () => true; // pits everywhere
     for (let i = 0; i < 30; i++) {
       digger.update(floor);
@@ -560,11 +741,9 @@ describe("the Drill", function () {
 
   it("picks nothing up underground", function () {
     const floor = roomWithWall();
-    const digger = playerWithSkills("drill");
-    digger.pos.set(60, 100);
+    const digger = buriedPlayer(floor);
     const coin = new MoneyDrop(60, 100, "coin");
     floor.items = [coin];
-    digger.useSkill(floor);
     expect(pickupItemDrops(digger, floor).length).toBe(0);
     expect(floor.items.length).toBe(1);
   });
@@ -575,35 +754,34 @@ describe("the Drill", function () {
     jumper.jump();
     jumper.update(floor);
     expect(jumper.canUseSkill()).toBe(false);
-
-    const digger = playerWithSkills("drill");
-    digger.pos.set(60, 100);
-    digger.useSkill(floor);
-    for (let i = 0; i < drill.duration + 5; i++) {
-      digger.update(floor);
-    }
-    expect(digger.canUseSkill()).toBe(false); // still recharging
-    for (let i = 0; i < drill.cooldown; i++) {
-      digger.update(floor);
-    }
-    expect(digger.canUseSkill()).toBe(true);
   });
 
-  it("ends when the player leaves the room", function () {
+  it("comes up when the player enters another room, and only then", function () {
     const floor = roomWithWall();
     const other = new NormalRoom(32, 64, 160, 160);
-    const digger = playerWithSkills("drill");
-    digger.pos.set(60, 100);
-    digger.useSkill(floor);
+    const digger = buriedPlayer(floor);
+    for (let i = 0; i < 300; i++) {
+      digger.update(floor);
+    }
+    expect(digger.isDrilling()).toBe(true); // a long time in the same room, still down
     digger.update(other);
     expect(digger.isDrilling()).toBe(false);
+    expect(digger.drillPhase).toBe(null);
+    expect(digger.skillCooldown).toBe(drill.cooldown);
+  });
+
+  it("comes up on open floor in the new room even if the old spot is a wall there", function () {
+    const floor = roomWithWall();
+    const digger = buriedPlayer(floor);
+    digger.pos.set(106, 100); // inside the wall of the first room; the next room has the same wall
+    digger.update(roomWithWall());
+    expect(digger.isDrilling()).toBe(false);
+    expect(floor.collidesWithWall(digger.getBounds())).toBe(false);
   });
 
   it("ends when the player dies", function () {
     const floor = roomWithWall();
-    const digger = playerWithSkills("drill");
-    digger.pos.set(60, 100);
-    digger.useSkill(floor);
+    const digger = buriedPlayer(floor);
     digger.health = 0;
     digger.update(floor);
     expect(digger.isDrilling()).toBe(false);

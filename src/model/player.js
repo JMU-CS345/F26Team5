@@ -53,6 +53,9 @@ class Player {
     this.skillRoom = null; // the room the active skill began in; it ends if the player leaves it
     this.skillEffectTimer = 0; // frames left of the burst the view draws for a skill just used
     this.skillEffectRadius = 0; // how far that burst reaches, in pixels
+    this.drillPhase = null; // while drilling: "burying", "under" or "surfacing" (the drill in skills.js)
+    this.drillFrames = 0; // frames spent in that phase
+    this.moveIntent = new p5.Vector(0, 0); // where the walk keys point right now (the run sets it); a dash goes that way
 
     // Animation state. The view reads these to pick a sprite frame.
     this.facing = "down"; // "down", "up", "left" or "right"
@@ -73,7 +76,6 @@ class Player {
     this.dashFrames = 0; // frames of dash left
     this.dashCooldown = 0; // frames until the player can dash again
     this.dashVel = new p5.Vector(0, 0); // pixels per frame while dashing
-    this.dashLatch = false; // true once this key press has dashed, until it is let go
     this.slashKind = "slash"; // "slash" or "spin": which attack slashFrames is counting
     this.spinStart = "down"; // the way the player faced when a spin began
     this.swordCharge = 0; // frames the attack key has been held after a swing, charging the spin
@@ -263,22 +265,9 @@ class Player {
     return this.dashFrames > 0;
   }
 
-  // One frame of the dash key. A press dashes once: let go and press again for the next one.
-  pressDash(held, dir) {
-    if (!held) {
-      this.dashLatch = false;
-      return false;
-    }
-    if (this.dashLatch) {
-      return false;
-    }
-    this.dashLatch = true;
-    return this.dash(dir);
-  }
-
   // Starts a quick move toward dir (the way the player faces when dir is zero), which hits cannot
   // touch. It breaks off a swing or a charge. Returns false while it is cooling down, or the player
-  // is shoved, dead or falling.
+  // is shoved, dead or falling. (The dash skill in skills.js calls this.)
   dash(dir) {
     if (this.dashCooldown > 0 || this.isDead() || this.isFalling() || this.isKnockedBack()) {
       return false;
@@ -688,6 +677,31 @@ class Player {
     return this.activeSkill === "drill";
   }
 
+  // True once the player is fully buried: they are not drawn then, only the dirt and an arrow.
+  isUnderground() {
+    return this.isDrilling() && this.drillPhase === "under";
+  }
+
+  // How deep the drill has taken the player: 0 on the surface, 1 when fully buried. It grows as
+  // they spin down, and shrinks as they spin back up.
+  getDrillDepth() {
+    if (!this.isDrilling()) {
+      return 0;
+    }
+    if (this.drillPhase === "burying") {
+      return Math.min(this.drillFrames / SKILL_DEFS.drill.buryFrames, 1);
+    }
+    if (this.drillPhase === "surfacing") {
+      return 1 - Math.min(this.drillFrames / SKILL_DEFS.drill.surfaceFrames, 1);
+    }
+    return 1;
+  }
+
+  // How much of their walking speed the player has while a skill is going on (the drill is slow).
+  getSkillSpeedFactor() {
+    return this.activeSkill !== null ? SKILL_DEFS[this.activeSkill].speedFactor || 1 : 1;
+  }
+
   // True when attacks and shots go through the player without hurting them.
   isUntouchable() {
     return this.isDrilling();
@@ -700,21 +714,32 @@ class Player {
     if (id === null || this.skillCooldown > 0 || this.activeSkill !== null) {
       return false;
     }
-    if (this.isDead() || this.isFalling() || this.isKnockedBack() || this.isSlashing()) {
+    if (this.isDead() || this.isFalling() || this.isKnockedBack()) {
       return false;
     }
     const def = SKILL_DEFS[id];
+    if (this.isSlashing() && !def.interruptsSwing) {
+      return false; // only the dash breaks off a swing
+    }
     return def.canUse === undefined || def.canUse(this);
   }
 
   // Uses the skill on the E key, in this room. Returns false when it cannot be used right now.
+  // Pressing it again while a skill is going on does what that skill does on a second press (the
+  // drill digs the player back up), or nothing.
   useSkill(room) {
+    if (this.activeSkill !== null) {
+      const active = SKILL_DEFS[this.activeSkill];
+      return active.reuse !== undefined && active.reuse(this, room) === true;
+    }
     if (!this.canUseSkill()) {
       return false;
     }
     const id = this.getEquippedSkill();
     const def = SKILL_DEFS[id];
-    this.skillCooldown = def.cooldown;
+    if (!def.cooldownFromEnd) {
+      this.skillCooldown = def.cooldown;
+    }
     if (def.duration > 0) {
       this.activeSkill = id;
       this.skillTimer = def.duration;
@@ -746,6 +771,9 @@ class Player {
       this.skillTimer = 1;
       return;
     }
+    if (def.cooldownFromEnd) {
+      this.skillCooldown = def.cooldown; // the recharge starts when it is over, not when it began
+    }
     this.activeSkill = null;
     this.skillTimer = 0;
     this.skillRoom = null;
@@ -765,6 +793,11 @@ class Player {
     this.skillTimer--;
     if (this.skillTimer <= 0) {
       this.endSkill(room);
+      return;
+    }
+    const def = SKILL_DEFS[this.activeSkill];
+    if (def.update !== undefined) {
+      def.update(this, room);
     }
   }
 
@@ -917,11 +950,15 @@ class Player {
       this.walkFrames = 0; // a shove takes the steering away until it fades
       return;
     }
+    if (this.isDrilling() && !this.isUnderground()) {
+      this.walkFrames = 0; // spinning down into the ground, or back up: no walking yet
+      return;
+    }
     if (!strafe && !this.isArmUp() && !this.isSlashing()) {
       this.faceToward(dir); // keep the shot or swing direction while the arm is up
     }
     this.walkFrames++;
-    const step = dir.copy().setMag(this.speed);
+    const step = dir.copy().setMag(this.speed * this.getSkillSpeedFactor());
     const startX = this.pos.x;
     const startY = this.pos.y;
     moveWithCollision(this, step.x, step.y, room);

@@ -9,7 +9,6 @@ const KEY_PRESETS = Object.freeze({
     moveRight: [68],
     melee: [74], // J
     fire: [75], // K, shoots the way the player faces
-    dash: [32],
     strafe: [16],
     interact: [70], // F
     inventory: [73],
@@ -25,7 +24,6 @@ const KEY_PRESETS = Object.freeze({
     fireDown: [40],
     fireLeft: [37],
     fireRight: [39],
-    dash: [16],
     interact: [70], // F
     inventory: [73],
     pause: [27],

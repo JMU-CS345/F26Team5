@@ -490,7 +490,6 @@ function draw() {
       move: inputBlocked || halted ? none : getMoveDirection(keyIsDown, bindings),
       fire: inputBlocked || halted ? none : getFireDirection(keyIsDown, bindings, facing),
       melee: !inputBlocked && !halted && isAnyKeyDown(keyIsDown, bindings.keys.melee),
-      dash: !inputBlocked && !halted && isAnyKeyDown(keyIsDown, bindings.keys.dash),
       strafe: !inputBlocked && !halted && isAnyKeyDown(keyIsDown, bindings.keys.strafe),
       frozen: debugMenu.open,
       halted
@@ -801,9 +800,12 @@ function keyPressed() {
         }
       }
     }
-    // Skills: E uses the one equipped, Shift moves on to the next one the player knows
+    // Skills: E uses the one equipped (or, for the drill, brings the player back up), Shift moves
+    // on to the next one the player knows. Not while talking: the world is halted then.
     if (key === "e" || key === "E") {
-      run.player.useSkill(run.room);
+      if (!activeDialogue.isActive()) {
+        run.player.useSkill(run.room);
+      }
       return false;
     }
     if (keyCode === 16) {

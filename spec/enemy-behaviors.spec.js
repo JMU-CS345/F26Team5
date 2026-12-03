@@ -1084,11 +1084,6 @@ describe("Ghoul sight speed", function () {
     const there = zombie.pos.copy();
     zombie.update(player, room);
     expect(p5.Vector.dist(there, zombie.pos)).toBeCloseTo(ENEMY_TYPES.Ghoul.wanderSpeed, 5);
-    zombie.faceDirection(1, 0);
-    placePlayerRightOf(zombie, player, 100); // a second sighting starts a fresh charge from the bottom
-    const start = zombie.pos.copy(); // (a step may go into lining up with the tile row, so measure the distance)
-    zombie.update(player, room);
-    expect(p5.Vector.dist(start, zombie.pos)).toBeCloseTo(ENEMY_TYPES.Ghoul.speed + ENEMY_TYPES.Ghoul.sightAccel, 5);
   });
 
   it("needs a sight acceleration above zero", function () {

@@ -1,4 +1,4 @@
-// Skills: abilities the player learns and uses with the E key (Shift picks which one E uses).
+// Skills: abilities the player uses with the E key (Shift picks which one E uses).
 // What the player has learned lives in the Profile, so it carries over between runs; the cooldown
 // and anything in progress live on the Player (see Player.useSkill and updateSkill).
 // No p5 drawing calls, so Jasmine can test it without a canvas.
@@ -7,17 +7,41 @@
 // To add a skill, add a row to SKILL_DEFS:
 //   name, description   what the player is told
 //   cooldown            frames before it can be used again, counted from when it was used
-//   duration            frames it lasts once used, or 0 for something that happens at once
+//   duration            frames it lasts once used, 0 for something that happens at once, or
+//                       Infinity for one that lasts until it is ended (see reuse)
 //   canUse(player)      optional: false stops it being used right now
+//   interruptsSwing     optional: true lets it be used in the middle of a sword swing
 //   start(player, room) what happens when it is used
-//   end(player, room)   optional: what happens when its duration runs out. Return false to hold it
-//                       a little longer because it cannot end yet.
+//   update(player, room) optional: runs every frame while it lasts
+//   reuse(player, room) optional: what pressing E again while it lasts does. Return true if that
+//                       did something.
+//   end(player, room)   optional: what happens when it ends. Return false to hold it a little
+//                       longer because it cannot end yet.
+//   cooldownFromEnd     optional: true counts the cooldown from when it ends, not when it began
+//   speedFactor         optional: how much of their walking speed the player has while it lasts
 
 const FLASH_EFFECT_FRAMES = 20; // how long the ring of light is drawn
+
+// The way the player faces during a frame of the drill's spin: two full turns over the frames.
+function drillSpinFacing(frame, totalFrames) {
+  const quarterTurns = Math.floor((Math.min(frame, totalFrames) / totalFrames) * 8);
+  return SPIN_ORDER[quarterTurns % 4];
+}
 
 // How long a skill's ring or burst stays on screen is the view's business; the numbers that change
 // how the game plays are here.
 const SKILL_DEFS = Object.freeze({
+  dash: Object.freeze({
+    name: "Dash",
+    description: "A quick burst the way you are walking (the way you face when standing still). "
+      + "Nothing can hit you while it lasts, and it breaks off a sword swing.",
+    cooldown: DASH_COOLDOWN,
+    duration: 0,
+    interruptsSwing: true,
+    start(player) {
+      player.dash(player.moveIntent);
+    }
+  }),
   flash: Object.freeze({
     name: "Flash",
     description: "A burst of light that stuns every enemy close to you.",
@@ -44,22 +68,67 @@ const SKILL_DEFS = Object.freeze({
   }),
   drill: Object.freeze({
     name: "Drill",
-    description: "Dig underground and move through the walls inside a room. Nothing can hit you, "
-      + "but you cannot attack either, and you come back up wherever you are when it ends.",
-    cooldown: 600,
-    duration: 120,
+    description: "Spin down into the ground and tunnel through the walls inside a room, slower than "
+      + "you walk. Nothing can hit you, but you cannot attack either. Press the key again to dig "
+      + "back up; you also come up when you enter another room.",
+    cooldown: 480, // counted from when the player comes back up
+    cooldownFromEnd: true,
+    duration: Infinity, // until the player digs up, or leaves the room
+    speedFactor: 0.55, // of the walking speed, while underground
+    buryFrames: 36, // the spin down into the ground, with no walking
+    surfaceFrames: 24, // the spin back up
+    reuseLabel: "Unearth", // what the HUD calls pressing it again
     canUse: (player) => !player.isAirborne(),
-    start() {},
-    end(player, room) {
-      // Coming up inside a wall is not allowed: move to the nearest open floor first.
-      if (!room.collidesWithWall(player.getBounds())) {
-        return true;
-      }
-      const spot = findOpenSpot(room, player);
-      if (spot === null) {
+    start(player) {
+      player.drillPhase = "burying";
+      player.drillFrames = 0;
+    },
+    // Pressing it again, once fully buried: come up. Coming up inside a wall is not allowed, so the
+    // player is moved to the nearest open floor first. With none in reach they stay down.
+    reuse(player, room) {
+      if (player.drillPhase !== "under") {
         return false;
       }
-      player.pos.set(spot.x, spot.y);
+      if (room.collidesWithWall(player.getBounds())) {
+        const spot = findOpenSpot(room, player);
+        if (spot === null) {
+          return false;
+        }
+        player.pos.set(spot.x, spot.y);
+      }
+      player.drillPhase = "surfacing";
+      player.drillFrames = 0;
+      return true;
+    },
+    // The spins: down into the ground, and back up out of it.
+    update(player, room) {
+      if (player.drillPhase === "under") {
+        return;
+      }
+      player.drillFrames++;
+      const total = player.drillPhase === "burying" ? this.buryFrames : this.surfaceFrames;
+      player.facing = drillSpinFacing(player.drillFrames, total);
+      if (player.drillFrames < total) {
+        return;
+      }
+      if (player.drillPhase === "burying") {
+        player.drillPhase = "under";
+        player.drillFrames = 0;
+      } else {
+        player.endSkill(room);
+      }
+    },
+    // Whatever ends the drill (digging up, leaving the room, dying) leaves the player on open floor.
+    end(player, room) {
+      if (room.collidesWithWall(player.getBounds())) {
+        const spot = findOpenSpot(room, player);
+        if (spot === null) {
+          return false;
+        }
+        player.pos.set(spot.x, spot.y);
+      }
+      player.drillPhase = null;
+      player.drillFrames = 0;
       return true;
     }
   })

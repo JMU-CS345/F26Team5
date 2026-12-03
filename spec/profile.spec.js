@@ -17,11 +17,11 @@ describe("Profile", function () {
     profile = new Profile();
   });
 
-  it("starts empty", function () {
+  it("starts empty, but with the dash on the E key", function () {
     expect(profile.xp).toBe(0);
     expect(profile.skillPoints).toBe(0);
-    expect(profile.unlockedSkills).toEqual([]);
-    expect(profile.equippedSkill).toBe(null);
+    expect(profile.unlockedSkills).toEqual(["dash"]);
+    expect(profile.equippedSkill).toBe("dash");
     expect(profile.wins).toBe(0);
     expect(profile.totalLevels).toBe(0);
     expect(Object.keys(profile.statLevels)).toEqual(Object.keys(BASE_STATS));
@@ -33,7 +33,7 @@ describe("Profile", function () {
     profile.unlockSkill("flash");
     const other = new Profile();
     expect(other.statLevels.resolve).toBe(0);
-    expect(other.unlockedSkills).toEqual([]);
+    expect(other.unlockedSkills).toEqual(["dash"]);
   });
 
   describe("experience", function () {
@@ -90,22 +90,23 @@ describe("Profile", function () {
       expect(profile.unlockSkill("flash")).toBe(true);
       expect(profile.unlockSkill("drill")).toBe(true);
       expect(profile.unlockSkill("flash")).toBe(false);
-      expect(profile.unlockedSkills).toEqual(["flash", "drill"]);
+      expect(profile.unlockedSkills).toEqual(["dash", "flash", "drill"]); // everyone starts with the dash
       expect(profile.hasSkill("flash")).toBe(true);
-      expect(profile.hasSkill("dash")).toBe(false);
+      expect(profile.hasSkill("dash")).toBe(true);
+      expect(profile.hasSkill("sprint")).toBe(false);
     });
 
     it("will not unlock something that is not a skill id", function () {
       for (const bad of ["", null, undefined, 5, {}]) {
         expect(profile.unlockSkill(bad)).toBe(false);
       }
-      expect(profile.unlockedSkills).toEqual([]);
+      expect(profile.unlockedSkills).toEqual(["dash"]);
     });
 
     it("equips a skill it owns and takes it off with null, and refuses one it does not own", function () {
       profile.unlockSkill("flash");
       expect(profile.equipSkill("drill")).toBe(false);
-      expect(profile.equippedSkill).toBe(null);
+      expect(profile.equippedSkill).toBe("dash");
       expect(profile.equipSkill("flash")).toBe(true);
       expect(profile.equippedSkill).toBe("flash");
       expect(profile.equipSkill(null)).toBe(true);
@@ -159,8 +160,8 @@ describe("Profile", function () {
       expect(profile.xp).toBe(0);
       expect(profile.totalLevels).toBe(0);
       expect(profile.skillPoints).toBe(0);
-      expect(profile.unlockedSkills).toEqual([]);
-      expect(profile.equippedSkill).toBe(null);
+      expect(profile.unlockedSkills).toEqual(["dash"]); // back to the starting skill
+      expect(profile.equippedSkill).toBe("dash");
     });
 
     it("keeps count of the wins, which add up", function () {
@@ -276,23 +277,31 @@ describe("Profile saving", function () {
       const profile = Profile.fromJSON({ xp: 12 });
       expect(profile.xp).toBe(12);
       expect(profile.statLevels.resolve).toBe(0);
-      expect(profile.unlockedSkills).toEqual([]);
+      expect(profile.unlockedSkills).toEqual(["dash"]);
+      expect(profile.equippedSkill).toBe("dash");
     });
 
-    it("keeps only real, different skill ids, and no equipped skill that is not owned", function () {
+    it("keeps only real, different skill ids, and falls back to the dash for an equipped skill that is not owned", function () {
       const profile = Profile.fromJSON({
-        unlockedSkills: ["flash", "flash", "", 5, null, "drill"], equippedSkill: "dash"
+        unlockedSkills: ["flash", "flash", "", 5, null, "drill"], equippedSkill: "sprint"
       });
-      expect(profile.unlockedSkills).toEqual(["flash", "drill"]);
-      expect(profile.equippedSkill).toBe(null);
-      expect(Profile.fromJSON({ unlockedSkills: "flash" }).unlockedSkills).toEqual([]);
+      expect(profile.unlockedSkills).toEqual(["dash", "flash", "drill"]);
+      expect(profile.equippedSkill).toBe("dash");
+      expect(Profile.fromJSON({ unlockedSkills: "flash" }).unlockedSkills).toEqual(["dash"]);
+    });
+
+    it("gives a save from before the dash was a skill the dash, keeping what was equipped", function () {
+      const profile = Profile.fromJSON({ unlockedSkills: ["flash"], equippedSkill: "flash" });
+      expect(profile.unlockedSkills).toEqual(["dash", "flash"]);
+      expect(profile.equippedSkill).toBe("flash");
+      expect(Profile.fromJSON({}).equippedSkill).toBe("dash");
     });
 
     it("cannot be made to share a skill list with the data it was made from", function () {
-      const data = { unlockedSkills: ["flash"] };
+      const data = { unlockedSkills: ["dash", "flash"] };
       const profile = Profile.fromJSON(data);
       profile.unlockSkill("drill");
-      expect(data.unlockedSkills).toEqual(["flash"]);
+      expect(data.unlockedSkills).toEqual(["dash", "flash"]);
     });
   });
 });
