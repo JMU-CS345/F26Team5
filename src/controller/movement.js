@@ -13,6 +13,23 @@ function wouldEnterPit(entity, room, oldBounds) {
   return now.some((tile) => !before.includes(tile));
 }
 
+// The first NPC of the room the entity's box now overlaps but did not overlap at oldBounds, or
+// null. Only matters for an entity with blockedByNpcs. An NPC already overlapped (one placed on
+// top of the player) is ignored, so the player can always walk out of it.
+function findBlockingNpc(entity, room, oldBounds) {
+  if (!entity.blockedByNpcs || !room.npcs) {
+    return null;
+  }
+  const bounds = entity.getBounds();
+  for (const npc of room.npcs) {
+    const npcBounds = npc.getBounds();
+    if (rectsOverlap(bounds, npcBounds) && !rectsOverlap(oldBounds, npcBounds)) {
+      return npc;
+    }
+  }
+  return null;
+}
+
 function moveWithCollision(entity, dx, dy, room) {
   const ts = room.tileSize;
 
@@ -37,6 +54,13 @@ function moveWithCollision(entity, dx, dy, room) {
     entity.pos.x = startX;
   }
 
+  // Stop flush against an NPC, like a wall.
+  const npcX = findBlockingNpc(entity, room, startBounds);
+  if (npcX) {
+    const n = npcX.getBounds();
+    entity.pos.x = dx > 0 ? n.x - entity.getBounds().w : n.x + n.w;
+  }
+
   // Y axis
   const startY = entity.pos.y;
   const midBounds = entity.getBounds();
@@ -53,5 +77,11 @@ function moveWithCollision(entity, dx, dy, room) {
   }
   if (wouldEnterPit(entity, room, midBounds)) {
     entity.pos.y = startY;
+  }
+
+  const npcY = findBlockingNpc(entity, room, midBounds);
+  if (npcY) {
+    const n = npcY.getBounds();
+    entity.pos.y = dy > 0 ? n.y - entity.getBounds().h : n.y + n.h;
   }
 }

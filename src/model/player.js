@@ -32,6 +32,7 @@ class Player {
     this.appearance = makeAppearance(appearance);
     this.length = PLAYER_LENGTH;
     this.width = PLAYER_WIDTH;
+    this.blockedByNpcs = true; // the player cannot walk through townsfolk, see moveWithCollision
     this.stats = getStatsForClass(mageClass);
     this.speed = this.stats.speed;
     this.maxHealth = this.stats.health;
