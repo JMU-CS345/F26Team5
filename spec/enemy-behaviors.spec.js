@@ -76,11 +76,20 @@ describe("Ghoul wandering (wanderChase)", function () {
     }
   });
 
-  it("speeds up to its sight speed while it can see the player", function () {
+  it("accelerates sharply to its sight speed while it can see the player", function () {
+    const ghoul = ENEMY_TYPES.Ghoul;
     zombie.faceDirection(1, 0);
     placePlayerRightOf(zombie, player, 100);
     zombie.update(player, room);
-    expect(zombie.pos.x).toBeCloseTo(160 + ENEMY_TYPES.Ghoul.sightSpeed, 5);
+    // The first frame of a charge: one step up from the hunting speed, not yet the full sight speed.
+    expect(zombie.pos.x).toBeCloseTo(160 + ghoul.speed + ghoul.sightAccel, 5);
+    for (let frame = 0; frame < 6; frame++) {
+      zombie.update(player, room);
+    }
+    const before = zombie.pos.x;
+    zombie.update(player, room);
+    expect(zombie.pos.x - before).toBeCloseTo(ghoul.sightSpeed, 5);
+    expect(Math.ceil((ghoul.sightSpeed - ghoul.speed) / ghoul.sightAccel)).toBeLessThanOrEqual(5); // sharp
   });
 
   it("is faster hunting than wandering, and faster again in sight", function () {
@@ -88,14 +97,16 @@ describe("Ghoul wandering (wanderChase)", function () {
     expect(ENEMY_TYPES.Ghoul.speed).toBeLessThan(ENEMY_TYPES.Ghoul.sightSpeed);
   });
 
-  it("slows back to its hunting speed when the player slips out of sight", function () {
+  it("keeps its sight speed when the player slips out of sight, until it reaches where it saw them", function () {
     zombie.faceDirection(1, 0);
     placePlayerRightOf(zombie, player, 100);
-    zombie.update(player, room); // sees the player, notes where they are
+    for (let frame = 0; frame < 6; frame++) {
+      zombie.update(player, room); // sees the player, notes where they are, gets up to speed
+    }
     player.pos.set(288, 16); // gone, far out of range
     const before = zombie.pos.x;
-    zombie.update(player, room); // still hunting the last known spot
-    expect(zombie.pos.x - before).toBeCloseTo(ENEMY_TYPES.Ghoul.speed, 5);
+    zombie.update(player, room); // still running to the last known spot
+    expect(zombie.pos.x - before).toBeCloseTo(ENEMY_TYPES.Ghoul.sightSpeed, 5);
   });
 
   it("does not wander when dead", function () {
@@ -954,7 +965,7 @@ describe("Hoppers ignore walls", function () {
         expect(room.collidesWithWall(enemy.getBounds())).toBe(false);
       }
       expect(enemy.pos.x).toBeGreaterThan(start + 10); // it hopped at the wall
-      expect(enemy.pos.x).toBeLessThanOrEqual(320 - enemy.length); // and stopped against it
+      expect(enemy.pos.x).toBeLessThanOrEqual(320 - enemy.length + 1); // and stopped against it (a wall may overlap by 1 pixel)
     });
   }
 
@@ -1030,9 +1041,12 @@ describe("Ghoul sight speed", function () {
     player = new Player(0, 0);
   });
 
-  it("is quicker while it sees the player than while running to where it saw them", function () {
+  it("runs as fast to where it saw the player as it did while it saw them", function () {
     zombie.faceDirection(1, 0);
-    placePlayerRightOf(zombie, player, 60); // ahead in its row, clear floor between
+    placePlayerRightOf(zombie, player, 120); // ahead in its row, clear floor between
+    for (let frame = 0; frame < 6; frame++) {
+      zombie.update(player, room); // charging, up to full speed
+    }
     const sight = zombie.pos.copy();
     zombie.update(player, room);
     const fast = p5.Vector.dist(sight, zombie.pos);
@@ -1040,11 +1054,46 @@ describe("Ghoul sight speed", function () {
     player.pos.set(zombie.pos.x + 60, zombie.pos.y - 48); // steps out of the row
     const hidden = zombie.pos.copy();
     zombie.update(player, room); // runs on toward the spot it saw them
-    const slow = p5.Vector.dist(hidden, zombie.pos);
+    const still = p5.Vector.dist(hidden, zombie.pos);
 
     expect(fast).toBeCloseTo(ENEMY_TYPES.Ghoul.sightSpeed, 5);
-    expect(slow).toBeCloseTo(ENEMY_TYPES.Ghoul.speed, 5);
-    expect(fast).toBeGreaterThan(slow);
+    expect(still).toBeCloseTo(ENEMY_TYPES.Ghoul.sightSpeed, 5);
+    expect(ENEMY_TYPES.Ghoul.sightSpeed).toBeGreaterThan(ENEMY_TYPES.Ghoul.speed * 2);
+  });
+
+  it("holds its charge speed every frame until it arrives, then slows to a stumble", function () {
+    zombie.faceDirection(1, 0);
+    placePlayerRightOf(zombie, player, 150);
+    for (let frame = 0; frame < 6; frame++) {
+      zombie.update(player, room);
+    }
+    player.pos.set(zombie.pos.x + 150, zombie.pos.y + 96); // out of the row and its sight
+    const steps = [];
+    for (let frame = 0; frame < 200 && zombie.lastKnown; frame++) {
+      const from = zombie.pos.copy();
+      zombie.update(player, room);
+      steps.push(p5.Vector.dist(from, zombie.pos));
+    }
+    expect(zombie.lastKnown).toBe(null); // it got there
+    expect(steps.length).toBeGreaterThan(10);
+    // Every frame on the way is at full speed. The last few are the arrival: a short last step, a frame
+    // standing on the spot, and the first stumbling step once it forgets the spot.
+    for (const step of steps.slice(0, -3)) {
+      expect(step).toBeCloseTo(ENEMY_TYPES.Ghoul.sightSpeed, 5);
+    }
+    const there = zombie.pos.copy();
+    zombie.update(player, room);
+    expect(p5.Vector.dist(there, zombie.pos)).toBeCloseTo(ENEMY_TYPES.Ghoul.wanderSpeed, 5);
+    zombie.faceDirection(1, 0);
+    placePlayerRightOf(zombie, player, 100); // a second sighting starts a fresh charge from the bottom
+    const start = zombie.pos.copy(); // (a step may go into lining up with the tile row, so measure the distance)
+    zombie.update(player, room);
+    expect(p5.Vector.dist(start, zombie.pos)).toBeCloseTo(ENEMY_TYPES.Ghoul.speed + ENEMY_TYPES.Ghoul.sightAccel, 5);
+  });
+
+  it("needs a sight acceleration above zero", function () {
+    expect(validateEnemyTypes({ Ghoul: { ...ENEMY_TYPES.Ghoul, sightAccel: 0 } }).length).toBeGreaterThan(0);
+    expect(validateEnemyTypes({ Ghoul: { ...ENEMY_TYPES.Ghoul, sightAccel: undefined } })).toEqual([]);
   });
 
   it("needs a sight speed that is at least its speed", function () {

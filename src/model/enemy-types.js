@@ -33,8 +33,12 @@
 //   vision         optional. "line" means it only sees the player along the row or column of
 //                  tiles it faces, up to detectionRange away. It faces the way it walks, and
 //                  runs to the spot where it last saw the player. Left out, it senses a circle.
-//   sightSpeed     optional, wanderChase only: the speed while the player is in sight. Must be at
-//                  least speed, which is then the speed of hunting the last known spot.
+//   sightSpeed     optional, wanderChase only: the speed of a charge, which starts the moment the
+//                  player is in sight and lasts until it reaches the spot where it last saw them
+//                  (even if they have since moved or slipped out of sight). Must be at least
+//                  speed, which is the speed of hunting a spot it did not charge to.
+//   sightAccel     optional, with sightSpeed: pixels per frame the speed rises by each frame of a
+//                  charge, from the hunting speed up to sightSpeed. Left out, it is instant.
 //   attack         null, or { kind, cooldown, damage, ... }. kind is a key of ENEMY_ATTACKS.
 //                  shoot also needs speed and color, and may have count and spread (degrees),
 //                  windup (frames of shaking before the shot, aim locked at the start),
@@ -119,7 +123,8 @@ const ENEMY_TYPES = Object.freeze({
     contactDamage: 1,
     move: "wanderChase",
     wanderSpeed: 0.25,
-    sightSpeed: 1.2,
+    sightSpeed: 2.4, // faster than the player (2): once he has seen you, run or jump, don't stand and fight
+    sightAccel: 0.5, // from 0.75 to a full charge in about four frames
     vision: "line",
     attack: null,
     boss: false,
@@ -183,7 +188,7 @@ const ENEMY_TYPES = Object.freeze({
   Bouncer: {
     length: 32,
     width: 32,
-    speed: 1.1, // it bounces after the player the whole time, along one axis at a time
+    speed: 0.9, // it bounces after the player the whole time, along one axis at a time
     maxHealth: 5,
     detectionRange: 220,
     contactDamage: 1,
@@ -537,6 +542,9 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     }
     if (type.sightSpeed !== undefined && !isNumberAtLeast(type.sightSpeed, type.speed)) {
       bad("sightSpeed must be at least speed");
+    }
+    if (type.sightAccel !== undefined && !isNumberAtLeast(type.sightAccel, 0.01)) {
+      bad("sightAccel must be above 0");
     }
     if (type.facing !== undefined && type.facing !== "travel") {
       bad('facing must be "travel" or left out');

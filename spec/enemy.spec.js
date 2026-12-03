@@ -319,6 +319,11 @@ describe("Enemy type table", function () {
     expect(demon.contactDamage).toBeLessThanOrEqual(3);
   });
 
+  it("keeps the Bouncer a bit slower than it was, and slower than the player", function () {
+    expect(ENEMY_TYPES.Bouncer.speed).toBeLessThan(1.1);
+    expect(ENEMY_TYPES.Bouncer.speed).toBeLessThan(2);
+  });
+
   it("makes the Ghoul slower and tougher than the Jelly", function () {
     expect(ENEMY_TYPES.Ghoul.speed).toBeLessThanOrEqual(ENEMY_TYPES.Jelly.speed);
     expect(ENEMY_TYPES.Ghoul.maxHealth).toBeGreaterThan(ENEMY_TYPES.Jelly.maxHealth);
