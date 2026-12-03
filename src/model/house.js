@@ -1,6 +1,6 @@
 // A house you can walk into from the overworld: a small room of its own, with one door back out
 // and NPCs inside. No p5 drawing calls, so Jasmine can test it without a canvas.
-// Load after room.js, tile-types.js and npc.js, and before overworld.js.
+// Load after room.js, tile-types.js, npc.js and dialogue.js, and before overworld.js.
 //
 // A house is drawn as text, like a room template (see overworld-map.js for the houses):
 //   #  wall     .  floor     x  furniture (an obstacle)
@@ -84,6 +84,9 @@ function validateNpcList(npcs, isFloor, bad, layout = null) {
     }
     taken.add(key);
     placed.push({ label, col: n.col, row: n.row });
+    for (const problem of findDialogueProblems(n.dialogue)) {
+      bad(label + " dialogue: " + problem);
+    }
   });
   if (layout) {
     validateNpcBlocking(placed, layout, bad);

@@ -829,6 +829,13 @@ describe("house drawings", function () {
     expect(validateHouseTemplate(nameless).join()).toContain("needs a name");
   });
 
+  it("checks NPC dialogue for broken choices", function () {
+    const broken = Object.assign(good(), { npcs: [{ name: "A", col: 6, row: 3, dialogue: [
+      { text: "Hm?", choices: [{ label: "Go", goto: "nowhere" }] }
+    ] }] });
+    expect(validateHouseTemplate(broken).join()).toContain("(A) dialogue: goto to missing page nowhere");
+  });
+
   it("keeps solid NPCs off the floor just inside the door", function () {
     const inDoorway = Object.assign(good(), { npcs: [{ name: "A", col: 5, row: 5, dialogue: ["x"] }] });
     expect(validateHouseTemplate(inDoorway).join()).toContain("next to a door");
