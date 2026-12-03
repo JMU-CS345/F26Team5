@@ -393,6 +393,7 @@ function draw() {
   const inputBlocked = heldInputBlocked || debugMenu.open;
   const none = new p5.Vector(0, 0);
   const halted = activeDialogue.isActive();
+  activeDialogue.update(); // the typewriter runs while the world is halted
   const facing = run.player.facingVector();
   let dead = [];
   // A melee hit freezes the world for a few frames.
