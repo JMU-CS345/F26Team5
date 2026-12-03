@@ -107,6 +107,25 @@ class Game {
     return true;
   }
 
+  // Continue on the title screen: takes the model, class and look from a saved game (loadSave in
+  // save-game.js) and goes straight to playing. The sketch makes the run. Restart Run then starts a
+  // new run with the same choices.
+  continueRun(save) {
+    if (!this.isTitle() || save === null || typeof save !== "object" || !save.player) {
+      return false;
+    }
+    const { modelName, mageClass, appearance } = save.player;
+    if (!PLAYER_MODEL_NAMES.includes(modelName) || !MAGE_CLASSES.includes(mageClass)) {
+      return false;
+    }
+    this.resetChoices();
+    this.selectedModel = modelName;
+    this.selectedClass = mageClass;
+    this.appearance = makeAppearance(appearance);
+    this.state = GAME_STATES.PLAYING;
+    return true;
+  }
+
   // Back (Esc) in the character creator: the class menu goes to the model screen, and the model
   // screen to the title. Returns false anywhere else.
   menuBack() {
