@@ -87,7 +87,7 @@ const WEAPON_DEFS = Object.freeze({
     options: {
       id: "default-sword",
       name: "Default Sword",
-      damage: 2,
+      damage: 3,
       element: null, // a sword is not elemental, so nothing is weak to it or strong against it
       art: "defaultSword",
       swing: SWORD_SWING,
@@ -101,11 +101,11 @@ const WEAPON_DEFS = Object.freeze({
     options: {
       id: "fireballer",
       name: "Fireballer",
-      damage: 1,
+      damage: 2,
       element: "Fire",
       art: "fireballer",
       projectileSpeed: 5,
-      cooldown: 40,
+      cooldown: 32,
       charge: { frames: 50, delay: 15, effect: "power" },
       description: "Throws fireballs. Hold on after shooting to charge a bigger, harder hitting one. The Fire mage's starting weapon."
     }
@@ -115,11 +115,11 @@ const WEAPON_DEFS = Object.freeze({
     options: {
       id: "freezer",
       name: "Freezer",
-      damage: 1,
+      damage: 2,
       element: "Ice",
       art: "freezer",
       projectileSpeed: 5,
-      cooldown: 40,
+      cooldown: 32,
       charge: { frames: 50, delay: 15, effect: "pierce" },
       description: "Shoots icy sparks. Hold on after shooting to charge a faster spark that pierces enemies. The Ice mage's starting weapon."
     }
@@ -129,11 +129,11 @@ const WEAPON_DEFS = Object.freeze({
     options: {
       id: "dreamcatcher",
       name: "Dreamcatcher",
-      damage: 1,
+      damage: 2,
       element: "Mind",
       art: "dreamcatcher",
       projectileSpeed: 5,
-      cooldown: 40,
+      cooldown: 32,
       charge: { frames: 50, delay: 15, effect: "seek" },
       description: "Sends out pulsing psychic rings. Hold on after shooting to charge rings that seek out enemies. The Mind mage's starting weapon."
     }

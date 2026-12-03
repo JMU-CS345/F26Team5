@@ -13,7 +13,7 @@ const DAMAGE_PER_STAT_POINT = 0.25;
 
 // Starting values shared by every class.
 const BASE_STATS = Object.freeze({
-  health: 5,
+  health: 8,
   speed: 2, // pixels per frame at 60 fps
   resolve: 1,
   constitution: 1,

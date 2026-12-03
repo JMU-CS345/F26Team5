@@ -475,6 +475,9 @@ function fireShots(enemy, aim, attack) {
   const step = (volley.spread * Math.PI) / 180;
   const shots = [];
   for (let i = 0; i < count; i++) {
+    if (volley.gap && Math.abs(i - (count - 1) / 2) < volley.gap / 2) {
+      continue; // the opening in a ring, on the line to the player so there is always a way through
+    }
     const dir = aim.copy();
     dir.rotate((i - (count - 1) / 2) * step);
     const shot = new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
@@ -483,6 +486,50 @@ function fireShots(enemy, aim, attack) {
     shots.push(shot);
   }
   return shots;
+}
+
+// Every summon.every-th shot, calls summon.count minions in on the floor around the shooter, as
+// long as fewer than summon.max of its own are alive. They fade in harmless and drop nothing.
+function summonMinions(enemy, summon, room) {
+  enemy.summonTurn = (enemy.summonTurn || 0) + 1;
+  if (enemy.summonTurn % summon.every !== 0) {
+    return;
+  }
+  // The cap counts only this kind, so phase 2's bats do not stop phase 3 calling skeletons.
+  enemy.minions = (enemy.minions || []).filter((m) => !m.isDead());
+  const alive = () => enemy.minions.filter((m) => m.typeName === summon.minion).length;
+  const center = enemy.getCenter();
+  const type = ENEMY_TYPES[summon.minion];
+  for (let i = 0; i < summon.count && alive() < summon.max; i++) {
+    const angle = enemy.summonTurn * 1.3 + i * Math.PI; // a different side each time
+    const x = center.x + Math.cos(angle) * 72;
+    const y = center.y + Math.sin(angle) * 72;
+    const col = Math.floor((x - room.x) / room.tileSize);
+    const row = Math.floor((y - room.y) / room.tileSize);
+    if (room.getTile(col, row) !== TILE.FLOOR) {
+      continue;
+    }
+    const minion = createEnemy(summon.minion, x - type.length / 2, y - type.width / 2, true);
+    minion.summoned = true;
+    enemy.minions.push(minion);
+    room.enemies.push(minion);
+  }
+}
+
+// Calls strikes.count lightning bolts down with the volley: the first on the spot the player
+// stands on, the rest around it. Each only marks its spot for strikes.delay frames.
+function callStrikes(enemy, player, strikes, attack) {
+  const spot = player.getCenter();
+  const bolts = [];
+  for (let i = 0; i < strikes.count; i++) {
+    const angle = (enemy.summonTurn || 0) * 0.9 + i * 2.1;
+    const x = spot.x + (i === 0 ? 0 : Math.cos(angle) * 60);
+    const y = spot.y + (i === 0 ? 0 : Math.sin(angle) * 60);
+    const bolt = new LightningStrike(x, y, attack.damage, strikes.delay, strikes.active, strikes.size);
+    bolt.shooter = enemy.typeName;
+    bolts.push(bolt);
+  }
+  return bolts;
 }
 
 // Ends an attack's windup or aftermath: goes to the "recover" state for attack.recover frames
@@ -537,7 +584,17 @@ const ENEMY_ATTACKS = Object.freeze({
         const locked = memory.aimDir;
         memory.aimDir = null;
         finishAttack(enemy, attack);
-        return locked && locked.magSq() > 0 ? fireShots(enemy, locked, attack) : [];
+        if (attack.summon) {
+          summonMinions(enemy, attack.summon, room);
+        }
+        if (!(locked && locked.magSq() > 0)) {
+          return [];
+        }
+        const volley = fireShots(enemy, locked, attack);
+        if (attack.strikes) {
+          volley.push(...callStrikes(enemy, player, attack.strikes, attack));
+        }
+        return volley;
       }
       const sees = enemy.canSee(player, room);
       if (attack.stare) {
@@ -566,6 +623,9 @@ const ENEMY_ATTACKS = Object.freeze({
       }
       const shots = fireShots(enemy, aim, attack);
       finishAttack(enemy, attack);
+      if (attack.summon) {
+        summonMinions(enemy, attack.summon, room);
+      }
       return shots;
     },
 

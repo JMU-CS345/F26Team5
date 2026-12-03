@@ -21,6 +21,7 @@ class Room {
     this.overworldExit = null; // a start room's permanent way out to the overworld, or null
     this.onwardDoor = null; // a boss room's door to the next area ({ side, tiles, inside }), or null
     this.healthScale = 1; // enemies spawn with this many times their normal health
+    this.enemyDensity = 1; // this fraction of the template's enemies spawn (bosses always do)
     this.tileTint = null; // [r, g, b] the view tints the room's tile art with, or null for none
     this.cleared = false;
     this.tileVersion = 0; // goes up whenever a tile changes, so the view knows to redraw the room

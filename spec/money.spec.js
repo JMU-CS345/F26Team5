@@ -78,7 +78,7 @@ describe("what monsters pay", function () {
     expect(pay("Skeleton")).toBeLessThan(pay("PeeperJr"));
     expect(pay("ShadowWizardPurple")).toBeLessThan(pay("ShadowWizardGreen"));
     for (const name of ENEMY_TYPE_NAMES) {
-      if (name !== "DemonKnight") {
+      if (name !== "DemonKnight" && name !== "Archmage") {
         expect(pay(name)).toBeLessThan(pay("DemonKnight"));
       }
     }
@@ -98,7 +98,7 @@ describe("what monsters pay", function () {
   it("varies by a quarter either way, always in tens and never under 10", function () {
     expect(pay("Ghoul", () => 0)).toBeLessThan(pay("Ghoul", () => 1));
     for (const name of ENEMY_TYPE_NAMES) {
-      const base = enemyPower(ENEMY_TYPES[name]) * GOLD_PER_POWER * (name === "DemonKnight" ? 3 : 1);
+      const base = enemyPower(ENEMY_TYPES[name]) * GOLD_PER_POWER * (ENEMY_TYPES[name].lootTable === "boss" ? 3 : 1);
       for (const roll of [0, 0.25, 0.5, 0.75, 1]) {
         const gold = pay(name, () => roll);
         expect(gold % 10).toBe(0);
