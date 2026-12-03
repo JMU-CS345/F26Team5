@@ -39,6 +39,7 @@ let pauseMenu;
 let settingsMenu;
 let shopMenu;
 let shopMessage = ""; // how the last purchase went
+let pauseMessage = ""; // how the last Save Game went, or why it cannot be chosen
 let inventoryCursor = 0; // the slot the keyboard is on in the inventory
 let worldFrame = 0; // frames the world has moved, so animations stop with it
 let inventoryDrag = null;
@@ -106,9 +107,35 @@ function makeDungeon(entrance, fromOverworld) {
 function startRun() {
   releaseRoomGraphics(null); // free the old run's pictures
   overworlds = createOverworlds(ROOM_X, ROOM_Y); // houses sit where a dungeon room would
+  run = new Run(null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, makeFinalRoom(), bankedGold);
+  resetRunScreens();
+}
+
+// Continue on the title screen: carries on from the saved game (model/save-game.js). A save that
+// cannot be loaded leaves the title screen up, with Continue greyed out.
+function continueGame() {
+  const save = loadSave(getBrowserStorage());
+  releaseRoomGraphics(null);
+  overworlds = createOverworlds(ROOM_X, ROOM_Y);
+  const loaded = save === null ? null : runFromSave(save, overworlds, makeDungeon, makeFinalRoom());
+  if (loaded === null || !game.continueRun(save)) {
+    showTitleMenu();
+    return;
+  }
+  run = loaded;
+  saveBank(run.bankedGold); // the save's gold is the gold now
+  resetRunScreens();
+}
+
+// The room after the last dungeon's boss.
+function makeFinalRoom() {
   const finalRoom = new FinalRoom(ROOM_X, ROOM_Y);
   finalRoom.tileTint = DUNGEON_DEFINITIONS[DUNGEON_DEFINITIONS.length - 1].tileTint;
-  run = new Run(null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, finalRoom, bankedGold);
+  return finalRoom;
+}
+
+// Clears what the last run left on screen, for a run that has just started or been loaded.
+function resetRunScreens() {
   updateCamera();
   debugMenu.close();
   clearDyingEnemies();
@@ -118,6 +145,18 @@ function startRun() {
   inventoryCursor = 0;
   resumeInputBlocked = true; // a key held to start the run does not attack
   activeDialogue.close();
+}
+
+// Makes the title menu. Continue is greyed out unless there is a save to load, so this runs each
+// time the title screen comes up.
+function showTitleMenu() {
+  titleMenu = buildTitleMenu({
+    continueRun: continueGame,
+    canContinue: hasSave(getBrowserStorage()),
+    newRun: () => game.startNewRun(),
+    settings: openSettingsScreen,
+    credits: () => game.openCredits()
+  });
 }
 
 // A key on the playermodel or class screen: move the highlight, pick it, or go back.
@@ -152,8 +191,14 @@ function pauseGame() {
   }
   gameAudio.pauseMusic(); // now, because draw() stops in a hidden tab
   debugMenu.close();
+  const canSave = canSaveRun(run);
+  pauseMessage = canSave ? "" : "You can save in the overworld or in a house.";
   pauseMenu = buildPauseMenu({
     resume: resumeGame,
+    save: () => {
+      pauseMessage = saveGame(getBrowserStorage(), run) ? "Game saved." : "Could not save.";
+    },
+    canSave,
     settings: openSettingsScreen,
     restart: () => {
       if (game.restartRun()) {
@@ -162,7 +207,9 @@ function pauseGame() {
     },
     quit: () => {
       activeDialogue.close();
-      game.quitToTitle();
+      if (game.quitToTitle()) {
+        showTitleMenu();
+      }
     }
   });
 }
@@ -315,11 +362,7 @@ async function setup() {
   settings = loadSettings(getBrowserStorage());
   bindings = new KeyBindings(settings.preset);
   gameAudio = new GameAudio(settings);
-  titleMenu = buildTitleMenu({
-    newRun: () => game.startNewRun(),
-    settings: openSettingsScreen,
-    credits: () => game.openCredits()
-  });
+  showTitleMenu();
   window.addEventListener("blur", pauseGame); // switching away from the window pauses a run
   setupDone = true;
 }
@@ -369,7 +412,7 @@ function draw() {
   }
   if (game.isPaused()) {
     drawRunScene(run);
-    drawPauseScreen(pauseMenu);
+    drawPauseScreen(pauseMenu, pauseMessage);
     return;
   }
   if (game.isSettings()) {
@@ -705,8 +748,8 @@ function keyPressed() {
   // if (key === "h") {
     //player.takeDamage(1);
   //}
-  if (game.isDead() && keyCode === ENTER) {
-    game.newRun(); // back to the title
+  if (game.isDead() && keyCode === ENTER && game.newRun()) {
+    showTitleMenu(); // back to the title
   }
   if (
     keyCode === LEFT_ARROW || keyCode === RIGHT_ARROW ||
