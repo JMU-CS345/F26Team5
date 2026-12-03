@@ -239,6 +239,21 @@ function findDialogueProblems(dialogue) {
   return problems;
 }
 
+// Cuts wrapped lines down to the first count characters of the text they came from. Each line
+// break stands for the one space or newline wrapDialogueText dropped there.
+function revealDialogueLines(lines, count) {
+  const shown = [];
+  let left = Math.max(0, count);
+  for (const line of lines) {
+    if (left <= 0) {
+      break;
+    }
+    shown.push(line.slice(0, left));
+    left -= line.length + 1;
+  }
+  return shown;
+}
+
 // Splits text into lines no wider than maxWidth, measuring with measure(text), so the view can
 // lay out the whole page once and the typewriter never makes a word jump to the next line.
 // Words wider than a line are left on a line of their own. Newlines in the text are kept.

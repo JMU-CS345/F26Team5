@@ -343,6 +343,28 @@ describe("wrapDialogueText", function () {
   });
 });
 
+describe("revealDialogueLines", function () {
+  const lines = ["the quick", "brown fox"];
+
+  it("shows nothing at zero", function () {
+    expect(revealDialogueLines(lines, 0)).toEqual([]);
+  });
+
+  it("cuts inside the first line", function () {
+    expect(revealDialogueLines(lines, 3)).toEqual(["the"]);
+  });
+
+  it("counts the dropped space at a line break", function () {
+    expect(revealDialogueLines(lines, 9)).toEqual(["the quick"]);
+    expect(revealDialogueLines(lines, 10)).toEqual(["the quick"]);
+    expect(revealDialogueLines(lines, 11)).toEqual(["the quick", "b"]);
+  });
+
+  it("shows every line once the whole text is counted", function () {
+    expect(revealDialogueLines(lines, "the quick brown fox".length)).toEqual(lines);
+  });
+});
+
 describe("DialogueBox legacy", function () {
   let dialogue;
   let multiPageNpc;

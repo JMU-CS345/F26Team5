@@ -524,7 +524,8 @@ function drawRunHud(run) {
   // zoomed like the world, so the text is big enough to read
   push();
   scale(WORLD_ZOOM);
-  drawDialogueBox(activeDialogue, 0, 0, CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM);
+  drawDialogueBox(activeDialogue, 0, 0, CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM,
+    bindings.getKeyName("interact"));
   pop();
 }
 
