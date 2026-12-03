@@ -152,6 +152,11 @@ class DialogueBox {
     return this.choiceMenu.items.map((item) => item.label);
   }
 
+  // How many choices the current page has, shown yet or not, so the view can size the box once.
+  getChoiceCount() {
+    return this.choiceMenu ? this.choiceMenu.items.length : 0;
+  }
+
   getSelectedChoice() {
     return this.hasChoices() ? this.choiceMenu.selected : -1;
   }

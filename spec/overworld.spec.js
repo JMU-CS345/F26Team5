@@ -124,13 +124,15 @@ describe("overworld map", function () {
       expect(validateOverworldTemplate(twins).join()).toContain("same tile");
     });
 
+    // A small map with one NPC called A at a tile.
+    const withNpcAt = (template, col, row) =>
+      Object.assign(template, { npcs: [{ name: "A", col, row, dialogue: ["hi"] }] });
+
     it("keeps solid NPCs off the start and away from entrances", function () {
-      const onStart = Object.assign(small(), { npcs: [{ name: "A", col: 4, row: 2, dialogue: ["hi"] }] });
-      expect(validateOverworldTemplate(onStart).join()).toContain("next to a door");
-      const byEntrance = Object.assign(small(), { npcs: [{ name: "A", col: 4, row: 6, dialogue: ["hi"] }] });
-      expect(validateOverworldTemplate(byEntrance).join()).toContain("next to a door");
-      const clear = Object.assign(small(), { npcs: [{ name: "A", col: 7, row: 1, dialogue: ["hi"] }] });
-      expect(validateOverworldTemplate(clear)).toEqual([]);
+      const problemsAt = (col, row) => validateOverworldTemplate(withNpcAt(small(), col, row));
+      expect(problemsAt(4, 2).join()).toContain("next to a door"); // beside the start
+      expect(problemsAt(4, 6).join()).toContain("next to a door"); // below the entrance
+      expect(validateOverworldTemplate(withNpcAt(small(), 7, 1))).toEqual([]);
     });
 
     it("rejects an NPC that blocks the only way through", function () {
@@ -141,8 +143,8 @@ describe("overworld map", function () {
         return r;
       });
       // (1, 2) is the only way to (1, 1)
-      const blocking = Object.assign(corridor, { npcs: [{ name: "A", col: 1, row: 2, dialogue: ["hi"] }] });
-      expect(validateOverworldTemplate(blocking).join()).toContain("A) blocks a narrow way");
+      expect(validateOverworldTemplate(withNpcAt(corridor, 1, 2)).join())
+        .toContain("A) blocks a narrow way");
     });
 
     describe("validateNpcList blocking", function () {
@@ -167,14 +169,16 @@ describe("overworld map", function () {
 
       it("blames the NPC sitting in a one-tile corridor", function () {
         const rows = ["...#...", ".......", "...#..."];
-        const problems = check(rows, [{ name: "A", col: 3, row: 1 }, { name: "B", col: 5, row: 0 }]);
-        expect(problems).toEqual(["NPC #1 (A) blocks a narrow way and cuts off part of the floor"]);
+        const npcs = [{ name: "A", col: 3, row: 1 }, { name: "B", col: 5, row: 0 }];
+        expect(check(rows, npcs))
+          .toEqual(["NPC #1 (A) blocks a narrow way and cuts off part of the floor"]);
       });
 
       it("reports NPCs that only block a way together", function () {
         const rows = ["...#...", ".......", ".......", "...#..."];
-        const problems = check(rows, [{ name: "A", col: 3, row: 1 }, { name: "B", col: 3, row: 2 }]);
-        expect(problems).toEqual(["the NPCs together block a way through and cut off part of the floor"]);
+        const npcs = [{ name: "A", col: 3, row: 1 }, { name: "B", col: 3, row: 2 }];
+        expect(check(rows, npcs))
+          .toEqual(["the NPCs together block a way through and cut off part of the floor"]);
       });
 
       it("rejects an NPC beside a door", function () {
@@ -236,7 +240,9 @@ describe("Overworld", function () {
       expect(npc.name).toBe(def.name);
       expect(npc.pos.x).toBe(def.col * TILE_SIZE);
       expect(npc.pos.y).toBe(def.row * TILE_SIZE);
-      expect(npc.getDialoguePages()).toEqual(def.dialogue);
+      // a first meeting shows the first lines when the dialogue is split into first and repeat
+      const firstPages = Array.isArray(def.dialogue) ? def.dialogue : def.dialogue.first;
+      expect(npc.getDialoguePages()).toEqual(firstPages);
       const c = npc.getCenter();
       expect(overworld.isWallAt(c.x, c.y)).toBe(false);
     });
@@ -833,11 +839,14 @@ describe("house drawings", function () {
     const broken = Object.assign(good(), { npcs: [{ name: "A", col: 6, row: 3, dialogue: [
       { text: "Hm?", choices: [{ label: "Go", goto: "nowhere" }] }
     ] }] });
-    expect(validateHouseTemplate(broken).join()).toContain("(A) dialogue: goto to missing page nowhere");
+    expect(validateHouseTemplate(broken).join())
+      .toContain("(A) dialogue: goto to missing page nowhere");
   });
 
   it("keeps solid NPCs off the floor just inside the door", function () {
-    const inDoorway = Object.assign(good(), { npcs: [{ name: "A", col: 5, row: 5, dialogue: ["x"] }] });
+    const inDoorway = Object.assign(good(), {
+      npcs: [{ name: "A", col: 5, row: 5, dialogue: ["x"] }]
+    });
     expect(validateHouseTemplate(inDoorway).join()).toContain("next to a door");
     expect(validateHouseTemplate(good())).toEqual([]);
   });

@@ -251,7 +251,8 @@ describe("DialogueBox", function () {
       dialogue.start(npc);
     });
 
-    it("hides choices until the page is fully shown", function () {
+    it("hides choices until the page is fully shown, but counts them at once", function () {
+      expect(dialogue.getChoiceCount()).toBe(4);
       expect(dialogue.hasChoices()).toBe(false);
       expect(dialogue.getChoices()).toEqual([]);
       dialogue.revealAll();
@@ -315,7 +316,10 @@ describe("findDialogueProblems", function () {
     expect(findDialogueProblems(["Hi."])).toEqual([]);
     expect(findDialogueProblems({ first: ["Hi."], repeat: ["Again."] })).toEqual([]);
     expect(findDialogueProblems([
-      { id: "a", text: "Q?", choices: [{ label: "Go", goto: "b" }, { label: "Buy", action: "shop" }] },
+      { id: "a", text: "Q?", choices: [
+        { label: "Go", goto: "b" },
+        { label: "Buy", action: "shop" }
+      ] },
       { id: "b", text: "A." }
     ])).toEqual([]);
   });

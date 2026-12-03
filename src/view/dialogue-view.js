@@ -25,7 +25,8 @@ function drawDialogueBox(dialogue, roomX, roomY, roomWidth, roomHeight, interact
   const shown = revealDialogueLines(lines, dialogue.getVisibleLength());
   const choices = dialogue.getChoices();
 
-  const bodyLines = Math.max(DIALOGUE_MIN_LINES, lines.length + choices.length);
+  // sized for the choices from the start, so the box does not jump when they appear
+  const bodyLines = Math.max(DIALOGUE_MIN_LINES, lines.length + dialogue.getChoiceCount());
   const boxHeight = DIALOGUE_TEXT_TOP + bodyLines * DIALOGUE_LINE_HEIGHT + 18;
   const boxX = roomX + 32;
   const boxY = roomY + roomHeight - boxHeight - 16;

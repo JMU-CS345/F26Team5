@@ -17,8 +17,18 @@
 // Every row must be the same length, the outer ring must be all #, and the grass must be in one
 // piece. validateOverworldTemplate() checks all of it, and the specs run it.
 //
-// npcs: { name, col, row, dialogue: [pages] } stands on grass at that tile, and talks when the
-// player presses E or F next to it. Houses have their own npcs, with col and row inside the house.
+// npcs: { name, col, row, dialogue } stands on grass at that tile, and talks when the player
+// presses E or F next to it. Houses have their own npcs, with col and row inside the house.
+// NPCs are solid, so keep them off and away from doors, entrances and the start, and out of
+// one-tile-wide ways through; validation reports one that would block the player.
+// dialogue is a list of pages, or { first: [pages], repeat: [pages] } to say something else
+// once the player has heard the first pages this run. A page is a string, or a page with
+// choices (see dialogue.js):
+//   { id: "ask", text: "Need anything?", choices: [
+//       { label: "Show me your wares", action: "shop" },   // opens the shop (merchants only)
+//       { label: "Tell me about the cave", goto: "cave" }, // jumps to the page with id "cave"
+//       { label: "Goodbye", action: "end" } ] }            // closes the dialogue
+// Keep a page to about three lines; the box grows for longer ones. Art: see view/npc-art.js.
 // A house with a shop: { merchant, stock } sells things: talking to its merchant opens the shop
 // (see shop.js).
 const OVERWORLD_TEMPLATES = Object.freeze([

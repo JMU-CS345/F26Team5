@@ -98,7 +98,9 @@ const NPC_NEIGHBOR_STEPS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
 // The door and corridor checks of validateNpcList, for NPCs already known to be on floor.
 function validateNpcBlocking(placed, layout, bad) {
   for (const npc of placed) {
-    const nearDoor = NPC_NEIGHBOR_STEPS.some(([dc, dr]) => layout.isDoor(npc.col + dc, npc.row + dr));
+    const nearDoor = NPC_NEIGHBOR_STEPS.some(
+      ([dc, dr]) => layout.isDoor(npc.col + dc, npc.row + dr)
+    );
     if (nearDoor) {
       bad(npc.label + " stands on or next to a door or way in, where it would block the player");
     }
@@ -258,7 +260,8 @@ function validateHouseTemplate(template) {
     if (seen.size !== total) bad("the floor is split into separate parts, so some of it can't be reached");
   }
 
-  validateNpcList(template.npcs || [], (c, r) => template.rows[r] && template.rows[r][c] === ".", bad, {
+  const isPlainFloor = (c, r) => template.rows[r] && template.rows[r][c] === ".";
+  validateNpcList(template.npcs || [], isPlainFloor, bad, {
     cols,
     rows,
     isOpen: open,
