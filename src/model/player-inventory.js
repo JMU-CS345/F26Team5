@@ -130,6 +130,36 @@ class PlayerInventory extends Inventory {
     return Object.freeze(matches);
   }
 
+  // Gold lives in its own hidden slot, never in the bag.
+  placeInSlot(index, item, quantity = 1) {
+    if (item instanceof Gold) {
+      throw new TypeError("gold goes in the gold slot, not the bag");
+    }
+    return super.placeInSlot(index, item, quantity);
+  }
+
+  // Puts an item straight into an empty equipment slot, with no need for room in the bag. A saved
+  // game uses this. Throws for an unknown or full slot, the wrong kind of item, or an item the
+  // player already has.
+  placeEquipped(equipmentName, item) {
+    const slot = Object.hasOwn(this._equipmentSlots, equipmentName)
+      ? this._equipmentSlots[equipmentName]
+      : undefined;
+    if (slot === undefined) {
+      throw new TypeError("unknown equipment slot");
+    }
+    if (!slot.empty) {
+      throw new RangeError("that equipment slot is not empty");
+    }
+    const stack = new ItemStack(item);
+    const worn = Object.values(this._equipmentSlots).some((s) => !s.empty && s._stack.item === item);
+    if (worn || this._containsInstance(item)) {
+      throw new RangeError("the item is already in the inventory");
+    }
+    slot.insert(stack);
+    return item;
+  }
+
   _equipmentNameFor(item) {
     for (const [name, itemType] of Object.entries(PLAYER_EQUIPMENT_TYPES)) {
       if (item instanceof itemType) {

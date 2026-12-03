@@ -3,19 +3,23 @@
 
 const VOLUME_STEP = 0.1;
 
-// actions is { newRun, settings, credits }.
+// actions is { continueRun, canContinue, newRun, settings, credits }. Continue loads the saved game,
+// and is greyed out unless canContinue is true.
 function buildTitleMenu(actions) {
   return new Menu([
+    { label: "Continue", action: actions.continueRun, disabled: actions.canContinue !== true },
     { label: "New Run", action: actions.newRun },
     { label: "Settings", action: actions.settings },
     { label: "Credits", action: actions.credits }
   ]);
 }
 
-// actions is { resume, settings, restart, quit }. Back resumes.
+// actions is { resume, save, canSave, settings, restart, quit }. Save Game is greyed out unless
+// canSave is true (see canSaveRun in save-game.js). Back resumes.
 function buildPauseMenu(actions) {
   return new Menu([
     { label: "Resume", action: actions.resume },
+    { label: "Save Game", action: actions.save, disabled: actions.canSave !== true },
     { label: "Settings", action: actions.settings },
     { label: "Restart Run", action: actions.restart },
     { label: "Quit to Title", action: actions.quit }
