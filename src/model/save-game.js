@@ -107,3 +107,257 @@ function generatedWeaponFromSave(entry) {
   }
   return buildGeneratedWeapon(base, rarity, stats, affixes);
 }
+
+const SAVE_KEY = "mageQuest.save";
+const SAVE_VERSION = 1; // a save with any other version is not loaded
+const SAVE_FACINGS = Object.freeze(["down", "up", "left", "right"]);
+const SAVE_ACTIVE_SLOTS = Object.freeze(["projectile", "melee"]);
+
+// True when the run is somewhere it can be saved: out in the overworld or inside a house, alive.
+// Dungeons are made new each run, so a save never holds one.
+function canSaveRun(run) {
+  return run !== null && run !== undefined && !run.player.isDead()
+    && (run.inOverworld() || run.inHouse());
+}
+
+// Calls visit(key, npc) for every NPC in the overworlds and their houses. The key names the NPC
+// across the whole game: house ids repeat from one overworld to the next, so it starts with the
+// overworld's id.
+function forEachSavedNpc(overworlds, visit) {
+  for (const overworld of overworlds) {
+    for (const room of [overworld, ...overworld.houses]) {
+      const where = room === overworld ? overworld.id : overworld.id + "/" + room.id;
+      for (const npc of room.npcs) {
+        visit(where + ":" + npc.name, npc);
+      }
+    }
+  }
+}
+
+// Everything a save keeps about the run, as plain data for JSON. Null when the run holds an item a
+// save cannot keep.
+function runToSave(run) {
+  const player = run.player;
+  const inventory = player.inventory;
+  let lost = false;
+  const keep = (item) => {
+    const entry = itemToSave(item);
+    lost = lost || entry === null;
+    return entry;
+  };
+  const bag = inventory.slots.map((slot) => {
+    const held = slot.inspect();
+    return held === null ? null : { item: keep(held.item), quantity: held.quantity };
+  });
+  const equipment = {};
+  for (const [name, worn] of Object.entries(inventory.equipment)) {
+    equipment[name] = worn === null ? null : keep(worn.item);
+  }
+  if (lost) {
+    return null;
+  }
+  const talked = [];
+  forEachSavedNpc(run.overworlds, (key, npc) => {
+    if (npc.talked) {
+      talked.push(key);
+    }
+  });
+  const best = run.stats.bestItem;
+  return {
+    version: SAVE_VERSION,
+    stage: run.stage,
+    house: run.inHouse() ? run.room.template.id : null, // null for out in the overworld
+    player: {
+      x: player.pos.x,
+      y: player.pos.y,
+      facing: player.facing,
+      activeSlot: player.activeSlot,
+      health: player.health,
+      mageClass: player.mageClass,
+      modelName: player.modelName,
+      appearance: { ...player.appearance }
+    },
+    entrySpot: { x: run.entrySpot.x, y: run.entrySpot.y },
+    houseReturn: run.inHouse() && run.houseReturn ? { x: run.houseReturn.x, y: run.houseReturn.y } : null,
+    bag,
+    equipment,
+    gold: inventory.gold,
+    chestsSinceRare: run.chestsSinceRare,
+    stats: {
+      roomsCleared: run.stats.roomsCleared,
+      kills: run.stats.kills,
+      bestItem: best === null ? null : itemToSave(best) // only shown on the death screen, so not vital
+    },
+    talked
+  };
+}
+
+// The player's inventory as the save had it, built new, or null when any of it is bad.
+function inventoryFromSave(data) {
+  if (!Array.isArray(data.bag) || data.bag.length > PLAYER_BAG_SIZE
+      || data.equipment === null || typeof data.equipment !== "object"
+      || !isWholeNumber(data.gold)) {
+    return null;
+  }
+  const inventory = new PlayerInventory(PLAYER_BAG_SIZE);
+  try {
+    data.bag.forEach((held, index) => {
+      if (held === null) {
+        return;
+      }
+      const item = itemFromSave(held && held.item);
+      if (item === null) {
+        throw new TypeError("bad item");
+      }
+      inventory.placeInSlot(index, item, held.quantity);
+    });
+    for (const [name, entry] of Object.entries(data.equipment)) {
+      if (entry === null) {
+        continue;
+      }
+      const item = itemFromSave(entry);
+      if (item === null) {
+        throw new TypeError("bad item");
+      }
+      inventory.placeEquipped(name, item);
+    }
+    if (data.gold > 0) {
+      inventory.add(new Gold(), data.gold);
+    }
+  } catch (error) {
+    return null; // a bad item, slot or amount: the inventory refuses it
+  }
+  return inventory;
+}
+
+function isWholeNumber(value) {
+  return Number.isInteger(value) && value >= 0;
+}
+
+function isPoint(value) {
+  return value !== null && typeof value === "object"
+    && Number.isFinite(value.x) && Number.isFinite(value.y);
+}
+
+// True when data is a save this version of the game can load: every field there and sensible,
+// every item one it can build, and the area and house still in the game.
+function validateSave(data) {
+  if (data === null || typeof data !== "object" || data.version !== SAVE_VERSION) {
+    return false;
+  }
+  const area = Number.isInteger(data.stage) ? OVERWORLD_TEMPLATES[data.stage] : undefined;
+  if (area === undefined) {
+    return false;
+  }
+  if (data.house !== null && !(area.houses || []).some((h) => h.id === data.house)) {
+    return false;
+  }
+  const player = data.player;
+  if (!isPoint(player) || !SAVE_FACINGS.includes(player.facing)
+      || !SAVE_ACTIVE_SLOTS.includes(player.activeSlot)
+      || !Number.isFinite(player.health) || player.health <= 0
+      || !MAGE_CLASSES.includes(player.mageClass)
+      || !PLAYER_MODEL_NAMES.includes(player.modelName)
+      || player.appearance === null || typeof player.appearance !== "object") {
+    return false;
+  }
+  if (!isPoint(data.entrySpot) || (data.houseReturn !== null && !isPoint(data.houseReturn))) {
+    return false;
+  }
+  const stats = data.stats;
+  if (stats === null || typeof stats !== "object"
+      || !isWholeNumber(stats.roomsCleared) || !isWholeNumber(stats.kills)
+      || !isWholeNumber(data.chestsSinceRare)) {
+    return false;
+  }
+  if (!Array.isArray(data.talked) || !data.talked.every((key) => typeof key === "string")) {
+    return false;
+  }
+  return inventoryFromSave(data) !== null;
+}
+
+// A new run, put back where the save left it, or null when the save is not one that can be loaded.
+// overworlds, dungeonFactory and finalRoom are what a new run gets (see startRun in sketch.js). The
+// bank is not passed on: the save's gold is the gold.
+function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null) {
+  if (!validateSave(data) || overworlds[data.stage] === undefined) {
+    return null;
+  }
+  const overworld = overworlds[data.stage];
+  let room = overworld;
+  if (data.house !== null) {
+    room = overworld.houses.find((h) => h.template.id === data.house);
+    if (room === undefined) {
+      return null;
+    }
+  }
+  const saved = data.player;
+  const run = new Run(null, saved.mageClass, saved.modelName, saved.appearance, overworlds,
+    dungeonFactory, finalRoom);
+  const player = run.player;
+  run.stage = data.stage;
+  run.overworld = overworld;
+  run.enterRoom(room);
+  if (room !== overworld) {
+    run.houseReturn = data.houseReturn ? { ...data.houseReturn } : overworld.getHouseLanding(room);
+  }
+  run.placePlayer({ x: data.entrySpot.x, y: data.entrySpot.y }); // where a fall into a pit sends them
+  const inRoom = saved.x >= room.x && saved.y >= room.y
+    && saved.x < room.x + room.width && saved.y < room.y + room.height;
+  if (inRoom) {
+    player.pos.set(saved.x, saved.y);
+  }
+  player.facing = saved.facing;
+  player.activeSlot = saved.activeSlot;
+  player.inventory = inventoryFromSave(data);
+  player.health = Math.min(player.maxHealth, saved.health);
+  run.stats = {
+    roomsCleared: data.stats.roomsCleared,
+    kills: data.stats.kills,
+    bestItem: itemFromSave(data.stats.bestItem)
+  };
+  run.chestsSinceRare = data.chestsSinceRare;
+  run.bankedGold = player.inventory.gold; // in the overworld, everything carried is safe
+  const talked = new Set(data.talked);
+  forEachSavedNpc(overworlds, (key, npc) => {
+    if (talked.has(key)) {
+      npc.markTalked();
+    }
+  });
+  return run;
+}
+
+// Saves the run in the one slot, over any save there. Returns false when the run cannot be saved
+// here or now, or storage refused (full, or blocked by the browser).
+function saveGame(storage, run) {
+  if (!storage || !canSaveRun(run)) {
+    return false;
+  }
+  const data = runToSave(run);
+  if (data === null) {
+    return false;
+  }
+  try {
+    storage.setItem(SAVE_KEY, JSON.stringify(data));
+  } catch (error) {
+    return false;
+  }
+  return true;
+}
+
+// The saved game, checked, or null when there is none or it cannot be loaded. Never throws.
+function loadSave(storage) {
+  if (!storage) {
+    return null;
+  }
+  try {
+    const data = JSON.parse(storage.getItem(SAVE_KEY));
+    return validateSave(data) ? data : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function hasSave(storage) {
+  return loadSave(storage) !== null;
+}
