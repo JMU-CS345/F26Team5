@@ -810,9 +810,11 @@ function keyPressed() {
       run.player.switchSkill();
       return false;
     }
-    // Jump: Space
+    // Jump: Space. Not while talking: the world is halted then, so the jump would hang in the air.
     if (keyCode === 32) {
-      run.player.jump();
+      if (!activeDialogue.isActive() && !activeShop.isActive() && !activeTraining.isActive()) {
+        run.player.jump();
+      }
       return false;
     }
   }
