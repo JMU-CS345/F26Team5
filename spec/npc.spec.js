@@ -70,6 +70,18 @@ describe("Npc", function () {
       expect(npc.getDialoguePages()).toEqual([page]);
     });
 
+    it("findNearestNpc picks the closest NPC in reach", function () {
+      const far = new Npc(120, 100, "Far"); // 22 px away, in reach
+      const near = new Npc(130, 100, "Near"); // 12 px away
+      const away = new Npc(500, 500, "Away");
+      const player = { getCenter: () => new p5.Vector(150, 108) };
+      expect(far.isPlayerNear(player)).toBe(true);
+      expect(findNearestNpc([far, near, away], player)).toBe(near);
+      expect(findNearestNpc([near, far], player)).toBe(near);
+      expect(findNearestNpc([away], player)).toBeNull();
+      expect(findNearestNpc([], player)).toBeNull();
+    });
+
     it("isPlayerNear returns true when player is within range", function () {
       const npc = new Npc(100, 100, "Guard");
       const fakePlayer = {

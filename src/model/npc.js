@@ -16,6 +16,23 @@ function normalizeDialoguePages(pages) {
   return ["..."];
 }
 
+// The NPC in reach of the player whose center is closest to theirs, or null.
+function findNearestNpc(npcs, player, distance = NPC_INTERACTION_DISTANCE) {
+  let nearest = null;
+  let nearestSq = Infinity;
+  for (const npc of npcs || []) {
+    if (!npc.isPlayerNear(player, distance)) {
+      continue;
+    }
+    const d = player.getCenter().sub(npc.getCenter()).magSq();
+    if (d < nearestSq) {
+      nearest = npc;
+      nearestSq = d;
+    }
+  }
+  return nearest;
+}
+
 class Npc {
   constructor(x, y, name, dialogue = []) {
     if (!name || typeof name !== "string") {

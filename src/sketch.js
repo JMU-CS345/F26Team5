@@ -220,10 +220,10 @@ function interact() {
     return false;
   }
   if (activeDialogue.isActive()) {
-    activeDialogue.advance();
+    advanceDialogue();
     return true;
   }
-  const npc = run.room.npcs.find((n) => n.isPlayerNear(run.player));
+  const npc = findNearestNpc(run.room.npcs, run.player);
   if (npc) {
     if (isMerchant(npc)) {
       openShopScreen(npc);
@@ -245,6 +245,35 @@ function interact() {
     return true;
   }
   return false;
+}
+
+// The interact key in a dialogue: shows the whole page, picks the highlighted choice or goes on.
+// When it closes, keys still held do not act, and a "shop" choice opens the speaker's shop.
+function advanceDialogue() {
+  const speaker = activeDialogue.npc;
+  if (activeDialogue.advance()) {
+    return;
+  }
+  resumeInputBlocked = true;
+  if (activeDialogue.takeAction() === "shop" && speaker && isMerchant(speaker)) {
+    openShopScreen(speaker);
+  }
+}
+
+// A key while a dialogue is open. Interact or Enter moves it on, up and down (W, S or arrows)
+// move the choice highlight, and Escape closes it. Every other key is ignored, so nothing else
+// (the inventory, switching weapons) happens mid-conversation.
+function handleDialogueKey(action, keyCode) {
+  if (action === "pause") {
+    activeDialogue.cancel();
+    resumeInputBlocked = true;
+  } else if (action === "interact" || keyCode === ENTER) {
+    advanceDialogue();
+  } else if (keyCode === UP_ARROW || keyCode === 87) {
+    activeDialogue.moveChoice(-1);
+  } else if (keyCode === DOWN_ARROW || keyCode === 83) {
+    activeDialogue.moveChoice(1);
+  }
 }
 
 // The menu of the screen being shown, or null on a screen without one.
@@ -646,6 +675,10 @@ function keyPressed() {
     return false; // Space would scroll the page
   }
   const action = bindings.getAction(keyCode);
+  if (game.isPlaying() && activeDialogue.isActive() && !run.player.isDead()) {
+    handleDialogueKey(action, keyCode);
+    return false; // Space and the arrows would scroll the page
+  }
   if ((game.isPlaying() || game.isInventory()) && action === "inventory") {
     toggleInventoryMenu();
     return false;
@@ -659,7 +692,7 @@ function keyPressed() {
       pauseGame();
       return false;
     }
-    if (isWeaponSwitchKey(key, bindings) && !activeDialogue.isActive()) {
+    if (isWeaponSwitchKey(key, bindings)) {
       run.player.switchWeapon();
       return false;
     }

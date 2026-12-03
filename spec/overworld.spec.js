@@ -997,6 +997,16 @@ describe("the three overworlds", function () {
       });
     });
 
+    it("give a new run NPCs that have not been met yet", function () {
+      const old = createOverworlds(320, 160);
+      const met = [...old[0].npcs, ...old[0].houses.flatMap((h) => h.npcs)];
+      met.forEach((n) => n.markTalked());
+      const fresh = createOverworlds(320, 160);
+      const all = fresh.flatMap((w) => [...w.npcs, ...w.houses.flatMap((h) => h.npcs)]);
+      expect(all.length).toBeGreaterThan(0);
+      expect(all.every((n) => n.talked === false)).toBe(true);
+    });
+
     it("keep their NPCs on grass and every house's door reachable", function () {
       for (const world of createOverworlds(320, 160)) {
         for (const npc of world.npcs) {
