@@ -7,25 +7,25 @@
 // A ranged base's `look` is the element whose art and charge it uses when no affix gives one.
 const WEAPON_BASES = Object.freeze([
   { id: "dagger", name: "Dagger", kind: "melee",
-    damage: [1, 1.6], recover: [8, 12], reach: [16, 20], thickness: [20, 24] },
+    damage: [1.6, 2.4], recover: [8, 12], reach: [16, 20], thickness: [20, 24] },
   { id: "sword", name: "Sword", kind: "melee",
-    damage: [1.8, 2.4], recover: [14, 18], reach: [22, 26], thickness: [26, 30] },
+    damage: [3, 3.8], recover: [14, 18], reach: [22, 26], thickness: [26, 30] },
   { id: "spear", name: "Spear", kind: "melee",
-    damage: [1.6, 2.2], recover: [16, 20], reach: [32, 38], thickness: [14, 18] },
+    damage: [2.6, 3.4], recover: [16, 20], reach: [32, 38], thickness: [14, 18] },
   { id: "axe", name: "Axe", kind: "melee",
-    damage: [2.6, 3.4], recover: [22, 28], reach: [20, 24], thickness: [32, 38] },
+    damage: [4.2, 5.2], recover: [22, 28], reach: [20, 24], thickness: [32, 38] },
   { id: "hammer", name: "Hammer", kind: "melee",
-    damage: [3.2, 4], recover: [28, 34], reach: [18, 22], thickness: [34, 40] },
+    damage: [5.2, 6.4], recover: [28, 34], reach: [18, 22], thickness: [34, 40] },
   { id: "wand", name: "Wand", kind: "ranged", look: "Mind",
-    damage: [0.6, 0.9], cooldown: [22, 28], projectileSpeed: [6, 7], range: [200, 260] },
+    damage: [1.2, 1.6], cooldown: [20, 26], projectileSpeed: [6, 7], range: [200, 260] },
   { id: "staff", name: "Staff", kind: "ranged", look: "Fire",
-    damage: [1.2, 1.6], cooldown: [40, 48], projectileSpeed: [4, 5], range: [260, 320] },
+    damage: [2.4, 3], cooldown: [36, 42], projectileSpeed: [4, 5], range: [260, 320] },
   { id: "tome", name: "Tome", kind: "ranged", look: "Mind",
-    damage: [1, 1.3], cooldown: [34, 40], projectileSpeed: [4, 5], range: [220, 280] },
+    damage: [2, 2.6], cooldown: [30, 36], projectileSpeed: [4, 5], range: [220, 280] },
   { id: "orb", name: "Orb", kind: "ranged", look: "Ice",
-    damage: [1.4, 1.9], cooldown: [48, 56], projectileSpeed: [3, 4], range: [180, 240] },
+    damage: [3, 3.8], cooldown: [42, 50], projectileSpeed: [3, 4], range: [180, 240] },
   { id: "scepter", name: "Scepter", kind: "ranged", look: "Ice",
-    damage: [0.9, 1.2], cooldown: [30, 36], projectileSpeed: [5, 6], range: [300, 360] }
+    damage: [1.6, 2], cooldown: [26, 32], projectileSpeed: [5, 6], range: [300, 360] }
 ]);
 
 const WEAPON_BASE_STATS = Object.freeze({

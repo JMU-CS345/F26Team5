@@ -128,7 +128,7 @@ describe("Firing the equipped weapon", function () {
     const player = new Player(0, 0, "Fire");
     const shot = player.fire(new p5.Vector(1, 0));
     expect(shot.damage)
-      .toBeCloseTo(scaleDamage(1, "Fire", player.stats) * CLASS_DAMAGE_BONUS);
+      .toBeCloseTo(scaleDamage(player.getRangedWeapon().damage, "Fire", player.stats) * CLASS_DAMAGE_BONUS);
   });
 
   it("uses the weapon's cooldown", function () {
@@ -1190,7 +1190,7 @@ describe("Spin attack hits in a run", function () {
       run.resolveSlash();
       player.update();
     }
-    const damage = 2 * player.getMeleeWeapon().spin.damageMultiplier;
+    const damage = player.getMeleeWeapon().damage * player.getMeleeWeapon().spin.damageMultiplier;
     for (const e of enemies) {
       expect(e.health).toBeCloseTo(100 - damage);
     }
