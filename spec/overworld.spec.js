@@ -124,6 +124,72 @@ describe("overworld map", function () {
       expect(validateOverworldTemplate(twins).join()).toContain("same tile");
     });
 
+    it("keeps solid NPCs off the start and away from entrances", function () {
+      const onStart = Object.assign(small(), { npcs: [{ name: "A", col: 4, row: 2, dialogue: ["hi"] }] });
+      expect(validateOverworldTemplate(onStart).join()).toContain("next to a door");
+      const byEntrance = Object.assign(small(), { npcs: [{ name: "A", col: 4, row: 6, dialogue: ["hi"] }] });
+      expect(validateOverworldTemplate(byEntrance).join()).toContain("next to a door");
+      const clear = Object.assign(small(), { npcs: [{ name: "A", col: 7, row: 1, dialogue: ["hi"] }] });
+      expect(validateOverworldTemplate(clear)).toEqual([]);
+    });
+
+    it("rejects an NPC that blocks the only way through", function () {
+      const corridor = small((r) => {
+        r[1] = "#.#......#";
+        r[2] = "#.#@.....#";
+        r[3] = "#........#";
+        return r;
+      });
+      // (1, 2) is the only way to (1, 1)
+      const blocking = Object.assign(corridor, { npcs: [{ name: "A", col: 1, row: 2, dialogue: ["hi"] }] });
+      expect(validateOverworldTemplate(blocking).join()).toContain("A) blocks a narrow way");
+    });
+
+    describe("validateNpcList blocking", function () {
+      // Small grids: # wall, + door, . floor.
+      const layout = (rows) => ({
+        cols: rows[0].length,
+        rows: rows.length,
+        isOpen: (c, r) => rows[r][c] !== "#",
+        isDoor: (c, r) => Boolean(rows[r]) && rows[r][c] === "+"
+      });
+      const check = (rows, npcs) => {
+        const problems = [];
+        const isFloor = (c, r) => Boolean(rows[r]) && rows[r][c] === ".";
+        validateNpcList(npcs, isFloor, (m) => problems.push(m), layout(rows));
+        return problems;
+      };
+
+      it("accepts NPCs that leave every tile reachable", function () {
+        const rows = ["......", "......", "......"];
+        expect(check(rows, [{ name: "A", col: 2, row: 1 }])).toEqual([]);
+      });
+
+      it("blames the NPC sitting in a one-tile corridor", function () {
+        const rows = ["...#...", ".......", "...#..."];
+        const problems = check(rows, [{ name: "A", col: 3, row: 1 }, { name: "B", col: 5, row: 0 }]);
+        expect(problems).toEqual(["NPC #1 (A) blocks a narrow way and cuts off part of the floor"]);
+      });
+
+      it("reports NPCs that only block a way together", function () {
+        const rows = ["...#...", ".......", ".......", "...#..."];
+        const problems = check(rows, [{ name: "A", col: 3, row: 1 }, { name: "B", col: 3, row: 2 }]);
+        expect(problems).toEqual(["the NPCs together block a way through and cut off part of the floor"]);
+      });
+
+      it("rejects an NPC beside a door", function () {
+        const rows = ["#####", "+....", "#...."];
+        expect(check(rows, [{ name: "A", col: 1, row: 1 }]).join()).toContain("next to a door");
+        expect(check(rows, [{ name: "A", col: 3, row: 2 }])).toEqual([]);
+      });
+
+      it("skips the blocking checks without a layout", function () {
+        const problems = [];
+        validateNpcList([{ name: "A", col: 0, row: 0 }], () => true, (m) => problems.push(m));
+        expect(problems).toEqual([]);
+      });
+    });
+
     it("rejects unknown characters and ragged rows", function () {
       expect(validateOverworldTemplate(small((r) => { r[1] = "#...?....#"; return r; })).join())
         .toContain("unknown character");
@@ -763,6 +829,12 @@ describe("house drawings", function () {
     expect(validateHouseTemplate(nameless).join()).toContain("needs a name");
   });
 
+  it("keeps solid NPCs off the floor just inside the door", function () {
+    const inDoorway = Object.assign(good(), { npcs: [{ name: "A", col: 5, row: 5, dialogue: ["x"] }] });
+    expect(validateHouseTemplate(inDoorway).join()).toContain("next to a door");
+    expect(validateHouseTemplate(good())).toEqual([]);
+  });
+
   it("reads the grid, the door and the NPCs", function () {
     const parsed = parseHouseTemplate(good());
     expect(parsed.id).toBe("4");
@@ -854,6 +926,12 @@ describe("the three overworlds", function () {
 
   it("start with the one the older code calls the overworld", function () {
     expect(OVERWORLD_TEMPLATE).toBe(OVERWORLD_TEMPLATES[0]);
+  });
+
+  it("all pass validation, NPC placement included", function () {
+    for (const template of OVERWORLD_TEMPLATES) {
+      expect(validateOverworldTemplate(template)).toEqual([]);
+    }
   });
 
   it("are all round clearings in forest, bigger than the screen", function () {
