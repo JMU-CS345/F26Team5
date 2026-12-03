@@ -9,6 +9,29 @@
 // Credit third-party art in assets/CREDITS.md.
 
 const NPC_ART = Object.freeze({
+  // First meadow
+  Wanderer: {},
+  Gardener: {},
+  Scout: {},
+  Mage: {},
+  Trader: {},
+  Customer: {},
+  Elder: {},
+  // Autumn hollow
+  Harvester: {},
+  Herbalist: {},
+  Pilgrim: {},
+  Healer: {},
+  Smith: {},
+  Apprentice: {},
+  // Ashen peak
+  Hermit: {},
+  Veteran: {},
+  Traveler: {},
+  Lookout: {},
+  Innkeeper: {},
+  Patron: {},
+  Quartermaster: {}
 });
 
 const NPC_ART_FOLDER = "assets/npc/";
