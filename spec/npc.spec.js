@@ -51,6 +51,25 @@ describe("Npc", function () {
       expect(npc.getDialoguePages()).toEqual(["Page 1", "Page 2", "Page 3"]);
     });
 
+    it("uses first lines until talked, then repeat lines", function () {
+      const npc = new Npc(0, 0, "Elder", { first: ["Welcome."], repeat: ["Back again?"] });
+      expect(npc.getDialoguePages()).toEqual(["Welcome."]);
+      npc.markTalked();
+      expect(npc.getDialoguePages()).toEqual(["Back again?"]);
+    });
+
+    it("keeps first lines after talking when no repeat lines are given", function () {
+      const npc = new Npc(0, 0, "Elder", ["Hello."]);
+      npc.markTalked();
+      expect(npc.getDialoguePages()).toEqual(["Hello."]);
+    });
+
+    it("keeps choice pages as objects", function () {
+      const page = { text: "Shop?", choices: [{ label: "Yes", action: "shop" }] };
+      const npc = new Npc(0, 0, "Seller", [page]);
+      expect(npc.getDialoguePages()).toEqual([page]);
+    });
+
     it("isPlayerNear returns true when player is within range", function () {
       const npc = new Npc(100, 100, "Guard");
       const fakePlayer = {
