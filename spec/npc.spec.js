@@ -387,3 +387,41 @@ describe("DialogueBox legacy", function () {
     expect(dialogue.isActive()).toBe(false);
   });
 });
+
+describe("NPC art", function () {
+  // Every NPC name in the overworlds and their houses.
+  function allNpcNames() {
+    const names = [];
+    for (const template of OVERWORLD_TEMPLATES) {
+      names.push(...(template.npcs || []).map((n) => n.name));
+      for (const house of template.houses || []) {
+        names.push(...(house.npcs || []).map((n) => n.name));
+      }
+    }
+    return names;
+  }
+
+  it("turns names into kebab-case file paths", function () {
+    expect(npcSpritePath("Trader")).toBe("assets/npc/trader.png");
+    expect(npcSpritePath("Old Tom")).toBe("assets/npc/old-tom.png");
+    expect(npcSpritePath("Mage's  Cat")).toBe("assets/npc/mages-cat.png");
+  });
+
+  it("gives the default path, a chosen path, or null without an entry", function () {
+    const art = { Trader: {}, Smith: { sprite: "assets/npc/blacksmith.png" } };
+    expect(getNpcSpritePath("Trader", art)).toBe("assets/npc/trader.png");
+    expect(getNpcSpritePath("Smith", art)).toBe("assets/npc/blacksmith.png");
+    expect(getNpcSpritePath("Elder", art)).toBeNull();
+  });
+
+  it("reports art for names no NPC has, and bad entries", function () {
+    expect(validateNpcArt(["Trader"], { Trader: {} })).toEqual([]);
+    expect(validateNpcArt(["Trader"], { Tradr: {} }).join()).toContain("no NPC has that name");
+    expect(validateNpcArt(["Trader"], { Trader: true }).join()).toContain("must be an object");
+    expect(validateNpcArt(["Trader"], { Trader: { sprite: 3 } }).join()).toContain("file path");
+  });
+
+  it("only has entries for NPCs that exist", function () {
+    expect(validateNpcArt(allNpcNames())).toEqual([]);
+  });
+});

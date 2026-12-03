@@ -272,6 +272,7 @@ async function setup() {
   await loadItemSprites();
   await loadWeaponSprites();
   await loadChestSprite();
+  await loadNpcSprites();
   createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
   pixelDensity(1); // one canvas pixel per game pixel, so high density screens do not blur the art
   fitToWindow();
@@ -478,25 +479,33 @@ function drawRunWorld(run) {
   for (const p of run.enemyProjectiles) {
     drawEnemyProjectile(p);
   }
+  // NPCs are tall, so the ones further up the screen than the player go behind them.
+  for (const npc of room.npcs) {
+    if (isNpcBehindPlayer(npc, player)) {
+      drawNpcBody(npc);
+    }
+  }
   drawHeldWeapon(player, true); // behind the player when facing up
   drawPlayer(player);
   drawHeldWeapon(player, false);
   drawChargeBar(player);
+  for (const npc of room.npcs) {
+    if (!isNpcBehindPlayer(npc, player)) {
+      drawNpcBody(npc);
+    }
+  }
   for (const e of room.enemies) {
     drawEnemy(e);
     if (debugTools.overlay) {
       drawEnemyDebug(e, room, player);
     }
   }
-  for (const npc of room.npcs) {
-    let verb = "Talk";
-    if (isMerchant(npc)) {
-      verb = "Shop";
-    }
-    drawNpc(npc, player, activeDialogue.isActive(), "[" + interactKey + "] " + verb);
-  }
   drawDyingEnemies(game.isPlaying() || game.isDead()); // they hold still on any menu
   drawEffects(run.effects.list);
+  for (const npc of room.npcs) {
+    const verb = isMerchant(npc) ? "Shop" : "Talk";
+    drawNpcLabel(npc, player, activeDialogue.isActive(), "[" + interactKey + "] " + verb);
+  }
   drawDamageNumbers(run.feel.getNumbers(settings));
   pop();
 }
