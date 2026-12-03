@@ -229,6 +229,12 @@ function makeMeleeMoves(stats) {
 function makeGeneratedWeapon(rng, base, rarity) {
   const stats = rollBaseStats(rng, base);
   const affixes = rollAffixes(rng, base, rarity);
+  return buildGeneratedWeapon(base, rarity, stats, affixes);
+}
+
+// The weapon that rolled these stats and affixes, built again with no rolling. A saved game keeps
+// only the rolls (see save-game.js) and makes the weapon over with this.
+function buildGeneratedWeapon(base, rarity, stats, affixes) {
   const elemental = affixes.find((a) => a.element !== undefined);
   let element = null;
   if (elemental !== undefined) {
