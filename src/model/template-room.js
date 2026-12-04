@@ -485,8 +485,14 @@ class TemplateRoom extends Room {
       return;
     }
     this.spawned = true;
-    for (const spawn of this.template.spawns) {
+    this.template.spawns.forEach((spawn, i) => {
       const type = ENEMY_TYPES[spawn.type];
+      // Thin the room evenly: keep spawn i when the running count of kept enemies would go up.
+      // The first one is always kept, so a room with enemies never ends up empty.
+      const keep = Math.ceil((i + 1) * this.enemyDensity) > Math.ceil(i * this.enemyDensity);
+      if (!keep && !type.boss) {
+        return;
+      }
       const centerX = this.x + (spawn.col + 0.5) * this.tileSize;
       const centerY = this.y + (spawn.row + 0.5) * this.tileSize;
       const enemy = createEnemy(spawn.type, centerX - type.length / 2, centerY - type.width / 2);
@@ -497,7 +503,7 @@ class TemplateRoom extends Room {
       enemy.maxHealth = Math.max(1, Math.round(type.maxHealth * this.healthScale));
       enemy.health = enemy.maxHealth;
       this.enemies.push(enemy);
-    }
+    });
   }
 
   // The pixel at the middle of the tile marked @, or the middle of the room if there is none.

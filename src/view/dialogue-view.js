@@ -2,98 +2,94 @@
 // The box is laid out on the screen (the whole canvas), not on the room, so it is the same size
 // and in the same place in a little house as it is out in the overworld.
 
-const DIALOGUE_BOX = Object.freeze({
-  maxWidth: 1040, // the widest the box gets, in pixels
-  sideMargin: 80, // the least space left on each side of the screen
-  bottomMargin: 40, // from the bottom of the screen to the bottom of the box
-  padding: 28, // inside the box, from its edge to the writing
-  nameSize: 28,
-  textSize: 26,
-  lineHeight: 36,
-  promptSize: 18,
-  footerHeight: 34 // room under the text for the Next / Close prompt
-});
+const DIALOGUE_TEXT_SIZE = 11;
+const DIALOGUE_LINE_HEIGHT = 13;
+const DIALOGUE_PAD = 16; // space between the box edge and its text
+const DIALOGUE_TEXT_TOP = 32; // below the speaker name and divider
+const DIALOGUE_MIN_LINES = 3; // the box keeps this height even for one short line
 
-// Breaks text into lines no wider than maxWidth. measure(text) gives the width of a piece of text
-// in pixels (p5's textWidth, once the text size is set). A word wider than a whole line gets a line
-// to itself. Pure, so Jasmine can test it without a canvas.
-function wrapTextLines(text, maxWidth, measure) {
-  const lines = [];
-  for (const paragraph of String(text).split("\n")) {
-    let line = "";
-    for (const word of paragraph.split(" ")) {
-      const tryLine = line === "" ? word : line + " " + word;
-      if (line !== "" && measure(tryLine) > maxWidth) {
-        lines.push(line);
-        line = word;
-      } else {
-        line = tryLine;
-      }
-    }
-    lines.push(line);
-  }
-  return lines;
-}
-
-// Where the box goes for this many lines of text on a screen of this size: { x, y, w, h }. It is
-// as tall as the text needs, grows upward from the bottom, and is never wider than the screen.
-function dialogueBoxRect(lineCount, screenWidth, screenHeight) {
-  const b = DIALOGUE_BOX;
-  const w = Math.min(b.maxWidth, screenWidth - 2 * b.sideMargin);
-  const h = b.padding + b.nameSize + 14 + lineCount * b.lineHeight + b.footerHeight;
-  return { x: (screenWidth - w) / 2, y: screenHeight - b.bottomMargin - h, w, h };
-}
-
-function drawDialogueBox(dialogue) {
+// Draws the box anchored at the bottom-center of the area given (the zoomed view).
+// interactKey is the key name shown in the hint, from bindings.getKeyName("interact").
+function drawDialogueBox(dialogue, roomX, roomY, roomWidth, roomHeight, interactKey = "E") {
   if (!dialogue || !dialogue.isActive()) {
     return;
   }
-  const b = DIALOGUE_BOX;
+
+  const boxWidth = roomWidth - 64;
+  const textWidthMax = boxWidth - DIALOGUE_PAD * 2;
+
+  // Lay out the whole page first, so the typewriter never makes a word jump to the next line.
+  push();
+  textSize(DIALOGUE_TEXT_SIZE);
+  textStyle(NORMAL);
+  const lines = wrapDialogueText(dialogue.getCurrentText(), textWidthMax, (s) => textWidth(s));
+  pop();
+  const shown = revealDialogueLines(lines, dialogue.getVisibleLength());
+  const choices = dialogue.getChoices();
+
+  // sized for the choices from the start, so the box does not jump when they appear
+  const bodyLines = Math.max(DIALOGUE_MIN_LINES, lines.length + dialogue.getChoiceCount());
+  const boxHeight = DIALOGUE_TEXT_TOP + bodyLines * DIALOGUE_LINE_HEIGHT + 18;
+  const boxX = roomX + 32;
+  const boxY = roomY + roomHeight - boxHeight - 16;
 
   push();
-  textStyle(NORMAL);
-  textSize(b.textSize);
-  const textWidthAvailable = Math.min(b.maxWidth, width - 2 * b.sideMargin) - 2 * b.padding;
-  const lines = wrapTextLines(dialogue.getCurrentText(), textWidthAvailable, (t) => textWidth(t));
-  const box = dialogueBoxRect(lines.length, width, height);
-
-  // Dialogue box background
-  stroke(220, 220, 240);
-  strokeWeight(3);
-  fill(18, 20, 30, 240);
-  rect(box.x, box.y, box.w, box.h, 8);
+  // Box background
+  stroke(...PALETTE.mist);
+  strokeWeight(2);
+  fill(...PALETTE.panel, 235);
+  rect(boxX, boxY, boxWidth, boxHeight, 6);
 
   // Speaker name
   noStroke();
-  fill(250, 220, 70);
-  textSize(b.nameSize);
+  fill(...PALETTE.nameYellow);
+  textSize(13);
   textStyle(BOLD);
   textAlign(LEFT, TOP);
-  text(dialogue.getSpeakerName(), box.x + b.padding, box.y + b.padding / 2 + 4);
+  text(dialogue.getSpeakerName(), boxX + DIALOGUE_PAD, boxY + 10);
 
   // Divider line under speaker name
-  stroke(100, 110, 140, 180);
+  stroke(...PALETTE.slate, 180);
   strokeWeight(1);
-  const dividerY = box.y + b.padding / 2 + b.nameSize + 10;
-  line(box.x + b.padding, dividerY, box.x + box.w - b.padding, dividerY);
+  line(boxX + DIALOGUE_PAD, boxY + 26, boxX + boxWidth - DIALOGUE_PAD, boxY + 26);
 
-  // Dialogue text message, a line at a time so none of it can be cut off
+  // The page text, as far as the typewriter has got
   noStroke();
-  fill(245);
-  textSize(b.textSize);
+  fill(...PALETTE.offWhite);
+  textSize(DIALOGUE_TEXT_SIZE);
   textStyle(NORMAL);
   textAlign(LEFT, TOP);
-  lines.forEach((text_, i) => {
-    text(text_, box.x + b.padding, dividerY + 10 + i * b.lineHeight);
-  });
+  for (let i = 0; i < shown.length; i++) {
+    text(shown[i], boxX + DIALOGUE_PAD, boxY + DIALOGUE_TEXT_TOP + i * DIALOGUE_LINE_HEIGHT);
+  }
 
-  // Advancement prompt at bottom right
-  fill(180, 200, 230);
-  textSize(b.promptSize);
+  // Choices under the text, the highlighted one marked
+  const choicesTop = boxY + DIALOGUE_TEXT_TOP + lines.length * DIALOGUE_LINE_HEIGHT;
+  const selected = dialogue.getSelectedChoice();
+  for (let i = 0; i < choices.length; i++) {
+    const isSelected = i === selected;
+    fill(...(isSelected ? PALETTE.highlight : PALETTE.hint));
+    const label = (isSelected ? "> " : "  ") + choices[i];
+    text(label, boxX + DIALOGUE_PAD + 8, choicesTop + i * DIALOGUE_LINE_HEIGHT);
+  }
+
+  // Hint at bottom right
+  fill(...PALETTE.frost);
+  textSize(10);
   textAlign(RIGHT, BOTTOM);
-  const interactKey = typeof bindings !== "undefined" ? bindings.getKeyName("interact") : "F";
-  const promptText = dialogue.isLastPage() ? "[" + interactKey + "] Close ✕" : "[" + interactKey + "] Next ▼";
-  text(promptText, box.x + box.w - b.padding, box.y + box.h - 10);
+  text(dialogueHint(dialogue, interactKey), boxX + boxWidth - DIALOGUE_PAD, boxY + boxHeight - 6);
 
   pop();
+}
+
+// What the interact key will do next, for the hint in the corner of the box.
+function dialogueHint(dialogue, interactKey) {
+  const key = "[" + interactKey + "] ";
+  if (!dialogue.isPageRevealed()) {
+    return key + "Skip";
+  }
+  if (dialogue.hasChoices()) {
+    return "[W/S] Pick  " + key + "Choose";
+  }
+  return dialogue.isLastPage() ? key + "Close" : key + "Next";
 }

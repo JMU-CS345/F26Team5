@@ -9,5 +9,6 @@ One line per asset we did not make ourselves: creator, source, license.
 | `assets/audio/swing.ogg` (`knifeSlice.ogg`), `assets/audio/pickup.ogg` (`handleCoins.ogg`), `assets/audio/chest.ogg` (`metalLatch.ogg`) | Kenney (www.kenney.nl), RPG Audio | https://kenney.nl/assets/rpg-audio | CC0 1.0 |
 | `assets/audio/shoot.ogg` (`pluck_001.ogg`), `assets/audio/menu.ogg` (`select_001.ogg`) | Kenney (www.kenney.nl), Interface Sounds | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `assets/audio/music.wav` (background loop) | The Mage Quest team | Synthesized by a script for this game | CC0 1.0 |
+| `assets/npc/*.png` (the 20 townsfolk) | The Mage Quest team, built on Vincent Barr's player sprite | Recolored from the 16x32 player's standing frame, with hats, hair and tools added pixel by pixel by `tools/make-npc-art.mjs` | Same as the player sprite |
 
 Everything else in `assets/` (Jelly and other enemy sheets, weapons, player sprites, tiles, money) was drawn by Vincent Barr, per the team.

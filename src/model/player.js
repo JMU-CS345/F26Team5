@@ -32,6 +32,7 @@ class Player {
     this.appearance = makeAppearance(appearance);
     this.length = PLAYER_LENGTH;
     this.width = PLAYER_WIDTH;
+    this.blockedByNpcs = true; // the player cannot walk through townsfolk, see moveWithCollision
     this.profile = profile; // what carries over between runs: experience, levels, skills (profile.js)
     this.baseStats = getStatsForClass(mageClass); // class stats; levels and worn armor add to them
     this.inventory = new PlayerInventory(PLAYER_BAG_SIZE);

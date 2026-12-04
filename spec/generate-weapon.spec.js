@@ -49,3 +49,20 @@ describe("generateWeapon", function () {
     expect(bases.size).toBe(10);
   });
 });
+
+describe("buildGeneratedWeapon", function () {
+  it("builds the same weapon from a rolled weapon's base, rarity, stats and affixes", function () {
+    const rng = createRng(7);
+    const findAffix = (name) => AFFIXES.concat(UNIQUE_AFFIXES).find((a) => a.name === name);
+    for (let i = 0; i < 200; i++) {
+      const base = WEAPON_BASES[i % WEAPON_BASES.length];
+      // every base with every rarity; a shop can sell a rolled "legendary"
+      const rarity = RARITIES[Math.floor(i / WEAPON_BASES.length) % RARITIES.length];
+      const rolled = makeGeneratedWeapon(rng, base, rarity);
+      const rebuilt = buildGeneratedWeapon(base, rarity, rolled.baseStats, rolled.affixes.map(findAffix));
+      expect(JSON.stringify({ ...rebuilt, instanceId: null }))
+        .toBe(JSON.stringify({ ...rolled, instanceId: null }));
+      expect(rebuilt.constructor).toBe(rolled.constructor);
+    }
+  });
+});

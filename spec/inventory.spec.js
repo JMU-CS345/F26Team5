@@ -389,6 +389,55 @@ describe("PlayerInventory", () => {
     expect(new PlayerInventory() instanceof Inventory).toBe(true);
   });
 
+  it("places an item in a chosen empty bag slot, leaving the ones before it empty", () => {
+    const inventory = new PlayerInventory(4);
+    const potion = new Consumable({ id: "potion", name: "Potion", maxStackSize: 5 });
+    inventory.placeInSlot(2, potion, 3);
+
+    expect(inventory.slots[0].empty).toBe(true);
+    expect(inventory.slots[2].inspect().item).toBe(potion);
+    expect(inventory.slots[2].inspect().quantity).toBe(3);
+  });
+
+  it("will not place into a missing or full slot, place twice, or put gold in the bag", () => {
+    const inventory = new PlayerInventory(2);
+    const sword = new MeleeWeapon({ id: "sword", name: "Sword" });
+    inventory.placeInSlot(0, sword);
+
+    expect(() => inventory.placeInSlot(2, new Helmet({ id: "hat", name: "Hat" }))).toThrowError(RangeError);
+    expect(() => inventory.placeInSlot(-1, new Helmet({ id: "hat", name: "Hat" }))).toThrowError(RangeError);
+    expect(() => inventory.placeInSlot(0, new Helmet({ id: "hat", name: "Hat" }))).toThrowError(RangeError);
+    expect(() => inventory.placeInSlot(1, sword)).toThrowError(RangeError);
+    expect(() => inventory.placeInSlot(1, new Gold(), 5)).toThrowError(TypeError);
+    expect(inventory.slots[1].empty).toBe(true);
+  });
+
+  it("places an item straight into its equipment slot, even with a full bag", () => {
+    const inventory = new PlayerInventory(1);
+    inventory.add(new Consumable({ id: "potion", name: "Potion" }));
+    const equipment = makeEquipment();
+    for (const [name, item] of Object.entries(equipment)) {
+      inventory.placeEquipped(name, item);
+      expect(inventory.getEquipped(name)).toBe(item);
+    }
+  });
+
+  it("will not place equipment in the wrong, an unknown or a full slot, or twice", () => {
+    const inventory = new PlayerInventory(2);
+    const { melee, head } = makeEquipment();
+    inventory.placeEquipped("melee", melee);
+
+    expect(() => inventory.placeEquipped("head", new MeleeWeapon({ id: "axe", name: "Axe" })))
+      .toThrowError(TypeError);
+    expect(() => inventory.placeEquipped("feet", head)).toThrowError(TypeError);
+    expect(() => inventory.placeEquipped("toString", head)).toThrowError(TypeError);
+    expect(() => inventory.placeEquipped("melee", new MeleeWeapon({ id: "axe", name: "Axe" })))
+      .toThrowError(RangeError);
+    inventory.add(head);
+    expect(() => inventory.placeEquipped("head", head)).toThrowError(RangeError);
+    expect(inventory.getEquipped("head")).toBeNull();
+  });
+
   it("routes all incoming gold to one hidden slot", () => {
     const inventory = new PlayerInventory(1);
     inventory.add(new Gold(), 100);

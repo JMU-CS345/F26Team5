@@ -207,12 +207,21 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
     needsGrassBelow(tiles, "the door " + id + " at column " + cols2[0] + ", row " + tiles[0].row);
   }
 
-  validateNpcList(template.npcs || [], walkable, bad);
-
   // Every grass tile, every entrance, every house door and the start must be reachable from each
   // other.
   const passable = (c, r) => walkable(c, r) || template.rows[r][c] === ENTRANCE_CHAR ||
     isHouseDoorChar(template.rows[r][c]);
+
+  // NPCs are solid: keep them off the start and away from the ways in and out.
+  validateNpcList(template.npcs || [], walkable, bad, {
+    cols,
+    rows,
+    isOpen: passable,
+    isDoor: (c, r) => {
+      const ch = template.rows[r] && template.rows[r][c];
+      return ch === ENTRANCE_CHAR || ch === PLAYER_START_CHAR || isHouseDoorChar(ch);
+    }
+  });
   let total = 0;
   let first = null;
   for (let r = 0; r < rows; r++) {

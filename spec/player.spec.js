@@ -399,7 +399,7 @@ describe("Player falling into pits", function () {
 describe("getStatsForClass", () => {
   it("gives the base stats when there is no class", () => {
     expect(getStatsForClass(null)).toEqual({
-      health: 5,
+      health: 8,
       speed: 2,
       resolve: 1,
       constitution: 1,
@@ -521,8 +521,9 @@ describe("Player stats", () => {
   it("fires projectiles with damage scaled to its class", () => {
     const fire = new Player(0, 0, "Fire").fire(new p5.Vector(1, 0));
     const ice = new Player(0, 0, "Ice").fire(new p5.Vector(1, 0));
-    expect(fire.damage).toBeCloseTo(2.25);
-    expect(ice.damage).toBeCloseTo(2.25);
+    const base = WEAPON_DEFS.Fireballer.options.damage; // all three starters hit for the same
+    expect(fire.damage).toBeCloseTo(base * 1.5 * CLASS_DAMAGE_BONUS);
+    expect(ice.damage).toBeCloseTo(base * 1.5 * CLASS_DAMAGE_BONUS);
   });
 });
 

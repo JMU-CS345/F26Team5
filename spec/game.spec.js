@@ -144,6 +144,28 @@ function makeRun(mageClass, modelName = "Tall") {
 }
 
 describe("game flow", function () {
+  it("continues a saved game from the title, with its model, class and look", function () {
+    const game = new Game();
+    const look = setAppearanceColor(makeAppearance(), "pants", "#0a0b0c");
+    const save = { player: { modelName: PLAYER_MODEL_NAMES[1], mageClass: "Mind", appearance: look } };
+    expect(game.continueRun(save)).toBe(true);
+    expect(game.isPlaying()).toBe(true);
+    expect(game.selectedModel).toBe(PLAYER_MODEL_NAMES[1]);
+    expect(game.selectedClass).toBe("Mind");
+    expect(game.appearance).toEqual(look);
+  });
+
+  it("continues only from the title, and only a save with a real model and class", function () {
+    const good = { player: { modelName: "Tall", mageClass: "Fire", appearance: {} } };
+    expect(new Game().continueRun(null)).toBe(false);
+    expect(new Game().continueRun({})).toBe(false);
+    expect(new Game().continueRun({ player: { ...good.player, mageClass: "Wind" } })).toBe(false);
+    expect(new Game().continueRun({ player: { ...good.player, modelName: "Robot" } })).toBe(false);
+    const playing = newGameAtModel();
+    expect(playing.continueRun(good)).toBe(false);
+    expect(playing.isModelSelect()).toBe(true);
+  });
+
   it("starts a run when a model and a class are picked", function () {
     const game = newGameAtModel();
     game.selectModel("Tall");

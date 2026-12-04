@@ -1,6 +1,6 @@
 // A house you can walk into from the overworld: a small room of its own, with one door back out
 // and NPCs inside. No p5 drawing calls, so Jasmine can test it without a canvas.
-// Load after room.js, tile-types.js, npc.js and shop.js, and before overworld.js.
+// Load after room.js, tile-types.js, npc.js, dialogue.js and shop.js, and before overworld.js.
 //
 // A house is drawn as text, like a room template (see overworld-map.js for the houses):
 //   #  wall     .  floor     x  furniture (an obstacle)
@@ -59,7 +59,11 @@ function parseHouseTemplate(template) {
 
 // The NPC problems shared by houses and the overworld: every NPC needs a name, whole-number tile
 // position on plain floor, and no two may share a tile. isFloor(col, row) says what plain floor is.
-function validateNpcList(npcs, isFloor, bad) {
+// NPCs are solid, so with a layout { cols, rows, isOpen(col, row), isDoor(col, row) } it also
+// checks that no NPC stands on or right next to a door or way in, and that the NPCs do not cut
+// any open tile off from the rest (an NPC in a one-tile-wide corridor would).
+function validateNpcList(npcs, isFloor, bad, layout = null) {
+  const placed = [];
   const taken = new Set();
   npcs.forEach((n, i) => {
     const label = "NPC #" + (i + 1) + (n && n.name ? " (" + n.name + ")" : "");
@@ -88,7 +92,79 @@ function validateNpcList(npcs, isFloor, bad) {
       bad(label + " is on the same tile as another NPC");
     }
     taken.add(key);
+    placed.push({ label, col: n.col, row: n.row });
+    for (const problem of findDialogueProblems(n.dialogue)) {
+      bad(label + " dialogue: " + problem);
+    }
   });
+  if (layout) {
+    validateNpcBlocking(placed, layout, bad);
+  }
+}
+
+const NPC_NEIGHBOR_STEPS = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]];
+
+// The door and corridor checks of validateNpcList, for NPCs already known to be on floor.
+function validateNpcBlocking(placed, layout, bad) {
+  for (const npc of placed) {
+    const nearDoor = NPC_NEIGHBOR_STEPS.some(
+      ([dc, dr]) => layout.isDoor(npc.col + dc, npc.row + dr)
+    );
+    if (nearDoor) {
+      bad(npc.label + " stands on or next to a door or way in, where it would block the player");
+    }
+  }
+  // Only worth checking when the open tiles all join up without NPCs; if they do not, the
+  // template's own reachability check already reports it.
+  if (placed.length === 0 || !openTilesJoinUp(layout, new Set())) {
+    return;
+  }
+  const keyOf = (col, row) => row * 10000 + col;
+  if (openTilesJoinUp(layout, new Set(placed.map((n) => keyOf(n.col, n.row))))) {
+    return;
+  }
+  const culprits = placed.filter((n) => !openTilesJoinUp(layout, new Set([keyOf(n.col, n.row)])));
+  for (const npc of culprits) {
+    bad(npc.label + " blocks a narrow way and cuts off part of the floor");
+  }
+  if (culprits.length === 0) {
+    bad("the NPCs together block a way through and cut off part of the floor");
+  }
+}
+
+// True when every open tile not in blocked (keys row * 10000 + col) can be reached from every
+// other one in steps up, down, left and right.
+function openTilesJoinUp(layout, blocked) {
+  const keyOf = (col, row) => row * 10000 + col;
+  const isFree = (col, row) => col >= 0 && row >= 0 && col < layout.cols && row < layout.rows &&
+    layout.isOpen(col, row) && !blocked.has(keyOf(col, row));
+  let total = 0;
+  let first = null;
+  for (let row = 0; row < layout.rows; row++) {
+    for (let col = 0; col < layout.cols; col++) {
+      if (isFree(col, row)) {
+        total++;
+        first = first || { col, row };
+      }
+    }
+  }
+  if (total === 0) {
+    return true;
+  }
+  const seen = new Set([keyOf(first.col, first.row)]);
+  const stack = [first];
+  while (stack.length > 0) {
+    const { col, row } = stack.pop();
+    for (const [dc, dr] of NPC_NEIGHBOR_STEPS.slice(1)) {
+      const nc = col + dc;
+      const nr = row + dr;
+      if (isFree(nc, nr) && !seen.has(keyOf(nc, nr))) {
+        seen.add(keyOf(nc, nr));
+        stack.push({ col: nc, row: nr });
+      }
+    }
+  }
+  return seen.size === total;
 }
 
 // Checks one house drawing and returns a list of problems (empty if all is well).
@@ -193,7 +269,13 @@ function validateHouseTemplate(template) {
     if (seen.size !== total) bad("the floor is split into separate parts, so some of it can't be reached");
   }
 
-  validateNpcList(template.npcs || [], (c, r) => template.rows[r] && template.rows[r][c] === ".", bad);
+  const isPlainFloor = (c, r) => template.rows[r] && template.rows[r][c] === ".";
+  validateNpcList(template.npcs || [], isPlainFloor, bad, {
+    cols,
+    rows,
+    isOpen: open,
+    isDoor: (c, r) => Boolean(template.rows[r]) && template.rows[r][c] === "+"
+  });
   if (template.shop) {
     const npcs = template.npcs || [];
     if (!npcs.some((n) => n.name === template.shop.merchant)) {

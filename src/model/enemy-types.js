@@ -71,6 +71,11 @@
 //                  cooldown is the least time between the starts of two shots or swings.
 //                  Both kinds need a clear line of sight to the player, except for a bouncing
 //                  enemy, which ignores walls.
+//   (a shoot may also have strikes: { count, delay, active, size }, lightning called down with each
+//                  volley (see strike), and a volley may have gap: about that many shots left out of
+//                  the middle of a ring, on the line to the player. It may also have summon: { minion, count, max, every }: every "every"th shot it calls
+//                  count enemies of type minion in around itself, never more than max alive.
+//                  Summoned enemies drop nothing and do not count as kills.)
 //   weakTo         optional list of elements ("Fire", "Ice", "Mind") that hurt it ELEMENT_WEAK_MULTIPLIER
 //                  times as much. resists is the same for elements that hurt it
 //                  ELEMENT_RESIST_MULTIPLIER times as much. Neutral hits (the sword) and other
@@ -118,7 +123,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 16,
     width: 16, // the art is 16x32, but he is tall rather than wide, so the hitbox stays 16x16
     speed: 0.75,
-    maxHealth: 6,
+    maxHealth: 5,
     detectionRange: 160,
     contactDamage: 1,
     move: "wanderChase",
@@ -172,7 +177,7 @@ const ENEMY_TYPES = Object.freeze({
     move: "none", // a turret that turns to track the player. It can be knocked back.
     attack: {
       kind: "shoot",
-      cooldown: 120,
+      cooldown: 150,
       damage: 1,
       speed: 2,
       count: 3,
@@ -214,7 +219,7 @@ const ENEMY_TYPES = Object.freeze({
     noKnockback: true,
     // Once the player has stayed in sight for `stare` frames it fires one spark along the
     // nearest of the eight directions to the player.
-    attack: { kind: "shoot", cooldown: 30, damage: 1, speed: 2.2, windup: 14, aimSteps: 8, stare: 90,
+    attack: { kind: "shoot", cooldown: 60, damage: 1, speed: 2.2, windup: 14, aimSteps: 8, stare: 90,
       color: [120, 220, 90] },
     boss: false,
     weakTo: ["Fire"],
@@ -259,6 +264,55 @@ const ENEMY_TYPES = Object.freeze({
     weakTo: ["Ice"],
     resists: ["Fire"],
     color: [150, 30, 160]
+  },
+
+  // The final boss, fought in the final room (final-room.js). It gets faster and meaner each
+  // phase: aimed spreads and a lightning strike on the player's spot, then rings with a gap on the
+  // line to the player plus bats, then a faster, denser ring, more lightning and skeletons. Its
+  // minions are capped (summon.max) so the room never floods.
+  Archmage: {
+    length: 64,
+    width: 64,
+    speed: 0.8,
+    maxHealth: 130,
+    detectionRange: 500,
+    contactDamage: 1,
+    move: "chase",
+    noKnockback: true,
+    attack: { kind: "shoot", cooldown: 130, damage: 1, speed: 2.6, windup: 30, recover: 10, lead: 0.4,
+      count: 3, spread: 18, strikes: { count: 1, delay: 60, active: 12, size: 32 },
+      color: [120, 200, 255] },
+    phases: [
+      {
+        below: 0.66,
+        speed: 0.9,
+        attack: {
+          kind: "shoot", cooldown: 115, damage: 1, speed: 2.2, windup: 26, recover: 10, lead: 0.4,
+          // A ring with a two-shot opening on the line to the player, then a wide spread.
+          volleys: [{ count: 16, spread: 22.5, gap: 3 }, { count: 5, spread: 14 }],
+          summon: { minion: "Bat", count: 1, max: 3, every: 2 },
+          strikes: { count: 1, delay: 55, active: 12, size: 32 },
+          color: [255, 200, 80]
+        }
+      },
+      {
+        below: 0.33,
+        speed: 1.1,
+        attack: {
+          kind: "shoot", cooldown: 90, damage: 1, speed: 2.5, windup: 22, recover: 8, lead: 0.3,
+          // A denser ring with a narrow opening, then a quick aimed spread, over and over.
+          volleys: [{ count: 18, spread: 20, gap: 3 }, { count: 3, spread: 20 }],
+          summon: { minion: "Skeleton", count: 1, max: 3, every: 3 },
+          strikes: { count: 2, delay: 50, active: 12, size: 32 },
+          color: [255, 80, 80]
+        }
+      }
+    ],
+    lootTable: "boss",
+    boss: true,
+    weakTo: ["Mind"],
+    resists: ["Ice"],
+    color: [60, 40, 140]
   },
 
   Blockette: {
@@ -430,6 +484,11 @@ function checkEnemyAttack(attackTable, bad) {
       if (!good) {
         bad("attack.volleys must be a non-empty list of { count, spread }");
       }
+      const badGap = (attack.volleys || []).some((v) => v.gap !== undefined
+        && !(Number.isInteger(v.gap) && v.gap >= 0 && v.gap < v.count));
+      if (badGap) {
+        bad("a volley gap must be a whole number from 0 up to below its count");
+      }
     }
     if (attack.lead !== undefined && !(isNumberAtLeast(attack.lead, 0) && attack.lead <= 1)) {
       bad("attack.lead must be between 0 and 1");
@@ -439,6 +498,23 @@ function checkEnemyAttack(attackTable, bad) {
     }
     if (attack.inLine !== undefined && (typeof attack.inLine !== "boolean" || attack.aimSteps === undefined)) {
       bad("attack.inLine must be true or false, and needs aimSteps");
+    }
+    const strikes = attack.strikes;
+    if (strikes !== undefined) {
+      const good = strikes && isNumberAtLeast(strikes.count, 1) && isNumberAtLeast(strikes.delay, 1)
+        && isNumberAtLeast(strikes.active, 1) && isNumberAtLeast(strikes.size, 1);
+      if (!good) {
+        bad("attack.strikes must be { count, delay, active, size }");
+      }
+    }
+    const summon = attack.summon;
+    if (summon !== undefined) {
+      const good = summon && Object.keys(ENEMY_TYPES).includes(summon.minion)
+        && isNumberAtLeast(summon.count, 1) && isNumberAtLeast(summon.max, 1)
+        && isNumberAtLeast(summon.every, 1);
+      if (!good) {
+        bad("attack.summon must be { minion (an enemy type), count, max, every }");
+      }
     }
     if (attack.stare !== undefined && !isNumberAtLeast(attack.stare, 1)) {
       bad("attack.stare must be a number of at least 1");

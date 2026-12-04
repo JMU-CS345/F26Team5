@@ -106,6 +106,7 @@ class Dungeon {
 //   screenX/Y    pixel position of the top-left corner of a screen (default 0, 0)
 //   templates    the room list to use (default ROOM_TEMPLATES)
 //   healthScale  how many times their normal health the enemies spawn with (default 1)
+//   enemyDensity the fraction of each room's enemies that spawn, 0 to 1 (default 1)
 //   tileTint     [r, g, b] the view tints every room's tile art with, or null for none (default null)
 function generateDungeon(options = {}) {
   const {
@@ -117,6 +118,7 @@ function generateDungeon(options = {}) {
     screenY = 0,
     templates = ROOM_TEMPLATES,
     healthScale = 1,
+    enemyDensity = 1,
     tileTint = null
   } = options;
 
@@ -240,7 +242,9 @@ function generateDungeon(options = {}) {
     const col = Math.floor((SCREEN_COLS - p.template.cols) / 2);
     const row = Math.floor((SCREEN_ROWS - p.template.rows) / 2);
     const room = new TemplateRoom(screenX + col * TILE_SIZE, screenY + row * TILE_SIZE, p.template);
-    return Object.assign(room, { id: p.id, role: p.role, worldCol: p.wx, worldRow: p.wy, healthScale, tileTint });
+    return Object.assign(room, {
+      id: p.id, role: p.role, worldCol: p.wx, worldRow: p.wy, healthScale, enemyDensity, tileTint
+    });
   });
   for (const p of layout) {
     for (const link of p.links) {

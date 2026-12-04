@@ -8,6 +8,7 @@
 // Fields:
 //   name         shown nowhere yet, but handy in specs and logs
 //   roomCount    how many rooms, counting the start and boss rooms
+//   enemyDensity fraction of each room's enemies that spawn (0 to 1; boss-type enemies always do)
 //   healthScale  enemies spawn with this many times their normal health
 //   tileTint     [r, g, b] the room pictures are tinted with, or null for the art as it is. A
 //                stand-in for a tileset of its own: to give a dungeon its own sheets, load them in
@@ -23,48 +24,51 @@
 const DUNGEON_DEFINITIONS = Object.freeze([
   {
     name: "Mossy Cellars",
-    roomCount: 12,
+    roomCount: 10,
     healthScale: 1,
+    enemyDensity: 0.7,
     tileTint: null,
     lockedChests: ["red"],
     rooms: [
-      "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "gauntlet", "turret-room", "split",
-      "zombie-den", "bat-cave", "skeleton-hall", "bouncer-court", "bouncer-hall", "spark-grove", "spark-crossfire",
-      "knight-and-bark", "pit-bridge", "pit-checker", "pit-ring", "pit-lanes", "island-hop", "zigzag", "alcoves",
-      "cross-blocks", "choke-point", "ruins", "corridor-wide", "corridor-tall",
-      "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
-      "boss-demon", "boss-pits", "boss-court"
-    ] // Enemies: Jelly, Bat, Skulleton, Ghoul, Peeper Jr, Bouncer, Spark Bark
+      "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "split", "zombie-den",
+      "bat-cave", "skeleton-hall", "bouncer-court", "pit-bridge", "pit-checker", "pit-ring",
+      "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
+      "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
+      "boss-demon", "boss-pits"
+    ], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
   },
   {
     name: "Sunken Crypt",
-    roomCount: 16,
-    healthScale: 1.5,
+    roomCount: 13,
+    healthScale: 1.25,
+    enemyDensity: 0.8,
     tileTint: [150, 175, 255],
     lockedChests: ["blue"],
     rooms: [
-      "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "split",
-      "zombie-den", "bat-cave", "skeleton-hall", "bouncer-court", "bouncer-hall", "spark-grove", "spark-crossfire",
-      "knight-and-bark", "pit-bridge", "pit-checker", "pit-ring", "pit-lanes", "island-hop", "zigzag", "alcoves",
-      "cross-blocks", "choke-point", "ruins", "corridor-wide", "corridor-tall", "bastion", "turret-gallery", "killing-floor", "shield-maze",
-      "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
-      "boss-demon"
-    ] // Enemies: Jelly, Bat, Skulleton, Ghoul, Peeper Jr, Bouncer, Spark Bark, Blockette, SWMG Members
+      "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "split", "zombie-den",
+      "bat-cave", "skeleton-hall", "bouncer-court", "pit-bridge", "pit-checker", "pit-ring",
+      "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
+      "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
+      "boss-demon", "boss-pits", "gauntlet", "turret-room", "shield-patrol", "wizard-gang",
+      "bouncer-hall", "spark-grove", "knight-and-bark", "pit-lanes"
+    ], // Enemies: adds Spark Bark, Blockette, SWMG Members, turrets
   },
   {
     name: "Ember Vault",
-    roomCount: 24,
-    healthScale: 2,
+    roomCount: 16,
+    healthScale: 1.5,
+    enemyDensity: 0.9,
     tileTint: [255, 150, 130],
     lockedChests: ["green"],
     rooms: [
-      "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "split",
-      "zombie-den", "bat-cave", "skeleton-hall", "bouncer-court", "bouncer-hall", "spark-grove", "spark-crossfire",
-      "knight-and-bark", "pit-bridge", "pit-checker", "pit-ring", "pit-lanes", "island-hop", "zigzag", "alcoves",
-      "cross-blocks", "choke-point", "ruins", "corridor-wide", "corridor-tall", "bastion", "turret-gallery", "killing-floor", "shield-maze",
-      "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
-      "boss-demon"
-    ] // Enemies: undecided
+      "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "split", "zombie-den",
+      "bat-cave", "skeleton-hall", "bouncer-court", "pit-bridge", "pit-checker", "pit-ring",
+      "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
+      "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
+      "boss-demon", "boss-pits", "gauntlet", "turret-room", "shield-patrol", "wizard-gang",
+      "bouncer-hall", "spark-grove", "knight-and-bark", "pit-lanes", "spark-crossfire", "bastion",
+      "turret-gallery", "killing-floor", "shield-maze", "boss-court"
+    ], // Enemies: every room, including the turret and killing rooms
   }
 ]);
 
@@ -102,6 +106,7 @@ function generateDungeonFor(stage, options = {}) {
     roomCount: definition.roomCount,
     templates: templatesForDungeon(definition),
     healthScale: definition.healthScale,
+    enemyDensity: definition.enemyDensity,
     tileTint: definition.tileTint
   });
   dungeon.stage = stage;
@@ -131,6 +136,9 @@ function validateDungeonDefinitions(definitions = DUNGEON_DEFINITIONS, templates
     }
     if (typeof d.healthScale !== "number" || !(d.healthScale >= 1)) {
       bad("healthScale must be a number of at least 1");
+    }
+    if (typeof d.enemyDensity !== "number" || !(d.enemyDensity > 0 && d.enemyDensity <= 1)) {
+      bad("enemyDensity must be a number above 0 and at most 1");
     }
     if (d.tileTint !== null && !(Array.isArray(d.tileTint) && d.tileTint.length === 3 &&
         d.tileTint.every((v) => Number.isInteger(v) && v >= 0 && v <= 255))) {

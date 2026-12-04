@@ -31,9 +31,19 @@ function drawTitleScreen(menu) {
   drawScreenHint("Up/Down: choose   Enter: confirm");
 }
 
-function drawPauseScreen(menu) {
+// message is a line under the menu, such as how the last Save Game went.
+function drawPauseScreen(menu, message = "") {
   drawScreenHeading("Paused");
   drawMenu(menu, width / 2, 300);
+  if (message !== "") {
+    push();
+    noStroke();
+    fill(PALETTE.hint);
+    textAlign(CENTER, CENTER);
+    textSize(22);
+    text(message, width / 2, 300 + menu.items.length * MENU_ROW_HEIGHT + 24);
+    pop();
+  }
   drawScreenHint("Up/Down: choose   Enter: confirm   Esc: resume");
 }
 

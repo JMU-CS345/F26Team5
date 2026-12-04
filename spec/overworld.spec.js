@@ -124,6 +124,76 @@ describe("overworld map", function () {
       expect(validateOverworldTemplate(twins).join()).toContain("same tile");
     });
 
+    // A small map with one NPC called A at a tile.
+    const withNpcAt = (template, col, row) =>
+      Object.assign(template, { npcs: [{ name: "A", col, row, dialogue: ["hi"] }] });
+
+    it("keeps solid NPCs off the start and away from entrances", function () {
+      const problemsAt = (col, row) => validateOverworldTemplate(withNpcAt(small(), col, row));
+      expect(problemsAt(4, 2).join()).toContain("next to a door"); // beside the start
+      expect(problemsAt(4, 6).join()).toContain("next to a door"); // below the entrance
+      expect(validateOverworldTemplate(withNpcAt(small(), 7, 1))).toEqual([]);
+    });
+
+    it("rejects an NPC that blocks the only way through", function () {
+      const corridor = small((r) => {
+        r[1] = "#.#......#";
+        r[2] = "#.#@.....#";
+        r[3] = "#........#";
+        return r;
+      });
+      // (1, 2) is the only way to (1, 1)
+      expect(validateOverworldTemplate(withNpcAt(corridor, 1, 2)).join())
+        .toContain("A) blocks a narrow way");
+    });
+
+    describe("validateNpcList blocking", function () {
+      // Small grids: # wall, + door, . floor.
+      const layout = (rows) => ({
+        cols: rows[0].length,
+        rows: rows.length,
+        isOpen: (c, r) => rows[r][c] !== "#",
+        isDoor: (c, r) => Boolean(rows[r]) && rows[r][c] === "+"
+      });
+      const check = (rows, npcs) => {
+        const problems = [];
+        const isFloor = (c, r) => Boolean(rows[r]) && rows[r][c] === ".";
+        validateNpcList(npcs, isFloor, (m) => problems.push(m), layout(rows));
+        return problems;
+      };
+
+      it("accepts NPCs that leave every tile reachable", function () {
+        const rows = ["......", "......", "......"];
+        expect(check(rows, [{ name: "A", col: 2, row: 1 }])).toEqual([]);
+      });
+
+      it("blames the NPC sitting in a one-tile corridor", function () {
+        const rows = ["...#...", ".......", "...#..."];
+        const npcs = [{ name: "A", col: 3, row: 1 }, { name: "B", col: 5, row: 0 }];
+        expect(check(rows, npcs))
+          .toEqual(["NPC #1 (A) blocks a narrow way and cuts off part of the floor"]);
+      });
+
+      it("reports NPCs that only block a way together", function () {
+        const rows = ["...#...", ".......", ".......", "...#..."];
+        const npcs = [{ name: "A", col: 3, row: 1 }, { name: "B", col: 3, row: 2 }];
+        expect(check(rows, npcs))
+          .toEqual(["the NPCs together block a way through and cut off part of the floor"]);
+      });
+
+      it("rejects an NPC beside a door", function () {
+        const rows = ["#####", "+....", "#...."];
+        expect(check(rows, [{ name: "A", col: 1, row: 1 }]).join()).toContain("next to a door");
+        expect(check(rows, [{ name: "A", col: 3, row: 2 }])).toEqual([]);
+      });
+
+      it("skips the blocking checks without a layout", function () {
+        const problems = [];
+        validateNpcList([{ name: "A", col: 0, row: 0 }], () => true, (m) => problems.push(m));
+        expect(problems).toEqual([]);
+      });
+    });
+
     it("rejects unknown characters and ragged rows", function () {
       expect(validateOverworldTemplate(small((r) => { r[1] = "#...?....#"; return r; })).join())
         .toContain("unknown character");
@@ -170,7 +240,9 @@ describe("Overworld", function () {
       expect(npc.name).toBe(def.name);
       expect(npc.pos.x).toBe(def.col * TILE_SIZE);
       expect(npc.pos.y).toBe(def.row * TILE_SIZE);
-      expect(npc.getDialoguePages()).toEqual(def.dialogue);
+      // a first meeting shows the first lines when the dialogue is split into first and repeat
+      const firstPages = Array.isArray(def.dialogue) ? def.dialogue : def.dialogue.first;
+      expect(npc.getDialoguePages()).toEqual(firstPages);
       const c = npc.getCenter();
       expect(overworld.isWallAt(c.x, c.y)).toBe(false);
     });
@@ -763,6 +835,22 @@ describe("house drawings", function () {
     expect(validateHouseTemplate(nameless).join()).toContain("needs a name");
   });
 
+  it("checks NPC dialogue for broken choices", function () {
+    const broken = Object.assign(good(), { npcs: [{ name: "A", col: 6, row: 3, dialogue: [
+      { text: "Hm?", choices: [{ label: "Go", goto: "nowhere" }] }
+    ] }] });
+    expect(validateHouseTemplate(broken).join())
+      .toContain("(A) dialogue: goto to missing page nowhere");
+  });
+
+  it("keeps solid NPCs off the floor just inside the door", function () {
+    const inDoorway = Object.assign(good(), {
+      npcs: [{ name: "A", col: 5, row: 5, dialogue: ["x"] }]
+    });
+    expect(validateHouseTemplate(inDoorway).join()).toContain("next to a door");
+    expect(validateHouseTemplate(good())).toEqual([]);
+  });
+
   it("reads the grid, the door and the NPCs", function () {
     const parsed = parseHouseTemplate(good());
     expect(parsed.id).toBe("4");
@@ -856,6 +944,12 @@ describe("the three overworlds", function () {
     expect(OVERWORLD_TEMPLATE).toBe(OVERWORLD_TEMPLATES[0]);
   });
 
+  it("all pass validation, NPC placement included", function () {
+    for (const template of OVERWORLD_TEMPLATES) {
+      expect(validateOverworldTemplate(template)).toEqual([]);
+    }
+  });
+
   it("are all round clearings in forest, bigger than the screen", function () {
     for (const template of OVERWORLD_TEMPLATES) {
       const parsed = parseOverworldTemplate(template);
@@ -910,6 +1004,16 @@ describe("the three overworlds", function () {
         expect(world.npcs.map((n) => [n.name, n.pos.x, n.pos.y])).toEqual(b[i].npcs.map((n) => [n.name, n.pos.x, n.pos.y]));
         expect(world.houses.map((h) => [h.name, h.x, h.y])).toEqual(b[i].houses.map((h) => [h.name, h.x, h.y]));
       });
+    });
+
+    it("give a new run NPCs that have not been met yet", function () {
+      const old = createOverworlds(320, 160);
+      const met = [...old[0].npcs, ...old[0].houses.flatMap((h) => h.npcs)];
+      met.forEach((n) => n.markTalked());
+      const fresh = createOverworlds(320, 160);
+      const all = fresh.flatMap((w) => [...w.npcs, ...w.houses.flatMap((h) => h.npcs)]);
+      expect(all.length).toBeGreaterThan(0);
+      expect(all.every((n) => n.talked === false)).toBe(true);
     });
 
     it("keep their NPCs on grass and every house's door reachable", function () {
@@ -992,8 +1096,8 @@ describe("the three dungeons", function () {
       };
       const demon = ENEMY_TYPES.DemonKnight.maxHealth;
       expect(healthOf(0, "boss")).toContain(demon);
-      expect(healthOf(1, "boss")).toContain(Math.round(demon * 1.5));
-      expect(healthOf(2, "boss")).toContain(demon * 2);
+      expect(healthOf(1, "boss")).toContain(Math.round(demon * DUNGEON_DEFINITIONS[1].healthScale));
+      expect(healthOf(2, "boss")).toContain(Math.round(demon * DUNGEON_DEFINITIONS[2].healthScale));
       for (const e of generateDungeonFor(2, { seed: 4, screenX: 320, screenY: 160 }).boss.enemies) {
         expect(e.health).toBe(e.maxHealth);
       }
@@ -1247,7 +1351,7 @@ describe("a run through all of it", function () {
     expect(run.dungeons.size).toBe(3);
   });
 
-  it("ends in the empty final room after the third dungeon", function () {
+  it("ends in the final room, with only the Archmage, after the third dungeon", function () {
     for (let stage = 0; stage < 3; stage++) {
       const dungeon = clearDungeon();
       standOn(run, tileMiddle(dungeon.boss, dungeon.boss.onwardDoor.tiles[0]));
@@ -1260,7 +1364,7 @@ describe("a run through all of it", function () {
     expect(run.dungeon).toBe(null);
     expect(run.player.getCenter().x).toBe(entry.x);
     expect(run.player.getCenter().y).toBe(entry.y);
-    expect(finalRoom.enemies).toEqual([]);
+    expect(finalRoom.enemies.map((e) => e.typeName)).toEqual(["Archmage"]);
     frame(run);
     frame(run);
     expect(run.inFinalRoom()).toBe(true); // nothing sends the player anywhere from here
