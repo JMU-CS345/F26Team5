@@ -343,7 +343,7 @@ function interact() {
 }
 
 // The interact key in a dialogue: shows the whole page, picks the highlighted choice or goes on.
-// When it closes, keys still held do not act, and a merchant's shop opens.
+// When it closes, keys still held do not act, and a merchant's shop or trainer's lessons open.
 function advanceDialogue() {
   const speaker = activeDialogue.npc;
   if (activeDialogue.advance()) {
@@ -353,6 +353,8 @@ function advanceDialogue() {
   activeDialogue.takeAction();
   if (speaker && isMerchant(speaker)) {
     openShopScreen(speaker);
+  } else if (speaker instanceof Trainer) {
+    activeTraining.open(speaker);
   }
 }
 
