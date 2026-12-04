@@ -28,6 +28,7 @@ class Room {
     // Filled in by the dungeon generator.
     this.id = null;
     this.role = "normal"; // "start", "normal" or "boss"
+    this.lockRole = null; // an ordinary room set aside for a locked chest or its key: "vault" or "key" (dungeon-locks.js)
     this.worldCol = 0; // where the room's top-left tile sits on the dungeon map
     this.worldRow = 0;
   }

@@ -201,3 +201,18 @@ class Gold extends Item {
     });
   }
 }
+
+// The colors a lock (and so a key) comes in. A locked chest (chest.js) opens only for a Key of its color.
+const LOCK_COLORS = Object.freeze(["red", "blue", "green"]);
+
+// A key held in the bag. It does nothing there until the player stands at a locked chest of its
+// color, which uses it up (see locks.js). Keys of one color stack.
+class Key extends Item {
+  constructor(options = {}) {
+    if (!LOCK_COLORS.includes(options.color)) {
+      throw new TypeError("color must be one of " + LOCK_COLORS.join(", "));
+    }
+    super({ maxStackSize: 9, ...options });
+    this.color = options.color;
+  }
+}

@@ -51,7 +51,24 @@ function drawSkillHud(player) {
 
 // What the skills leave in the room, drawn where the player is (room coordinates).
 function drawSkillEffects(player) {
-  if (player.skillEffectTimer > 0) {
+  if (player.skillEffectTimer > 0 && player.skillEffectKind === "mend") {
+    // The mend: a green glow round the player, with a few sparks rising and fading.
+    const progress = 1 - player.skillEffectTimer / MEND_EFFECT_FRAMES;
+    const center = player.getCenter();
+    push();
+    noStroke();
+    fill(110, 235, 150, 110 * (1 - progress));
+    circle(center.x, center.y, 30 + 18 * progress);
+    fill(200, 255, 215, 255 * (1 - progress));
+    for (let i = 0; i < 5; i++) {
+      const sx = center.x + (i - 2) * 6;
+      const sy = center.y + 8 - progress * 26 - (i % 2) * 5;
+      rect(sx - 1, sy - 3, 2, 6); // a small plus sign
+      rect(sx - 3, sy - 1, 6, 2);
+    }
+    pop();
+  }
+  if (player.skillEffectTimer > 0 && player.skillEffectKind === "flash") {
     // The flash: a ring of light spreading out from the player, fading as it goes.
     const progress = 1 - player.skillEffectTimer / FLASH_EFFECT_FRAMES;
     const center = player.getCenter();

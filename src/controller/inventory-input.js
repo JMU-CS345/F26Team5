@@ -201,6 +201,8 @@ function inventoryItemInformation(item) {
     if (item.healthRestore > 0) {
       lines.push(`Restores ${item.healthRestore} health`);
     }
+  } else if (item instanceof Key) {
+    lines.push(item.description);
   } else {
     if (item.description !== "") {
       lines.push(item.description);

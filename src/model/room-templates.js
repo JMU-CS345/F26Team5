@@ -15,6 +15,9 @@
 //   P  purple Shadow Wizard   Y  yellow Shadow Wizard   G  green Shadow Wizard (32x32)
 //   @  where the player starts (start rooms only, exactly one)
 //   C  a treasure chest, on floor (leave plain floor below it for the weapon it holds)
+//   1  2  3  a red, blue or green locked chest, on floor. It opens only for a key of its color, and
+//            offers a choice of skills. Every locked chest in a dungeon gets a matching key left lying in
+//            another room (see model/dungeon-locks.js), so draw one wherever you want one.
 //
 // Walls can also stick out of the outer wall into the room, drawn with more #. They have wall
 // art with sloped corners, so each one must be at least 2 tiles thick. Use x for anything thinner.

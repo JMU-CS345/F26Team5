@@ -14,6 +14,10 @@
 //                room-view.js and have drawTile use them for rooms of that dungeon.
 //   rooms        the names of the room templates the dungeon is built from. It needs at least one
 //                start room, one boss room and one normal room.
+//   lockedChests optional: the colors (red, blue, green) of the locked chests to put in the dungeon,
+//                one each, in a vault: an ordinary room set aside for it. A key of each color is left
+//                in a key room of its own (see dungeon-locks.js). Locked chests can also be drawn into
+//                room templates, which makes their rooms vaults.
 // validateDungeonDefinitions() checks all of this, and the specs run it.
 
 const DUNGEON_DEFINITIONS = Object.freeze([
@@ -22,6 +26,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     roomCount: 12,
     healthScale: 1,
     tileTint: null,
+    lockedChests: ["red"],
     rooms: [
       "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "gauntlet", "turret-room", "split",
       "zombie-den", "bat-cave", "skeleton-hall", "bouncer-court", "bouncer-hall", "spark-grove", "spark-crossfire",
@@ -36,6 +41,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     roomCount: 16,
     healthScale: 1.5,
     tileTint: [150, 175, 255],
+    lockedChests: ["blue"],
     rooms: [
       "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "split",
       "zombie-den", "bat-cave", "skeleton-hall", "bouncer-court", "bouncer-hall", "spark-grove", "spark-crossfire",
@@ -50,6 +56,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     roomCount: 24,
     healthScale: 2,
     tileTint: [255, 150, 130],
+    lockedChests: ["green"],
     rooms: [
       "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "split",
       "zombie-den", "bat-cave", "skeleton-hall", "bouncer-court", "bouncer-hall", "spark-grove", "spark-crossfire",
@@ -82,8 +89,9 @@ function roomThreat(template) {
 
 // Makes the dungeon for stage 0, 1 or 2 (the first, second or third). options are the ones for
 // generateDungeon (seed, screenX, screenY and so on); the roomCount, templates, healthScale and
-// tileTint come from the dungeon's definition. The result also says which dungeon it is:
-// dungeon.stage (0, 1 or 2) and dungeon.name.
+// tileTint come from the dungeon's definition, and so do its locked chests and the keys for them
+// (see stockDungeonLocks). The result also says which dungeon it is: dungeon.stage (0, 1 or 2) and
+// dungeon.name.
 function generateDungeonFor(stage, options = {}) {
   const definition = DUNGEON_DEFINITIONS[stage];
   if (!definition) {
@@ -98,6 +106,7 @@ function generateDungeonFor(stage, options = {}) {
   });
   dungeon.stage = stage;
   dungeon.name = definition.name;
+  stockDungeonLocks(dungeon, definition.lockedChests || []);
   return dungeon;
 }
 
@@ -126,6 +135,10 @@ function validateDungeonDefinitions(definitions = DUNGEON_DEFINITIONS, templates
     if (d.tileTint !== null && !(Array.isArray(d.tileTint) && d.tileTint.length === 3 &&
         d.tileTint.every((v) => Number.isInteger(v) && v >= 0 && v <= 255))) {
       bad("tileTint must be null or three whole numbers from 0 to 255");
+    }
+    if (d.lockedChests !== undefined
+        && !(Array.isArray(d.lockedChests) && d.lockedChests.every((c) => LOCK_COLORS.includes(c)))) {
+      bad("lockedChests must be a list of colors from " + LOCK_COLORS.join(", "));
     }
     if (!Array.isArray(d.rooms) || d.rooms.length === 0) {
       bad("rooms must be a list of room template names");

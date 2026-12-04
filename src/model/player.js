@@ -56,6 +56,7 @@ class Player {
     this.drillPhase = null; // while drilling: "burying", "under" or "surfacing" (the drill in skills.js)
     this.drillFrames = 0; // frames spent in that phase
     this.moveIntent = new p5.Vector(0, 0); // where the walk keys point right now (the run sets it); a dash goes that way
+    this.skillEffectKind = null; // which skill the burst is for: "flash" or "mend" (null when none has been used)
 
     // Animation state. The view reads these to pick a sprite frame.
     this.facing = "down"; // "down", "up", "left" or "right"

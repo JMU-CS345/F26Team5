@@ -175,6 +175,16 @@ function debugGiveItem(ctx, item, quantity, label) {
   return "Bag full: dropped " + label + " on the floor";
 }
 
+// Stands a locked chest of this color on a free spot near the player.
+function debugSpawnLockedChest(ctx, color) {
+  const spot = findDebugSpawnSpot(ctx.run, CHEST_SIZE, CHEST_SIZE);
+  if (spot === null) {
+    return "No free spot near the player";
+  }
+  ctx.run.room.chests.push(new Chest(spot.x, spot.y, color));
+  return "Spawned a " + color + " locked chest";
+}
+
 // Armor and potions for the menu, from the item catalog (model/item-catalog.js). make() builds a
 // fresh item each time it is used.
 const DEBUG_ITEMS = Object.freeze([
@@ -214,6 +224,10 @@ function buildDebugCategories() {
     ...DEBUG_ITEMS.map((spec) => ({
       label: spec.label,
       run: (ctx) => debugGiveItem(ctx, spec.make(), spec.quantity, spec.label)
+    })),
+    ...LOCK_COLORS.map((color) => ({
+      label: LOCK_TYPES[color].keyName,
+      run: (ctx) => debugGiveItem(ctx, createKey(color), 1, LOCK_TYPES[color].keyName)
     }))
   ];
 
@@ -268,6 +282,10 @@ function buildDebugCategories() {
         return "Forgot every skill";
       }
     },
+    ...LOCK_COLORS.map((color) => ({
+      label: "Spawn " + LOCK_TYPES[color].name + " locked chest",
+      run: (ctx) => debugSpawnLockedChest(ctx, color)
+    })),
     {
       label: "Kill all enemies",
       run: (ctx) => {

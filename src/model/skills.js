@@ -21,6 +21,8 @@
 //   speedFactor         optional: how much of their walking speed the player has while it lasts
 
 const FLASH_EFFECT_FRAMES = 20; // how long the ring of light is drawn
+const MEND_EFFECT_FRAMES = 40; // how long the green glow of a mend is drawn
+const SKILL_CHOICE_COUNT = 3; // how many skills a locked chest offers to pick from (see rollSkillChoices)
 
 // The way the player faces during a frame of the drill's spin: two full turns over the frames.
 function drillSpinFacing(frame, totalFrames) {
@@ -61,6 +63,7 @@ const SKILL_DEFS = Object.freeze({
           stunned++;
         }
       }
+      player.skillEffectKind = "flash";
       player.skillEffectTimer = FLASH_EFFECT_FRAMES;
       player.skillEffectRadius = this.radius;
       return stunned;
@@ -131,6 +134,22 @@ const SKILL_DEFS = Object.freeze({
       player.drillFrames = 0;
       return true;
     }
+  }),
+  mend: Object.freeze({
+    name: "Mend",
+    description: "Knit your wounds back together and win back a little health. "
+      + "It does nothing, and does not need to recharge, while you are not hurt.",
+    cooldown: 2400,
+    duration: 0,
+    healAmount: 1, // health points restored
+    canUse: (player) => player.health < player.maxHealth,
+    start(player) {
+      player.heal(this.healAmount);
+      player.skillEffectKind = "mend";
+      player.skillEffectTimer = MEND_EFFECT_FRAMES;
+      player.skillEffectRadius = 0;
+      return this.healAmount;
+    }
   })
 });
 
@@ -157,6 +176,19 @@ function findOpenSpot(room, entity) {
   }
   entity.pos.set(start.x, start.y);
   return null;
+}
+
+// The skills a treasure chest offers the player to pick one from: up to `count` of the ones the
+// profile does not know yet, in the order they are listed in SKILL_DEFS. When there are more than
+// that to choose from, which ones are offered is random (from rng). Returns a list of ids, empty
+// when the player already knows every skill.
+function rollSkillChoices(profile, rng = Math.random, count = SKILL_CHOICE_COUNT) {
+  const unknown = SKILL_IDS.filter((id) => !profile.hasSkill(id));
+  if (unknown.length <= count) {
+    return unknown;
+  }
+  return shuffled(unknown, rng).slice(0, count)
+    .sort((a, b) => SKILL_IDS.indexOf(a) - SKILL_IDS.indexOf(b));
 }
 
 // Teaches the profile a skill: unlocks it, and puts it on the E key if nothing is there yet.
