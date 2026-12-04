@@ -196,9 +196,10 @@ class Enemy {
   // element is "Fire", "Ice" or "Mind" for an elemental hit: the damage is doubled if this enemy is
   // weak to it and halved if it resists (see weakTo and resists in enemy-types.js). Leave it out
   // for a neutral hit.
-  // push is how hard the shove is and duration how long the element's effect lasts, 1 is normal.
+  // push is how hard the shove is and duration how long the status effect lasts, 1 is normal.
+  // statusElement can differ from element, which still controls elemental damage modifiers.
   // Returns false when a shield blocked the hit, so it did nothing, and true otherwise.
-  takeDamage(amount, fromDir, element = null, { push = 1, duration = 1 } = {}) {
+  takeDamage(amount, fromDir, element = null, { push = 1, duration = 1, statusElement = element } = {}) {
     if (amount > 0 && this.blocksHit(fromDir)) {
       this.blockTimer = ENEMY_BLOCK_FRAMES;
       return false;
@@ -214,7 +215,7 @@ class Enemy {
       this.interrupt(); // a hit breaks a windup or a dash. Bosses are heavy and keep going.
     }
     if (amount > 0) {
-      this.statuses.apply(element, duration);
+      this.statuses.apply(statusElement, duration);
     }
     this.loseHealth(amount);
     return true;
@@ -833,8 +834,11 @@ class Enemy {
     if (projectile.hitEnemies.includes(this) || !this.isTouchingProjectile(projectile)) {
       return false;
     }
+    const statusElement = projectile.statusElement === undefined
+      ? projectile.element
+      : projectile.statusElement;
     const hurt = this.takeDamage(projectile.damage, projectile.vel, projectile.element,
-      { duration: projectile.statusBonus });
+      { duration: projectile.statusBonus, statusElement });
     if (hurt && projectile.pierce > 0) {
       projectile.pierce--; // passes through, and will not hurt this enemy again
       projectile.hitEnemies.push(this);
@@ -847,12 +851,12 @@ class Enemy {
   // The player walks into the enemy with the sword out. If it overlaps the ram area ({ x, y, w, h })
   // it is hurt and shoved along dir, once per cooldown frames. Returns whether it was touched,
   // even when a shield blocked the damage, so the player can be shoved back either way.
-  damageFromRam(hitbox, amount, dir, element, cooldown, duration = 1) {
+  damageFromRam(hitbox, amount, dir, element, cooldown, duration = 1, statusElement = element) {
     if (this.isDead() || this.isSpawning() || this.ramCooldown > 0
         || !rectsOverlap(this.getBounds(), hitbox)) {
       return false;
     }
-    this.takeDamage(amount, dir, element, { duration });
+    this.takeDamage(amount, dir, element, { duration, statusElement });
     this.ramCooldown = cooldown;
     return true;
   }

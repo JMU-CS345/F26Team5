@@ -494,6 +494,7 @@ class Player {
       weapon === null ? PROJECTILE_SPEED : weapon.projectileSpeed
     );
     shot.element = weapon === null ? this.mageClass : weapon.element;
+    shot.statusElement = this.matchesClass(shot.element) ? shot.element : null;
     shot.art = weapon === null ? null : weapon.art;
     shot.statusBonus = this.getStatusBonus(shot.element);
     if (weapon !== null) {
@@ -584,11 +585,6 @@ class Player {
     }
     if (amount <= 0 || this.invulnFrames > 0 || this.isDead()) {
       return;
-    }
-    if (amount > 0) {
-      this.cancelCharge(); // a hit breaks the charge
-      this.swordCharge = 0;
-      this.shove(fromDir);
     }
     this.health = Math.max(0, this.health - Math.max(MIN_HIT_DAMAGE, amount - this.getDefense()));
     this.invulnFrames = PLAYER_IFRAMES;

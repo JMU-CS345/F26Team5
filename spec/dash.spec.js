@@ -12,7 +12,7 @@ describe("Dash", function () {
 
   beforeEach(function () {
     room = new NormalRoom(0, 0, 320, 160);
-    player = new Player(50, 50, "Fire");
+    player = new Player(50, 50);
   });
 
   it("covers its distance the way it is pushed", function () {

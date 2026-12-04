@@ -41,8 +41,6 @@ function readBankedGold(saved) {
   return gold;
 }
 
-const ROOM_CLEAR_HEAL = 1; // health the player gets back for clearing a room
-
 const RUN_WIN_DELAY = 150; // frames between the Archmage dying and the portal opening
 
 class Run {
@@ -272,6 +270,7 @@ class Run {
       damage: player.getSlashDamage(),
       knockback: player.getSlashKnockback(),
       element: sword.element,
+      statusElement: player.matchesClass(sword.element) ? sword.element : null,
       duration: player.getStatusBonus(sword.element),
       onHit: null
     });
@@ -297,7 +296,8 @@ class Run {
     for (const e of this.room.enemies) {
       const before = e.health;
       if (e.damageFromRam(hitbox, player.getRamDamage(), dir, sword.element, sword.ram.cooldown,
-        player.getStatusBonus(sword.element))) {
+        player.getStatusBonus(sword.element),
+        player.matchesClass(sword.element) ? sword.element : null)) {
         bounced = true;
         this.recordHit(e, before - e.health, true, sword.lifeSteal);
       }
@@ -469,7 +469,6 @@ class Run {
       room.onClear(); // opens the doors
       if (dead.length > 0) {
         this.stats.roomsCleared++; // rooms that never had enemies do not count
-        player.heal(ROOM_CLEAR_HEAL); // winning a fight patches you up a little
       }
     }
     return dead;

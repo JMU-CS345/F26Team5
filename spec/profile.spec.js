@@ -364,7 +364,9 @@ describe("a Player with a profile", function () {
     const player = new Player(0, 0, "Fire", "Tall", undefined, profile);
     const before = player.getDamage(1, "Fire");
     profile.raiseStat("resolve");
-    expect(player.getDamage(1, "Fire")).toBeCloseTo(before + DAMAGE_PER_STAT_POINT * STAT_LEVEL_BONUS.resolve);
+    expect(player.getDamage(1, "Fire")).toBeCloseTo(
+      before + DAMAGE_PER_STAT_POINT * STAT_LEVEL_BONUS.resolve * CLASS_DAMAGE_BONUS
+    );
   });
 
   it("has more health and walks faster as those levels are bought", function () {

@@ -148,7 +148,7 @@ describe("Player skills", function () {
 
   it("cannot be used when dead, falling, shoved or swinging the sword", function () {
     const dead = playerWithSkills("flash");
-    dead.takeDamage(dead.maxHealth);
+    dead.health = 0;
     expect(dead.canUseSkill()).toBe(false);
 
     const falling = playerWithSkills("flash");

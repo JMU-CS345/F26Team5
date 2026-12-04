@@ -104,7 +104,7 @@ describe("Player jumping", function () {
 
   it("cannot jump when dead, falling, shoved or swinging the sword", function () {
     const dead = new Player(0, 0, "Fire");
-    dead.takeDamage(dead.maxHealth);
+    dead.health = 0;
     expect(dead.jump()).toBe(false);
 
     const falling = new Player(0, 0, "Fire");

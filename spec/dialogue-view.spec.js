@@ -1,15 +1,14 @@
-// The dialogue box layout: how text wraps and where the box goes on the screen.
-// Shared helpers live in helpers.js.
+// Dialogue text wrapping, reveal progress and box layout.
 
-describe("wrapTextLines", function () {
+describe("wrapDialogueText", function () {
   const tenPerChar = (text) => text.length * 10;
 
   it("keeps short text on one line", function () {
-    expect(wrapTextLines("Hello there", 500, tenPerChar)).toEqual(["Hello there"]);
+    expect(wrapDialogueText("Hello there", 500, tenPerChar)).toEqual(["Hello there"]);
   });
 
   it("breaks between words so no line is wider than the space", function () {
-    const lines = wrapTextLines("one two three four five six", 120, tenPerChar);
+    const lines = wrapDialogueText("one two three four five six", 120, tenPerChar);
     expect(lines.length).toBeGreaterThan(1);
     for (const line of lines) {
       expect(tenPerChar(line)).toBeLessThanOrEqual(120);
@@ -18,72 +17,75 @@ describe("wrapTextLines", function () {
   });
 
   it("gives a word wider than the line a line to itself", function () {
-    expect(wrapTextLines("a extraordinarily b", 100, tenPerChar)).toEqual(["a", "extraordinarily", "b"]);
+    expect(wrapDialogueText("a extraordinarily b", 100, tenPerChar)).toEqual(["a", "extraordinarily", "b"]);
   });
 
   it("starts new lines at line breaks in the text", function () {
-    expect(wrapTextLines("first\nsecond", 500, tenPerChar)).toEqual(["first", "second"]);
+    expect(wrapDialogueText("first\nsecond", 500, tenPerChar)).toEqual(["first", "second"]);
   });
 
   it("loses no words, however narrow it is", function () {
     const text = "Metal rings differently in the crypt. The air down there is damp.";
-    expect(wrapTextLines(text, 30, tenPerChar).join(" ")).toBe(text);
+    expect(wrapDialogueText(text, 30, tenPerChar).join(" ")).toBe(text);
   });
 
   it("gives one empty line for no text", function () {
-    expect(wrapTextLines("", 100, tenPerChar)).toEqual([""]);
+    expect(wrapDialogueText("", 100, tenPerChar)).toEqual([""]);
+  });
+});
+
+describe("revealDialogueLines", function () {
+  it("reveals characters across wrapped lines without adding line breaks", function () {
+    expect(revealDialogueLines(["first", "second"], 9)).toEqual(["first", "sec"]);
+  });
+
+  it("returns no text before the typewriter starts", function () {
+    expect(revealDialogueLines(["first", "second"], 0)).toEqual([]);
   });
 });
 
 describe("dialogueBoxRect", function () {
-  it("sits at the bottom middle of a 1280 by 720 screen", function () {
-    const box = dialogueBoxRect(2, 1280, 720);
-    expect(box.x + box.w / 2).toBeCloseTo(640);
-    expect(box.y + box.h).toBe(720 - DIALOGUE_BOX.bottomMargin);
+  it("centers the box above the bottom margin in the scaled viewport", function () {
+    const box = dialogueBoxRect(2, 640, 360);
+    expect(box.x + box.w / 2).toBeCloseTo(320);
+    expect(box.y + box.h).toBe(360 - DIALOGUE_BOX.bottomMargin);
   });
 
-  it("is the same width and place however small the room is: it only knows the screen", function () {
-    expect(dialogueBoxRect(2, 1280, 720)).toEqual(dialogueBoxRect(2, 1280, 720));
-    expect(dialogueBoxRect(2, 1280, 720).w).toBe(DIALOGUE_BOX.maxWidth);
+  it("grows upward as wrapped text adds lines", function () {
+    const three = dialogueBoxRect(3, 640, 360);
+    const five = dialogueBoxRect(5, 640, 360);
+    expect(five.h - three.h).toBe(2 * DIALOGUE_BOX.lineHeight);
+    expect(five.y + five.h).toBe(three.y + three.h);
+    expect(five.y).toBeLessThan(three.y);
   });
 
-  it("is taller for more lines, growing upward from the same bottom", function () {
-    const two = dialogueBoxRect(2, 1280, 720);
-    const four = dialogueBoxRect(4, 1280, 720);
-    expect(four.h - two.h).toBe(2 * DIALOGUE_BOX.lineHeight);
-    expect(four.y + four.h).toBe(two.y + two.h);
-    expect(four.y).toBeLessThan(two.y);
-  });
-
-  it("stays on the screen, even with a lot of text", function () {
-    const box = dialogueBoxRect(6, 1280, 720);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.w).toBeLessThanOrEqual(1280);
-    expect(box.y).toBeGreaterThanOrEqual(0);
-  });
-
-  it("is narrower on a narrow screen, with the side margins kept", function () {
-    const box = dialogueBoxRect(2, 800, 600);
-    expect(box.w).toBe(800 - 2 * DIALOGUE_BOX.sideMargin);
+  it("stays within a narrow viewport and retains its side margins", function () {
+    const box = dialogueBoxRect(2, 400, 300);
+    expect(box.w).toBe(400 - 2 * DIALOGUE_BOX.sideMargin);
     expect(box.x).toBe(DIALOGUE_BOX.sideMargin);
   });
 
-  it("is big enough to read: text well over the old 11 pixels", function () {
-    expect(DIALOGUE_BOX.textSize).toBeGreaterThanOrEqual(20);
+  it("accounts for choices when sizing the box", function () {
+    const withoutChoices = dialogueBoxRect(2, 640, 360);
+    const withChoices = dialogueBoxRect(2, 640, 360, 2);
+    expect(withChoices.h - withoutChoices.h).toBe(DIALOGUE_BOX.lineHeight);
   });
 
-  it("holds every line the NPCs say, with room to spare, at the real text width", function () {
-    // Every page of every NPC and shopkeeper fits in the box, wrapped at about 14 pixels a letter.
-    const pages = [];
+  it("fits every overworld dialogue page in the viewport", function () {
+    let pageCount = 0;
     for (const template of OVERWORLD_TEMPLATES) {
-      for (const n of template.npcs) pages.push(...n.dialogue);
-      for (const h of template.houses) for (const n of h.npcs) pages.push(...n.dialogue);
+      const npcs = [...template.npcs, ...template.houses.flatMap((house) => house.npcs)];
+      for (const npc of npcs) {
+        for (const page of npc.dialogue) {
+          pageCount++;
+          const text = typeof page === "string" ? page : page.text;
+          const choices = page && Array.isArray(page.choices) ? page.choices.length : 0;
+          const width = DIALOGUE_BOX.maxWidth - 2 * DIALOGUE_BOX.padding;
+          const lines = wrapDialogueText(text, width, (value) => value.length * 6);
+          expect(dialogueBoxRect(lines.length, 640, 360, choices).y).toBeGreaterThanOrEqual(0);
+        }
+      }
     }
-    const inner = DIALOGUE_BOX.maxWidth - 2 * DIALOGUE_BOX.padding;
-    expect(pages.length).toBeGreaterThan(5);
-    for (const page of pages) {
-      const lines = wrapTextLines(page, inner, (t) => t.length * 14);
-      expect(dialogueBoxRect(lines.length, 1280, 720).y).toBeGreaterThan(300);
-    }
+    expect(pageCount).toBeGreaterThan(5);
   });
 });

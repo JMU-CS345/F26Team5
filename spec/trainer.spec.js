@@ -120,7 +120,9 @@ describe("Trainer", function () {
       trainer.train(player, "resolve");
       trainer.train(player, "health");
       trainer.train(player, "speed");
-      expect(player.getDamage(1, "Fire")).toBeCloseTo(damage + DAMAGE_PER_STAT_POINT);
+      expect(player.getDamage(1, "Fire")).toBeCloseTo(
+        damage + DAMAGE_PER_STAT_POINT * CLASS_DAMAGE_BONUS
+      );
       expect(player.maxHealth).toBe(health + 1);
       expect(player.speed).toBeCloseTo(speed + STAT_LEVEL_BONUS.speed);
     });

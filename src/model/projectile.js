@@ -20,6 +20,7 @@ class Projectile {
     this.age = 0; // frames flown, for animated pictures
     this.shooter = null; // name of the enemy type that fired it, so the view can pick its picture
     this.element = null; // "Fire", "Ice" or "Mind" for a weapon's shot. Enemies can be weak or strong against it.
+    this.statusElement = undefined; // override for the effect applied on hit; undefined uses element
     this.art = null; // key into WEAPON_ART for a weapon's shot. Null draws a plain square.
     this.charged = false; // true for the shot a full charge makes, which can have its own picture
     this.scale = 1; // how much bigger than normal the picture is drawn (a charged fireball)

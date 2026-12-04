@@ -140,7 +140,7 @@ describe("Run sounds", function () {
 
   it("names a pickup", function () {
     run.room.items.push(new ItemDrop(run.player.pos.x, run.player.pos.y,
-      SHOP_ITEMS["health-potion"]()));
+      createCatalogItem("HealthPotion")));
     run.update({ move: none, fire: none });
     expect(run.sounds).toContain("pickup");
   });
@@ -154,6 +154,8 @@ describe("Run sounds", function () {
       alive: true,
       damage: 1,
       vel: new p5.Vector(1, 0),
+      z: 0,
+      height: 8,
       update() {},
       getBounds: () => run.player.getBounds()
     });

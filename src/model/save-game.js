@@ -7,8 +7,8 @@
 // it alone.
 //
 // What a save holds
-//   version         SAVE_VERSION. A save with any other version is not loaded. Change it, and say
-//                   how in this comment, whenever the format changes.
+//   version         SAVE_VERSION. Version 1 is also read for compatibility; change this comment
+//                   whenever the format changes.
 //   stage           which overworld (an index into OVERWORLD_TEMPLATES)
 //   house           the id of the house the player is in (from overworld-map.js), or null
 //   player          { x, y, facing, activeSlot, health, mageClass, modelName, appearance }. x and y
@@ -34,7 +34,7 @@
 //   { kind: "generated", base, rarity, stats, affixes }
 //                                            a rolled weapon: its base id, rarity id, the stats it
 //                                            rolled and its affix names, built with no rolling
-//   { kind: "armor", slot, id, name, value, defense, description }
+//   { kind: "armor", slot, id, name, value, defense, description, statBonuses }
 //   { kind: "consumable", id, name, value, maxStackSize, healthRestore, description }
 // Armor and potions are plain data, so their fields are kept as they are.
 
@@ -51,8 +51,8 @@ function itemToSave(item) {
     if (slot === undefined) {
       return null;
     }
-    const { id, name, value, defense, description } = item;
-    return { kind: "armor", slot, id, name, value, defense, description };
+    const { id, name, value, defense, description, statBonuses } = item;
+    return { kind: "armor", slot, id, name, value, defense, description, statBonuses: { ...statBonuses } };
   }
   if (item instanceof Consumable && Number.isFinite(item.maxStackSize)) {
     const { id, name, value, maxStackSize, healthRestore, description } = item;
@@ -97,8 +97,8 @@ function itemFromSave(entry) {
         if (type === null) {
           return null;
         }
-        const { id, name, value, defense, description } = entry;
-        return new type({ id, name, value, defense, description });
+        const { id, name, value, defense, description, statBonuses } = entry;
+        return new type({ id, name, value, defense, description, statBonuses });
       }
       case "consumable": {
         const { id, name, value, maxStackSize, healthRestore, description } = entry;
@@ -135,7 +135,7 @@ function generatedWeaponFromSave(entry) {
 }
 
 const SAVE_KEY = "mageQuest.save";
-const SAVE_VERSION = 1; // a save with any other version is not loaded
+const SAVE_VERSION = 2; // version 2 saves preserve stat bonuses on armor; version 1 remains readable
 const SAVE_FACINGS = Object.freeze(["down", "up", "left", "right"]);
 const SAVE_ACTIVE_SLOTS = Object.freeze(["projectile", "melee"]);
 
@@ -268,7 +268,8 @@ function isPoint(value) {
 // True when data is a save this version of the game can load: every field there and sensible,
 // every item one it can build, and the area and house still in the game.
 function validateSave(data) {
-  if (data === null || typeof data !== "object" || data.version !== SAVE_VERSION) {
+  if (data === null || typeof data !== "object"
+      || (data.version !== 1 && data.version !== SAVE_VERSION)) {
     return false;
   }
   const area = Number.isInteger(data.stage) ? OVERWORLD_TEMPLATES[data.stage] : undefined;

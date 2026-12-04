@@ -29,7 +29,7 @@ describe("balance rules", () => {
     expect(a.roomCount).toBeLessThan(c.roomCount);
   });
 
-  it("heals a little for a cleared room, and fully in the overworld", () => {
+  it("does not heal the player for a cleared room", () => {
     const room = new FinalRoom(0, 0);
     const run = new Run({ start: room }, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(),
       null, null, room);
@@ -37,6 +37,6 @@ describe("balance rules", () => {
     run.player.health = 3;
     room.enemies[0].health = 0;
     run.update({ move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) });
-    expect(run.player.health).toBe(3 + ROOM_CLEAR_HEAL);
+    expect(run.player.health).toBe(3);
   });
 });

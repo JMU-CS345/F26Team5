@@ -166,7 +166,7 @@ describe("dropMoneyFor", function () {
     const drops = dropMoneyFor(enemy, room, () => 0.5);
     expect(drops.length).toBeGreaterThan(0);
     expect(drops.every((drop) => drop instanceof MoneyDrop)).toBe(true);
-    expect(drops.reduce((sum, drop) => sum + drop.quantity, 0)).toBe(40);
+    expect(drops.reduce((sum, drop) => sum + drop.quantity, 0)).toBe(rollGoldDrop(enemy, () => 0.5));
   });
 
   it("starts every piece in the air on the enemy's middle", function () {

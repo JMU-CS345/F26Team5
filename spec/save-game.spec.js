@@ -43,12 +43,12 @@ describe("Saved items", function () {
   });
 
   it("keeps the weapons a shop sells", function () {
-    expectSameItem(createStockItem({ weapon: "hammer", rarity: "rare", seed: 4 }));
+    expectSameItem(createCatalogItem("Freezer"));
   });
 
   it("keeps armor and potions, the shop's and the debug menu's", function () {
-    for (const id of Object.keys(SHOP_ITEMS)) {
-      expectSameItem(SHOP_ITEMS[id]());
+    for (const name of Object.keys(ITEM_CATALOG)) {
+      expectSameItem(createCatalogItem(name));
     }
     expectSameItem(new Helmet({ id: "iron-helm", name: "Iron Helm", defense: 3 }));
   });
@@ -180,14 +180,38 @@ describe("Saved game", function () {
     expect(loaded.chestsSinceRare).toBe(3);
   });
 
+  it("still loads version 1 saves whose armor has no stat bonuses", function () {
+    const data = goodSave();
+    data.version = 1;
+    for (const entry of data.bag) {
+      if (entry && entry.item.kind === "armor") {
+        delete entry.item.statBonuses;
+      }
+    }
+    for (const entry of Object.values(data.equipment)) {
+      if (entry && entry.kind === "armor") {
+        delete entry.statBonuses;
+      }
+    }
+    const loaded = runFromSave(data, createOverworlds(320, 160));
+    expect(loaded).not.toBeNull();
+    expect(loaded.player.getDefense()).toBe(run.player.getDefense());
+  });
+
   it("keeps the bag slot by slot, the equipment and the gold, with no extra starting weapons", function () {
     const inventory = run.player.inventory;
     const rolled = generateWeapon(createRng(5), { depth: 3, source: "chest" });
-    inventory.add(SHOP_ITEMS["health-potion"](), 3);
-    inventory.add(SHOP_ITEMS["leather-cap"]());
+    inventory.add(createCatalogItem("HealthPotion"), 3);
+    const hood = createCatalogItem("ApprenticeHood");
+    inventory.add(hood);
+    const hoodIndex = inventory.slots.findIndex((slot) => {
+      const held = slot.inspect();
+      return held !== null && held.item.id === hood.id;
+    });
     inventory.add(rolled);
-    inventory.equip("leather-cap"); // leaves a gap in the bag, between the potions and the weapon
-    expect(bagOf(run)[1]).toBeNull();
+    inventory.equip(hood.id); // replacing the starting hat returns it to the bag
+    inventory.remove("frost-hat"); // leave a real gap before the rolled weapon
+    expect(bagOf(run)[hoodIndex]).toBeNull();
     inventory.add(new Gold(), 75);
     run.stats.bestItem = rolled;
 
@@ -301,7 +325,7 @@ describe("Saved game", function () {
 
   it("will not load bad JSON or a save with a bad field", function () {
     const breaks = [
-      (d) => { d.version = 2; },
+      (d) => { d.version = 0; },
       (d) => { d.stage = 9; },
       (d) => { d.stage = "0"; },
       (d) => { d.house = "99"; },
@@ -318,10 +342,10 @@ describe("Saved game", function () {
       (d) => { d.stats.kills = null; },
       (d) => { d.talked = [3]; },
       (d) => { d.bag[2] = { item: { kind: "weapon", name: "Excalibur" }, quantity: 1 }; },
-      (d) => { d.bag[2] = { item: itemToSave(SHOP_ITEMS["health-potion"]()), quantity: 9 }; },
+      (d) => { d.bag[2] = { item: itemToSave(createCatalogItem("HealthPotion")), quantity: 9 }; },
       (d) => { d.bag = new Array(PLAYER_BAG_SIZE + 1).fill(null); },
       (d) => { d.equipment.head = { kind: "weapon", name: "DefaultSword" }; },
-      (d) => { d.equipment.feet = null; d.equipment.boots = itemToSave(SHOP_ITEMS["trail-greaves"]()); },
+      (d) => { d.equipment.feet = null; d.equipment.boots = itemToSave(createCatalogItem("ApprenticeTrousers")); },
       (d) => { delete d.player; }
     ];
     for (const breakIt of breaks) {

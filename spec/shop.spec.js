@@ -188,8 +188,6 @@ describe("Shopkeeper", function () {
       expect(result.reason).toBe("soldOut");
       expect(buyer.gold).toBe(500);
     });
-  });
-});
 
 describe("createNpcFromTemplate", function () {
   it("makes a plain Npc when the template has no shop", function () {
