@@ -619,7 +619,7 @@ function draw() {
   if (debugMenu.open) {
     drawDebugMenu(debugMenu);
   }
-  // The Archmage has been dead long enough to watch it fall (Run.hasWon): the run is won.
+  // Entering the victory portal ends the run.
   if (game.isPlaying() && run.hasWon() && !run.player.isDead()) {
     activeDialogue.close();
     debugMenu.close();
@@ -666,6 +666,17 @@ function drawRunWorld(run) {
   scale(WORLD_ZOOM);
   translate(shake.x - camera.x, shake.y - camera.y);
   drawRoom(room, getRoomGraphic(room));
+  if (run.isVictoryPortalActive()) {
+    const { x, y, w, h } = room.getVictoryPortalBounds();
+    push();
+    rectMode(CORNER);
+    fill("#9333ea");
+    stroke("#c084fc");
+    strokeWeight(2);
+    // p5 centers the stroke, so inset it to keep the outer edge on the collision bounds.
+    rect(x + 1, y + 1, w - 2, h - 2);
+    pop();
+  }
   const interactKey = bindings.getKeyName("interact");
   for (const chest of room.chests) {
     drawChest(chest, player, interactKey);
