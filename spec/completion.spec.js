@@ -1,4 +1,4 @@
-// Specs for the completion screen after the final boss.
+// Specs for entering the victory portal and showing the completion screen.
 
 describe("Completion screen", function () {
   function gameInRun() {
@@ -77,30 +77,99 @@ describe("Winning the run", function () {
     return { run, room };
   }
 
-  it("is not won while the Archmage is alive", function () {
+  function portalCenter(room) {
+    const { x, y, w, h } = room.getVictoryPortalBounds();
+    return { x: x + w / 2, y: y + h / 2 };
+  }
+
+  function waitForPortal(run, room) {
+    room.enemies[0].health = 0;
+    for (let i = 0; i < RUN_WIN_DELAY; i++) {
+      run.update(idle);
+    }
+  }
+
+  it("keeps the portal unavailable while the Archmage is alive", function () {
     const { run } = finalRun();
     for (let i = 0; i < RUN_WIN_DELAY + 5; i++) {
       run.update(idle);
     }
+    expect(run.isVictoryPortalActive()).toBe(false);
     expect(run.hasWon()).toBe(false);
   });
 
-  it("shows the completion screen once the Archmage has been dead a moment", function () {
+  it("collects loot after the boss dies and shows completion when walking into the portal", function () {
     const { run, room } = finalRun();
     const game = new Game();
     game.startNewRun();
     game.selectModel("Tall");
     game.selectClass("Fire");
     game.finishCustomization();
-    room.enemies[0].health = 0;
+    waitForPortal(run, room);
+    expect(run.hasWon()).toBe(false);
+    expect(game.isPlaying()).toBe(true);
+
+    const { x, y, w, h } = room.getVictoryPortalBounds();
+    const entry = { x: x + w / 2, y: y + h + run.player.width / 2 };
+    run.placePlayer(entry);
+    const goldBefore = run.player.inventory.gold;
+    const drop = new ItemDrop(entry.x, entry.y, new Gold(), 5);
+    room.items.push(drop);
     run.update(idle);
-    expect(run.hasWon()).toBe(false); // the boss is still falling
-    for (let i = 0; i < RUN_WIN_DELAY; i++) {
-      run.update(idle);
+    expect(room.items).not.toContain(drop);
+    expect(run.player.inventory.gold).toBeGreaterThanOrEqual(goldBefore + drop.quantity);
+    expect(run.hasWon()).toBe(false); // touching the edge does not overlap the doorway
+
+    const walkNorth = { ...idle, move: new p5.Vector(0, -1) };
+    for (let i = 0; i < 10 && !run.hasWon(); i++) {
+      run.update(walkNorth);
     }
     expect(run.hasWon()).toBe(true);
     expect(game.completeRun()).toBe(true);
     expect(game.isComplete()).toBe(true);
+  });
+
+  it("requires stepping out and back in if the player enters before activation", function () {
+    const { run, room } = finalRun();
+    room.enemies[0].health = 0;
+    run.update(idle);
+    run.placePlayer(portalCenter(room));
+    run.update(idle);
+    expect(run.hasWon()).toBe(false);
+    for (let i = 0; i < RUN_WIN_DELAY; i++) {
+      run.update(idle);
+    }
+    expect(run.isVictoryPortalActive()).toBe(true);
+    expect(run.hasWon()).toBe(false);
+    run.placePlayer(room.getEntryPoint());
+    run.update(idle);
+    run.placePlayer(portalCenter(room));
+    run.update(idle);
+    expect(run.hasWon()).toBe(true);
+  });
+
+  it("does not let a dead player activate the portal", function () {
+    const { run, room } = finalRun();
+    waitForPortal(run, room);
+    run.player.health = 0;
+    run.placePlayer(portalCenter(room));
+    run.update(idle);
+    expect(run.isVictoryPortalActive()).toBe(true);
+    expect(run.hasWon()).toBe(false);
+  });
+
+  it("starts the next run with the portal unavailable and the run unwon", function () {
+    const { run, room } = finalRun();
+    waitForPortal(run, room);
+    run.placePlayer(portalCenter(room));
+    run.update(idle);
+    expect(run.hasWon()).toBe(true);
+
+    const next = finalRun();
+    next.run.placePlayer(portalCenter(next.room));
+    next.run.update(idle);
+    expect(next.run.isVictoryPortalActive()).toBe(false);
+    expect(next.run.hasWon()).toBe(false);
   });
 });
 

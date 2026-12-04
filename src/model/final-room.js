@@ -1,12 +1,11 @@
-// The room after the third dungeon, where the final boss (the Archmage) is fought. It is an arena
-// with no way out: the boss stands at bossSpawn from the moment the player walks in, and when it
-// dies Run.hasWon() turns true after a short delay. What happens then (the victory screen) is not
-// built here.
+// The arena after the third dungeon, where the player fights the Archmage and leaves through
+// the victory portal.
 // No p5 drawing calls, so Jasmine can test it without a canvas.
 // Load after room.js and tile-types.js, and before run.js.
 //
 //   #  wall     .  floor
 const FINAL_BOSS_TYPE = "Archmage";
+const VICTORY_PORTAL = Object.freeze({ col: 18, row: 3, w: 24, h: 36 });
 
 const FINAL_ROOM_TEMPLATE = Object.freeze({
   name: "final-arena",
@@ -90,6 +89,20 @@ class FinalRoom extends Room {
       x: this.x + (this.template.bossSpawn.col + 0.5) * this.tileSize,
       y: this.y + (this.template.bossSpawn.row + 0.5) * this.tileSize
     };
+  }
+
+  getVictoryPortalBounds() {
+    const { col, row, w, h } = VICTORY_PORTAL;
+    return {
+      x: this.x + (col + 0.5) * this.tileSize - w / 2,
+      y: this.y + (row + 0.5) * this.tileSize - h / 2,
+      w,
+      h
+    };
+  }
+
+  overlapsVictoryPortal(bounds) {
+    return rectsOverlap(this.getVictoryPortalBounds(), bounds);
   }
 
   // The player's spawn, so a FinalRoom answers the same question the other rooms do.

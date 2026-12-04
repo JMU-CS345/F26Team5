@@ -43,7 +43,7 @@ function readBankedGold(saved) {
 
 const ROOM_CLEAR_HEAL = 1; // health the player gets back for clearing a room
 
-const RUN_WIN_DELAY = 150; // frames between the final boss dying and the victory screen
+const RUN_WIN_DELAY = 150; // frames between the Archmage dying and the portal opening
 
 class Run {
   // With just a dungeon, the run starts in the dungeon's start room. With an overworld it starts
@@ -82,6 +82,8 @@ class Run {
     // respawns them here.
     this.entrySpot = { x: spawn.x, y: spawn.y };
     this.winFrames = 0; // counts up once the final boss is dead
+    this.wasInVictoryPortal = false;
+    this.won = false;
     this.bankedGold = bankedGold; // gold that is safe: a death cannot take it
     if (bankedGold > 0) {
       this.player.inventory.add(new Gold(), bankedGold);
@@ -101,9 +103,13 @@ class Run {
     return this.overworld !== null && this.room === this.overworld;
   }
 
-  // True once the final boss has been dead for RUN_WIN_DELAY frames, long enough to watch it fall.
+  // True once the player has entered the active victory portal.
   hasWon() {
-    return this.winFrames >= RUN_WIN_DELAY;
+    return this.won;
+  }
+
+  isVictoryPortalActive() {
+    return this.inFinalRoom() && this.winFrames >= RUN_WIN_DELAY;
   }
 
   // True while the player is in the final room, after the last dungeon.
@@ -438,9 +444,10 @@ class Run {
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
       room.items.push(...dropGearFor(enemy, this.stage + 1)); // elites and bosses
     }
-    if (findDeadBosses(dead).length > 0) {
+    const inFinalRoom = this.inFinalRoom();
+    if (findDeadBosses(dead).some((boss) => !inFinalRoom || boss.typeName === FINAL_BOSS_TYPE)) {
       room.bossDefeated = true;
-      if (this.inFinalRoom()) {
+      if (inFinalRoom) {
         // The Archmage takes its minions and its shots with it.
         for (const e of room.enemies) {
           e.health = 0;
@@ -448,7 +455,13 @@ class Run {
         this.enemyProjectiles = [];
       }
     }
-    if (this.inFinalRoom() && room.bossDefeated) {
+    if (inFinalRoom && room.bossDefeated) {
+      const inPortal = room.overlapsVictoryPortal(player.getBounds());
+      // Require a new overlap after the portal opens, even if the player was already on the spot.
+      if (this.isVictoryPortalActive() && !player.isDead() && inPortal && !this.wasInVictoryPortal) {
+        this.won = true;
+      }
+      this.wasInVictoryPortal = inPortal;
       this.winFrames++;
     }
     if (!room.cleared && room.enemies.every((e) => e.isDead())) {

@@ -21,6 +21,14 @@ describe("final boss", () => {
     expect(room.enemies[0].typeName).toBe("Archmage");
   });
 
+  it("centers the vertical portal on tile column 18, row 3", () => {
+    const room = new FinalRoom(320, 160);
+    const { x, y, w, h } = room.getVictoryPortalBounds();
+    expect(x + w / 2).toBe(room.x + 18.5 * room.tileSize);
+    expect(y + h / 2).toBe(room.y + 3.5 * room.tileSize);
+    expect(h).toBeGreaterThan(w);
+  });
+
   it("summons capped minions that drop nothing", () => {
     const { room } = finalRun();
     const boss = room.enemies[0];
@@ -33,19 +41,43 @@ describe("final boss", () => {
     expect(bats.every((e) => e.typeName === "Bat")).toBe(true);
   });
 
-  it("wins after the boss dies, and kills the minions", () => {
+  it("kills the minions and opens the portal after the victory delay", () => {
     const { run, room } = finalRun();
     const boss = room.enemies[0];
     summonMinions(boss, { minion: "Bat", count: 2, max: 4, every: 1 }, room);
     boss.health = 0;
-    run.update(idle);
-    expect(run.hasWon()).toBe(false);
+    for (let i = 0; i < RUN_WIN_DELAY - 1; i++) {
+      run.update(idle);
+    }
     expect(room.enemies.every((e) => e.isDead())).toBe(true);
+    expect(run.isVictoryPortalActive()).toBe(false);
+    run.update(idle);
+    expect(run.isVictoryPortalActive()).toBe(true);
+    expect(run.hasWon()).toBe(false);
+    expect(run.stats.kills).toBe(1);
+  });
+
+  it("does not open the portal when an earlier dungeon boss dies", () => {
+    const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
+    const finalRoom = new FinalRoom();
+    const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(),
+      null, null, finalRoom);
+    const bossRoom = dungeon.rooms.find((room) => room.role === "boss");
+    run.enterRoom(bossRoom);
+    run.placePlayer(bossRoom.getPlayerSpawn());
+    for (const enemy of bossRoom.enemies) {
+      enemy.health = 0;
+    }
     for (let i = 0; i < RUN_WIN_DELAY; i++) {
       run.update(idle);
     }
-    expect(run.hasWon()).toBe(true);
-    expect(run.stats.kills).toBe(1);
+    expect(bossRoom.bossDefeated).toBe(true);
+    expect(run.isVictoryPortalActive()).toBe(false);
+    expect(run.hasWon()).toBe(false);
+    run.enterRoom(finalRoom);
+    run.placePlayer(finalRoom.getEntryPoint());
+    run.update(idle);
+    expect(run.isVictoryPortalActive()).toBe(false);
   });
 
   it("summons in phase 2 and fires a full ring in phase 3", () => {
