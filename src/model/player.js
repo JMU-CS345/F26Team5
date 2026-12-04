@@ -54,6 +54,7 @@ class Player {
     this.skillRoom = null; // the room the active skill began in; it ends if the player leaves it
     this.skillEffectTimer = 0; // frames left of the burst the view draws for a skill just used
     this.skillEffectRadius = 0; // how far that burst reaches, in pixels
+    this.basketballProjectile = null; // the basketball skill's projectile, while it is in play
     this.drillPhase = null; // while drilling: "burying", "under" or "surfacing" (the drill in skills.js)
     this.drillFrames = 0; // frames spent in that phase
     this.moveIntent = new p5.Vector(0, 0); // where the walk keys point right now (the run sets it); a dash goes that way

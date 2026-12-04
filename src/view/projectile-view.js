@@ -37,12 +37,27 @@ function drawTrail(p) {
 }
 
 function drawProjectile(p) {
-  drawTrail(p);
+  const basketball = p.art === "basketball";
+  if (basketball) {
+    if (!p.fallingIntoPit) {
+      drawShadow(p.pos.x + p.length / 2, p.pos.y + p.width / 2, p.width, p.z);
+    }
+    push();
+    translate(0, -p.z);
+  } else {
+    drawTrail(p);
+  }
   if (drawWeaponShot(p)) {
+    if (basketball) {
+      pop();
+    }
     return; // a weapon's shot has its own picture
   }
   noStroke();
   const [r, g, b] = getElementColor(p.element) || [255, 220, 80];
   fill(r, g, b);
   rect(p.pos.x, p.pos.y, p.length, p.width);
+  if (basketball) {
+    pop();
+  }
 }

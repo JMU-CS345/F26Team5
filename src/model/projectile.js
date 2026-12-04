@@ -7,6 +7,10 @@ const PROJECTILE_DAMAGE = 1;
 const PROJECTILE_HEIGHT = 8; // pixels tall, flying along the ground: short enough to jump over
 const TRAIL_LENGTH = 10; // past positions a shot remembers, for the view's trail
 
+const BASKETBALL_SIZE = 16;
+const BASKETBALL_BOUNCE_SPEED = 3.5;
+const BASKETBALL_DEFLECTION = Math.PI / 4; // sends impacts off on a diagonal instead of straight back or sideways
+
 class Projectile {
   constructor(x, y, dir, damage = PROJECTILE_DAMAGE, speed = PROJECTILE_SPEED) {
     this.length = PROJECTILE_LENGTH;
@@ -100,6 +104,108 @@ class Projectile {
   // The way the shot shoves the player. A plain shot pushes along its flight.
   hitDirection(player) {
     return this.vel;
+  }
+}
+
+// A basketball launched by the skill: it bounces without losing speed until it falls in a pit.
+class BasketballProjectile extends Projectile {
+  constructor(x, y, dir) {
+    super(x, y, dir, 2, 5);
+    this.length = BASKETBALL_SIZE;
+    this.width = BASKETBALL_SIZE;
+    this.pos.set(x - this.length / 2, y - this.width / 2);
+    this.height = BASKETBALL_SIZE;
+    this.art = "basketball";
+    this.pierce = Infinity;
+    this.vz = BASKETBALL_BOUNCE_SPEED;
+    this.fallingIntoPit = false;
+    this.bounceCount = 0;
+  }
+
+  deflect() {
+    this.bounceCount++;
+    this.vel.rotate(this.bounceCount % 2 === 0 ? -BASKETBALL_DEFLECTION : BASKETBALL_DEFLECTION);
+  }
+
+  bounceOffEnemy(enemy) {
+    const speed = this.vel.mag();
+    if (speed === 0) {
+      return;
+    }
+
+    const enemyCenter = enemy.getCenter();
+    const ballCenterX = this.pos.x + this.length / 2;
+    const ballCenterY = this.pos.y + this.width / 2;
+    let nx = ballCenterX - enemyCenter.x;
+    let ny = ballCenterY - enemyCenter.y;
+    const normalLength = Math.hypot(nx, ny);
+    if (normalLength === 0) {
+      nx = -this.vel.x / speed;
+      ny = -this.vel.y / speed;
+    } else {
+      nx /= normalLength;
+      ny /= normalLength;
+    }
+
+    let dot = this.vel.x * nx + this.vel.y * ny;
+    if (dot > 0) {
+      nx = -nx;
+      ny = -ny;
+      dot = -dot;
+    }
+    this.vel.set(this.vel.x - 2 * dot * nx, this.vel.y - 2 * dot * ny);
+    this.deflect();
+    this.vel.setMag(speed);
+  }
+
+  update(room) {
+    this.age++;
+    this.trail.push({ x: this.pos.x + this.length / 2, y: this.pos.y + this.width / 2 });
+    if (this.trail.length > TRAIL_LENGTH) {
+      this.trail.shift();
+    }
+
+    this.travelled += this.vel.mag();
+    const previousX = this.pos.x;
+    this.pos.x += this.vel.x;
+    if (room.collidesWithWall(this.getBounds())) {
+      this.pos.x = previousX;
+      this.vel.x *= -1;
+      this.deflect();
+    }
+
+    const previousY = this.pos.y;
+    this.pos.y += this.vel.y;
+    if (room.collidesWithWall(this.getBounds())) {
+      this.pos.y = previousY;
+      this.vel.y *= -1;
+      this.deflect();
+    }
+
+    this.hitEnemies = this.hitEnemies.filter((enemy) => enemy.isTouchingProjectile(this));
+    const centerX = this.pos.x + this.length / 2;
+    const centerY = this.pos.y + this.width / 2;
+    if (!this.fallingIntoPit && typeof room.isPitAt === "function"
+        && room.isPitAt(centerX, centerY)) {
+      this.fallingIntoPit = true;
+      this.vel.set(0, 0);
+    }
+
+    if (this.fallingIntoPit) {
+      this.z += this.vz;
+      this.vz -= GRAVITY;
+      if (this.z <= -this.height) {
+        this.alive = false;
+      }
+      return;
+    }
+
+    this.z += this.vz;
+    this.vz -= GRAVITY;
+    if (this.z <= 0) {
+      this.z = 0;
+      this.vz = BASKETBALL_BOUNCE_SPEED;
+    }
   }
 }
 

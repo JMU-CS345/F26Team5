@@ -396,6 +396,10 @@ class Run {
       }
     }
     player.update(room);
+    if (player.basketballProjectile !== null
+      && !this.projectiles.includes(player.basketballProjectile)) {
+      this.projectiles.push(player.basketballProjectile);
+    }
     this.resolveSlash();
     this.resolveRam();
     if (player.hasFinishedFalling() && !player.isDead()) {

@@ -828,7 +828,7 @@ class Enemy {
   }
 
   damageFromProjectile(projectile) {
-    if (this.isDead() || this.isSpawning() || !projectile.alive) {
+    if (this.isDead() || this.isSpawning() || !projectile.alive || projectile.fallingIntoPit) {
       return false;
     }
     if (projectile.hitEnemies.includes(this) || !this.isTouchingProjectile(projectile)) {
@@ -844,6 +844,9 @@ class Enemy {
       projectile.hitEnemies.push(this);
     } else {
       projectile.alive = false;
+    }
+    if (hurt && typeof projectile.bounceOffEnemy === "function") {
+      projectile.bounceOffEnemy(this);
     }
     return true;
   }

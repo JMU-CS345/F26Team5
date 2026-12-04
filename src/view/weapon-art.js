@@ -24,6 +24,10 @@ const WEAPON_ART = Object.freeze({
   dreamcatcher: {
     icon: "assets/weapon/Dreamcatcher.png",
     projectile: { sheet: "assets/weapon/Dreamcatcher PSI.png", frameW: 16, frameH: 16, frames: 2, frameTime: 8 }
+  },
+  basketball: {
+    icon: "assets/weapon/Basketball.png",
+    projectile: { sheet: "assets/weapon/Basketball.png", frameW: 16, frameH: 16, frames: 1, frameTime: 1 }
   }
 });
 

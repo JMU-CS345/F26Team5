@@ -82,6 +82,7 @@ describe("SKILL_DEFS", function () {
     expect(SKILL_IDS).toContain("dash");
     expect(SKILL_IDS).toContain("flash");
     expect(SKILL_IDS).toContain("drill");
+    expect(SKILL_IDS).toContain("basketball");
   });
 });
 
@@ -114,6 +115,135 @@ describe("learnSkill", function () {
 
 describe("Player skills", function () {
   const room = () => new NormalRoom(0, 0, 320, 320);
+
+  it("launches a 16-pixel basketball that keeps its bounce height and speed", function () {
+    const player = playerWithSkills("basketball");
+    const floor = room();
+    player.pos.set(32, 100);
+    player.facing = "right";
+
+    expect(player.useSkill(floor)).toBe(true);
+    const ball = player.basketballProjectile;
+    expect(ball).toBeInstanceOf(BasketballProjectile);
+    expect(ball.art).toBe("basketball");
+    expect(ball.damage).toBe(2);
+    expect([ball.length, ball.width]).toEqual([16, 16]);
+
+    const openRoom = { collidesWithWall: () => false };
+    const launchSpeed = ball.vz;
+    let firstBounce = 0;
+    for (let i = 0; i < 100; i++) {
+      ball.update(openRoom);
+      if (ball.z === 0 && ball.vz > 0) {
+        firstBounce = ball.vz;
+        break;
+      }
+    }
+    expect(firstBounce).toBeGreaterThan(0);
+    expect(firstBounce).toBeCloseTo(launchSpeed);
+
+    let secondBounce = 0;
+    let leftFloor = false;
+    for (let i = 0; i < 100; i++) {
+      ball.update(openRoom);
+      if (ball.z > 0) {
+        leftFloor = true;
+      } else if (leftFloor && ball.vz > 0) {
+        secondBounce = ball.vz;
+        break;
+      }
+    }
+    expect(secondBounce).toBeGreaterThan(0);
+    expect(secondBounce).toBeCloseTo(firstBounce);
+
+    const boundedRoom = {
+      collidesWithWall(bounds) {
+        return bounds.x < 0 || bounds.y < 0
+          || bounds.x + bounds.w > 100 || bounds.y + bounds.h > 100;
+      }
+    };
+    ball.pos.set(80, 40);
+    ball.vel.set(5, 0);
+    ball.update(boundedRoom);
+    expect(ball.pos.x).toBe(80);
+    expect(ball.vel.x).toBeLessThan(0);
+    expect(Math.abs(ball.vel.x)).toBeCloseTo(Math.abs(ball.vel.y));
+    expect(ball.vel.mag()).toBeCloseTo(5);
+
+    const enemy = readyEnemy(100, 100);
+    const enemyCenter = enemy.getCenter();
+    const enemyBall = new BasketballProjectile(enemyCenter.x - 5, enemyCenter.y, new p5.Vector(1, 0));
+    const incomingSpeed = enemyBall.vel.mag();
+    expect(enemy.damageFromProjectile(enemyBall)).toBe(true);
+    expect(enemyBall.vel.x).toBeLessThan(0);
+    expect(Math.abs(enemyBall.vel.x)).toBeCloseTo(Math.abs(enemyBall.vel.y));
+    expect(enemyBall.vel.mag()).toBeCloseTo(incomingSpeed);
+
+    player.endSkill(floor);
+    expect(player.basketballProjectile).toBeNull();
+    expect(ball.alive).toBe(false);
+  });
+
+  it("keeps the basketball until it falls down a pit", function () {
+    const player = playerWithSkills("basketball");
+    let overPit = false;
+    const floor = {
+      collidesWithWall: () => false,
+      isPitAt: () => overPit
+    };
+    expect(player.useSkill(floor)).toBe(true);
+    expect(player.skillTimer).toBe(Infinity);
+
+    const ball = player.basketballProjectile;
+    for (let i = 0; i < 650; i++) {
+      player.updateSkill(floor);
+      ball.update(floor);
+    }
+    expect(player.activeSkill).toBe("basketball");
+    expect(ball.alive).toBe(true);
+
+    ball.vz = 0;
+    overPit = true;
+    ball.update(floor);
+    expect(ball.fallingIntoPit).toBe(true);
+    expect(ball.alive).toBe(true);
+    const enemy = readyEnemy(ball.pos.x, ball.pos.y);
+    const enemyHealth = enemy.health;
+    expect(enemy.damageFromProjectile(ball)).toBe(false);
+    expect(enemy.health).toBe(enemyHealth);
+    for (let i = 0; i < 100; i++) {
+      ball.update(floor);
+    }
+    expect(ball.alive).toBe(false);
+
+    player.updateSkill(floor);
+    expect(player.activeSkill).toBe(null);
+    expect(player.basketballProjectile).toBeNull();
+
+    const exitingPlayer = playerWithSkills("basketball");
+    const oldRoom = { collidesWithWall: () => false, isPitAt: () => false };
+    exitingPlayer.useSkill(oldRoom);
+    const exitingBall = exitingPlayer.basketballProjectile;
+    exitingPlayer.updateSkill({});
+    expect(exitingBall.alive).toBe(false);
+    expect(exitingPlayer.basketballProjectile).toBeNull();
+  });
+
+  it("adds the basketball to the run's projectiles so it moves with the game", function () {
+    const floor = room();
+    floor.getPlayerSpawn = () => ({ x: 160, y: 160 });
+    const run = new Run({ start: floor }, "Fire");
+    learnSkill(run.player.profile, "basketball");
+    run.player.profile.equipSkill("basketball");
+    run.player.facing = "right";
+    expect(run.player.useSkill(floor)).toBe(true);
+
+    const ball = run.player.basketballProjectile;
+    run.update({ move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) });
+
+    expect(run.projectiles).toContain(ball);
+    expect(ball.age).toBe(1);
+  });
 
   it("has no skill to use until one is learned", function () {
     const player = new Player(100, 100, "Fire", "Tall", undefined, bareProfile());
