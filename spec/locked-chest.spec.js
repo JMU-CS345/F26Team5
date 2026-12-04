@@ -1,5 +1,5 @@
 // Locked chests and keys: the Key item, a locked chest and its key, the choice of skills it offers,
-// the third skill (Mend), the choice screen's state and keys, and the keys and chests a dungeon is
+// the Mend skill, the choice screen's state and keys, and the keys and chests a dungeon is
 // stocked with. Shared helpers live in helpers.js.
 
 function lockedRun(stage = 0) {
@@ -184,7 +184,7 @@ describe("a locked chest", function () {
     const chest = new Chest(100, 100, "green");
     giveKey(run, "green");
     chest.open(run, createRng(1));
-    expect(chest.skillChoices).toEqual(["flash", "drill", "mend"]);
+    expect(chest.skillChoices).toEqual(["flash", "drill", "basketball"]);
     expect(chest.skillChoices.length).toBe(SKILL_CHOICE_COUNT);
     expect(chest.isOfferingSkills()).toBe(true);
     expect(run.room.items.length).toBe(0);
@@ -206,7 +206,7 @@ describe("a locked chest", function () {
     const chest = new Chest(100, 100, "red");
     giveKey(run, "red");
     chest.open(run, createRng(1));
-    expect(chest.skillChoices).toEqual(["flash", "mend"]);
+    expect(chest.skillChoices).toEqual(["flash", "mend", "basketball"]);
   });
 
   it("teaches the skill that is picked, once", function () {
@@ -217,13 +217,13 @@ describe("a locked chest", function () {
     chest.open(run, createRng(1));
     expect(chest.chooseSkill(profile, "bogus")).toBe(false);
     expect(profile.unlockedSkills).toEqual([STARTING_SKILL]);
-    expect(chest.chooseSkill(profile, "mend")).toBe(true);
-    expect(profile.hasSkill("mend")).toBe(true);
-    expect(profile.equippedSkill).toBe(STARTING_SKILL); // the dash stays on E; Shift switches to Mend
-    expect(chest.learnedSkill).toBe("mend");
+    expect(chest.chooseSkill(profile, "basketball")).toBe(true);
+    expect(profile.hasSkill("basketball")).toBe(true);
+    expect(profile.equippedSkill).toBe(STARTING_SKILL); // the dash stays on E; Shift switches to Basketball
+    expect(chest.learnedSkill).toBe("basketball");
     expect(chest.isOfferingSkills()).toBe(false);
     expect(chest.chooseSkill(profile, "flash")).toBe(false);
-    expect(profile.unlockedSkills).toEqual([STARTING_SKILL, "mend"]);
+    expect(profile.unlockedSkills).toEqual([STARTING_SKILL, "basketball"]);
   });
 
   it("refuses a skill it did not offer, even a real one", function () {
@@ -326,13 +326,14 @@ describe("locked chests in a room template", function () {
 
 describe("rollSkillChoices", function () {
   it("offers every skill a new player does not know, in the order of the table", function () {
-    expect(rollSkillChoices(new Profile(), createRng(1))).toEqual(LEARNABLE_SKILLS); // it knows the dash
+    expect(rollSkillChoices(new Profile(), createRng(1), LEARNABLE_SKILLS.length))
+      .toEqual(LEARNABLE_SKILLS); // it knows the dash
   });
 
   it("leaves out the skills that are known, and is empty when all are", function () {
     const profile = new Profile();
     learnSkill(profile, "flash");
-    expect(rollSkillChoices(profile, createRng(1))).toEqual(["drill", "mend"]);
+    expect(rollSkillChoices(profile, createRng(1))).toEqual(["drill", "mend", "basketball"]);
     for (const id of SKILL_IDS) {
       learnSkill(profile, id);
     }
@@ -462,7 +463,7 @@ describe("SkillChoiceMenu", function () {
     expect(opened).toBe(true);
     expect(menu.isActive()).toBe(true);
     expect(menu.index).toBe(0);
-    expect(menu.getRows().map((r) => r.id)).toEqual(LEARNABLE_SKILLS);
+    expect(menu.getRows().map((r) => r.id)).toEqual(["flash", "drill", "basketball"]);
     for (const row of menu.getRows()) {
       expect(row.name).toBe(SKILL_DEFS[row.id].name);
       expect(row.description).toBe(SKILL_DEFS[row.id].description);
@@ -491,24 +492,24 @@ describe("SkillChoiceMenu", function () {
     menu.moveCursor(1);
     expect(menu.getHighlightedId()).toBe("flash");
     menu.moveCursor(-1);
-    expect(menu.getHighlightedId()).toBe("mend");
+    expect(menu.getHighlightedId()).toBe("basketball");
   });
 
   it("learns the highlighted skill, shuts, and says so", function () {
     const { menu, run, chest } = openMenu();
     menu.moveCursor(2);
-    expect(menu.confirmHighlighted()).toBe("mend");
+    expect(menu.confirmHighlighted()).toBe("basketball");
     expect(menu.isActive()).toBe(false);
-    expect(run.player.profile.hasSkill("mend")).toBe(true);
-    expect(chest.learnedSkill).toBe("mend");
-    expect(menu.noticeText).toContain("Mend");
+    expect(run.player.profile.hasSkill("basketball")).toBe(true);
+    expect(chest.learnedSkill).toBe("basketball");
+    expect(menu.noticeText).toContain("Basketball");
     expect(menu.noticeText).toContain("Shift"); // the dash is on E already
     expect(menu.noticeFrames).toBe(SKILL_NOTICE_FRAMES);
   });
 
   it("says how to switch to a skill when another is on the E key already", function () {
     const { menu } = openMenu(["flash"]);
-    expect(menu.getRows().map((r) => r.id)).toEqual(["drill", "mend"]);
+    expect(menu.getRows().map((r) => r.id)).toEqual(["drill", "mend", "basketball"]);
     menu.confirmHighlighted();
     expect(menu.noticeText).toContain("Drill");
     expect(menu.noticeText).toContain("Shift");
