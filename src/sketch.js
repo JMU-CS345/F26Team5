@@ -5,6 +5,7 @@ const CANVAS_WIDTH = 1280;
 const CANVAS_HEIGHT = 720;
 const WORLD_ZOOM = 2; // the world is drawn this many times bigger than its pixels; the HUD is not
 let game;
+let completionFrame = 0; // frames since the completion screen started
 let run; // the run in progress: run.player, run.room, run.dungeon and the shots (model/run.js)
 let overworlds; // the three big outdoor areas of the run, in order (model/overworld.js)
 let camera; // which part of the overworld the screen shows (model/camera.js)
@@ -439,6 +440,13 @@ function draw() {
     drawCustomizeMenu(game);
     return;
   }
+  if (game.isComplete()) {
+    drawRunScene(run); // the final room holds still behind the screen
+    drawCompletionScreen(completionFrame, run.stats, run.player.mageClass,
+      run.player.inventory.gold);
+    completionFrame++;
+    return;
+  }
   if (game.isInventory()) {
     const pointer = canvasPointer();
     updateCamera();
@@ -502,6 +510,15 @@ function draw() {
   drawRunScene(run);
   if (debugMenu.open) {
     drawDebugMenu(debugMenu);
+  }
+  // The Archmage has been dead long enough to watch it fall (Run.hasWon): the run is won.
+  if (game.isPlaying() && run.hasWon() && !run.player.isDead()) {
+    activeDialogue.close();
+    debugMenu.close();
+    if (game.completeRun()) {
+      completionFrame = 0;
+      resetCompletionParticles();
+    }
   }
   if (run.player.showDeathScreen()) {
     activeDialogue.close();
@@ -750,6 +767,14 @@ function keyPressed() {
   //}
   if (game.isDead() && keyCode === ENTER && game.newRun()) {
     showTitleMenu(); // back to the title
+  }
+  if (game.isComplete() && keyCode === ENTER) {
+    if (isCompletionIntroDone(completionFrame)) {
+      game.closeCompletion(); // back to the title
+    } else {
+      completionFrame = COMPLETION_TIMING.end; // skip the intro
+    }
+    return false;
   }
   if (
     keyCode === LEFT_ARROW || keyCode === RIGHT_ARROW ||
