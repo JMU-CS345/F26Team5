@@ -13,4 +13,5 @@ body {
 }
 canvas {
   display: block;
+  image-rendering: pixelated; /* sharp pixels when the page is scaled up */
 }
