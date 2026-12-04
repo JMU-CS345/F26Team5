@@ -1,7 +1,7 @@
 // Money sprites. Money.png holds one row per kind, with the frames of its spin or sparkle side by
 // side. Reads the model, never changes it. The pickup rules and values are in model/money.js.
 
-const MONEY_SHEET_PATH = "assets/item/money.png";
+const MONEY_SHEET_PATH = "assets/item/Money.png";
 
 // Where each kind sits on the sheet. y is the row's top, w and h the size of one frame (the same as
 // the kind's size in MONEY_TYPES), frames how many are in the row, sequence the order they play in
