@@ -1,5 +1,7 @@
 # Sprint Review Report: Sprint 3
 
+**Commit demonstrated:** [`11939bd`](https://github.com/JMU-CS345/F26Team5/commit/11939bda992ae1ada67ca277b448f4f3059822b2), the head of `production` (the merge of release [PR #157](https://github.com/JMU-CS345/F26Team5/pull/157)), which GitHub Pages serves.
+
 ---
 
 ## 1. Meeting Details
@@ -24,7 +26,7 @@ Our first release, [PR #153](https://github.com/JMU-CS345/F26Team5/pull/153), wa
 
 **The goal we set:** A player can complete a full run: start from a title screen, pick a class with its own weapon and stats, travel the overworld through the dungeons, open chests for loot, beat the final wizard boss, and see a completion screen that returns them to the main menu.
 
-**Did we meet it?** Yes. All 12 committed stories are done, and on GitHub Pages a player can go from the title screen through the overworld and the three dungeons, beat the Archmage, and reach the completion screen, which returns them to the main menu.
+**Did we meet it?** Yes. On GitHub Pages a player can go from the title screen through the overworld and the three dungeons, beat the Archmage, and reach the completion screen, which returns them to the main menu. 11 of our 12 committed stories are done. The one that isn't, #92 (credits screen), isn't needed to finish a run.
 
 ---
 
@@ -40,10 +42,12 @@ Our first release, [PR #153](https://github.com/JMU-CS345/F26Team5/pull/153), wa
 | [#28](https://github.com/JMU-CS345/F26Team5/issues/28) | Overworld between dungeons *(carryover)* | 3 | Vincent | Done | Team |
 | [#30](https://github.com/JMU-CS345/F26Team5/issues/30) | Camera follows the player in large rooms | 3 | Vincent | Done | Team |
 | [#148](https://github.com/JMU-CS345/F26Team5/issues/148) | Completion screen after the boss that returns to the main menu | 2 | Prabesh | Done | Team |
-| [#92](https://github.com/JMU-CS345/F26Team5/issues/92) | Credits and attributions screen | 2 | Enzo | Done | Team |
+| [#92](https://github.com/JMU-CS345/F26Team5/issues/92) | Credits and attributions screen | 2 | Enzo | Not Done | — |
 | [#87](https://github.com/JMU-CS345/F26Team5/issues/87) | Menu widget: model and view for keyboard menus | 3 | Enzo | Done | Team |
 | [#88](https://github.com/JMU-CS345/F26Team5/issues/88) | Title screen with New Run, Settings and Credits | 3 | Enzo | Done | Team |
 | [#90](https://github.com/JMU-CS345/F26Team5/issues/90) | Pause menu on Esc | 2 | Enzo | Done | Team |
+
+#92 is Not Done. The credits screen works, but it doesn't name the instructor, which is one of its acceptance criteria.
 
 The owner is the person whose PR finished the story, so several owners changed from the Sprint 3 plan. Enzo's [PR #141](https://github.com/JMU-CS345/F26Team5/pull/141) rewrote the planned menus, combat and loot branches into one branch, which finished stories planned for Nicolas and Minhhai. Vincent's overworld PR, [#140](https://github.com/JMU-CS345/F26Team5/pull/140), also finished #7 and #30. Enzo's [PR #143](https://github.com/JMU-CS345/F26Team5/pull/143) added the Archmage for #24, and Prabesh's [PR #149](https://github.com/JMU-CS345/F26Team5/pull/149) added the completion screen.
 
@@ -69,8 +73,8 @@ This work was not part of our 37-point commitment, so it is not counted in the m
 | | Points |
 |---|---:|
 | Committed | 37 |
-| Completed | 37 |
-| Completion rate | 100% |
+| Completed | 35 |
+| Completion rate | 94.6% |
 
 **Velocity history:**
 
@@ -78,9 +82,32 @@ This work was not part of our 37-point commitment, so it is not counted in the m
 |--------|-----------|-----------|
 | 1 | 16 | 16 |
 | 2 | 45 | 34 |
-| 3 | 37 | 37 |
+| 3 | 37 | 35 |
 
-We finished every committed story, up from 34 of 45 points in Sprint 2, and nothing carries over into Sprint 4. We also finished the three stories carried over from Sprint 2 (#14, #7 and #28).
+We finished 35 of 37 points, up from 34 of 45 in Sprint 2, including the three stories carried over from Sprint 2 (#14, #7 and #28). Only #92 (2 points) carries over into Sprint 4.
+
+**Burndown or board snapshot:**
+
+```mermaid
+%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#9c9c9c, #257de0"}}}}%%
+xychart-beta
+    title "Sprint 3 burndown (story points remaining)"
+    x-axis ["Nov 20", "Nov 21", "Nov 22", "Nov 23", "Nov 24", "Nov 25", "Nov 26", "Nov 27", "Nov 28", "Nov 29", "Nov 30", "Dec 1", "Dec 2", "Dec 3"]
+    y-axis "Points remaining" 0 --> 40
+    line [37, 34.2, 31.3, 28.5, 25.6, 22.8, 19.9, 17.1, 14.2, 11.4, 8.5, 5.7, 2.8, 0]
+    line [37, 37, 37, 37, 37, 37, 37, 37, 37, 25, 25, 25, 9, 2]
+```
+
+The gray line is the ideal pace (37 points spread evenly over the sprint). The blue line is the points we had left at the end of each day. A story's points come off on the day the last PR it needed merged into `main` (Eastern time).
+
+| Date | Points remaining | Finished that day |
+|------|-----------------:|-------------------|
+| Nov 20 | 37 | Sprint starts |
+| Nov 29 | 25 | #7, #28, #30 and the overworld sprites ([PR #140](https://github.com/JMU-CS345/F26Team5/pull/140)) |
+| Dec 2 | 9 | #14, #98, #87, #88 and #90 ([PR #141](https://github.com/JMU-CS345/F26Team5/pull/141)) |
+| Dec 3 | 2 | #24 and #148 ([PR #143](https://github.com/JMU-CS345/F26Team5/pull/143) and [PR #149](https://github.com/JMU-CS345/F26Team5/pull/149)) |
+
+The line stays flat for the first nine days because most of the work landed in a few large PRs near the end of the sprint. #24 comes off on Dec 3 rather than Dec 2: the Archmage merged late on Dec 2, but its completion-screen criterion needed #149. The 2 points left at the end are #92.
 
 [GitHub Project board](https://github.com/orgs/JMU-CS345/projects/27/views/4)
 
@@ -88,66 +115,64 @@ We finished every committed story, up from 34 of 45 points in Sprint 2, and noth
 
 ## 5. Demo
 
-We showed the stakeholder the game running on GitHub Pages. These are the acceptance criteria for each committed story.
+We showed the stakeholder the game running on GitHub Pages. Each heading links to the story's acceptance criteria.
 
-### Issue #14: Chest Loot with a Large Item Pool
+### [Issue #14](https://github.com/JMU-CS345/F26Team5/issues/14): Chest Loot with a Large Item Pool
 
 - [x] Opening a chest or defeating a boss rolls an item randomly from the full loot pool.
 - [x] Opening many chests gives different items.
 
-### Issue #7: Starting Weapon and Stats per Class
+### [Issue #7](https://github.com/JMU-CS345/F26Team5/issues/7): Starting Weapon and Stats per Class
 
 - [x] Picking a class gives a weapon and starting stats that match that class.
 - [x] Weapons from other classes can still be picked up and used.
 
-### Overworld Sprites: Town Tiles, Buildings and Dungeon Entrances
+### [Overworld Sprites](https://github.com/JMU-CS345/F26Team5/blob/main/scrum/planning/sprint-3-planning.md#new-issue-overworld-sprites-reviewer-vincent): Town Tiles, Buildings and Dungeon Entrances
+
+This story never got its own issue, so the link goes to its task list in the Sprint 3 plan.
 
 - [x] The overworld uses town tiles, houses with doors, and dungeon entrances.
 
-### Issue #24: Final Wizard Boss
+### [Issue #24](https://github.com/JMU-CS345/F26Team5/issues/24): Final Wizard Boss
 
 - [x] After clearing the three dungeons, entering the final room starts the fight with the Archmage.
 - [x] Defeating the Archmage leads to the completion screen, which returns to the main menu.
 
-### Issue #98: Hitbox Model with Once-per-Swing Hits
+### [Issue #98](https://github.com/JMU-CS345/F26Team5/issues/98): Hitbox Model with Once-per-Swing Hits
 
 - [x] When a swing overlaps several enemies, each enemy is hit at most once, with damage and knockback.
 
-### Issue #28: Overworld Between Dungeons
+### [Issue #28](https://github.com/JMU-CS345/F26Team5/issues/28): Overworld Between Dungeons
 
 - [x] Walking into a dungeon entrance moves the player from the town into the dungeon.
 - [x] Leaving a dungeon puts the player in the next town, which is the same in every run.
 
-### Issue #30: Camera Follows the Player in Large Rooms
+### [Issue #30](https://github.com/JMU-CS345/F26Team5/issues/30): Camera Follows the Player in Large Rooms
 
 - [x] In a large room, the camera follows the player.
 - [x] Enemies keep their place in the room and can move off-screen.
 
-### Issue #148: Completion Screen After the Boss
+### [Issue #148](https://github.com/JMU-CS345/F26Team5/issues/148): Completion Screen After the Boss
 
 - [x] Beating the final boss shows a victory screen with the player's class and the run's stats (rooms cleared, enemies killed, gold and best item).
 - [x] Pressing Enter on the completion screen goes back to the title, and New Run starts a fresh run.
 
-### Issue #92: Credits and Attributions Screen
-
-- [x] Credits opens from the title screen.
-- [x] The screen lists the team, JMU CS345 Fall 2026, and every asset credit from `assets/CREDITS.md`.
-- [x] The list scrolls, and Esc goes back to the title.
-
-### Issue #87: Menu Widget
+### [Issue #87](https://github.com/JMU-CS345/F26Team5/issues/87): Menu Widget
 
 - [x] Menu selection wraps around and skips disabled items.
 - [x] Enter runs the selected item, and Esc goes back.
 
-### Issue #88: Title Screen
+### [Issue #88](https://github.com/JMU-CS345/F26Team5/issues/88): Title Screen
 
 - [x] The game opens on a title screen with New Run, Settings and Credits.
 - [x] New Run goes to character select.
 
-### Issue #90: Pause Menu on Esc
+### [Issue #90](https://github.com/JMU-CS345/F26Team5/issues/90): Pause Menu on Esc
 
 - [x] Pressing Esc or leaving the window pauses everything, including enemies and shots.
 - [x] The pause menu offers Resume, Settings, Restart Run and Quit to Title.
+
+#92 is not included here because it is Not Done (see Section 6).
 
 ---
 
@@ -155,7 +180,9 @@ We showed the stakeholder the game running on GitHub Pages. These are the accept
 
 | Issue # | What remains | New estimate | Back in backlog? |
 |---------|--------------|--------------|------------------|
-| None | Every committed story is done. | — | — |
+| [#92](https://github.com/JMU-CS345/F26Team5/issues/92) | Add the instructor's name to the credits screen and its spec, then close the issue | 1 | [x] |
+
+The rest of #92 already works: Credits opens from the title screen, lists the team, the course and every asset credit, scrolls, and Esc goes back. We re-estimated it from 2 points to 1 because only the instructor's name is left.
 
 ---
 
@@ -169,7 +196,7 @@ We showed Prof. Riley the game on GitHub Pages. Prof. Riley said it looked good 
 
 **New stories added:** [#144](https://github.com/JMU-CS345/F26Team5/issues/144) (saving and loading) and [#145](https://github.com/JMU-CS345/F26Team5/issues/145) (NPC dialogue choices and townsfolk sprites) were added during the sprint. [#148](https://github.com/JMU-CS345/F26Team5/issues/148) (completion screen) was created for the story we committed to in planning.
 
-**Priorities changed:** Following Prof. Riley's feedback, Sprint 4 is for fixing quirks and polishing what we have, not for new features. The remaining feature stories, such as #17 (mini-bosses), #29 (cave rooms), #101 to #103 (dash, game feel and charged spin) and the art issues #119 to #130, move down the backlog.
+**Priorities changed:** Following Prof. Riley's feedback, Sprint 4 is for fixing quirks and polishing what we have, not for new features. #92 comes first, since only the instructor's name is missing. The remaining feature stories, such as #17 (mini-bosses), #29 (cave rooms), #101 to #103 (dash, game feel and charged spin) and the art issues #119 to #130, move down the backlog.
 
 **Stories removed:** None.
 
