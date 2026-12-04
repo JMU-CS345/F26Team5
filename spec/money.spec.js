@@ -18,6 +18,14 @@ describe("MONEY_TYPES", function () {
     }
   });
 
+  // GitHub Pages is case-sensitive: a wrong capital leaves the live game on a blank screen.
+  it("loads its sheet from the path in the code", function (done) {
+    const img = new Image();
+    img.onload = () => done();
+    img.onerror = () => done.fail("could not load " + MONEY_SHEET_PATH);
+    img.src = MONEY_SHEET_PATH;
+  });
+
   it("no longer has the old single gold coin drop size", function () {
     expect(new MoneyDrop(0, 0, "coin").getBounds()).toEqual({ x: 0, y: 0, w: 8, h: 8 });
     expect(new MoneyDrop(0, 0, "ingot").getBounds()).toEqual({ x: 0, y: 0, w: 16, h: 8 });
