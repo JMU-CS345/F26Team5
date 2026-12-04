@@ -1,5 +1,5 @@
 // Dungeon generation. No p5 drawing calls, so Jasmine can test it without a canvas.
-// Load after tile-types.js, room.js, template-room.js and room-templates.js, and before sketch.js.
+// Load after rng.js, tile-types.js, room.js, template-room.js and room-templates.js, and before sketch.js.
 //
 // Every room comes from the pre-made list in room-templates.js, and each drawing decides its
 // own size and where its doors are. This file decides which rooms are used, in what order,
@@ -24,30 +24,6 @@ const SIDES = Object.freeze({
   S: { dx: 0, dy: 1, opposite: "N" },
   W: { dx: -1, dy: 0, opposite: "E" }
 });
-const SIDE_NAMES = Object.freeze(Object.keys(SIDES));
-
-// A small seeded random number generator (mulberry32). Same seed, same dungeon, which
-// makes bugs reproducible and tests stable. Returns a function that gives 0 <= n < 1.
-function createRng(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-// A shuffled copy of a list.
-function shuffle(items, rng) {
-  const copy = items.slice();
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
-  }
-  return copy;
-}
 
 // A room on the dungeon map: { template, wx, wy } where wx, wy is its top-left tile.
 function boxesOverlap(a, b) {
@@ -129,6 +105,9 @@ class Dungeon {
 //   branchiness  0..1, low = long winding path, high = bushy (default 0.5)
 //   screenX/Y    pixel position of the top-left corner of a screen (default 0, 0)
 //   templates    the room list to use (default ROOM_TEMPLATES)
+//   healthScale  how many times their normal health the enemies spawn with (default 1)
+//   enemyDensity the fraction of each room's enemies that spawn, 0 to 1 (default 1)
+//   tileTint     [r, g, b] the view tints every room's tile art with, or null for none (default null)
 function generateDungeon(options = {}) {
   const {
     roomCount = 10,
@@ -137,7 +116,10 @@ function generateDungeon(options = {}) {
     branchiness = 0.5,
     screenX = 0,
     screenY = 0,
-    templates = ROOM_TEMPLATES
+    templates = ROOM_TEMPLATES,
+    healthScale = 1,
+    enemyDensity = 1,
+    tileTint = null
   } = options;
 
   const problems = validateRoomTemplates(templates);
@@ -176,11 +158,11 @@ function generateDungeon(options = {}) {
     // Tries to put a new room from pool against one of room a's unused doors. Rooms used
     // least so far go first. Returns the new room, or null if nothing fits without overlap.
     function attach(a, pool, role) {
-      for (const da of shuffle(openDoors(a), rng)) {
-        const candidates = shuffle(pool, rng).sort((x, y) => used.get(x.name) - used.get(y.name));
+      for (const da of shuffled(openDoors(a), rng)) {
+        const candidates = shuffled(pool, rng).sort((x, y) => used.get(x.name) - used.get(y.name));
         for (const tb of candidates) {
           const facing = tb.doors.filter((d) => d.side === SIDES[da.side].opposite);
-          for (const db of shuffle(facing, rng)) {
+          for (const db of shuffled(facing, rng)) {
             const origin = originAcross(a, da, tb, db);
             const box = { template: tb, wx: origin.wx, wy: origin.wy };
             if (placed.some((p) => boxesOverlap(p, box))) {
@@ -196,7 +178,7 @@ function generateDungeon(options = {}) {
     }
 
     // The start room sits at the middle of the map.
-    place(shuffle(poolFor("start"), rng)[0], 0, 0, "start");
+    place(shuffled(poolFor("start"), rng)[0], 0, 0, "start");
 
     // Grow outward: pick a room that still has a free door and hang a new room off it.
     const normalCount = Math.max(0, roomCount - 2);
@@ -260,7 +242,9 @@ function generateDungeon(options = {}) {
     const col = Math.floor((SCREEN_COLS - p.template.cols) / 2);
     const row = Math.floor((SCREEN_ROWS - p.template.rows) / 2);
     const room = new TemplateRoom(screenX + col * TILE_SIZE, screenY + row * TILE_SIZE, p.template);
-    return Object.assign(room, { id: p.id, role: p.role, worldCol: p.wx, worldRow: p.wy });
+    return Object.assign(room, {
+      id: p.id, role: p.role, worldCol: p.wx, worldRow: p.wy, healthScale, enemyDensity, tileTint
+    });
   });
   for (const p of layout) {
     for (const link of p.links) {

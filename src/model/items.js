@@ -83,18 +83,56 @@ class Weapon extends Item {
     this.element = this.elementalType;
     this.attackType = options.attackType === undefined ? "Weapon" : options.attackType;
     requireNonEmptyString(this.attackType, "attackType");
+    // Key into WEAPON_ART (view/weapon-art.js) for the icon, the shot or the slash effect.
+    this.art = options.art === undefined ? null : options.art;
+    if (this.art !== null) {
+      requireNonEmptyString(this.art, "art");
+    }
   }
 }
 
 class MeleeWeapon extends Weapon {
+  // swing is { windup, reaches, recover, thickness }, frame counts and pixels. See SWORD_SWING in
+  // weapons.js. Left out, the weapon cannot be swung.
   constructor(options = {}) {
     super({ ...options, attackType: options.attackType || "Melee" });
+    this.swing = options.swing === undefined ? null : options.swing;
+    // The spin attack: hold the attack key after a swing until the charge is full, let go to spin.
+    // See SWORD_SPIN in weapons.js. Left out, the weapon cannot spin.
+    this.spin = options.spin === undefined ? null : options.spin;
+    // Walking into an enemy with the sword held out hurts and shoves both. See SWORD_RAM in
+    // weapons.js. Left out, the weapon cannot ram.
+    this.ram = options.ram === undefined ? null : options.ram;
   }
 }
 
 class ProjectileWeapon extends Weapon {
   constructor(options = {}) {
     super({ ...options, attackType: options.attackType || "Projectile" });
+    const speed = options.projectileSpeed === undefined ? 5 : options.projectileSpeed;
+    const cooldown = options.cooldown === undefined ? 15 : options.cooldown;
+    requireNonNegativeNumber(speed, "projectileSpeed");
+    requireNonNegativeNumber(cooldown, "cooldown");
+    this.projectileSpeed = speed; // pixels per frame
+    this.cooldown = cooldown; // frames after a shot before the next one can be charged
+    const { range = 0, count = 1, spread = 0, pierce = 0 } = options;
+    // range is in pixels (0 means no limit), count is shots per press, spread is the whole fan in
+    // radians and pierce is how many enemies a shot passes through.
+    Object.assign(this, { range, count, spread, pierce });
+    requireNonNegativeNumber(range, "range");
+    requireNonNegativeNumber(count, "count");
+    requireNonNegativeNumber(spread, "spread");
+    requireNonNegativeNumber(pierce, "pierce");
+    // { frames, delay, effect }: a press shoots a normal shot at once. Holding the key on for more
+    // than `delay` frames charges for up to `frames`, and letting go at a full charge shoots a
+    // second shot with the `effect` (see CHARGE_EFFECTS in weapons.js). Null means no charging.
+    this.charge = options.charge === undefined ? null : options.charge;
+    if (this.charge !== null) {
+      requireNonNegativeNumber(this.charge.frames, "charge.frames");
+      this.charge = { delay: 0, ...this.charge };
+      requireNonNegativeNumber(this.charge.delay, "charge.delay");
+      requireNonEmptyString(this.charge.effect, "charge.effect");
+    }
   }
 }
 
@@ -105,6 +143,18 @@ class Armor extends Item {
     const defense = options.defense === undefined ? 0 : options.defense;
     requireNonNegativeNumber(defense, "defense");
     this.defense = defense;
+    // Stats this armor adds while it is worn, like { resolve: 1 }. The names are the stats in
+    // player-stats.js (BASE_STATS); the player adds them up (see applyStatBonuses).
+    const statBonuses = options.statBonuses === undefined ? {} : options.statBonuses;
+    if (statBonuses === null || typeof statBonuses !== "object" || Array.isArray(statBonuses)) {
+      throw new TypeError("statBonuses must be an object like { resolve: 1 }");
+    }
+    for (const [statName, amount] of Object.entries(statBonuses)) {
+      if (!Number.isFinite(amount)) {
+        throw new TypeError("the " + statName + " bonus must be a number");
+      }
+    }
+    this.statBonuses = Object.freeze({ ...statBonuses });
   }
 }
 
@@ -149,5 +199,20 @@ class Gold extends Item {
       id: "gold",
       maxStackSize: Infinity
     });
+  }
+}
+
+// The colors a lock (and so a key) comes in. A locked chest (chest.js) opens only for a Key of its color.
+const LOCK_COLORS = Object.freeze(["red", "blue", "green"]);
+
+// A key held in the bag. It does nothing there until the player stands at a locked chest of its
+// color, which uses it up (see locks.js). Keys of one color stack.
+class Key extends Item {
+  constructor(options = {}) {
+    if (!LOCK_COLORS.includes(options.color)) {
+      throw new TypeError("color must be one of " + LOCK_COLORS.join(", "));
+    }
+    super({ maxStackSize: 9, ...options });
+    this.color = options.color;
   }
 }
