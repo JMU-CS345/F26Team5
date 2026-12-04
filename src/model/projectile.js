@@ -9,7 +9,8 @@ const TRAIL_LENGTH = 10; // past positions a shot remembers, for the view's trai
 
 const BASKETBALL_SIZE = 16;
 const BASKETBALL_BOUNCE_SPEED = 3.5;
-const BASKETBALL_DEFLECTION = Math.PI / 4; // sends impacts off on a diagonal instead of straight back or sideways
+const BASKETBALL_MIN_DEFLECTION = Math.PI / 6;
+const BASKETBALL_MAX_DEFLECTION = Math.PI / 3;
 
 class Projectile {
   constructor(x, y, dir, damage = PROJECTILE_DAMAGE, speed = PROJECTILE_SPEED) {
@@ -124,7 +125,9 @@ class BasketballProjectile extends Projectile {
 
   deflect() {
     this.bounceCount++;
-    this.vel.rotate(this.bounceCount % 2 === 0 ? -BASKETBALL_DEFLECTION : BASKETBALL_DEFLECTION);
+    const spread = BASKETBALL_MAX_DEFLECTION - BASKETBALL_MIN_DEFLECTION;
+    const angle = BASKETBALL_MIN_DEFLECTION + Math.random() * spread;
+    this.vel.rotate(this.bounceCount % 2 === 0 ? -angle : angle);
   }
 
   bounceOffEnemy(enemy) {

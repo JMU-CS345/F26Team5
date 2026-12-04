@@ -164,20 +164,25 @@ describe("Player skills", function () {
     };
     ball.pos.set(80, 40);
     ball.vel.set(5, 0);
-    ball.update(boundedRoom);
-    expect(ball.pos.x).toBe(80);
-    expect(ball.vel.x).toBeLessThan(0);
-    expect(Math.abs(ball.vel.x)).toBeCloseTo(Math.abs(ball.vel.y));
-    expect(ball.vel.mag()).toBeCloseTo(5);
 
     const enemy = readyEnemy(100, 100);
     const enemyCenter = enemy.getCenter();
     const enemyBall = new BasketballProjectile(enemyCenter.x - 5, enemyCenter.y, new p5.Vector(1, 0));
     const incomingSpeed = enemyBall.vel.mag();
+    spyOn(Math, "random").and.returnValues(0, 0.999999);
+
+    ball.update(boundedRoom);
+    expect(ball.pos.x).toBe(80);
+    expect(ball.vel.x).toBeLessThan(0);
+    expect(ball.vel.mag()).toBeCloseTo(5);
+    const wallAngle = Math.atan2(Math.abs(ball.vel.y), Math.abs(ball.vel.x));
+    expect(wallAngle).toBeCloseTo(Math.PI / 6, 4);
+
     expect(enemy.damageFromProjectile(enemyBall)).toBe(true);
     expect(enemyBall.vel.x).toBeLessThan(0);
-    expect(Math.abs(enemyBall.vel.x)).toBeCloseTo(Math.abs(enemyBall.vel.y));
     expect(enemyBall.vel.mag()).toBeCloseTo(incomingSpeed);
+    const enemyAngle = Math.atan2(Math.abs(enemyBall.vel.y), Math.abs(enemyBall.vel.x));
+    expect(enemyAngle).toBeCloseTo(Math.PI / 3, 4);
 
     player.endSkill(floor);
     expect(player.basketballProjectile).toBeNull();
