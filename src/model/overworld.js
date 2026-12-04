@@ -3,7 +3,7 @@
 // room, but it is much bigger than the screen (see camera.js) and has dungeon entrances and
 // house doors instead of doors between rooms. No p5 drawing calls, so Jasmine can test it
 // without a canvas.
-// Load after room.js, tile-types.js, template-room.js (for PLAYER_START_CHAR), npc.js and
+// Load after room.js, tile-types.js, template-room.js (for PLAYER_START_CHAR), npc.js, shop.js and
 // house.js, and before run.js.
 
 const OVERWORLD_CHARS = Object.freeze({
@@ -293,7 +293,7 @@ class Overworld extends Room {
     this.tileGrid = [];
     this.generateLayout();
     this.npcs = template.npcs.map(
-      (n) => new Npc(this.x + n.col * this.tileSize, this.y + n.row * this.tileSize, n.name, n.dialogue)
+      (n) => createNpcFromTemplate(n, this.x + n.col * this.tileSize, this.y + n.row * this.tileSize)
     );
     const screenX = options.screenX || 0;
     const screenY = options.screenY || 0;

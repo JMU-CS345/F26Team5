@@ -175,27 +175,28 @@ function debugGiveItem(ctx, item, quantity, label) {
   return "Bag full: dropped " + label + " on the floor";
 }
 
-// Armor and potions for the menu. make() builds a fresh item each time it is used.
-const DEBUG_ITEMS = Object.freeze([
-  { label: "Health Potion", quantity: 1, make: () => debugPotion() },
-  { label: "Health Potion x5", quantity: 5, make: () => debugPotion() },
-  { label: "Apprentice Hood", quantity: 1, make: () => new Helmet({ id: "apprentice-hood", name: "Apprentice Hood", defense: 1 }) },
-  { label: "Apprentice Robe", quantity: 1, make: () => new ChestArmor({ id: "apprentice-robe", name: "Apprentice Robe", defense: 1, description: "A light robe with basic protection." }) },
-  { label: "Apprentice Trousers", quantity: 1, make: () => new LegArmor({ id: "apprentice-trousers", name: "Apprentice Trousers", defense: 1 }) },
-  { label: "Iron Helm", quantity: 1, make: () => new Helmet({ id: "iron-helm", name: "Iron Helm", defense: 3 }) },
-  { label: "Iron Chestplate", quantity: 1, make: () => new ChestArmor({ id: "iron-chestplate", name: "Iron Chestplate", defense: 5 }) },
-  { label: "Iron Greaves", quantity: 1, make: () => new LegArmor({ id: "iron-greaves", name: "Iron Greaves", defense: 3 }) }
-]);
-
-function debugPotion() {
-  return new Consumable({
-    id: "health-potion",
-    name: "Health Potion",
-    maxStackSize: 5,
-    healthRestore: 2,
-    description: "A small restorative potion."
-  });
+// Stands a locked chest of this color on a free spot near the player.
+function debugSpawnLockedChest(ctx, color) {
+  const spot = findDebugSpawnSpot(ctx.run, CHEST_SIZE, CHEST_SIZE);
+  if (spot === null) {
+    return "No free spot near the player";
+  }
+  ctx.run.room.chests.push(new Chest(spot.x, spot.y, color));
+  return "Spawned a " + color + " locked chest";
 }
+
+// Armor and potions for the menu, from the item catalog (model/item-catalog.js). make() builds a
+// fresh item each time it is used.
+const DEBUG_ITEMS = Object.freeze([
+  { label: "Health Potion", quantity: 1, make: () => createCatalogItem("HealthPotion") },
+  { label: "Health Potion x5", quantity: 5, make: () => createCatalogItem("HealthPotion") },
+  { label: "Apprentice Hood", quantity: 1, make: () => createCatalogItem("ApprenticeHood") },
+  { label: "Apprentice Robe", quantity: 1, make: () => createCatalogItem("ApprenticeRobe") },
+  { label: "Apprentice Trousers", quantity: 1, make: () => createCatalogItem("ApprenticeTrousers") },
+  { label: "Iron Helm", quantity: 1, make: () => createCatalogItem("IronHelm") },
+  { label: "Iron Chestplate", quantity: 1, make: () => createCatalogItem("IronChestplate") },
+  { label: "Iron Greaves", quantity: 1, make: () => createCatalogItem("IronGreaves") }
+]);
 
 // The categories and entries. Enemies, money and weapons come from their own tables (ENEMY_TYPES,
 // MONEY_TYPES, WEAPON_DEFS), so a new one shows up here by itself.
@@ -223,6 +224,10 @@ function buildDebugCategories() {
     ...DEBUG_ITEMS.map((spec) => ({
       label: spec.label,
       run: (ctx) => debugGiveItem(ctx, spec.make(), spec.quantity, spec.label)
+    })),
+    ...LOCK_COLORS.map((color) => ({
+      label: LOCK_TYPES[color].keyName,
+      run: (ctx) => debugGiveItem(ctx, createKey(color), 1, LOCK_TYPES[color].keyName)
     }))
   ];
 
@@ -255,6 +260,32 @@ function buildDebugCategories() {
         return debugTools.invincible ? "Invincible on" : "Invincible off";
       }
     },
+    {
+      label: "Add 500 XP",
+      run: (ctx) => {
+        ctx.run.player.gainXp(500);
+        return "Added 500 XP";
+      }
+    },
+    ...SKILL_IDS.map((id) => ({
+      label: "Learn " + SKILL_DEFS[id].name,
+      run: (ctx) => {
+        return learnSkill(ctx.run.player.profile, id) ? "Learned " + SKILL_DEFS[id].name : "Already know " + SKILL_DEFS[id].name;
+      }
+    })),
+    {
+      label: "Forget all skills",
+      run: (ctx) => {
+        const profile = ctx.run.player.profile;
+        profile.unlockedSkills.splice(0);
+        profile.equipSkill(null);
+        return "Forgot every skill";
+      }
+    },
+    ...LOCK_COLORS.map((color) => ({
+      label: "Spawn " + LOCK_TYPES[color].name + " locked chest",
+      run: (ctx) => debugSpawnLockedChest(ctx, color)
+    })),
     {
       label: "Kill all enemies",
       run: (ctx) => {

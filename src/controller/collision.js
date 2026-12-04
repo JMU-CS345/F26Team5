@@ -14,6 +14,12 @@ function projectileHitsPlayer(projectile, player) {
   if (!rectsOverlap(projectile.getBounds(), player.getBounds())) {
     return false;
   }
+  if (!overlapsInHeight(projectile, player)) {
+    return false; // the player is jumping over it
+  }
+  if (player.isUntouchable()) {
+    return false; // the player is underground: the shot flies on over them
+  }
   // The shot shoves the player along its path (a strike shoves them away from its middle).
   const shove = typeof projectile.hitDirection === "function" ? projectile.hitDirection(player) : projectile.vel;
   player.takeDamage(projectile.damage, shove);
@@ -30,10 +36,12 @@ function pickupItemDrops(player, room) {
   const collected = [];
   const remaining = [];
   for (const drop of room.items) {
-    const overlaps = rectsOverlap(player.getBounds(), drop.getBounds());
-    if (!overlaps) {
+    // A jumping player flies over floor pickups, and a drilling player cannot collect them.
+    const horizontalOverlap = rectsOverlap(player.getBounds(), drop.getBounds());
+    if (!horizontalOverlap) {
       drop.heldBack = false; // a dropped item can be picked up once the player has stepped off it
     }
+    const overlaps = !player.isDrilling() && horizontalOverlap && overlapsInHeight(player, drop);
     if (drop.collectible === false || drop.heldBack || !overlaps
         || !player.inventory.canAdd(drop.item, drop.quantity)) {
       remaining.push(drop);

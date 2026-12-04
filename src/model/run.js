@@ -41,8 +41,6 @@ function readBankedGold(saved) {
   return gold;
 }
 
-const ROOM_CLEAR_HEAL = 1; // health the player gets back for clearing a room
-
 const RUN_WIN_DELAY = 150; // frames between the Archmage dying and the portal opening
 
 class Run {
@@ -51,7 +49,7 @@ class Run {
   // when the player walks onto an entrance (see enterDungeon). overworld can also be a list of
   // overworlds, in the order the player reaches them; the run starts in the first. finalRoom is
   // where the boss room of the last overworld's dungeon leads (see advance).
-  constructor(dungeon, mageClass, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null, bankedGold = 0) {
+  constructor(dungeon, mageClass, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null, profile = null, bankedGold = 0) {
     this.dungeon = dungeon;
     this.overworlds = Array.isArray(overworld) ? overworld : overworld ? [overworld] : [];
     this.stage = 0; // which of the overworlds the player is on (or has just come out of)
@@ -76,7 +74,8 @@ class Run {
       spawn.y - PLAYER_WIDTH / 2,
       mageClass,
       modelName,
-      appearance
+      appearance,
+      profile || undefined // the profile the game keeps between runs, or a new one
     );
     // Where the player stands after coming through the door (or starting). A fall into a pit
     // respawns them here.
@@ -271,6 +270,7 @@ class Run {
       damage: player.getSlashDamage(),
       knockback: player.getSlashKnockback(),
       element: sword.element,
+      statusElement: player.matchesClass(sword.element) ? sword.element : null,
       duration: player.getStatusBonus(sword.element),
       onHit: null
     });
@@ -296,7 +296,8 @@ class Run {
     for (const e of this.room.enemies) {
       const before = e.health;
       if (e.damageFromRam(hitbox, player.getRamDamage(), dir, sword.element, sword.ram.cooldown,
-        player.getStatusBonus(sword.element))) {
+        player.getStatusBonus(sword.element),
+        player.matchesClass(sword.element) ? sword.element : null)) {
         bounced = true;
         this.recordHit(e, before - e.health, true, sword.lifeSteal);
       }
@@ -311,12 +312,11 @@ class Run {
   //   fire    p5.Vector, the direction to attack: shoots the projectile weapon or swings the melee
   //           weapon that way, whichever the player has out (see Player.switchWeapon)
   //   melee   true while the melee key is held: swings the sword whichever weapon is out
-  //   dash    true while the dash key is held: dashes the way move points
   //   strafe  true while the strafe key is held: walking does not turn the player
   //   frozen  true while something (a dialogue) has the player's attention: no walking or shooting
   //   halted  true while the whole world stands still (pause, dialogue): nothing moves at all
   // Returns the enemies that died this frame, so the view can play their death.
-  update({ move, fire, melee = false, dash = false, strafe = false, frozen = false,
+  update({ move, fire, melee = false, strafe = false, frozen = false,
     halted = false }) {
     const player = this.player;
     this.sounds = [];
@@ -356,10 +356,10 @@ class Run {
       this.bankedGold = player.inventory.gold; // out of the dungeon, everything carried is safe
     }
 
+    player.moveIntent.set(frozen ? 0 : move.x, frozen ? 0 : move.y); // the dash skill goes this way
     if (frozen) {
       player.walkFrames = 0;
     } else {
-      player.pressDash(dash, move); // before walking and attacking, so a dash wins over both
       player.move(move, room, strafe);
     }
     for (const drop of room.items) {
@@ -442,6 +442,7 @@ class Run {
         continue; // called in by a boss: no loot, or it could be farmed
       }
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
+      player.gainXp(xpForEnemy(enemy)); // experience goes straight to the player
       room.items.push(...dropGearFor(enemy, this.stage + 1)); // elites and bosses
     }
     const inFinalRoom = this.inFinalRoom();
@@ -468,7 +469,6 @@ class Run {
       room.onClear(); // opens the doors
       if (dead.length > 0) {
         this.stats.roomsCleared++; // rooms that never had enemies do not count
-        player.heal(ROOM_CLEAR_HEAL); // winning a fight patches you up a little
       }
     }
     return dead;

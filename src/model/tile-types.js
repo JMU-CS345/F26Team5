@@ -19,6 +19,8 @@ const TILE = Object.freeze({
 // hazard: a pit. Walkers that end up over it fall in, but shots and sight pass over it, and
 // enemies keep out of it on their own. Only a shove (or a flier) takes anything over one.
 // partOfWall: counts as part of the outer wall when working out edges and corners.
+// drillable: something drilling underground (see skills.js) passes through. Only the walls inside a
+// room are: the outer wall, doors and houses are not.
 // To add a tile type, add it to TILE and give it an entry here.
 const TILE_PROPERTIES = Object.freeze({
   [TILE.FLOOR]: { solid: false, partOfWall: false },
@@ -26,7 +28,7 @@ const TILE_PROPERTIES = Object.freeze({
   [TILE.PIT]: { solid: false, partOfWall: false, hazard: true },
   [TILE.DOOR_CLOSED]: { solid: true, partOfWall: true },
   [TILE.DOOR_OPEN]: { solid: false, partOfWall: true },
-  [TILE.INTERIOR_WALL]: { solid: true, partOfWall: false },
+  [TILE.INTERIOR_WALL]: { solid: true, partOfWall: false, drillable: true },
   [TILE.DUNGEON_ENTRANCE]: { solid: false, partOfWall: false },
   [TILE.HOUSE]: { solid: true, partOfWall: false },
   [TILE.HOUSE_DOOR]: { solid: false, partOfWall: false },

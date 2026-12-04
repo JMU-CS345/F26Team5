@@ -143,6 +143,18 @@ class Armor extends Item {
     const defense = options.defense === undefined ? 0 : options.defense;
     requireNonNegativeNumber(defense, "defense");
     this.defense = defense;
+    // Stats this armor adds while it is worn, like { resolve: 1 }. The names are the stats in
+    // player-stats.js (BASE_STATS); the player adds them up (see applyStatBonuses).
+    const statBonuses = options.statBonuses === undefined ? {} : options.statBonuses;
+    if (statBonuses === null || typeof statBonuses !== "object" || Array.isArray(statBonuses)) {
+      throw new TypeError("statBonuses must be an object like { resolve: 1 }");
+    }
+    for (const [statName, amount] of Object.entries(statBonuses)) {
+      if (!Number.isFinite(amount)) {
+        throw new TypeError("the " + statName + " bonus must be a number");
+      }
+    }
+    this.statBonuses = Object.freeze({ ...statBonuses });
   }
 }
 
@@ -187,5 +199,20 @@ class Gold extends Item {
       id: "gold",
       maxStackSize: Infinity
     });
+  }
+}
+
+// The colors a lock (and so a key) comes in. A locked chest (chest.js) opens only for a Key of its color.
+const LOCK_COLORS = Object.freeze(["red", "blue", "green"]);
+
+// A key held in the bag. It does nothing there until the player stands at a locked chest of its
+// color, which uses it up (see locks.js). Keys of one color stack.
+class Key extends Item {
+  constructor(options = {}) {
+    if (!LOCK_COLORS.includes(options.color)) {
+      throw new TypeError("color must be one of " + LOCK_COLORS.join(", "));
+    }
+    super({ maxStackSize: 9, ...options });
+    this.color = options.color;
   }
 }

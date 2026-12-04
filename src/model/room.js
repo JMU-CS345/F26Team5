@@ -29,6 +29,7 @@ class Room {
     // Filled in by the dungeon generator.
     this.id = null;
     this.role = "normal"; // "start", "normal" or "boss"
+    this.lockRole = null; // an ordinary room set aside for a locked chest or its key: "vault" or "key" (dungeon-locks.js)
     this.worldCol = 0; // where the room's top-left tile sits on the dungeon map
     this.worldRow = 0;
   }
@@ -176,8 +177,10 @@ class Room {
   }
 
   // True when the pixel is on a solid tile (wall, closed door, interior wall). Pits are not solid.
-  isWallAt(px, py) {
-    return TILE_PROPERTIES[this.tileAtPixel(px, py)].solid;
+  // With passDrillable, a tile that can be drilled through (an interior wall) does not count.
+  isWallAt(px, py, passDrillable = false) {
+    const properties = TILE_PROPERTIES[this.tileAtPixel(px, py)];
+    return properties.solid && !(passDrillable && properties.drillable);
   }
 
   // True when the pixel is over a pit.
@@ -267,12 +270,12 @@ class Room {
   // returns a boolean value of whether or not it can collide based on
   // the 4 statements
   
-  collidesWithWall(b) {
+  collidesWithWall(b, passDrillable = false) {
     return (
-      this.isWallAt(b.x, b.y) ||
-      this.isWallAt(b.x + b.w - 1, b.y) ||
-      this.isWallAt(b.x, b.y + b.h - 1) ||
-      this.isWallAt(b.x + b.w - 1, b.y + b.h - 1)
+      this.isWallAt(b.x, b.y, passDrillable) ||
+      this.isWallAt(b.x + b.w - 1, b.y, passDrillable) ||
+      this.isWallAt(b.x, b.y + b.h - 1, passDrillable) ||
+      this.isWallAt(b.x + b.w - 1, b.y + b.h - 1, passDrillable)
     );
   }
 

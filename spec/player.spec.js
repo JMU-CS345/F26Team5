@@ -499,21 +499,22 @@ describe("Player stats", () => {
     expect(player.speed).toBe(player.stats.speed);
   });
 
-  it("builds stats from its class", () => {
-    expect(new Player(0, 0, "Ice").stats.constitution).toBe(3);
-    expect(new Player(0, 0, "Mind").stats.intelligence).toBe(3);
+  it("builds its base stats from its class", () => {
+    expect(new Player(0, 0, "Ice").baseStats.constitution).toBe(3);
+    expect(new Player(0, 0, "Mind").baseStats.intelligence).toBe(3);
   });
 
   it("does not share its stats object with other players", () => {
     const a = new Player(0, 0, "Fire");
     const b = new Player(0, 0, "Fire");
-    a.stats.resolve = 99;
-    expect(b.stats.resolve).toBe(3);
+    a.baseStats.resolve = 99;
+    expect(b.baseStats.resolve).toBe(3);
   });
 
   it("scales damage by the matching stat", () => {
     const player = new Player(0, 0, "Fire");
-    expect(player.getDamage(1, "Fire")).toBeCloseTo(1.5 * CLASS_DAMAGE_BONUS);
+    // resolve 6 gives 2.25x stat scaling, then the class-match bonus applies.
+    expect(player.getDamage(1, "Fire")).toBeCloseTo(2.25 * CLASS_DAMAGE_BONUS);
     expect(player.getDamage(1, "Ice")).toBeCloseTo(1);
   });
 
@@ -521,8 +522,8 @@ describe("Player stats", () => {
     const fire = new Player(0, 0, "Fire").fire(new p5.Vector(1, 0));
     const ice = new Player(0, 0, "Ice").fire(new p5.Vector(1, 0));
     const base = WEAPON_DEFS.Fireballer.options.damage; // all three starters hit for the same
-    expect(fire.damage).toBeCloseTo(base * 1.5 * CLASS_DAMAGE_BONUS);
-    expect(ice.damage).toBeCloseTo(base * 1.5 * CLASS_DAMAGE_BONUS);
+    expect(fire.damage).toBeCloseTo(base * 2.25 * CLASS_DAMAGE_BONUS);
+    expect(ice.damage).toBeCloseTo(base * 2.25 * CLASS_DAMAGE_BONUS);
   });
 });
 
@@ -888,7 +889,7 @@ describe("Player i-frames and armor", function () {
   let player;
 
   beforeEach(function () {
-    player = new Player(100, 100, "Fire");
+    player = new Player(100, 100);
   });
 
   const wear = (defense) => {

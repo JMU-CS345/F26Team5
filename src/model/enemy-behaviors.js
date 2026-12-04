@@ -30,16 +30,23 @@ const ENEMY_MOVES = Object.freeze({
   },
 
   // Ambles along a straight line in a random direction until the player is noticed, then follows
-  // the tiles to them. It speeds up to type.sightSpeed while the player is in its line of sight.
-  // With type.vision "line" it only notices the player along the row or column it faces, runs to
-  // the spot where it saw them even if they step away, then goes back to ambling.
+  // the tiles to them. Seeing the player starts a charge: it speeds up (by type.sightAccel a frame)
+  // to type.sightSpeed and holds that speed all the way to the spot where it last saw them, even if
+  // they step away or out of sight, and only then goes back to ambling.
+  // With type.vision "line" it only notices the player along the row or column it faces.
   wanderChase: {
     run: function (enemy, player, room) {
+      const charge = chargeMemory(enemy);
       if (enemy.getTarget(player, room)) {
         enemy.setState("run", 0); // the art runs while it hunts
-        enemy.moveAlongTiles(player, room, enemy.canSee(player, room) ? enemy.getSightSpeed() : undefined);
+        if (enemy.canSee(player, room)) {
+          charge.active = true; // a sighting starts (or keeps up) a charge
+        }
+        enemy.moveAlongTiles(player, room, charge.active ? chargeSpeed(enemy, charge) : undefined);
         return;
       }
+      charge.active = false; // it got there, or lost the trail
+      charge.speed = 0;
       enemy.setState("idle", 0);
       wanderStep(enemy, room, enemy.type.wanderSpeed * enemy.statuses.getSpeedFactor());
     }
@@ -281,6 +288,23 @@ function followWallsStep(enemy, room) {
   enemy.faceDirection(next.dx, next.dy);
 }
 
+// What a charging wanderChase enemy remembers: whether it is charging, and how fast it is going.
+function chargeMemory(enemy) {
+  if (!enemy.memory.charge) {
+    enemy.memory.charge = { active: false, speed: 0 };
+  }
+  return enemy.memory.charge;
+}
+
+// One frame of a charge: the speed rises by type.sightAccel (all at once without it) from the
+// hunting speed up to the sight speed, and stays there.
+function chargeSpeed(enemy, charge) {
+  const top = enemy.getSightSpeed();
+  const accel = enemy.type.sightAccel || Infinity;
+  charge.speed = Math.min(top, Math.max(charge.speed, enemy.getSpeed()) + accel);
+  return charge.speed;
+}
+
 // What a wandering enemy remembers: the way it is going and how long it keeps going that way.
 function wanderMemory(enemy) {
   if (!enemy.memory.wander) {
@@ -483,6 +507,9 @@ function fireShots(enemy, aim, attack) {
     const shot = new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
     shot.color = attack.color.slice(); // a copy, so the table is never shared
     shot.shooter = enemy.typeName; // the view looks up this type's shot art, and animates it from shot.age
+    if (attack.shotHeight !== undefined) {
+      shot.height = attack.shotHeight; // taller than the player can jump, or lower
+    }
     shots.push(shot);
   }
   return shots;

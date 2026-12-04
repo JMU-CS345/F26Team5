@@ -71,6 +71,18 @@ function drawHeldWeapon(player, behind) {
   pop();
 }
 
+// Draws the player with the weapon in their hand: the weapon first when it belongs behind them (they
+// face up), then the player, then the weapon in front of them in every other case. All of it is
+// lifted by player.z while jumping.
+function drawPlayerWithWeapon(player) {
+  push();
+  translate(0, -player.z); // a jump lifts the player (and the weapon) off the ground; the shadow stays down
+  drawHeldWeapon(player, true);
+  drawPlayer(player);
+  drawHeldWeapon(player, false);
+  pop();
+}
+
 // The two weapons the player holds, bottom left. The one that is out has a bright frame and the
 // other is dimmed. Q swaps them.
 const WEAPON_HUD = Object.freeze({ x: 20, y: 620, size: 56, gap: 12 });

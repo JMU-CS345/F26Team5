@@ -35,7 +35,9 @@
   <script src="src/model/items.js"></script>
   <script src="src/model/inventory.js"></script>
   <script src="src/model/player-inventory.js"></script>
+  <script src="src/model/locks.js"></script>
   <script src="src/model/weapons.js"></script>
+  <script src="src/model/item-catalog.js"></script>
   <script src="src/model/weapon-gen.js"></script>
   <script src="src/model/legendaries.js"></script>
   <script src="src/model/hit-area.js"></script>
@@ -45,21 +47,24 @@
   <script src="src/model/credits-data.js"></script>
   <script src="src/model/item-drop.js"></script>
   <script src="src/model/money.js"></script>
+  <script src="src/model/experience.js"></script>
   <script src="src/model/compare.js"></script>
   <script src="src/model/chest.js"></script>
-  <script src="src/model/shop.js"></script>
   <script src="src/model/appearance.js"></script>
   <script src="src/model/completion.js"></script>
   <script src="src/model/game.js"></script>
   <script src="src/model/camera.js"></script>
+  <script src="src/model/height.js"></script>
   <script src="src/model/projectile.js"></script>
   <script src="src/controller/movement.js"></script>
   <script src="src/controller/collision.js"></script>
   <script src="src/model/player-stats.js"></script>
+  <script src="src/model/profile.js"></script>
   <script src="src/model/player.js"></script>
   <script src="src/model/enemy-behaviors.js"></script>
   <script src="src/model/enemy-types.js"></script>
   <script src="src/model/enemy.js"></script>
+  <script src="src/model/skills.js"></script>
   <script src="src/controller/input.js"></script>
   <script src="src/controller/menu-input.js"></script>
   <script src="src/controller/screens.js"></script>
@@ -67,8 +72,15 @@
   <script src="src/controller/inventory-input.js"></script>
   <script src="src/controller/debug-tools.js"></script>
   <script src="src/controller/debug-menu.js"></script>
+  <script src="src/controller/shop-input.js"></script>
+  <script src="src/controller/skill-choice-input.js"></script>
   <script src="src/model/npc.js"></script>
+  <script src="src/model/shop.js"></script>
+  <script src="src/model/trainer.js"></script>
   <script src="src/model/dialogue.js"></script>
+  <script src="src/model/shop-menu.js"></script>
+  <script src="src/model/training-menu.js"></script>
+  <script src="src/model/skill-choice-menu.js"></script>
   <script src="src/view/money-art.js"></script>
   <script src="src/view/enemy-art.js"></script>
   <script src="src/view/npc-art.js"></script>
@@ -81,6 +93,7 @@
   <script src="src/view/background-art.js"></script>
   <script src="src/view/tile-art.js"></script>
   <script src="src/view/player-view.js"></script>
+  <script src="src/view/dialogue-view.js"></script>
   <script src="src/model/room.js"></script>
   <script src="src/model/template-room.js"></script>
   <script src="src/model/room-templates.js"></script>
@@ -89,6 +102,7 @@
   <script src="src/model/overworld-map.js"></script>
   <script src="src/model/overworld.js"></script>
   <script src="src/model/dungeon-generator.js"></script>
+  <script src="src/model/dungeon-locks.js"></script>
   <script src="src/model/dungeon-definitions.js"></script>
   <script src="src/model/run.js"></script>
   <script src="src/model/save-game.js"></script>
@@ -114,6 +128,13 @@
   <script src="spec/debug-menu.spec.js"></script>
   <script src="spec/enemy-routes.spec.js"></script>
   <script src="spec/enemy-sight.spec.js"></script>
+  <script src="spec/item-catalog.spec.js"></script>
+  <script src="spec/dialogue-view.spec.js"></script>
+  <script src="spec/profile.spec.js"></script>
+  <script src="spec/experience.spec.js"></script>
+  <script src="spec/height.spec.js"></script>
+  <script src="spec/skills.spec.js"></script>
+  <script src="spec/trainer.spec.js"></script>
   <script src="spec/rng.spec.js"></script>
   <script src="spec/menu.spec.js"></script>
   <script src="spec/settings.spec.js"></script>
@@ -147,6 +168,7 @@
   <script src="spec/palette.spec.js"></script>
   <script src="spec/weapon-removal.spec.js"></script>
   <script src="spec/trail.spec.js"></script>
+  <script src="spec/locked-chest.spec.js"></script>
   <script src="spec/save-game.spec.js"></script>
 </head>
 <body></body>

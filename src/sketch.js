@@ -48,6 +48,9 @@ let inventorySelection = null;
 let inventoryInfoLines = [];
 let resumeInputBlocked = false;
 let activeDialogue;
+let activeTraining; // the training screen, open while the player is buying levels from a trainer (model/training-menu.js)
+let activeShop; // the shop screen, open while the player is buying from a shopkeeper (model/shop-menu.js)
+let activeSkillChoice; // the skill choice screen, open while the player picks a skill from a locked chest (model/skill-choice-menu.js)
 const debugMenu = new DebugMenu(); // F4 or ` (controller/debug-menu.js)
 let setupDone = false; // draw() waits for this, because setup() loads art with await
 //temp
@@ -96,11 +99,25 @@ function makeDungeon(entrance, fromOverworld) {
   const spawn = dungeon.start.getPlayerSpawn();
   // Placeholder pickups in the first dungeon, until room data supplies item placement.
   dungeon.start.items = fromOverworld.index > 0 ? [] : [
-    new ItemDrop(spawn.x + 48, spawn.y - 48, SHOP_ITEMS["apprentice-robe"]()),
-    new ItemDrop(spawn.x - 48, spawn.y + 48, SHOP_ITEMS["health-potion"]())
+    new ItemDrop(spawn.x + 48, spawn.y - 48, createCatalogItem("ApprenticeRobe")),
+    new ItemDrop(spawn.x - 48, spawn.y + 48, createCatalogItem("HealthPotion"))
   ];
   clearDyingEnemies();
   return dungeon;
+}
+
+// The browser's storage, or null where the page may not use it (some private windows).
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch (error) {
+    return null;
+  }
+}
+
+// Saves the profile. It runs after every change to it (see Profile.onChange).
+function saveCurrentProfile() {
+  saveProfile(game.profile, browserStorage());
 }
 
 // Starts a new run with the class, model and look picked on the menus. It begins in the first
@@ -108,7 +125,10 @@ function makeDungeon(entrance, fromOverworld) {
 function startRun() {
   releaseRoomGraphics(null); // free the old run's pictures
   overworlds = createOverworlds(ROOM_X, ROOM_Y); // houses sit where a dungeon room would
-  run = new Run(null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, makeFinalRoom(), bankedGold);
+  run = new Run(
+    null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, makeFinalRoom(),
+    game.profile, bankedGold
+  );
   resetRunScreens();
 }
 
@@ -146,6 +166,11 @@ function resetRunScreens() {
   inventoryCursor = 0;
   resumeInputBlocked = true; // a key held to start the run does not attack
   activeDialogue.close();
+  activeShop.close();
+  activeTraining.close();
+  activeSkillChoice.close();
+  restartShown = false;
+  restartButton.hide();
 }
 
 // Makes the title menu. Continue is greyed out unless there is a save to load, so this runs each
@@ -182,6 +207,25 @@ function handleMenuKey(key) {
 function finishCustomizing() {
   if (game.finishCustomization()) {
     startRun();
+  }
+}
+
+// Ends the run and goes back to the start of the character creator.
+function showMenu() {
+  if (activeDialogue) {
+    activeDialogue.close();
+  }
+  if (activeShop) {
+    activeShop.close();
+  }
+  if (activeTraining) {
+    activeTraining.close();
+  }
+  if (activeSkillChoice) {
+    activeSkillChoice.close();
+  }
+  if (!game.newRun()) {
+    return;
   }
 }
 
@@ -240,25 +284,30 @@ function isMerchant(npc) {
 }
 
 function openShopScreen(merchant) {
-  if (!game.openShop()) {
-    return;
+  if (!isMerchant(merchant)) {
+    return false;
   }
-  shopMessage = "";
-  const leave = () => {
-    game.closeShop();
-    resumeInputBlocked = true;
-  };
-  shopMenu = buildShopMenu(
-    run.room.shop.stock,
-    (entry) => {
-      shopMessage = buyStock(run.player.inventory, entry);
-    },
-    () => {
-      leave();
-      activeDialogue.start(merchant);
-    },
-    leave
-  );
+  return activeShop.open(merchant);
+}
+
+// Opens the chest within reach, if there is one. An ordinary chest throws out its loot. A locked
+// one needs a key of its color from the bag: with one it opens and its skills come up on the choice
+// screen, and without one the player is only told (by the prompt over it) what it needs. Returns
+// whether there was a chest to try.
+function openNearbyChest() {
+  const chest = run.room.chests.find((c) => !c.opened && c.isPlayerNear(run.player));
+  if (!chest) {
+    return false;
+  }
+  if (!chest.open(run)) {
+    gameAudio.playSfx("menu"); // locked, and no key for it
+    return true;
+  }
+  gameAudio.playSfx("chest");
+  if (chest.isOfferingSkills()) {
+    activeSkillChoice.open(chest, run.player.profile);
+  }
+  return true;
 }
 
 // The interact key: moves a dialogue on, or else talks to a merchant or another NPC, opens a chest
@@ -280,10 +329,8 @@ function interact() {
     }
     return true;
   }
-  const chest = run.room.chests.find((c) => !c.opened && c.isPlayerNear(run.player));
-  if (chest) {
-    gameAudio.playSfx("chest");
-    return chest.open(run);
+  if (openNearbyChest()) {
+    return true;
   }
   const drop = findChoiceDrop(run.player, run.room);
   if (drop) {
@@ -296,14 +343,15 @@ function interact() {
 }
 
 // The interact key in a dialogue: shows the whole page, picks the highlighted choice or goes on.
-// When it closes, keys still held do not act, and a "shop" choice opens the speaker's shop.
+// When it closes, keys still held do not act, and a merchant's shop opens.
 function advanceDialogue() {
   const speaker = activeDialogue.npc;
   if (activeDialogue.advance()) {
     return;
   }
   resumeInputBlocked = true;
-  if (activeDialogue.takeAction() === "shop" && speaker && isMerchant(speaker)) {
+  activeDialogue.takeAction();
+  if (speaker && isMerchant(speaker)) {
     openShopScreen(speaker);
   }
 }
@@ -341,7 +389,55 @@ function getScreenMenu() {
   return null;
 }
 
+// If a file from an update was not copied in (or index.html was not updated to load it), the game
+// breaks in confusing ways: the player stuck, or nothing drawn. Each line here is something an
+// update added and the file it lives in. Any that are missing mean some files are out of date,
+// and the page says which.
+const FILES_ADDED_BY_UPDATES = [
+  { file: "src/model/shop.js", exists: () => typeof Shopkeeper !== "undefined" },
+  { file: "src/model/shop-menu.js", exists: () => typeof ShopMenu !== "undefined" },
+  { file: "src/controller/shop-input.js", exists: () => typeof getShopAction !== "undefined" },
+  { file: "src/view/shop-view.js", exists: () => typeof drawShopMenu !== "undefined" },
+  { file: "src/model/item-catalog.js", exists: () => typeof createCatalogItem !== "undefined" },
+  { file: "src/model/height.js", exists: () => typeof stepHeight !== "undefined" },
+  { file: "src/view/height-view.js", exists: () => typeof drawShadow !== "undefined" },
+  { file: "src/model/experience.js", exists: () => typeof xpForEnemy !== "undefined" },
+  { file: "src/view/player-view.js (the newest one)", exists: () => typeof drawXpHud !== "undefined" },
+  { file: "src/model/profile.js", exists: () => typeof Profile !== "undefined" },
+  { file: "src/model/skills.js", exists: () => typeof SKILL_DEFS !== "undefined" },
+  { file: "src/view/skill-view.js", exists: () => typeof drawSkillHud !== "undefined" },
+  { file: "src/model/locks.js", exists: () => typeof createKey !== "undefined" },
+  { file: "src/model/dungeon-locks.js", exists: () => typeof stockDungeonLocks !== "undefined" },
+  { file: "src/model/skill-choice-menu.js", exists: () => typeof SkillChoiceMenu !== "undefined" },
+  { file: "src/controller/skill-choice-input.js", exists: () => typeof getSkillChoiceAction !== "undefined" },
+  { file: "src/view/skill-choice-view.js", exists: () => typeof drawSkillChoiceMenu !== "undefined" },
+  { file: "src/model/trainer.js", exists: () => typeof Trainer !== "undefined" },
+  { file: "src/model/training-menu.js", exists: () => typeof TrainingMenu !== "undefined" },
+  { file: "src/view/training-view.js", exists: () => typeof drawTrainingMenu !== "undefined" },
+  { file: "src/model/player-stats.js (the newest one)", exists: () => typeof applyStatLevels !== "undefined" }
+];
+
+// The files that look missing or old, as a list (empty when all is well).
+function findMissingFiles() {
+  return FILES_ADDED_BY_UPDATES.filter((entry) => !entry.exists()).map((entry) => entry.file);
+}
+
+// Puts a red notice at the top of the page naming the files that look missing.
+function showMissingFilesNotice(files) {
+  const notice = document.createElement("div");
+  notice.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;padding:12px 16px;"
+    + "background:#a00;color:#fff;font:16px sans-serif;";
+  notice.textContent = "Some game files are missing or out of date, so the game will not work "
+    + "properly. Copy these over from the updates, and use the newest index.html: " + files.join(", ");
+  document.body.appendChild(notice);
+}
+
 async function setup() {
+  const missingFiles = findMissingFiles();
+  if (missingFiles.length > 0) {
+    showMissingFilesNotice(missingFiles);
+    console.error("Missing or old files:", missingFiles.join(", "));
+  }
   await loadPlayerSheets();
   await loadTileImages();
   await loadEnemySheets();
@@ -354,12 +450,23 @@ async function setup() {
   pixelDensity(1); // one canvas pixel per game pixel, so high density screens do not blur the art
   fitToWindow();
   noSmooth();
-  camera = new Camera(CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM);
+  camera = new Camera(CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM, WORLD_ZOOM);
   buildBackground();
   frameRate(60); // movement is pixels per frame, so keep the frame rate fixed
   game = new Game();
+  game.profile = loadProfile(browserStorage()); // what the last visit left: experience, levels, skills
+  game.profile.onChange = saveCurrentProfile;
   bankedGold = loadBank();
   activeDialogue = new DialogueBox();
+  activeShop = new ShopMenu();
+  activeTraining = new TrainingMenu();
+  activeSkillChoice = new SkillChoiceMenu();
+  restartButton = createButton("Restart");
+  restartButton.size(220, 64);
+  restartButton.style("font-size", "24px");
+  restartButton.position(CANVAS_WIDTH / 2 - 110, CANVAS_HEIGHT / 2 + 30);
+  restartButton.mousePressed(showMenu);
+  restartButton.hide();
   settings = loadSettings(getBrowserStorage());
   bindings = new KeyBindings(settings.preset);
   gameAudio = new GameAudio(settings);
@@ -473,18 +580,18 @@ function draw() {
   // stops the whole room.
   const inputBlocked = heldInputBlocked || debugMenu.open;
   const none = new p5.Vector(0, 0);
-  const halted = activeDialogue.isActive();
+  const halted = activeDialogue.isActive() || activeShop.isActive() || activeTraining.isActive()
+    || activeSkillChoice.isActive();
   activeDialogue.update(); // the typewriter runs while the world is halted
   const facing = run.player.facingVector();
   let dead = [];
   // A melee hit freezes the world for a few frames.
   if (halted || !run.feel.consumeHitstop()) {
     dead = run.update({
-      move: inputBlocked ? none : getMoveDirection(keyIsDown, bindings),
-      fire: inputBlocked ? none : getFireDirection(keyIsDown, bindings, facing),
-      melee: !inputBlocked && isAnyKeyDown(keyIsDown, bindings.keys.melee),
-      dash: !inputBlocked && isAnyKeyDown(keyIsDown, bindings.keys.dash),
-      strafe: isAnyKeyDown(keyIsDown, bindings.keys.strafe),
+      move: inputBlocked || halted ? none : getMoveDirection(keyIsDown, bindings),
+      fire: inputBlocked || halted ? none : getFireDirection(keyIsDown, bindings, facing),
+      melee: !inputBlocked && !halted && isAnyKeyDown(keyIsDown, bindings.keys.melee),
+      strafe: !inputBlocked && !halted && isAnyKeyDown(keyIsDown, bindings.keys.strafe),
       frozen: debugMenu.open,
       halted
     });
@@ -495,6 +602,7 @@ function draw() {
     if (!halted) {
       worldFrame++;
       run.effects.update();
+      activeSkillChoice.update(); // the "Learned ..." notice counts down with the world
     }
   }
   if (!halted) {
@@ -522,6 +630,9 @@ function draw() {
   }
   if (run.player.showDeathScreen()) {
     activeDialogue.close();
+    activeShop.close();
+    activeTraining.close();
+    activeSkillChoice.close();
     if (game.playerDied()) {
       goldLost = run.player.inventory.gold - run.goldAfterDeath();
       saveBank(run.goldAfterDeath());
@@ -579,21 +690,30 @@ function drawRunWorld(run) {
   for (const p of run.enemyProjectiles) {
     drawEnemyProjectile(p);
   }
-  // NPCs are tall, so the ones further up the screen than the player go behind them.
+  // The player, NPCs and their shadows are shifted by the camera's gap so they stay aligned with
+  // the rest of the world.
+  const followGap = () => translate(camera.gapX, camera.gapY);
+  push();
+  followGap();
   for (const npc of room.npcs) {
     if (isNpcBehindPlayer(npc, player)) {
       drawNpcBody(npc);
     }
   }
-  drawHeldWeapon(player, true); // behind the player when facing up
-  drawPlayer(player);
-  drawHeldWeapon(player, false);
-  drawChargeBar(player);
+  if (player.isAirborne()) {
+    drawShadow(player.pos.x + player.length / 2, player.pos.y + player.width, player.length, player.z);
+  } else {
+    drawHeldWeapon(player, true); // behind the player when facing up
+    drawPlayer(player);
+    drawHeldWeapon(player, false);
+    drawChargeBar(player);
+  }
   for (const npc of room.npcs) {
     if (!isNpcBehindPlayer(npc, player)) {
       drawNpcBody(npc);
     }
   }
+  pop();
   for (const e of room.enemies) {
     drawEnemy(e);
     if (debugTools.overlay) {
@@ -601,6 +721,13 @@ function drawRunWorld(run) {
     }
   }
   drawDyingEnemies(game.isPlaying() || game.isDead()); // they hold still on any menu
+  push();
+  followGap();
+  drawSkillEffects(player); // the flash's ring and the drill's dirt, over what is on the ground
+  if (player.isAirborne()) {
+    drawPlayerWithWeapon(player); // in the air they are over everything, enemies they jump over too
+  }
+  pop();
   drawEffects(run.effects.list);
   for (const npc of room.npcs) {
     const verb = isMerchant(npc) ? "Shop" : "Talk";
@@ -615,6 +742,8 @@ function drawRunHud(run) {
   const { player, room } = run;
   drawHealthBar(player);
   drawGoldHud(player.inventory);
+  drawXpHud(player);
+  drawSkillHud(player);
   drawWeaponHud(player);
   drawFirstBossBar(room);
   drawClassLabel(player.mageClass);
@@ -636,6 +765,9 @@ function drawRunHud(run) {
   drawDialogueBox(activeDialogue, 0, 0, CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM,
     bindings.getKeyName("interact"));
   pop();
+  drawShopMenu(activeShop, player.inventory); // over everything else, like the inventory screen
+  drawTrainingMenu(activeTraining, player);
+  drawSkillChoiceMenu(activeSkillChoice);
 }
 
 function clearInventoryUiState() {
@@ -669,7 +801,8 @@ function keyPressed() {
     return;
   }
   gameAudio.retryMusic();
-  if (game.isPlaying() && isDebugMenuToggleKey(key, keyCode)) {
+  if (game.isPlaying() && !activeShop.isActive() && !activeTraining.isActive() && !activeSkillChoice.isActive()
+      && isDebugMenuToggleKey(key, keyCode)) {
     debugMenu.toggle();
     resumeInputBlocked = !debugMenu.open; // keys still held when it closes do not move the player
     return false;
@@ -681,6 +814,31 @@ function keyPressed() {
       handleDebugMenuKey(key, keyCode);
       return false; // the game ignores every key while the menu is open
     }
+  }
+  if (game.isPlaying() && activeShop.isActive()) {
+    // The shop screen takes every key while it is open, so the player stays put and Q, I and the
+    // like do nothing behind it.
+    performShopAction(activeShop, run.player.inventory, getShopAction(key, keyCode));
+    if (!activeShop.isActive()) {
+      resumeInputBlocked = true; // W or S may still be held from browsing; do not walk off with them
+    }
+    return false;
+  }
+  if (game.isPlaying() && activeTraining.isActive()) {
+    // Like the shop screen: it takes every key while it is open.
+    performTrainingAction(activeTraining, run.player, getShopAction(key, keyCode));
+    if (!activeTraining.isActive()) {
+      resumeInputBlocked = true; // W or S may still be held from browsing; do not walk off with them
+    }
+    return false;
+  }
+  if (game.isPlaying() && activeSkillChoice.isActive()) {
+    // Like the shop screen: it takes every key while it is open, and the only way out is to pick.
+    performSkillChoiceAction(activeSkillChoice, getSkillChoiceAction(key, keyCode));
+    if (!activeSkillChoice.isActive()) {
+      resumeInputBlocked = true; // a key still held from choosing does not walk or attack
+    }
+    return false;
   }
   const menu = getScreenMenu();
   if (menu !== null) {
@@ -767,8 +925,54 @@ function keyPressed() {
       run.player.switchWeapon();
       return false;
     }
-    // Interaction: E or F, and Space when the preset does not use it for combat
-    if (action === "interact" && interact()) {
+    // Interaction uses the interact key (F).
+    if (action === "interact") {
+      if (activeDialogue.isActive()) {
+        const speaker = activeDialogue.npc;
+        const hasMore = activeDialogue.advance();
+        if (!hasMore && speaker instanceof Shopkeeper) {
+          activeShop.open(speaker); // the greeting is over, so the shelves come up
+        } else if (!hasMore && speaker instanceof Trainer) {
+          activeTraining.open(speaker); // and for a trainer, the lessons
+        }
+        return false;
+      }
+      const nearbyNpc = run.room.npcs.find((n) => n.isPlayerNear(run.player));
+      if (nearbyNpc) {
+        activeDialogue.start(nearbyNpc);
+        return false;
+      }
+      if (!run.player.isDead()) {
+        // Nobody to talk to: open a chest within reach, or swap to the weapon underfoot.
+        if (openNearbyChest()) {
+          return false;
+        }
+        const drop = findChoiceDrop(run.player, run.room);
+        if (drop) {
+          swapWeapon(run.player, run.room, drop);
+          recordFoundItem(run.stats, drop.item);
+          gameAudio.playSfx("pickup");
+          return false;
+        }
+      }
+    }
+    // Skills: E uses the one equipped (or, for the drill, brings the player back up), Shift moves
+    // on to the next one the player knows. Not while talking: the world is halted then.
+    if (key === "e" || key === "E") {
+      if (!activeDialogue.isActive()) {
+        run.player.useSkill(run.room);
+      }
+      return false;
+    }
+    if (keyCode === 16) {
+      run.player.switchSkill();
+      return false;
+    }
+    // Jump: Space. Not while talking: the world is halted then, so the jump would hang in the air.
+    if (keyCode === 32) {
+      if (!activeDialogue.isActive() && !activeShop.isActive() && !activeTraining.isActive()) {
+        run.player.jump();
+      }
       return false;
     }
   }
@@ -845,7 +1049,7 @@ function handleDebugMenuKey(key, keyCode) {
 }
 
 function mousePressed() {
-  if (debugMenu.open) {
+  if (debugMenu.open || activeShop.isActive() || activeTraining.isActive() || activeSkillChoice.isActive()) {
     return false; // the menu is keyboard only; keep clicks off the HUD behind it
   }
   const pointer = canvasPointer();

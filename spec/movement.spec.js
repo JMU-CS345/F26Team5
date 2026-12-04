@@ -305,6 +305,86 @@ describe("Camera", function () {
     camera.reset();
     expect(camera.x).toBe(0);
     expect(camera.y).toBe(0);
+    expect(camera.gapX).toBe(0);
+    expect(camera.gapY).toBe(0);
+  });
+
+  describe("on a zoomed screen", function () {
+    // The world is drawn at 2x, so the view can sit on half pixels and still be on whole screen pixels.
+    let zoomed;
+
+    beforeEach(function () {
+      zoomed = new Camera(640, 360, 2);
+    });
+
+    it("snaps to half pixels, not whole ones", function () {
+      zoomed.follow(1000.3, 600.8, area);
+      expect(zoomed.x * 2).toBeCloseTo(Math.round((1000.3 - 320) * 2), 9);
+      expect(zoomed.y * 2).toBeCloseTo(Math.round((600.8 - 180) * 2), 9);
+      expect(Number.isInteger(zoomed.x * 2)).toBe(true);
+      expect(Number.isInteger(zoomed.y * 2)).toBe(true);
+    });
+
+    it("still stops at the edges of the area, and centers a small one", function () {
+      zoomed.follow(10, 10, area);
+      expect(zoomed.x).toBe(0);
+      zoomed.follow(1990, 1190, area);
+      expect(zoomed.x + 640).toBe(2000);
+      zoomed.follow(330, 170, { x: 320, y: 160, width: 301, height: 111 });
+      expect(zoomed.x).toBe(320 + (301 - 640) / 2); // 150.5: a half pixel is a whole screen pixel
+      expect(zoomed.y).toBe(160 + (111 - 360) / 2); // 35.5
+    });
+
+    it("keeps a target that moves in small steps perfectly still on the screen", function () {
+      // Walking diagonally moves about 1.41 pixels a frame: the view snaps, but the target, drawn
+      // shifted by the gap, sits at the same screen position every frame.
+      let x = 900;
+      let y = 700;
+      const seen = new Set();
+      for (let frame = 0; frame < 200; frame++) {
+        x += 1.4142;
+        y += 1.4142;
+        zoomed.follow(x, y, area);
+        seen.add(Math.round(((x - zoomed.x + zoomed.gapX) * 2) * 1e6));
+        seen.add(Math.round(((y - zoomed.y + zoomed.gapY) * 2) * 1e6) + 0.5);
+      }
+      expect(seen.size).toBe(2); // one x and one y screen position, however long it walks
+    });
+
+    it("moves the view by whole screen pixels as the target walks", function () {
+      let x = 900;
+      for (let frame = 0; frame < 100; frame++) {
+        x += 1.4142;
+        zoomed.follow(x, 700, area);
+        expect(Number.isInteger(Math.round(zoomed.x * 2 * 1e6) / 1e6)).toBe(true);
+      }
+    });
+
+    it("has no gap where it is stopped at an edge or centering, since the target moves there", function () {
+      zoomed.follow(10.3, 10.7, area);
+      expect(zoomed.gapX).toBe(0);
+      expect(zoomed.gapY).toBe(0);
+      zoomed.follow(1999.9, 1199.9, area);
+      expect(zoomed.gapX).toBe(0);
+      expect(zoomed.gapY).toBe(0);
+      zoomed.follow(330.3, 170.7, { x: 320, y: 160, width: 301, height: 111 });
+      expect(zoomed.gapX).toBe(0);
+      expect(zoomed.gapY).toBe(0);
+    });
+
+    it("has a gap of at most half a screen pixel while following", function () {
+      for (let x = 900; x < 1100; x += 0.37) {
+        zoomed.follow(x, 700.13, area);
+        expect(Math.abs(zoomed.gapX)).toBeLessThanOrEqual(0.25 + 1e-9);
+        expect(Math.abs(zoomed.gapY)).toBeLessThanOrEqual(0.25 + 1e-9);
+      }
+    });
+  });
+
+  it("has no gap when the scale is 1: the view is on whole pixels, exactly as before", function () {
+    camera.follow(1000.4, 600.6, area);
+    expect(Number.isInteger(camera.x)).toBe(true);
+    expect(Math.abs(camera.gapX)).toBeLessThanOrEqual(0.5);
   });
 });
 

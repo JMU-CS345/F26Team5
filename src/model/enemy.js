@@ -7,6 +7,7 @@ const ENEMY_PHASE_FLASH_FRAMES = 30; // how long the boss bar flashes after a ph
 const ENEMY_SWING_FRAMES = 10; // how long a melee swing can hit
 const ENEMY_KNOCKBACK_SPEED = 3; // pixels per frame at the start of a shove
 const ENEMY_KNOCKBACK_FRAMES = 8;
+const STUN_BOSS_FRACTION = 0.4; // a boss stays stunned this fraction as long as anything else
 const ENEMY_KNOCKBACK_DECAY = 0.8; // the shove keeps this much of its speed each frame
 const ENEMY_SPAWN_FRAMES = 30; // harmless while the spawn-in ring plays
 const ENEMY_HIT_PAUSE_FRAMES = 12; // an enemy that just hurt the player stops steering this long
@@ -42,6 +43,8 @@ class Enemy {
     this.health = type.maxHealth;
     this.detectionRange = type.detectionRange;
     this.contactDamage = type.contactDamage;
+    this.height = type.height === undefined ? DEFAULT_ENEMY_HEIGHT : type.height; // for the player's jump
+    this.z = 0; // pixels off the ground while hopping or bouncing, set each update (see getAirHeight)
     // Starts at zero so the enemy can damage the player on its first contact.
     this.damageCooldown = 0; // frames before this enemy may hurt the player again
     this.ramCooldown = 0; // frames before the player's outstretched sword can ram this enemy again
@@ -61,6 +64,7 @@ class Enemy {
     this.knockbackTimer = 0;
     this.spawnTimer = 0; // createEnemy can raise this so the enemy fades in harmless
     this.wakeTimer = 0; // frames left of holding still after the player entered the room
+    this.stunTimer = 0; // frames left of being stunned: no moving, attacking or hurting (see stun)
     this.walkFrames = 0; // frames spent walking, like the player's, 0 when standing still
     this.fell = false; // true if it died by falling into a pit
     this.facingLeft = false;
@@ -144,6 +148,24 @@ class Enemy {
     return this.wakeTimer > 0;
   }
 
+  // True while the enemy is stunned: it cannot move, attack or hurt anyone, though a hit still
+  // damages and shoves it.
+  isStunned() {
+    return this.stunTimer > 0;
+  }
+
+  // Stuns the enemy for this many frames (a boss for STUN_BOSS_FRACTION of that), dropping whatever
+  // attack or hop it was in the middle of. A longer stun is not cut short by a shorter one.
+  stun(frames) {
+    if (this.isDead() || frames <= 0) {
+      return;
+    }
+    const length = Math.max(1, Math.round(frames * (this.type.boss ? STUN_BOSS_FRACTION : 1)));
+    this.stunTimer = Math.max(this.stunTimer, length);
+    this.recoverTimer = 0;
+    this.resetMoveState();
+  }
+
   // Starts the pause, and drops anything the enemy was in the middle of or hunting.
   startWakeDelay(frames = ENEMY_WAKE_FRAMES) {
     if (this.isDead()) {
@@ -174,9 +196,10 @@ class Enemy {
   // element is "Fire", "Ice" or "Mind" for an elemental hit: the damage is doubled if this enemy is
   // weak to it and halved if it resists (see weakTo and resists in enemy-types.js). Leave it out
   // for a neutral hit.
-  // push is how hard the shove is and duration how long the element's effect lasts, 1 is normal.
+  // push is how hard the shove is and duration how long the status effect lasts, 1 is normal.
+  // statusElement can differ from element, which still controls elemental damage modifiers.
   // Returns false when a shield blocked the hit, so it did nothing, and true otherwise.
-  takeDamage(amount, fromDir, element = null, { push = 1, duration = 1 } = {}) {
+  takeDamage(amount, fromDir, element = null, { push = 1, duration = 1, statusElement = element } = {}) {
     if (amount > 0 && this.blocksHit(fromDir)) {
       this.blockTimer = ENEMY_BLOCK_FRAMES;
       return false;
@@ -192,7 +215,7 @@ class Enemy {
       this.interrupt(); // a hit breaks a windup or a dash. Bosses are heavy and keep going.
     }
     if (amount > 0) {
-      this.statuses.apply(element, duration);
+      this.statuses.apply(statusElement, duration);
     }
     this.loseHealth(amount);
     return true;
@@ -273,6 +296,25 @@ class Enemy {
 
   getBounds() {
     return { x: this.pos.x, y: this.pos.y, w: this.length, h: this.width };
+  }
+
+  // How far off the ground it is right now. Only a type with hopHeight leaves the ground: a "hop"
+  // rises and falls once over the frames of each hop, and a "bounce" does it again and again,
+  // every bouncePeriod frames. This is for the picture; nothing else reads it.
+  getAirHeight() {
+    const peak = this.type.hopHeight || 0;
+    if (peak === 0) {
+      return 0;
+    }
+    if (this.type.move === "hop" && this.state === "hop") {
+      const total = this.type.hopFrames;
+      return hopArc((total - this.stateTimer) / total, peak);
+    }
+    if (this.type.move === "bounce" && this.state === "bounce") {
+      const period = this.type.bouncePeriod || 30;
+      return hopArc((this.age % period) / period, peak);
+    }
+    return 0;
   }
 
   getCenter() {
@@ -494,6 +536,7 @@ class Enemy {
     this.phaseFlashTimer = Math.max(0, this.phaseFlashTimer - 1);
     this.recoverTimer = Math.max(0, this.recoverTimer - 1);
     this.stateTimer = Math.max(0, this.stateTimer - 1);
+    this.z = this.getAirHeight();
     const moveName = this.getMoveName();
     if (this.lastMoveName !== null && moveName !== this.lastMoveName) {
       this.resetMoveState(); // a phase swapped the move, so the old state means nothing now
@@ -508,7 +551,7 @@ class Enemy {
       moveWithCollision(this, this.knockback.x, this.knockback.y, room);
       this.knockback.mult(ENEMY_KNOCKBACK_DECAY);
       this.knockbackTimer--;
-    } else if (this.recoverTimer === 0 && !this.isPlanted() && !this.statuses.isStunned()) {
+    } else if (this.stunTimer === 0 && this.recoverTimer === 0 && !this.isPlanted() && !this.statuses.isStunned()) {
       ENEMY_MOVES[moveName].run(this, player, room);
       this.separate(room);
     }
@@ -520,6 +563,8 @@ class Enemy {
         this.fall();
       }
     }
+    // Counted down last, so a stun of 20 frames holds the enemy for all 20 of them.
+    this.stunTimer = Math.max(0, this.stunTimer - 1);
   }
 
   // True while the enemy keeps out of pits. A flier crosses them, and a shoved enemy goes wherever
@@ -681,7 +726,7 @@ class Enemy {
   // Returns an array of new projectiles. Empty for enemies with no attack.
   tryAttack(player, room) {
     const attack = this.getAttack();
-    if (this.isDead() || this.isSpawning() || this.isWaking() || !attack) {
+    if (this.isDead() || this.isSpawning() || this.isWaking() || this.isStunned() || !attack) {
       return [];
     }
     if (this.statuses.isStunned()) {
@@ -756,11 +801,15 @@ class Enemy {
   }
 
   damagePlayer(player) {
-    if (this.isDead() || player.isFalling() || this.isSpawning() || this.isWaking() || this.damageCooldown > 0) {
+    if (this.isDead() || player.isFalling() || this.isSpawning() || this.isWaking() || this.isStunned()
+        || player.isUntouchable() || this.damageCooldown > 0) {
       return false;
     }
     if (!this.isTouching(player)) {
       return false;
+    }
+    if (!overlapsInHeight(player, this)) {
+      return false; // the player is jumping over it
     }
     const away = this.directionTo(player); // from this enemy toward the player
     player.takeDamage(this.contactDamage, away);
@@ -785,8 +834,11 @@ class Enemy {
     if (projectile.hitEnemies.includes(this) || !this.isTouchingProjectile(projectile)) {
       return false;
     }
+    const statusElement = projectile.statusElement === undefined
+      ? projectile.element
+      : projectile.statusElement;
     const hurt = this.takeDamage(projectile.damage, projectile.vel, projectile.element,
-      { duration: projectile.statusBonus });
+      { duration: projectile.statusBonus, statusElement });
     if (hurt && projectile.pierce > 0) {
       projectile.pierce--; // passes through, and will not hurt this enemy again
       projectile.hitEnemies.push(this);
@@ -799,12 +851,12 @@ class Enemy {
   // The player walks into the enemy with the sword out. If it overlaps the ram area ({ x, y, w, h })
   // it is hurt and shoved along dir, once per cooldown frames. Returns whether it was touched,
   // even when a shield blocked the damage, so the player can be shoved back either way.
-  damageFromRam(hitbox, amount, dir, element, cooldown, duration = 1) {
+  damageFromRam(hitbox, amount, dir, element, cooldown, duration = 1, statusElement = element) {
     if (this.isDead() || this.isSpawning() || this.ramCooldown > 0
         || !rectsOverlap(this.getBounds(), hitbox)) {
       return false;
     }
-    this.takeDamage(amount, dir, element, { duration });
+    this.takeDamage(amount, dir, element, { duration, statusElement });
     this.ramCooldown = cooldown;
     return true;
   }

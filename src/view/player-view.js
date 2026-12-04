@@ -48,6 +48,13 @@ function drawPlayerSprite(modelName, appearance, col, row, x, y, w, h, alpha = 2
 // Which row and column of the player's sheet to draw.
 function getPlayerFrame(player) {
   const model = PLAYER_ART[player.modelName];
+  if (player.isAirborne()) {
+    return getJumpFrame(player.modelName, player.facing, player.getJumpProgress());
+  }
+  if (player.isDrilling()) {
+    // Spinning down into the ground, or back up: the turning frame, as in a sword spin.
+    return { row: TURN_ROW, col: TURN_COLUMN[player.facing] };
+  }
   const phase = player.getSlashPhase();
   if (phase === "windup" || phase === "spin") {
     // The turning frame: before a swing, and for every quarter turn of a spin.
@@ -85,6 +92,10 @@ function drawPlayer(player) {
   const sw = model.spriteW;
   const sh = model.spriteH;
   const f = getPlayerFrame(player);
+  const depth = player.getDrillDepth();
+  if (depth >= 1) {
+    return; // fully buried: skill-view.js draws the dirt and the arrow
+  }
 
   const w = lerp(sw, 0, t);
   const h = lerp(sh, 0, t);
@@ -93,8 +104,19 @@ function drawPlayer(player) {
   const left = player.pos.x + (sw - w) / 2;
   const top = player.pos.y - (sh - player.width) + (sh - h) / 2;
 
-  drawPlayerSprite(player.modelName, player.appearance, f.col, f.row, left, top, w, h,
-    lerp(255, 0, deathT));
+  if (depth === 0) {
+    drawPlayerSprite(player.modelName, player.appearance, f.col, f.row, left, top, w, h, lerp(255, 0, deathT));
+    return;
+  }
+  // Drilling: the player sinks into the ground, and only what is above their feet shows.
+  const feet = player.pos.y + player.width;
+  const clip = drawingContext;
+  clip.save();
+  clip.beginPath();
+  clip.rect(left - 8, top - 8, w + 16, feet - 2 - (top - 8));
+  clip.clip();
+  drawPlayerSprite(player.modelName, player.appearance, f.col, f.row, left, top + depth * sh, w, h);
+  clip.restore();
 }
 
 function drawHealthBar(player) {
@@ -112,6 +134,19 @@ function drawHealthBar(player) {
 
 function goldHudText(inventory) {
   return `Gold: ${inventory.gold}`;
+}
+
+function xpHudText(player) {
+  return `XP: ${player.xp}`;
+}
+
+// The experience counter, to the right of the gold.
+function drawXpHud(player) {
+  noStroke();
+  fill(255);
+  textSize(24);
+  textAlign(LEFT, CENTER);
+  text(xpHudText(player), 560, 34);
 }
 
 function drawGoldHud(inventory) {

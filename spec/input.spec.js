@@ -44,10 +44,10 @@ describe("Input through key bindings", function () {
     expect(isGameplayInputHeld(held(75), twinStick)).toBe(false);
   });
 
-  it("interacts with E and F, and not with Space while combat uses it", function () {
+  it("interacts with F only, not E (the skill key) or Space (jump)", function () {
     for (const bindings of [classic, twinStick]) {
-      expect(bindings.getAction(69)).toBe("interact");
       expect(bindings.getAction(70)).toBe("interact");
+      expect(bindings.getAction(69)).not.toBe("interact");
       expect(bindings.getAction(32)).not.toBe("interact");
     }
   });

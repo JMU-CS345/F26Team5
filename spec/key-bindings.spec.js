@@ -9,7 +9,7 @@ describe("KeyBindings", function () {
     moveDown: [83],
     moveLeft: [65],
     moveRight: [68],
-    interact: [69, 70],
+    interact: [70],
     inventory: [73],
     pause: [27],
     switchWeapon: [81]
@@ -17,7 +17,7 @@ describe("KeyBindings", function () {
 
   it("has the Classic keys", function () {
     expect(new KeyBindings("classic").keys).toEqual({
-      ...shared, melee: [74], fire: [75], dash: [32], strafe: [16]
+      ...shared, melee: [74], fire: [75], strafe: [16]
     });
   });
 
@@ -27,9 +27,7 @@ describe("KeyBindings", function () {
       fireUp: [38],
       fireDown: [40],
       fireLeft: [37],
-      fireRight: [39],
-      melee: [32],
-      dash: [16]
+      fireRight: [39]
     });
   });
 
@@ -46,12 +44,11 @@ describe("KeyBindings", function () {
     }
   });
 
-  it("lets Space interact only while no combat action uses it", function () {
-    const bindings = new KeyBindings("classic");
-    expect(bindings.getAction(32)).toBe("dash");
-    bindings.rebind("dash", 76);
-    expect(bindings.getAction(32)).toBe("interact");
-    expect(bindings.getAction(999)).toBeNull();
+  it("never makes Space interact, so it is free for jumping", function () {
+    // Space jumps (the sketch does that), and the dash is a skill now, so no preset binds it.
+    expect(new KeyBindings("classic").getAction(32)).toBeNull();
+    expect(new KeyBindings().getAction(32)).toBeNull();
+    expect(new KeyBindings().getAction(999)).toBeNull();
   });
 
   it("swaps keys when rebinding onto a used key, without changing the preset", function () {
@@ -62,10 +59,10 @@ describe("KeyBindings", function () {
     expect(KEY_PRESETS.classic.melee).toEqual([74]);
   });
 
-  it("takes one of two keys without handing anything back", function () {
+  it("hands an action its rival's old key when its only key is taken", function () {
     const bindings = new KeyBindings("classic");
     bindings.rebind("melee", 70);
-    expect(bindings.keys.interact).toEqual([69]);
+    expect(bindings.keys.interact).toEqual([74]);
     expect(bindings.keys.melee).toEqual([70]);
   });
 

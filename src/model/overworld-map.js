@@ -138,6 +138,12 @@ const OVERWORLD_TEMPLATES = Object.freeze([
       "####################################################################################################"
     ],
     npcs: [
+      { name: "Mentor", col: 54, row: 60,
+        dialogue: [
+          "Gold is for shops. What you earn from a fight is yours to keep, even if the fight ends badly.",
+          "Spend it with me, and you come back stronger. Each lesson costs more than the last."
+        ],
+        trainer: true },
       { name: "Wanderer", col: 46, row: 58,
         dialogue: [
           "Welcome to the meadow, traveler.",
@@ -206,9 +212,17 @@ const OVERWORLD_TEMPLATES = Object.freeze([
         npcs: [
           { name: "Trader", col: 6, row: 3,
             dialogue: [
-              "Welcome! Nothing is on the shelves today, I am afraid.",
-              "Come back once you have gold to spend."
-            ] },
+              "Welcome! Potions and plain robes, all fairly priced.",
+              "Gold only, I am afraid. The monsters in the cave carry plenty."
+            ],
+            shop: {
+              stock: [
+                { item: "HealthPotion", quantity: 5 },
+                { item: "ApprenticeHood" },
+                { item: "ApprenticeRobe" },
+                { item: "ApprenticeTrousers" }
+              ]
+            } },
           { name: "Customer", col: 11, row: 7,
             dialogue: [
               "I have been waiting here all morning.",
@@ -347,6 +361,12 @@ const OVERWORLD_TEMPLATES = Object.freeze([
       "####################################################################################################"
     ],
     npcs: [
+      { name: "Mentor", col: 47, row: 47,
+        dialogue: [
+          "You are still standing. Good. The road ahead gives no second chances.",
+          "Let me teach you what the fighting has not."
+        ],
+        trainer: true },
       { name: "Harvester", col: 18, row: 60,
         dialogue: [
           "Back from the cellars? You do not look worse for wear.",
@@ -416,8 +436,18 @@ const OVERWORLD_TEMPLATES = Object.freeze([
           { name: "Smith", col: 7, row: 4,
             dialogue: [
               "Metal rings differently in the crypt. The air down there is damp.",
-              "The Demons in these halls grow tougher each time. Mine is a shop, not a fortress."
-            ] },
+              "The Demons in these halls grow tougher each time. Mine is a shop, not a fortress.",
+              "Whatever is on the rack today, you can have for the right gold."
+            ],
+            shop: {
+              stock: [
+                { item: "DefaultSword", chance: 0.5 },
+                { item: "Fireballer", chance: 0.6 },
+                { item: "Freezer", chance: 0.6 },
+                { item: "Dreamcatcher", chance: 0.6 },
+                { item: "HealthPotion", quantity: 3 }
+              ]
+            } },
           { name: "Apprentice", col: 12, row: 7,
             dialogue: [
               "I only sweep. The smith says I will pick up the hammer when my arms are stronger."
@@ -532,6 +562,12 @@ const OVERWORLD_TEMPLATES = Object.freeze([
       "####################################################################################################"
     ],
     npcs: [
+      { name: "Mentor", col: 42, row: 50,
+        dialogue: [
+          "So you have come this far. The last climb is the steepest.",
+          "Whatever you have earned, it is worth more spent than kept."
+        ],
+        trainer: true },
       { name: "Hermit", col: 74, row: 66,
         dialogue: [
           "Two dungeons behind you. You are braver than you look.",
@@ -626,9 +662,20 @@ const OVERWORLD_TEMPLATES = Object.freeze([
         npcs: [
           { name: "Quartermaster", col: 7, row: 4,
             dialogue: [
-              "Nothing in stock, I am afraid. The vault eats shipments whole.",
-              "Come back when you have won something worth selling."
-            ] }
+              "Not much gets through to this side of the vault. What I have is yours for gold.",
+              "Buy what you need now. There is no coming back for a refund."
+            ],
+            shop: {
+              stock: [
+                { item: "HealthPotion", quantity: 8, price: 35 },
+                { item: "ApprenticeHood", price: 50 },
+                { item: "ApprenticeRobe", price: 75 },
+                { item: "ApprenticeTrousers", price: 60 },
+                { item: "Fireballer", price: 180, chance: 0.5 },
+                { item: "Freezer", price: 180, chance: 0.5 },
+                { item: "Dreamcatcher", price: 180, chance: 0.5 }
+              ]
+            } }
         ]
       }
     ]

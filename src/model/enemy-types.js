@@ -33,8 +33,12 @@
 //   vision         optional. "line" means it only sees the player along the row or column of
 //                  tiles it faces, up to detectionRange away. It faces the way it walks, and
 //                  runs to the spot where it last saw the player. Left out, it senses a circle.
-//   sightSpeed     optional, wanderChase only: the speed while the player is in sight. Must be at
-//                  least speed, which is then the speed of hunting the last known spot.
+//   sightSpeed     optional, wanderChase only: the speed of a charge, which starts the moment the
+//                  player is in sight and lasts until it reaches the spot where it last saw them
+//                  (even if they have since moved or slipped out of sight). Must be at least
+//                  speed, which is the speed of hunting a spot it did not charge to.
+//   sightAccel     optional, with sightSpeed: pixels per frame the speed rises by each frame of a
+//                  charge, from the hunting speed up to sightSpeed. Left out, it is instant.
 //   attack         null, or { kind, cooldown, damage, ... }. kind is a key of ENEMY_ATTACKS.
 //                  shoot also needs speed and color, and may have count and spread (degrees),
 //                  windup (frames of shaking before the shot, aim locked at the start),
@@ -90,6 +94,10 @@
 //   hopRest, hopFrames, hopSpeed  only for the move "hop": frames resting,
 //                  frames dashing, and pixels per frame while dashing
 //   bounce         the move "bounce" needs a melee attack and a speed above 0. It never rests.
+//   height         pixels tall, for the jump: a player higher than this does not touch it. Leave it out
+//                  for DEFAULT_ENEMY_HEIGHT, which no jump clears.
+//   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
+//   bouncePeriod   frames between the bounces of a "bounce" move (default 30).
 
 const ENEMY_TYPES = Object.freeze({
   Jelly: {
@@ -103,6 +111,8 @@ const ENEMY_TYPES = Object.freeze({
     hopRest: 40,
     hopFrames: 14,
     hopSpeed: 2.2,
+    hopHeight: 10, // how high the hop lifts it, so it really hops (see height.js)
+    height: 12, // short: a jumping player higher than this goes over it
     attack: null,
     boss: false,
     weakTo: ["Ice"],
@@ -118,7 +128,8 @@ const ENEMY_TYPES = Object.freeze({
     contactDamage: 1,
     move: "wanderChase",
     wanderSpeed: 0.25,
-    sightSpeed: 1.2,
+    sightSpeed: 2.4, // faster than the player (2): once he has seen you, run or jump, don't stand and fight
+    sightAccel: 0.5, // from 0.75 to a full charge in about four frames
     vision: "line",
     attack: null,
     boss: false,
@@ -182,11 +193,13 @@ const ENEMY_TYPES = Object.freeze({
   Bouncer: {
     length: 32,
     width: 32,
-    speed: 1.1, // it bounces after the player the whole time, along one axis at a time
+    speed: 0.9, // it bounces after the player the whole time, along one axis at a time
     maxHealth: 5,
     detectionRange: 220,
     contactDamage: 1,
     move: "bounce",
+    hopHeight: 8, // it bounces along, lifting off the ground and landing again
+    bouncePeriod: 30,
     noKnockback: true,
     attack: { kind: "melee", cooldown: 34, damage: 1, reach: 34, windup: 8, recover: 12 },
     lootTable: "elite",
@@ -454,6 +467,9 @@ function checkEnemyAttack(attackTable, bad) {
     bad("attack.inLine is only for a shoot or a zap");
   }
   if (attack.kind === "shoot") {
+    if (attack.shotHeight !== undefined && !isNumberAtLeast(attack.shotHeight, 0)) {
+      bad("attack.shotHeight must be at least 0 or left out");
+    }
     if (attack.windup !== undefined && !isNumberAtLeast(attack.windup, 0)) {
       bad("attack.windup must be at least 0");
     }
@@ -603,6 +619,9 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.sightSpeed !== undefined && !isNumberAtLeast(type.sightSpeed, type.speed)) {
       bad("sightSpeed must be at least speed");
     }
+    if (type.sightAccel !== undefined && !isNumberAtLeast(type.sightAccel, 0.01)) {
+      bad("sightAccel must be above 0");
+    }
     if (type.facing !== undefined && type.facing !== "travel") {
       bad('facing must be "travel" or left out');
     }
@@ -631,6 +650,14 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     }
     if (type.move === "keepDistance" && !isNumberAtLeast(type.keepRange, 1)) {
       bad("keepDistance needs keepRange above 0");
+    }
+    for (const key of ["height", "hopHeight"]) {
+      if (type[key] !== undefined && !isNumberAtLeast(type[key], 0)) {
+        bad(key + " must be a number of at least 0 or left out");
+      }
+    }
+    if (type.bouncePeriod !== undefined && !isNumberAtLeast(type.bouncePeriod, 2)) {
+      bad("bouncePeriod must be a number of at least 2 or left out");
     }
     if (type.move === "hop") {
       for (const key of ["hopRest", "hopFrames", "hopSpeed"]) {

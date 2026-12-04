@@ -6,17 +6,18 @@ class Hitbox {
   // rect      { x, y, w, h }
   // dir       the way the hit travels, which shoves the target
   // knockback how hard the shove is, 1 is normal
-  // duration  how much longer than normal the element's effect lasts, 1 is normal
+  // duration  how much longer than normal the status effect lasts, 1 is normal
   // life      how many more times it can resolve
   // onHit     called with the targets, once, the first time the box hits anything
   constructor({ owner = null, rect = null, dir = null, damage = 0, knockback = 1,
-    element = null, duration = 1, life = Infinity, onHit = null } = {}) {
+    element = null, statusElement = element, duration = 1, life = Infinity, onHit = null } = {}) {
     this.owner = owner;
     this.rect = rect;
     this.dir = dir;
     this.damage = damage;
     this.knockback = knockback;
     this.element = element;
+    this.statusElement = statusElement;
     this.duration = duration;
     this.life = life;
     this.hit = new Set();
@@ -42,7 +43,7 @@ class Hitbox {
       }
       const before = target.health;
       if (target.damageFromSlash(this.rect, this.damage, this.dir, this.element,
-        { push: this.knockback, duration: this.duration })) {
+        { push: this.knockback, duration: this.duration, statusElement: this.statusElement })) {
         this.hit.add(target);
         hits.push({ target, dealt: before - target.health });
       }

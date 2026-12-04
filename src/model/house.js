@@ -1,6 +1,6 @@
 // A house you can walk into from the overworld: a small room of its own, with one door back out
 // and NPCs inside. No p5 drawing calls, so Jasmine can test it without a canvas.
-// Load after room.js, tile-types.js, npc.js and dialogue.js, and before overworld.js.
+// Load after room.js, tile-types.js, npc.js, dialogue.js and shop.js, and before overworld.js.
 //
 // A house is drawn as text, like a room template (see overworld-map.js for the houses):
 //   #  wall     .  floor     x  furniture (an obstacle)
@@ -77,6 +77,15 @@ function validateNpcList(npcs, isFloor, bad, layout = null) {
     }
     if (!isFloor(n.col, n.row)) {
       bad(label + " is not standing on plain floor (column " + n.col + ", row " + n.row + ")");
+    }
+    if (n.shop !== undefined) {
+      validateShopDefinition(n.shop, (message) => bad(label + ": " + message));
+    }
+    if (n.trainer !== undefined && n.trainer !== true) {
+      bad(label + ": trainer must be true or left out");
+    }
+    if (n.trainer !== undefined && n.shop !== undefined) {
+      bad(label + " cannot be both a trainer and a shopkeeper");
     }
     const key = n.row * 10000 + n.col;
     if (taken.has(key)) {
@@ -293,7 +302,7 @@ class House extends Room {
     this.generateLayout();
     this.exits = [{ side: template.door.side, tiles: template.door.tiles, toId: "overworld" }];
     this.npcs = template.npcs.map(
-      (n) => new Npc(this.x + n.col * this.tileSize, this.y + n.row * this.tileSize, n.name, n.dialogue)
+      (n) => createNpcFromTemplate(n, this.x + n.col * this.tileSize, this.y + n.row * this.tileSize)
     );
     this.shop = template.shop; // { merchant, stock } or null (see shop.js)
     // Filled in by the Overworld: the door tiles outside, on the overworld map.

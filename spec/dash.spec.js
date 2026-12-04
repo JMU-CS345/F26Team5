@@ -12,7 +12,7 @@ describe("Dash", function () {
 
   beforeEach(function () {
     room = new NormalRoom(0, 0, 320, 160);
-    player = new Player(50, 50, "Fire");
+    player = new Player(50, 50);
   });
 
   it("covers its distance the way it is pushed", function () {
@@ -57,15 +57,16 @@ describe("Dash", function () {
     expect(room.collidesWithWall(player.getBounds())).toBe(false);
   });
 
-  it("dashes once per press, and wins over an attack pressed with it", function () {
-    expect(player.pressDash(true, right())).toBe(true);
+  it("breaks off a sword swing, and wins over an attack pressed with it", function () {
+    expect(player.dash(right())).toBe(true);
     expect(player.fire(right(), true)).toBeNull();
     expect(player.isSlashing()).toBe(false);
-    for (let i = 0; i < DASH_COOLDOWN; i++) {
-      player.update(room);
+  });
+
+  it("has no key of its own any more: it is the dash skill, on E", function () {
+    expect(typeof player.pressDash).toBe("undefined");
+    for (const preset of Object.values(KEY_PRESETS)) {
+      expect(preset.dash).toBeUndefined();
     }
-    expect(player.pressDash(true, right())).toBe(false);
-    player.pressDash(false, right());
-    expect(player.pressDash(true, right())).toBe(true);
   });
 });

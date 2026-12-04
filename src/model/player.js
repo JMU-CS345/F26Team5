@@ -25,7 +25,7 @@ const CLASS_DURATION_BONUS = 1.25; // and its effect lasts longer
 class Player {
   // mageClass is "Fire", "Ice" or "Mind". It picks the starting stats (see player-stats.js).
   // appearance is the look from the customization screen (see appearance.js). Cosmetic only.
-  constructor(x, y, mageClass = null, modelName = "Tall", appearance = DEFAULT_APPEARANCE) {
+  constructor(x, y, mageClass = null, modelName = "Tall", appearance = DEFAULT_APPEARANCE, profile = new Profile()) {
     this.pos = new p5.Vector(x, y);
     this.mageClass = mageClass;
     this.modelName = modelName;
@@ -33,18 +33,31 @@ class Player {
     this.length = PLAYER_LENGTH;
     this.width = PLAYER_WIDTH;
     this.blockedByNpcs = true; // the player cannot walk through townsfolk, see moveWithCollision
-    this.stats = getStatsForClass(mageClass);
-    this.speed = this.stats.speed;
-    this.maxHealth = this.stats.health;
-    this.health = this.maxHealth;
+    this.profile = profile; // what carries over between runs: experience, levels, skills (profile.js)
+    this.baseStats = getStatsForClass(mageClass); // class stats; levels and worn armor add to them
     this.inventory = new PlayerInventory(PLAYER_BAG_SIZE);
     giveStartingWeapons(this.inventory, mageClass);
+    giveStartingArmor(this.inventory, mageClass);
+    this._health = this.maxHealth; // after the armor, which can raise it
     this.deathFrames = 0; // frames spent dead
     this.fireCooldown = 0; // frames until the player can fire again
     this.vel = new p5.Vector(0, 0); // pixels moved by the last walk step, for enemies that lead shots
     this.knockback = new p5.Vector(0, 0); // pixels per frame, shrinks as the shove fades
     this.knockbackTimer = 0; // frames of shove left
     this.fallFrames = 0; // frames spent falling into a pit, 0 when not falling
+    this.z = 0; // pixels above the ground while jumping (see height.js)
+    this.vz = 0; // upward speed of the jump, in pixels per frame
+    this.airFrames = 0; // frames since the jump began, for the jumping animation
+    this.skillCooldowns = {}; // remaining cooldown frames, by skill id
+    this.activeSkill = null; // the id of a skill with a duration that is going on now, or null
+    this.skillTimer = 0; // frames left of the active skill
+    this.skillRoom = null; // the room the active skill began in; it ends if the player leaves it
+    this.skillEffectTimer = 0; // frames left of the burst the view draws for a skill just used
+    this.skillEffectRadius = 0; // how far that burst reaches, in pixels
+    this.drillPhase = null; // while drilling: "burying", "under" or "surfacing" (the drill in skills.js)
+    this.drillFrames = 0; // frames spent in that phase
+    this.moveIntent = new p5.Vector(0, 0); // where the walk keys point right now (the run sets it); a dash goes that way
+    this.skillEffectKind = null; // which skill the burst is for: "flash" or "mend" (null when none has been used)
 
     // Animation state. The view reads these to pick a sprite frame.
     this.facing = "down"; // "down", "up", "left" or "right"
@@ -65,7 +78,6 @@ class Player {
     this.dashFrames = 0; // frames of dash left
     this.dashCooldown = 0; // frames until the player can dash again
     this.dashVel = new p5.Vector(0, 0); // pixels per frame while dashing
-    this.dashLatch = false; // true once this key press has dashed, until it is let go
     this.slashKind = "slash"; // "slash" or "spin": which attack slashFrames is counting
     this.spinStart = "down"; // the way the player faced when a spin began
     this.swordCharge = 0; // frames the attack key has been held after a swing, charging the spin
@@ -136,11 +148,11 @@ class Player {
   }
 
   // Starts a sword swing the way the player faces. Returns false (and does nothing) when there is
-  // no sword, or the player is already swinging, dead or falling.
+  // no sword, or the player is already swinging, dead, falling or in the air.
   startSlash() {
     const sword = this.getMeleeWeapon();
     if (sword === null || sword.swing === null || this.isSlashing()
-        || this.isDead() || this.isFalling()) {
+        || this.isDead() || this.isFalling() || this.isAirborne() || this.isDrilling()) {
       return false;
     }
     this.slashFrames = 1;
@@ -156,11 +168,11 @@ class Player {
   }
 
   // Starts a spin attack from the way the player faces now. Returns false when there is no sword
-  // that can spin, or the player is already swinging, dead or falling.
+  // that can spin, or the player is already swinging, dead, falling or in the air.
   startSpin() {
     const sword = this.getMeleeWeapon();
     if (sword === null || sword.spin === null || this.isSlashing()
-        || this.isDead() || this.isFalling()) {
+        || this.isDead() || this.isFalling() || this.isAirborne() || this.isDrilling()) {
       return false;
     }
     this.slashFrames = 1;
@@ -255,22 +267,9 @@ class Player {
     return this.dashFrames > 0;
   }
 
-  // One frame of the dash key. A press dashes once: let go and press again for the next one.
-  pressDash(held, dir) {
-    if (!held) {
-      this.dashLatch = false;
-      return false;
-    }
-    if (this.dashLatch) {
-      return false;
-    }
-    this.dashLatch = true;
-    return this.dash(dir);
-  }
-
   // Starts a quick move toward dir (the way the player faces when dir is zero), which hits cannot
   // touch. It breaks off a swing or a charge. Returns false while it is cooling down, or the player
-  // is shoved, dead or falling.
+  // is shoved, dead or falling. (The dash skill in skills.js calls this.)
   dash(dir) {
     if (this.dashCooldown > 0 || this.isDead() || this.isFalling() || this.isKnockedBack()) {
       return false;
@@ -306,7 +305,7 @@ class Player {
 
   // The weapon is raised while a fire key is held and for the cooldown after a shot.
   isArmUp() {
-    return this.holding || this.fireCooldown > 0;
+    return !this.isAirborne() && !this.isDrilling() && (this.holding || this.fireCooldown > 0);
   }
 
   // Attacks toward dir with the weapon that is out. A melee weapon turns the player and starts a
@@ -328,7 +327,16 @@ class Player {
       this.swordCharge = 0;
       return null; // can't attack, so don't turn either
     }
-    // With the sword away, it is still in use until the melee key's swing and charge are over.
+    if (this.isAirborne() || this.isDrilling()) {
+      // A held attack key through a jump does not trigger on landing; release and press again.
+      this.holding = false;
+      this.cancelCharge();
+      this.swordCharge = 0;
+      this.shotLatch = aiming;
+      this.swordLatch = aiming;
+      return null;
+    }
+    // Keep the sword in use until its swing and charge are over.
     if (melee || this.isMeleeActive() || this.swordLatch || this.swingBuffer > 0) {
       this.cancelCharge();
       let swordHeld = melee;
@@ -486,6 +494,7 @@ class Player {
       weapon === null ? PROJECTILE_SPEED : weapon.projectileSpeed
     );
     shot.element = weapon === null ? this.mageClass : weapon.element;
+    shot.statusElement = this.matchesClass(shot.element) ? shot.element : null;
     shot.art = weapon === null ? null : weapon.art;
     shot.statusBonus = this.getStatusBonus(shot.element);
     if (weapon !== null) {
@@ -496,8 +505,34 @@ class Player {
     return shot;
   }
 
-  // Damage for an attack of the given element, scaled by the matching stat, with a bonus when it is
-  // the player's own element.
+  // Stats combine class values, profile levels and the bonuses of currently worn armor.
+  get stats() {
+    const worn = ["head", "body", "legs"].map((slot) => this.inventory.getEquipped(slot));
+    const leveled = applyStatLevels(this.baseStats, this.profile.statLevels);
+    return applyStatBonuses(leveled, worn.filter((piece) => piece !== null));
+  }
+
+  get speed() {
+    return this.stats.speed;
+  }
+
+  get maxHealth() {
+    return this.stats.health;
+  }
+
+  // Health never shows above max health: taking off armor that gave health trims it down.
+  get health() {
+    if (this._health > this.maxHealth) {
+      this._health = this.maxHealth;
+    }
+    return this._health;
+  }
+
+  set health(value) {
+    this._health = value;
+  }
+
+  // Damage is scaled by the matching stat, with a bonus for the player's own element.
   getDamage(baseDamage, element) {
     const damage = scaleDamage(baseDamage, element, this.stats);
     if (this.matchesClass(element)) {
@@ -545,6 +580,9 @@ class Player {
   // fromDir is the direction the hit travels. Leave it out for damage with no shove.
   // Armor lowers the damage, and after a hit the player cannot be hit again for a short while.
   takeDamage(amount, fromDir) {
+    if (this.isUntouchable()) {
+      return; // underground
+    }
     if (amount <= 0 || this.invulnFrames > 0 || this.isDead()) {
       return;
     }
@@ -609,6 +647,191 @@ class Player {
     return this.fallFrames > 0;
   }
 
+  // True from the moment a jump starts until the player lands.
+  isAirborne() {
+    return this.z > 0 || this.vz > 0;
+  }
+
+  // Experience points not spent yet. They live in the profile, so they carry over to the next run.
+  get xp() {
+    return this.profile.xp;
+  }
+
+  // Adds experience points, a whole number of them. Returns the new total.
+  gainXp(amount) {
+    return this.profile.gainXp(amount);
+  }
+
+  // The skill on the E key: its id, or null when there is none (or the profile names one this
+  // game does not have).
+  getEquippedSkill() {
+    const id = this.profile.equippedSkill;
+    return id !== null && Object.prototype.hasOwnProperty.call(SKILL_DEFS, id) ? id : null;
+  }
+
+  getSkillCooldown(skillId = this.getEquippedSkill()) {
+    return skillId === null ? 0 : this.skillCooldowns[skillId] || 0;
+  }
+
+  // True while drilling underground. The walls inside a room do not stop the player, nothing can
+  // hit them and they cannot attack (see skills.js).
+  isDrilling() {
+    return this.activeSkill === "drill";
+  }
+
+  // True once the player is fully buried: they are not drawn then, only the dirt and an arrow.
+  isUnderground() {
+    return this.isDrilling() && this.drillPhase === "under";
+  }
+
+  // How deep the drill has taken the player: 0 on the surface, 1 when fully buried. It grows as
+  // they spin down, and shrinks as they spin back up.
+  getDrillDepth() {
+    if (!this.isDrilling()) {
+      return 0;
+    }
+    if (this.drillPhase === "burying") {
+      return Math.min(this.drillFrames / SKILL_DEFS.drill.buryFrames, 1);
+    }
+    if (this.drillPhase === "surfacing") {
+      return 1 - Math.min(this.drillFrames / SKILL_DEFS.drill.surfaceFrames, 1);
+    }
+    return 1;
+  }
+
+  // How much of their walking speed the player has while a skill is going on (the drill is slow).
+  getSkillSpeedFactor() {
+    return this.activeSkill !== null ? SKILL_DEFS[this.activeSkill].speedFactor || 1 : 1;
+  }
+
+  // True when attacks and shots go through the player without hurting them.
+  isUntouchable() {
+    return this.isDrilling();
+  }
+
+  // A skill needs one equipped and ready, and the player free to act: not dead, falling, shoved,
+  // swinging the sword or already using a skill, and whatever the skill itself asks for.
+  canUseSkill() {
+    const id = this.getEquippedSkill();
+    if (id === null || this.getSkillCooldown(id) > 0 || this.activeSkill !== null) {
+      return false;
+    }
+    if (this.isDead() || this.isFalling() || this.isKnockedBack()) {
+      return false;
+    }
+    const def = SKILL_DEFS[id];
+    if (this.isSlashing() && !def.interruptsSwing) {
+      return false; // only the dash breaks off a swing
+    }
+    return def.canUse === undefined || def.canUse(this);
+  }
+
+  // Uses the skill on the E key, in this room. Returns false when it cannot be used right now.
+  // Pressing it again while a skill is going on does what that skill does on a second press (the
+  // drill digs the player back up), or nothing.
+  useSkill(room) {
+    if (this.activeSkill !== null) {
+      const active = SKILL_DEFS[this.activeSkill];
+      return active.reuse !== undefined && active.reuse(this, room) === true;
+    }
+    if (!this.canUseSkill()) {
+      return false;
+    }
+    const id = this.getEquippedSkill();
+    const def = SKILL_DEFS[id];
+    if (!def.cooldownFromEnd) {
+      this.skillCooldowns[id] = def.cooldown;
+    }
+    if (def.duration > 0) {
+      this.activeSkill = id;
+      this.skillTimer = def.duration;
+      this.skillRoom = room;
+    }
+    def.start(this, room);
+    return true;
+  }
+
+  // Moves the E key on to the next skill the player knows, going round. Returns false when there
+  // is nothing to switch to, or a skill is going on right now.
+  switchSkill() {
+    if (this.activeSkill !== null) {
+      return false;
+    }
+    const known = this.profile.unlockedSkills.filter((id) => Object.prototype.hasOwnProperty.call(SKILL_DEFS, id));
+    if (known.length < 2) {
+      return false;
+    }
+    const next = known[(known.indexOf(this.getEquippedSkill()) + 1) % known.length];
+    return this.profile.equipSkill(next);
+  }
+
+  // Ends the active skill. A skill that cannot end yet (the drill, with its middle in the rock)
+  // is held on a frame at a time until it can.
+  endSkill(room) {
+    const def = SKILL_DEFS[this.activeSkill];
+    if (def.end !== undefined && room && def.end(this, room) === false) {
+      this.skillTimer = 1;
+      return;
+    }
+    if (def.cooldownFromEnd) {
+      this.skillCooldowns[this.activeSkill] = def.cooldown; // the recharge starts when it ends
+    }
+    this.activeSkill = null;
+    this.skillTimer = 0;
+    this.skillRoom = null;
+  }
+
+  // Counts the cooldown down and runs the active skill. Called every frame from update.
+  updateSkill(room) {
+    for (const id of Object.keys(this.skillCooldowns)) {
+      this.skillCooldowns[id] = Math.max(0, this.skillCooldowns[id] - 1);
+    }
+    this.skillEffectTimer = Math.max(0, this.skillEffectTimer - 1);
+    if (this.activeSkill === null) {
+      return;
+    }
+    if (this.isDead() || (this.skillRoom !== null && room !== this.skillRoom)) {
+      this.endSkill(room);
+      return;
+    }
+    this.skillTimer--;
+    if (this.skillTimer <= 0) {
+      this.endSkill(room);
+      return;
+    }
+    const def = SKILL_DEFS[this.activeSkill];
+    if (def.update !== undefined) {
+      def.update(this, room);
+    }
+  }
+
+  // How tall the player is, from their feet up: 32 pixels for the tall model, 16 for the short one.
+  get height() {
+    return PLAYER_MODEL_HEIGHTS[this.modelName];
+  }
+
+  // How far through the jump the player is, from 0 at takeoff to just under 1 at landing. The
+  // jumping animation spreads its frames over this.
+  getJumpProgress() {
+    return Math.min(this.airFrames / JUMP_FRAMES, 0.999);
+  }
+
+  // A jump needs the player standing on the ground, free to move: not dead, falling, shoved or
+  // in the middle of a sword swing.
+  canJump() {
+    return !this.isDead() && !this.isFalling() && !this.isKnockedBack()
+      && !this.isSlashing() && !this.isAirborne() && !this.isDrilling();
+  }
+
+  // Starts a jump. Returns false when the player cannot jump right now.
+  jump() {
+    if (!this.canJump()) {
+      return false;
+    }
+    this.vz = JUMP_VELOCITY;
+    return true;
+  }
+
   // Starts falling into a pit. It costs health. While falling the player cannot steer, shoot or be
   // hit. When it is over, hasFinishedFalling() is true and the game calls respawnAt.
   startFall() {
@@ -622,6 +845,9 @@ class Player {
     this.swingBuffer = 0;
     this.dashFrames = 0;
     this.fallFrames = 1;
+    this.z = 0;
+    this.vz = 0;
+    this.airFrames = 0;
     this.knockbackTimer = 0;
     this.slashFrames = 0;
     this.vel.set(0, 0);
@@ -636,6 +862,9 @@ class Player {
   respawnAt(x, y) {
     this.pos.set(x - this.length / 2, y - this.width / 2);
     this.fallFrames = 0;
+    this.z = 0;
+    this.vz = 0;
+    this.airFrames = 0;
     this.knockbackTimer = 0;
     this.vel.set(0, 0);
   }
@@ -643,6 +872,7 @@ class Player {
   // Call once per frame. Counts the death animation and the fire cooldown, and slides the
   // player along a shove. Pass the room so the shove stops at walls.
   update(room) {
+    this.updateSkill(room);
     if (this.isDead()) {
       this.deathFrames = Math.min(this.deathFrames + 1, DEATH_FRAMES);
       this.knockbackTimer = 0;
@@ -694,8 +924,15 @@ class Player {
       this.knockback.mult(PLAYER_KNOCKBACK_DECAY);
       this.knockbackTimer--;
     }
-    // Whoever ends up with their middle over a pit falls in, however they got there.
-    if (room && typeof room.isPitAt === "function" && !this.isDead() && !this.isFalling()) {
+    if (this.isAirborne()) {
+      this.airFrames++;
+      if (stepHeight(this)) {
+        this.airFrames = 0;
+      }
+    }
+    // Whoever ends up with their middle over a pit falls in, however they got there. Not while
+    // jumping: the player falls if they come down on one.
+    if (room && typeof room.isPitAt === "function" && !this.isDead() && !this.isFalling() && !this.isAirborne() && !this.isDrilling()) {
       const center = this.getCenter();
       if (room.isPitAt(center.x, center.y)) {
         this.startFall();
@@ -717,11 +954,15 @@ class Player {
       this.walkFrames = 0; // a shove takes the steering away until it fades
       return;
     }
+    if (this.isDrilling() && !this.isUnderground()) {
+      this.walkFrames = 0; // spinning down into the ground, or back up: no walking yet
+      return;
+    }
     if (!strafe && !this.isArmUp() && !this.isSlashing()) {
       this.faceToward(dir); // keep the shot or swing direction while the arm is up
     }
     this.walkFrames++;
-    const step = dir.copy().setMag(this.speed);
+    const step = dir.copy().setMag(this.speed * this.getSkillSpeedFactor());
     const startX = this.pos.x;
     const startY = this.pos.y;
     moveWithCollision(this, step.x, step.y, room);

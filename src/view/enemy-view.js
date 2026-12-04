@@ -137,6 +137,12 @@ function drawEnemy(enemy) {
     drawEnemyBody(enemy, map(enemy.spawnTimer, ENEMY_SPAWN_FRAMES, 0, 40, 255));
     return;
   }
+  // The shadow stays on the ground; the enemy is drawn higher while it hops or bounces.
+  if (enemy.type.hopHeight) {
+    drawShadow(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width, enemy.length, enemy.z);
+  }
+  push();
+  translate(0, -enemy.z);
   // Facing up we see his back, so the bolt goes under the sprite. Every other side, it is on top.
   if (enemy.facingDir === "up") {
     drawEnemyZap(enemy);
@@ -145,6 +151,10 @@ function drawEnemy(enemy) {
     drawEnemyBody(enemy);
     drawEnemyZap(enemy);
   }
+  if (enemy.isStunned()) {
+    drawStunStars(enemy);
+  }
+  pop();
 }
 
 // An animated shot. With sprite.rotate the art faces down (or down and to the left for the

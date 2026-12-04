@@ -13,6 +13,11 @@ function wouldEnterPit(entity, room, oldBounds) {
   return now.some((tile) => !before.includes(tile));
 }
 
+// True for an entity that is drilling underground, which the walls inside a room do not stop.
+function isDrillingThroughWalls(entity) {
+  return typeof entity.isDrilling === "function" && entity.isDrilling();
+}
+
 // The first NPC of the room the entity's box now overlaps but did not overlap at oldBounds, or
 // null. Only matters for an entity with blockedByNpcs. An NPC already overlapped (one placed on
 // top of the player) is ignored, so the player can always walk out of it.
@@ -32,12 +37,13 @@ function findBlockingNpc(entity, room, oldBounds) {
 
 function moveWithCollision(entity, dx, dy, room) {
   const ts = room.tileSize;
+  const drilling = isDrillingThroughWalls(entity);
 
   // X axis
   const startX = entity.pos.x;
   const startBounds = entity.getBounds();
   entity.pos.x += dx;
-  if (room.collidesWithWall(entity.getBounds())) {
+  if (room.collidesWithWall(entity.getBounds(), drilling)) {
     const b = entity.getBounds();
     if (dx > 0) {
       // Moving right: put the right edge against the left side of the wall tile.
@@ -65,7 +71,7 @@ function moveWithCollision(entity, dx, dy, room) {
   const startY = entity.pos.y;
   const midBounds = entity.getBounds();
   entity.pos.y += dy;
-  if (room.collidesWithWall(entity.getBounds())) {
+  if (room.collidesWithWall(entity.getBounds(), drilling)) {
     const b = entity.getBounds();
     if (dy > 0) {
       const row = Math.floor((b.y + b.h - 1 - room.y) / ts);
