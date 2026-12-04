@@ -125,7 +125,10 @@ function saveCurrentProfile() {
 function startRun() {
   releaseRoomGraphics(null); // free the old run's pictures
   overworlds = createOverworlds(ROOM_X, ROOM_Y); // houses sit where a dungeon room would
-  run = new Run(null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, makeFinalRoom(), bankedGold);
+  run = new Run(
+    null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, makeFinalRoom(),
+    game.profile, bankedGold
+  );
   resetRunScreens();
 }
 
@@ -281,25 +284,10 @@ function isMerchant(npc) {
 }
 
 function openShopScreen(merchant) {
-  if (!game.openShop()) {
-    return;
+  if (!isMerchant(merchant)) {
+    return false;
   }
-  shopMessage = "";
-  const leave = () => {
-    game.closeShop();
-    resumeInputBlocked = true;
-  };
-  shopMenu = buildShopMenu(
-    run.room.shop.stock,
-    (entry) => {
-      shopMessage = buyStock(run.player.inventory, entry);
-    },
-    () => {
-      leave();
-      activeDialogue.start(merchant);
-    },
-    leave
-  );
+  return activeShop.open(merchant);
 }
 
 // Opens the chest within reach, if there is one. An ordinary chest throws out its loot. A locked
@@ -355,14 +343,15 @@ function interact() {
 }
 
 // The interact key in a dialogue: shows the whole page, picks the highlighted choice or goes on.
-// When it closes, keys still held do not act, and a "shop" choice opens the speaker's shop.
+// When it closes, keys still held do not act, and a merchant's shop opens.
 function advanceDialogue() {
   const speaker = activeDialogue.npc;
   if (activeDialogue.advance()) {
     return;
   }
   resumeInputBlocked = true;
-  if (activeDialogue.takeAction() === "shop" && speaker && isMerchant(speaker)) {
+  activeDialogue.takeAction();
+  if (speaker && isMerchant(speaker)) {
     openShopScreen(speaker);
   }
 }
@@ -700,13 +689,14 @@ function drawRunWorld(run) {
       drawNpcBody(npc);
     }
   }
-  drawHeldWeapon(player, true); // behind the player when facing up
   if (player.isAirborne()) {
     drawShadow(player.pos.x + player.length / 2, player.pos.y + player.width, player.length, player.z);
+  } else {
+    drawHeldWeapon(player, true); // behind the player when facing up
+    drawPlayer(player);
+    drawHeldWeapon(player, false);
+    drawChargeBar(player);
   }
-  drawPlayer(player);
-  drawHeldWeapon(player, false);
-  drawChargeBar(player);
   for (const npc of room.npcs) {
     if (!isNpcBehindPlayer(npc, player)) {
       drawNpcBody(npc);

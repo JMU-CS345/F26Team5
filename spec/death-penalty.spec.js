@@ -13,7 +13,7 @@ describe("death penalty", function () {
   });
 
   it("starts a run with the banked gold in the bag", function () {
-    const next = new Run(null, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), overworld, null, null, 120);
+    const next = new Run(null, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), overworld, null, null, null, 120);
     expect(next.player.inventory.gold).toBe(120);
     expect(next.bankedGold).toBe(120);
   });
@@ -88,7 +88,7 @@ describe("death penalty", function () {
   it("keeps the bank through a chain of deaths, losing half of each new trip", function () {
     let bank = 0;
     for (let trip = 0; trip < 3; trip++) {
-      const next = new Run(null, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), overworld, () => dungeon, null, bank);
+      const next = new Run(null, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), overworld, () => dungeon, null, null, bank);
       next.enterDungeon(overworld.entrances[0]);
       next.player.inventory.add(new Gold(), 100);
       bank = next.goldAfterDeath();

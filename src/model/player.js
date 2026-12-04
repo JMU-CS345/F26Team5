@@ -48,7 +48,7 @@ class Player {
     this.z = 0; // pixels above the ground while jumping (see height.js)
     this.vz = 0; // upward speed of the jump, in pixels per frame
     this.airFrames = 0; // frames since the jump began, for the jumping animation
-    this.skillCooldown = 0; // frames until the equipped skill can be used again (see useSkill)
+    this.skillCooldowns = {}; // remaining cooldown frames, by skill id
     this.activeSkill = null; // the id of a skill with a duration that is going on now, or null
     this.skillTimer = 0; // frames left of the active skill
     this.skillRoom = null; // the room the active skill began in; it ends if the player leaves it
@@ -673,6 +673,10 @@ class Player {
     return id !== null && Object.prototype.hasOwnProperty.call(SKILL_DEFS, id) ? id : null;
   }
 
+  getSkillCooldown(skillId = this.getEquippedSkill()) {
+    return skillId === null ? 0 : this.skillCooldowns[skillId] || 0;
+  }
+
   // True while drilling underground. The walls inside a room do not stop the player, nothing can
   // hit them and they cannot attack (see skills.js).
   isDrilling() {
@@ -713,7 +717,7 @@ class Player {
   // swinging the sword or already using a skill, and whatever the skill itself asks for.
   canUseSkill() {
     const id = this.getEquippedSkill();
-    if (id === null || this.skillCooldown > 0 || this.activeSkill !== null) {
+    if (id === null || this.getSkillCooldown(id) > 0 || this.activeSkill !== null) {
       return false;
     }
     if (this.isDead() || this.isFalling() || this.isKnockedBack()) {
@@ -740,7 +744,7 @@ class Player {
     const id = this.getEquippedSkill();
     const def = SKILL_DEFS[id];
     if (!def.cooldownFromEnd) {
-      this.skillCooldown = def.cooldown;
+      this.skillCooldowns[id] = def.cooldown;
     }
     if (def.duration > 0) {
       this.activeSkill = id;
@@ -774,7 +778,7 @@ class Player {
       return;
     }
     if (def.cooldownFromEnd) {
-      this.skillCooldown = def.cooldown; // the recharge starts when it is over, not when it began
+      this.skillCooldowns[this.activeSkill] = def.cooldown; // the recharge starts when it ends
     }
     this.activeSkill = null;
     this.skillTimer = 0;
@@ -783,7 +787,9 @@ class Player {
 
   // Counts the cooldown down and runs the active skill. Called every frame from update.
   updateSkill(room) {
-    this.skillCooldown = Math.max(0, this.skillCooldown - 1);
+    for (const id of Object.keys(this.skillCooldowns)) {
+      this.skillCooldowns[id] = Math.max(0, this.skillCooldowns[id] - 1);
+    }
     this.skillEffectTimer = Math.max(0, this.skillEffectTimer - 1);
     if (this.activeSkill === null) {
       return;

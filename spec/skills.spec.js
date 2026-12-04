@@ -134,7 +134,7 @@ describe("Player skills", function () {
     const player = playerWithSkills("flash");
     const floor = room();
     expect(player.useSkill(floor)).toBe(true);
-    expect(player.skillCooldown).toBe(SKILL_DEFS.flash.cooldown);
+    expect(player.getSkillCooldown("flash")).toBe(SKILL_DEFS.flash.cooldown);
     expect(player.canUseSkill()).toBe(false);
     expect(player.useSkill(floor)).toBe(false);
     for (let i = 0; i < SKILL_DEFS.flash.cooldown - 1; i++) {
@@ -142,7 +142,7 @@ describe("Player skills", function () {
     }
     expect(player.canUseSkill()).toBe(false);
     player.update(floor);
-    expect(player.skillCooldown).toBe(0);
+    expect(player.getSkillCooldown("flash")).toBe(0);
     expect(player.canUseSkill()).toBe(true);
   });
 
@@ -211,11 +211,22 @@ describe("Player skills", function () {
       expect(player.getEquippedSkill()).toBe("drill");
     });
 
-    it("keeps the recharge of the skill used, whichever is switched to", function () {
-      const player = playerWithSkills("flash", "drill");
+    it("tracks each skill's cooldown independently, and counts down both while switched away", function () {
+      const player = playerWithSkills("flash", "mend");
       player.useSkill(room());
+      expect(player.getSkillCooldown("flash")).toBe(SKILL_DEFS.flash.cooldown);
+      player.switchSkill();
+      player.health -= 1;
+      expect(player.canUseSkill()).toBe(true);
+      expect(player.useSkill(room())).toBe(true);
+      expect(player.getSkillCooldown("mend")).toBe(SKILL_DEFS.mend.cooldown);
       player.switchSkill();
       expect(player.canUseSkill()).toBe(false);
+      for (let i = 0; i < 100; i++) {
+        player.update(room());
+      }
+      expect(player.getSkillCooldown("flash")).toBe(SKILL_DEFS.flash.cooldown - 100);
+      expect(player.getSkillCooldown("mend")).toBe(SKILL_DEFS.mend.cooldown - 100);
     });
   });
 });
@@ -393,7 +404,7 @@ describe("the Flash", function () {
     floor.enemies = [];
     const player = playerWithSkills("flash");
     expect(player.useSkill(floor)).toBe(true);
-    expect(player.skillCooldown).toBe(flash.cooldown);
+    expect(player.getSkillCooldown("flash")).toBe(flash.cooldown);
   });
 
   it("starts the ring of light the view draws, and it fades", function () {
@@ -469,11 +480,11 @@ describe("the Dash skill", function () {
     expect(player.health).toBe(player.maxHealth);
   });
 
-  it("recharges for the dash cooldown, which the other skills share", function () {
+  it("recharges for the dash cooldown", function () {
     const room = floor();
     const player = new Player(50, 50, "Fire");
     player.useSkill(room);
-    expect(player.skillCooldown).toBe(DASH_COOLDOWN);
+    expect(player.getSkillCooldown("dash")).toBe(DASH_COOLDOWN);
     expect(player.useSkill(room)).toBe(false);
     for (let i = 0; i < DASH_COOLDOWN; i++) {
       player.update(room);
@@ -601,13 +612,13 @@ describe("the Drill", function () {
     for (let i = 0; i < drill.cooldown + 100; i++) {
       player.update(floor);
     }
-    expect(player.skillCooldown).toBe(0); // all that time underground did not count
+    expect(player.getSkillCooldown("drill")).toBe(0); // all that time underground did not count
     player.useSkill(floor);
     for (let i = 0; i < drill.surfaceFrames; i++) {
       player.update(floor);
     }
     expect(player.isDrilling()).toBe(false);
-    expect(player.skillCooldown).toBe(drill.cooldown);
+    expect(player.getSkillCooldown("drill")).toBe(drill.cooldown);
     expect(player.canUseSkill()).toBe(false);
     for (let i = 0; i < drill.cooldown; i++) {
       player.update(floor);
@@ -767,7 +778,7 @@ describe("the Drill", function () {
     digger.update(other);
     expect(digger.isDrilling()).toBe(false);
     expect(digger.drillPhase).toBe(null);
-    expect(digger.skillCooldown).toBe(drill.cooldown);
+    expect(digger.getSkillCooldown("drill")).toBe(drill.cooldown);
   });
 
   it("comes up on open floor in the new room even if the old spot is a wall there", function () {

@@ -377,7 +377,7 @@ describe("the Mend", function () {
     const player = hurtMender(2);
     expect(player.useSkill(room())).toBe(true);
     expect(player.health).toBe(2 + mend.healAmount);
-    expect(player.skillCooldown).toBe(mend.cooldown);
+    expect(player.getSkillCooldown("mend")).toBe(mend.cooldown);
     expect(player.canUseSkill()).toBe(false);
     expect(player.activeSkill).toBe(null);
   });
@@ -397,7 +397,7 @@ describe("the Mend", function () {
     expect(player.health).toBe(player.maxHealth);
     expect(player.canUseSkill()).toBe(false);
     expect(player.useSkill(room())).toBe(false);
-    expect(player.skillCooldown).toBe(0);
+    expect(player.getSkillCooldown("mend")).toBe(0);
   });
 
   it("cannot be used by the dead", function () {

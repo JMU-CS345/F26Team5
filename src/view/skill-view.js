@@ -29,8 +29,9 @@ function drawSkillHud(player) {
   textSize(30);
   text(def.name.charAt(0), x + size / 2, y + size / 2 - 1);
 
-  if (player.skillCooldown > 0) {
-    const covered = size * (player.skillCooldown / def.cooldown);
+  const cooldown = player.getSkillCooldown(id);
+  if (cooldown > 0) {
+    const covered = size * (cooldown / def.cooldown);
     fill(0, 0, 0, 170);
     rect(x + 2, y + 2, size - 4, Math.max(0, covered - 4));
   }

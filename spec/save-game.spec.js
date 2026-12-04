@@ -103,7 +103,7 @@ describe("Saved game", function () {
     const factory = () => generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
     return new Run(null, options.mageClass || "Ice", PLAYER_MODEL_NAMES[1],
       setAppearanceColor(makeAppearance(), "shirt", "#123456"), overworlds, factory, null,
-      options.bank || 0);
+      null, options.bank || 0);
   }
 
   // The run after a save and a load, through the fake storage.
