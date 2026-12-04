@@ -15,9 +15,6 @@ class ItemDrop {
     this.item = stack.item;
     this.quantity = stack.quantity;
     this.size = ITEM_DROP_SIZE;
-    this.z = 0; // pixels above the floor, and how tall it is (see height.js)
-    this.vz = 0; // upward speed while it falls, in pixels per frame
-    this.height = ITEM_DROP_SIZE;
     this.age = 0;
   }
 

@@ -1,59 +1,47 @@
-// The backdrop behind the room: a dark blue gradient with snow falling over it, like the ZSNES menu.
-// Drawing only, never changes the model. The flakes are made and moved by background-art.js.
+// The scrolling backdrop behind the room. Drawing only, never changes the model.
 
-let snowflakes = [];
-let pageBackgroundKey = ""; // the page layout the CSS backdrop was last set for
+const BACKGROUND_TILE_SIZE = 128;
+const BACKGROUND_SPEED = new p5.Vector(0.3, 0.15); // pixels per frame
+let backgroundTile;
+let backgroundOffset;
 
-const rgbString = (color) => "rgb(" + color.join(",") + ")";
-
-// Call once in setup().
+// Call once in setup(). Draws a placeholder tile with p5 until we have a free-use image.
+// To use art instead: load it with loadImage and set backgroundTile to it. Keep it
+// seamless, since the tile repeats.
 function buildBackground() {
-  snowflakes = [];
-  for (let i = 0; i < SNOW.count; i++) {
-    snowflakes.push(makeSnowflake(Math.random, CANVAS_WIDTH, CANVAS_HEIGHT));
+  backgroundOffset = createVector(0, 0);
+  backgroundTile = createGraphics(BACKGROUND_TILE_SIZE, BACKGROUND_TILE_SIZE);
+  backgroundTile.background(28, 24, 48);
+  backgroundTile.noStroke();
+  for (let i = 0; i < 40; i++) {
+    backgroundTile.fill(random(150, 230), random(150, 230), random(200, 255), random(150, 255));
+    backgroundTile.circle(
+      random(BACKGROUND_TILE_SIZE),
+      random(BACKGROUND_TILE_SIZE),
+      random(1.5, 3.5)
+    );
   }
+  // The page behind the scaled canvas gets the same stars, so a wide or tall window has no
+  // flat bars. updateBackground() keeps it lined up with the canvas.
+  document.documentElement.style.backgroundImage = "url(" + backgroundTile.elt.toDataURL() + ")";
 }
 
-// Gives the page behind the scaled canvas the same gradient, lined up with the canvas, so a wide or
-// tall window has no flat bars: the gradient across the canvas's height, and its top and bottom
-// colours above and below it. Only redone when the window changes.
-function syncPageBackground() {
-  const key = [pageLeft, pageTop, pageScale].join(",");
-  if (key === pageBackgroundKey) {
-    return;
-  }
-  pageBackgroundKey = key;
-  const top = rgbString(BACKGROUND_TOP);
-  const bottom = rgbString(BACKGROUND_BOTTOM);
-  const canvasHeight = CANVAS_HEIGHT * pageScale;
-  const page = document.documentElement.style;
-  page.backgroundColor = bottom;
-  page.backgroundImage = "linear-gradient(" + top + "," + bottom + "), linear-gradient(" + top + "," + top + ")";
-  page.backgroundRepeat = "repeat-x, no-repeat";
-  page.backgroundSize = "100% " + canvasHeight + "px, 100% " + pageTop + "px";
-  page.backgroundPosition = "0 " + pageTop + "px, 0 0";
-}
-
-// Moves every flake one frame.
+// Moves the offset along and wraps it, so it never grows.
 function updateBackground() {
-  for (const flake of snowflakes) {
-    stepSnowflake(flake, frameCount, CANVAS_WIDTH, CANVAS_HEIGHT, Math.random);
-  }
-  syncPageBackground();
+  backgroundOffset.add(BACKGROUND_SPEED);
+  backgroundOffset.x = backgroundOffset.x % BACKGROUND_TILE_SIZE;
+  backgroundOffset.y = backgroundOffset.y % BACKGROUND_TILE_SIZE;
+  const page = document.documentElement.style;
+  page.backgroundSize = BACKGROUND_TILE_SIZE * pageScale + "px";
+  page.backgroundPosition = (pageLeft + floor(backgroundOffset.x) * pageScale) + "px " +
+    (pageTop + floor(backgroundOffset.y) * pageScale) + "px";
 }
 
-// Draws the gradient, then every flake as a small white square.
+// Tiles the image over the whole canvas, starting one tile early so there are no gaps.
 function drawBackground() {
-  push();
-  const gradient = drawingContext.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, rgbString(BACKGROUND_TOP));
-  gradient.addColorStop(1, rgbString(BACKGROUND_BOTTOM));
-  drawingContext.fillStyle = gradient;
-  drawingContext.fillRect(0, 0, width, height);
-  noStroke();
-  for (const flake of snowflakes) {
-    fill(255, 255, 255, flake.alpha);
-    rect(Math.floor(flake.x), Math.floor(flake.y), flake.size, flake.size);
+  for (let x = -BACKGROUND_TILE_SIZE; x < width; x += BACKGROUND_TILE_SIZE) {
+    for (let y = -BACKGROUND_TILE_SIZE; y < height; y += BACKGROUND_TILE_SIZE) {
+      image(backgroundTile, x + floor(backgroundOffset.x), y + floor(backgroundOffset.y));
+    }
   }
-  pop();
 }

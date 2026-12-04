@@ -5,64 +5,19 @@
 const FACING_ROW = { down: 0, up: 1, right: 2, left: 3 };
 const WEAPON_ROW_OFFSET = 4;
 const STEP_TIME = 8; // game frames per walk frame
-// The "turning before attack" row, one frame per facing, used for the first part of a sword swing.
-const TURN_ROW = 8;
-const TURN_COLUMN = { down: 0, up: 1, right: 2, left: 3 };
 
 const playerSheets = {}; // model name -> loaded image
-// model name -> { pants, shirt, eyes }: white layers drawn over the body and tinted to the
-// player's chosen colors (#23).
-const appearanceLayers = {};
 
 // Call once in setup(), with await.
 async function loadPlayerSheets() {
   for (const name of PLAYER_MODEL_NAMES) {
-    playerSheets[name] = await loadImageFile(PLAYER_ART[name].sheet);
-    const paths = PLAYER_ART[name].layerSheets;
-    appearanceLayers[name] = {};
-    for (const layer of APPEARANCE_LAYER_ORDER) {
-      appearanceLayers[name][layer] = await loadImageFile(paths[layer]);
-    }
+    playerSheets[name] = await loadImageFile(PLAYER_MODELS[name].sheet);
   }
-}
-
-// Draws one frame of a player with their look: the body sheet tinted to the body color, then
-// the pants, shirt and eye layers on top, each tinted to its own color. Every layer is cut from
-// the same (col, row) cell as the body, so they always line up. alpha fades the whole thing
-// (the death animation). Used in the game and for the preview on the customization screen.
-function drawPlayerSprite(modelName, appearance, col, row, x, y, w, h, alpha = 255) {
-  const model = PLAYER_ART[modelName];
-  const sx = col * model.spriteW;
-  const sy = row * model.spriteH;
-  const layers = [[playerSheets[modelName], getAppearanceColor(appearance, "body")]];
-  for (const layer of APPEARANCE_LAYER_ORDER) {
-    layers.push([appearanceLayers[modelName][layer], getAppearanceColor(appearance, layer)]);
-  }
-  for (const [picture, color] of layers) {
-    tint(color[0], color[1], color[2], alpha);
-    image(picture, x, y, w, h, sx, sy, model.spriteW, model.spriteH);
-  }
-  noTint();
 }
 
 // Which row and column of the player's sheet to draw.
 function getPlayerFrame(player) {
-  const model = PLAYER_ART[player.modelName];
-  if (player.isAirborne()) {
-    return getJumpFrame(player.modelName, player.facing, player.getJumpProgress());
-  }
-  if (player.isDrilling()) {
-    // Spinning down into the ground, or back up: the turning frame, as in a sword spin.
-    return { row: TURN_ROW, col: TURN_COLUMN[player.facing] };
-  }
-  const phase = player.getSlashPhase();
-  if (phase === "windup" || phase === "spin") {
-    // The turning frame: before a swing, and for every quarter turn of a spin.
-    return { row: TURN_ROW, col: TURN_COLUMN[player.facing] };
-  }
-  if (phase !== null) {
-    return { row: FACING_ROW[player.facing] + WEAPON_ROW_OFFSET, col: 0 }; // arm out while swinging
-  }
+  const model = PLAYER_MODELS[player.modelName];
   let row = FACING_ROW[player.facing];
   if (player.isArmUp()) {
     row += WEAPON_ROW_OFFSET;
@@ -76,26 +31,15 @@ function getPlayerFrame(player) {
 }
 
 function drawPlayer(player) {
-  // Alive: t is 0, so full size and fully opaque. Dying: fade out and shrink. Falling into a
-  // pit: shrink only, then the respawn brings the player back at full size.
-  const deathT = player.deathFrames / DEATH_FRAMES;
-  if (deathT >= 1) {
+  // Alive: t is 0, so full size and fully opaque. Dying: fade out and shrink.
+  const t = player.deathFrames / DEATH_FRAMES;
+  if (t >= 1) {
     return;
   }
-  // Flickers while a hit cannot land: every other 4 frames it is not drawn.
-  if (!player.isDead() && Math.floor(player.invulnFrames / 4) % 2 === 1) {
-    return;
-  }
-  const fallT = player.isFalling() ? Math.min(player.fallFrames / PLAYER_FALL_FRAMES, 1) : 0;
-  const t = Math.max(deathT, fallT);
-  const model = PLAYER_ART[player.modelName];
+  const model = PLAYER_MODELS[player.modelName];
   const sw = model.spriteW;
   const sh = model.spriteH;
   const f = getPlayerFrame(player);
-  const depth = player.getDrillDepth();
-  if (depth >= 1) {
-    return; // fully buried: skill-view.js draws the dirt and the arrow
-  }
 
   const w = lerp(sw, 0, t);
   const h = lerp(sh, 0, t);
@@ -104,19 +48,9 @@ function drawPlayer(player) {
   const left = player.pos.x + (sw - w) / 2;
   const top = player.pos.y - (sh - player.width) + (sh - h) / 2;
 
-  if (depth === 0) {
-    drawPlayerSprite(player.modelName, player.appearance, f.col, f.row, left, top, w, h, lerp(255, 0, deathT));
-    return;
-  }
-  // Drilling: the player sinks into the ground, and only what is above their feet shows.
-  const feet = player.pos.y + player.width;
-  const clip = drawingContext;
-  clip.save();
-  clip.beginPath();
-  clip.rect(left - 8, top - 8, w + 16, feet - 2 - (top - 8));
-  clip.clip();
-  drawPlayerSprite(player.modelName, player.appearance, f.col, f.row, left, top + depth * sh, w, h);
-  clip.restore();
+  tint(255, lerp(255, 0, t));
+  image(playerSheets[player.modelName], left, top, w, h, f.col * sw, f.row * sh, sw, sh);
+  noTint();
 }
 
 function drawHealthBar(player) {
@@ -128,25 +62,11 @@ function drawHealthBar(player) {
   fill(255);
   textSize(24);
   textAlign(LEFT, CENTER);
-  const shown = Math.round(player.health * 10) / 10; // healing and armor leave fractions
-  text(shown + " / " + player.maxHealth, 276, 34);
+  text(player.health + " / " + player.maxHealth, 276, 34);
 }
 
 function goldHudText(inventory) {
   return `Gold: ${inventory.gold}`;
-}
-
-function xpHudText(player) {
-  return `XP: ${player.xp}`;
-}
-
-// The experience counter, to the right of the gold.
-function drawXpHud(player) {
-  noStroke();
-  fill(255);
-  textSize(24);
-  textAlign(LEFT, CENTER);
-  text(xpHudText(player), 560, 34);
 }
 
 function drawGoldHud(inventory) {
@@ -180,26 +100,13 @@ function drawInventoryHudButton(active = false) {
   pop();
 }
 
-// stats is run.stats (see run-stats.js).
-// goldKept and goldLost are what the death did to the player's gold (see Run.goldAfterDeath).
-function drawDeathScreen(stats, goldKept, goldLost) {
+// The Restart button is a p5 DOM button, made in sketch.js.
+function drawDeathScreen() {
   noStroke();
   fill(0, 0, 0, 180);
   rect(0, 0, width, height);
   fill(220, 50, 50);
   textAlign(CENTER, CENTER);
   textSize(72);
-  text("You died", width / 2, height / 2 - 130);
-  fill(255);
-  textSize(28);
-  let best = "none";
-  if (stats.bestItem !== null) {
-    best = stats.bestItem.name;
-  }
-  text("Rooms cleared: " + stats.roomsCleared, width / 2, height / 2 - 30);
-  text("Enemies killed: " + stats.kills, width / 2, height / 2 + 15);
-  text("Best item found: " + best, width / 2, height / 2 + 60);
-  text("Gold kept: " + goldKept + "   Gold lost: " + goldLost, width / 2, height / 2 + 105);
-  textSize(22);
-  text("Press Enter to return to the title", width / 2, height / 2 + 140);
+  text("You died", width / 2, height / 2 - 60);
 }

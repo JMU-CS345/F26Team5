@@ -300,25 +300,6 @@ class Inventory {
     return true;
   }
 
-  // Puts an item straight into one empty slot, by its index. A saved game uses this to put the bag
-  // back as it was, gaps included (add fills the first free slot instead). Throws when there is no
-  // such slot, the slot is full or does not take the item, or the item is already in here.
-  placeInSlot(index, item, quantity = 1) {
-    const stack = new ItemStack(item, quantity);
-    const slot = Number.isInteger(index) ? this._slots[index] : undefined;
-    if (slot === undefined) {
-      throw new RangeError("there is no slot at that index");
-    }
-    if (!slot.empty) {
-      throw new RangeError("that slot is not empty");
-    }
-    if (this._containsInstance(item)) {
-      throw new RangeError("the item is already in the inventory");
-    }
-    slot.insert(stack);
-    return true;
-  }
-
   addItem(itemOrStack, quantity) {
     return this.add(itemOrStack, quantity);
   }
