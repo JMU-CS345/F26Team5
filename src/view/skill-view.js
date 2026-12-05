@@ -3,10 +3,10 @@
 
 const SKILL_SLOT = Object.freeze({ x: 170, y: 622, size: 56 });
 
-// The skill on the E key, as a slot beside the weapons: its first letter, a dark cover that sinks
+// The equipped skill, as a slot beside the weapons: its first letter, a dark cover that sinks
 // away as it recharges, and a bright edge when it is ready. Nothing is drawn until the player knows
 // a skill.
-function drawSkillHud(player) {
+function drawSkillHud(player, keyNames = { skill: "E", switchSkill: "Shift" }) {
   const id = player.getEquippedSkill();
   if (id === null) {
     return;
@@ -41,11 +41,11 @@ function drawSkillHud(player) {
   fill(220);
   textAlign(LEFT, TOP);
   const label = active && def.reuseLabel !== undefined ? def.reuseLabel : def.name; // the drill: "Unearth"
-  text("[E] " + label, x - 6, y + size + 6);
+  text("[" + keyNames.skill + "] " + label, x - 6, y + size + 6);
   const known = player.profile.unlockedSkills.filter((skillId) => SKILL_DEFS[skillId] !== undefined);
   if (known.length > 1) {
     fill(160);
-    text("[Shift] switch", x - 6, y + size + 24);
+    text("[" + keyNames.switchSkill + "] switch", x - 6, y + size + 24);
   }
   pop();
 }

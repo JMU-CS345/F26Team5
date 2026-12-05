@@ -81,20 +81,14 @@ function drawChest(chest, player, keyName) {
   }
 }
 
-function formatStat(value) {
-  if (value === Infinity) {
-    return "No limit";
-  }
-  return String(Math.round(value * 10) / 10);
-}
-
 // The card for a weapon the player stands on: its stats, each with an arrow against the equipped
-// weapon (up and green is better, down and red is worse).
-function drawCompareCard(weapon, equipped, keyName) {
+// weapon (up and green is better, down and red is worse). The damage is what each would do in the
+// player's hands, not the weapon's own number.
+function drawCompareCard(weapon, equipped, keyName, player) {
   const x = 980;
   const y = 200;
   const w = 280;
-  const rows = compareWeapons(weapon, equipped);
+  const rows = compareWeapons(weapon, equipped, player);
   let equippedName = "nothing";
   if (equipped !== null) {
     equippedName = equipped.name;
@@ -103,7 +97,7 @@ function drawCompareCard(weapon, equipped, keyName) {
   stroke(...getRarityColor(weapon.rarity || "common"));
   strokeWeight(2);
   fill(...PALETTE.panel, 235);
-  rect(x, y, w, 336, 6);
+  rect(x, y, w, 362, 6);
   noStroke();
   fill(...getRarityColor(weapon.rarity || "common"));
   textAlign(LEFT, TOP);
@@ -130,24 +124,8 @@ function drawCompareCard(weapon, equipped, keyName) {
   });
   fill(PALETTE.peach);
   textSize(13);
-  text(weapon.description, x + 14, y + 258, w - 28, 40);
+  text(weapon.description, x + 14, y + 284, w - 28, 40);
   fill(PALETTE.prompt);
-  text("[" + keyName + "] Swap", x + 14, y + 308);
+  text("[" + keyName + "] Swap", x + 14, y + 334);
   pop();
-}
-
-// The buy menu over the dimmed room. message says how the last purchase went.
-function drawShopScreen(menu, title, gold, message) {
-  drawScreenHeading(title);
-  push();
-  noStroke();
-  textAlign(CENTER, CENTER);
-  textSize(24);
-  fill(PALETTE.gold);
-  text("Your gold: " + gold, width / 2, 220);
-  fill(PALETTE.white);
-  text(message, width / 2, 580);
-  pop();
-  drawMenu(menu, width / 2, 290);
-  drawScreenHint("Up/Down: choose   Enter: choose   Esc: leave");
 }

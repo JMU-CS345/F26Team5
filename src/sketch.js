@@ -38,8 +38,6 @@ let gameAudio; // sound effects and music (view/audio.js)
 let titleMenu;
 let pauseMenu;
 let settingsMenu;
-let shopMenu;
-let shopMessage = ""; // how the last purchase went
 let pauseMessage = ""; // how the last Save Game went, or why it cannot be chosen
 let inventoryCursor = 0; // the slot the keyboard is on in the inventory
 let worldFrame = 0; // frames the world has moved, so animations stop with it
@@ -58,7 +56,6 @@ const ROOM_WIDTH = 640;
 const ROOM_HEIGHT = 400;
 const ROOM_X = (CANVAS_WIDTH - ROOM_WIDTH) / 2;
 const ROOM_Y = (CANVAS_HEIGHT - ROOM_HEIGHT) / 2;
-const DUNGEON_ROOM_COUNT = 10;
 let pageScale = 1; // set by fitToWindow(), also used to line up the page background
 let pageLeft = 0;
 let pageTop = 0;
@@ -169,8 +166,6 @@ function resetRunScreens() {
   activeShop.close();
   activeTraining.close();
   activeSkillChoice.close();
-  restartShown = false;
-  restartButton.hide();
 }
 
 // Makes the title menu. Continue is greyed out unless there is a save to load, so this runs each
@@ -207,25 +202,6 @@ function handleMenuKey(key) {
 function finishCustomizing() {
   if (game.finishCustomization()) {
     startRun();
-  }
-}
-
-// Ends the run and goes back to the start of the character creator.
-function showMenu() {
-  if (activeDialogue) {
-    activeDialogue.close();
-  }
-  if (activeShop) {
-    activeShop.close();
-  }
-  if (activeTraining) {
-    activeTraining.close();
-  }
-  if (activeSkillChoice) {
-    activeSkillChoice.close();
-  }
-  if (!game.newRun()) {
-    return;
   }
 }
 
@@ -278,9 +254,9 @@ function applySettings() {
   gameAudio.applyVolume();
 }
 
-// True when the NPC runs the shop of the room the player is in.
+// True when the NPC runs a shop.
 function isMerchant(npc) {
-  return Boolean(run.room.shop) && run.room.shop.merchant === npc.name;
+  return npc instanceof Shopkeeper;
 }
 
 function openShopScreen(merchant) {
@@ -310,23 +286,16 @@ function openNearbyChest() {
   return true;
 }
 
-// The interact key: moves a dialogue on, or else talks to a merchant or another NPC, opens a chest
-// or swaps to the weapon underfoot. Returns whether it did anything.
+// The interact key: talks to the nearest NPC (a shopkeeper's or trainer's shop or lessons open when
+// the talk ends, see advanceDialogue), or else opens a chest or swaps to the weapon underfoot. A
+// key in a dialogue is handled by handleDialogueKey instead. Returns whether it did anything.
 function interact() {
   if (run.player.isDead()) {
     return false;
   }
-  if (activeDialogue.isActive()) {
-    advanceDialogue();
-    return true;
-  }
   const npc = findNearestNpc(run.room.npcs, run.player);
   if (npc) {
-    if (isMerchant(npc)) {
-      openShopScreen(npc);
-    } else {
-      activeDialogue.start(npc);
-    }
+    activeDialogue.start(npc);
     return true;
   }
   if (openNearbyChest()) {
@@ -340,6 +309,11 @@ function interact() {
     return true;
   }
   return false;
+}
+
+// The names of the skill keys as the player has them, for prompts.
+function getSkillKeyNames() {
+  return { skill: bindings.getKeyName("skill"), switchSkill: bindings.getKeyName("switchSkill") };
 }
 
 // The interact key in a dialogue: shows the whole page, picks the highlighted choice or goes on.
@@ -384,9 +358,6 @@ function getScreenMenu() {
   }
   if (game.isSettings()) {
     return settingsMenu;
-  }
-  if (game.isShop()) {
-    return shopMenu;
   }
   return null;
 }
@@ -463,12 +434,6 @@ async function setup() {
   activeShop = new ShopMenu();
   activeTraining = new TrainingMenu();
   activeSkillChoice = new SkillChoiceMenu();
-  restartButton = createButton("Restart");
-  restartButton.size(220, 64);
-  restartButton.style("font-size", "24px");
-  restartButton.position(CANVAS_WIDTH / 2 - 110, CANVAS_HEIGHT / 2 + 30);
-  restartButton.mousePressed(showMenu);
-  restartButton.hide();
   settings = loadSettings(getBrowserStorage());
   bindings = new KeyBindings(settings.preset);
   gameAudio = new GameAudio(settings);
@@ -530,11 +495,6 @@ function draw() {
       drawRunScene(run);
     }
     drawSettingsScreen(settingsMenu);
-    return;
-  }
-  if (game.isShop()) {
-    drawRunScene(run);
-    drawShopScreen(shopMenu, run.room.name, run.player.inventory.gold, shopMessage);
     return;
   }
   if (game.isModelSelect()) {
@@ -745,7 +705,7 @@ function drawRunHud(run) {
   drawHealthBar(player);
   drawGoldHud(player.inventory);
   drawXpHud(player);
-  drawSkillHud(player);
+  drawSkillHud(player, getSkillKeyNames());
   drawWeaponHud(player);
   drawFirstBossBar(room);
   drawClassLabel(player.mageClass);
@@ -759,7 +719,7 @@ function drawRunHud(run) {
   if (choice && game.isPlaying() && !player.isDead() && !activeDialogue.isActive()) {
     const slot = weaponSlotName(choice.item);
     drawCompareCard(choice.item, player.inventory.getEquipped(slot),
-      bindings.getKeyName("interact"));
+      bindings.getKeyName("interact"), player);
   }
   // zoomed like the world, so the text is big enough to read
   push();
@@ -767,7 +727,7 @@ function drawRunHud(run) {
   drawDialogueBox(activeDialogue, 0, 0, CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM,
     bindings.getKeyName("interact"));
   pop();
-  drawShopMenu(activeShop, player.inventory); // over everything else, like the inventory screen
+  drawShopMenu(activeShop, player.inventory, player); // over everything else, like the inventory screen
   drawTrainingMenu(activeTraining, player);
   drawSkillChoiceMenu(activeSkillChoice);
 }
@@ -836,7 +796,7 @@ function keyPressed() {
   }
   if (game.isPlaying() && activeSkillChoice.isActive()) {
     // Like the shop screen: it takes every key while it is open, and the only way out is to pick.
-    performSkillChoiceAction(activeSkillChoice, getSkillChoiceAction(key, keyCode));
+    performSkillChoiceAction(activeSkillChoice, getSkillChoiceAction(key, keyCode), getSkillKeyNames());
     if (!activeSkillChoice.isActive()) {
       resumeInputBlocked = true; // a key still held from choosing does not walk or attack
     }
@@ -927,61 +887,30 @@ function keyPressed() {
       run.player.switchWeapon();
       return false;
     }
-    // Interaction uses the interact key (F).
-    if (action === "interact") {
-      if (activeDialogue.isActive()) {
-        const speaker = activeDialogue.npc;
-        const hasMore = activeDialogue.advance();
-        if (!hasMore && speaker instanceof Shopkeeper) {
-          activeShop.open(speaker); // the greeting is over, so the shelves come up
-        } else if (!hasMore && speaker instanceof Trainer) {
-          activeTraining.open(speaker); // and for a trainer, the lessons
-        }
-        return false;
-      }
-      const nearbyNpc = run.room.npcs.find((n) => n.isPlayerNear(run.player));
-      if (nearbyNpc) {
-        activeDialogue.start(nearbyNpc);
-        return false;
-      }
-      if (!run.player.isDead()) {
-        // Nobody to talk to: open a chest within reach, or swap to the weapon underfoot.
-        if (openNearbyChest()) {
-          return false;
-        }
-        const drop = findChoiceDrop(run.player, run.room);
-        if (drop) {
-          swapWeapon(run.player, run.room, drop);
-          recordFoundItem(run.stats, drop.item);
-          gameAudio.playSfx("pickup");
-          return false;
-        }
-      }
+    if (action === "interact" && interact()) {
+      return false;
     }
-    // Skills: E uses the one equipped (or, for the drill, brings the player back up), Shift moves
-    // on to the next one the player knows. Not while talking: the world is halted then.
-    if (key === "e" || key === "E") {
+    // Skills: one key uses the equipped one (or, for the drill, brings the player back up), another
+    // moves on to the next one the player knows. Not while talking: the world is halted then.
+    if (action === "skill") {
       if (!activeDialogue.isActive()) {
         run.player.useSkill(run.room);
       }
       return false;
     }
-    if (keyCode === 16) {
+    if (action === "switchSkill") {
       run.player.switchSkill();
       return false;
     }
-    // Jump: Space. Not while talking: the world is halted then, so the jump would hang in the air.
-    if (keyCode === 32) {
-      if (!activeDialogue.isActive() && !activeShop.isActive() && !activeTraining.isActive()) {
+    // Jump. Not while talking: the world is halted then, so the jump would hang in the air. (The
+    // shop, lessons and skill choice screens take every key before this point.)
+    if (action === "jump") {
+      if (!activeDialogue.isActive()) {
         run.player.jump();
       }
       return false;
     }
   }
-  // Temporary damage key for testing the death screen, commented out currently.
-  // if (key === "h") {
-    //player.takeDamage(1);
-  //}
   if (game.isDead() && keyCode === ENTER && game.newRun()) {
     showTitleMenu(); // back to the title
   }
@@ -1028,7 +957,7 @@ function handleInventoryKey(keyCode) {
   inventoryInfoLines = [];
   const item = inventoryCursorSlot(inventory, inventoryCursor).item;
   if (item !== null) {
-    inventoryInfoLines = inventoryItemInformation(item);
+    inventoryInfoLines = inventoryItemInformation(item, run.player);
   }
 }
 
