@@ -29,8 +29,7 @@
 //       { label: "Tell me about the cave", goto: "cave" }, // jumps to the page with id "cave"
 //       { label: "Goodbye", action: "end" } ] }            // closes the dialogue
 // Keep a page to about three lines; the box grows for longer ones. Art: see view/npc-art.js.
-// A house with a shop: { merchant, stock } sells things: talking to its merchant opens the shop
-// (see shop.js).
+// A house's shopkeeper is an NPC with its own shop: { stock } (see shop.js): talking to them opens it.
 const OVERWORLD_TEMPLATES = Object.freeze([
   {
     name: "first-meadow",
@@ -188,15 +187,6 @@ const OVERWORLD_TEMPLATES = Object.freeze([
       {
         id: "2",
         name: "Trader's Shop",
-        shop: {
-          merchant: "Trader",
-          stock: [
-            { item: "health-potion", price: 40 },
-            { item: "apprentice-robe", price: 120 },
-            { weapon: "dagger", rarity: "uncommon", seed: 1, price: 150 },
-            { weapon: "wand", rarity: "uncommon", seed: 2, price: 150 }
-          ]
-        },
         rows: [
           "################",
           "#..............#",
@@ -411,15 +401,6 @@ const OVERWORLD_TEMPLATES = Object.freeze([
       {
         id: "2",
         name: "Smithy",
-        shop: {
-          merchant: "Smith",
-          stock: [
-            { item: "health-potion", price: 40 },
-            { item: "leather-cap", price: 150 },
-            { weapon: "sword", rarity: "uncommon", seed: 3, price: 200 },
-            { weapon: "hammer", rarity: "rare", seed: 4, price: 450 }
-          ]
-        },
         rows: [
           "################",
           "#..............#",
@@ -639,15 +620,6 @@ const OVERWORLD_TEMPLATES = Object.freeze([
       {
         id: "3",
         name: "Quartermaster's Store",
-        shop: {
-          merchant: "Quartermaster",
-          stock: [
-            { item: "health-potion", price: 40 },
-            { item: "trail-greaves", price: 200 },
-            { weapon: "spear", rarity: "rare", seed: 5, price: 500 },
-            { weapon: "scepter", rarity: "rare", seed: 6, price: 500 }
-          ]
-        },
         rows: [
           "##############",
           "#............#",

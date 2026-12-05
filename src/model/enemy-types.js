@@ -94,6 +94,7 @@
 //   hopRest, hopFrames, hopSpeed  only for the move "hop": frames resting,
 //                  frames dashing, and pixels per frame while dashing
 //   bounce         the move "bounce" needs a melee attack and a speed above 0. It never rests.
+//   stompFrames, stompRest  only for the move "stomp": frames moving toward the player, then resting
 //   height         pixels tall, for the jump: a player higher than this does not touch it. Leave it out
 //                  for DEFAULT_ENEMY_HEIGHT, which no jump clears.
 //   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
@@ -233,7 +234,9 @@ const ENEMY_TYPES = Object.freeze({
     maxHealth: 40,
     detectionRange: 400,
     contactDamage: 2,
-    move: "chase", // stomps after the player
+    move: "stomp",
+    stompFrames: 12,
+    stompRest: 12,
     noKnockback: true,
     // Now and then it stops, charges up, and fires one shot at the player.
     attack: { kind: "shoot", cooldown: 120, damage: 1, speed: 3, windup: 20, recover: 10, lead: 0.5,
@@ -663,6 +666,13 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
       for (const key of ["hopRest", "hopFrames", "hopSpeed"]) {
         if (!isNumberAtLeast(type[key], 0.01)) {
           bad(type.move + " needs " + key + " above 0");
+        }
+      }
+    }
+    if (type.move === "stomp") {
+      for (const key of ["stompFrames", "stompRest"]) {
+        if (!isNumberAtLeast(type[key], 1)) {
+          bad(type.move + " needs " + key + " of at least 1");
         }
       }
     }

@@ -23,13 +23,61 @@ function weaponSlotName(weapon) {
   return "projectile";
 }
 
-// The numbers shown for a weapon, as [label, value, whether lower is better].
-function weaponStatList(weapon) {
+// A number as the player reads it: one decimal at most, so 4.4799999999999995 is 4.5 and 4 stays 4.
+function formatStat(value) {
+  if (value === Infinity) {
+    return "No limit";
+  }
+  return String(Math.round(value * 10) / 10);
+}
+
+// What one hit of the weapon does in this player's hands: its damage with the player's stats and class
+// bonus for its element (see Player.getDamage), before a charge or a spin. Without a player that can
+// work it out, the weapon's own (base) damage.
+function weaponDamageFor(player, weapon) {
+  if (player !== null && player !== undefined && typeof player.getDamage === "function") {
+    return player.getDamage(weapon.damage, weapon.element);
+  }
+  return weapon.damage;
+}
+
+// Damage a second, with every shot landing and no charge: damage a swing or a volley over the
+// frames it takes (60 frames to the second).
+function weaponDamagePerSecond(weapon, damage) {
+  if (weapon instanceof MeleeWeapon) {
+    const swing = weapon.swing;
+    return damage / ((swing.windup || 0) + swing.reaches.length + swing.recover) * 60;
+  }
+  return damage * weapon.count / weapon.cooldown * 60;
+}
+
+// The weapon's damage lines for an info box: what it does for this player, with the base in
+// brackets when the player's stats change it, and the damage a second.
+function weaponDamageLines(weapon, player = null) {
+  const base = formatStat(weapon.damage);
+  const lines = [];
+  if (player === null || player === undefined || typeof player.getDamage !== "function") {
+    lines.push("Damage: " + base);
+    return lines;
+  }
+  const damage = weaponDamageFor(player, weapon);
+  const actual = formatStat(damage);
+  lines.push("Damage: " + (actual === base ? base : actual + " (base " + base + ")"));
+  lines.push("Damage/sec: " + formatStat(weaponDamagePerSecond(weapon, damage)));
+  return lines;
+}
+
+// The numbers shown for a weapon, as [label, value, whether lower is better]. With a player the
+// damage is what the weapon does in their hands, so weapons of different elements compare fairly.
+function weaponStatList(weapon, player = null) {
+  const damage = weaponDamageFor(player, weapon);
+  const perSecond = ["Damage/sec", weaponDamagePerSecond(weapon, damage), false];
   if (weapon instanceof MeleeWeapon) {
     return [
-      ["Damage", weapon.damage, false],
+      ["Damage", damage, false],
       ["Recovery", weapon.swing.recover, true],
-      ["Reach", Math.max(...weapon.swing.reaches), false]
+      ["Reach", Math.max(...weapon.swing.reaches), false],
+      perSecond
     ];
   }
   let range = weapon.range;
@@ -37,24 +85,25 @@ function weaponStatList(weapon) {
     range = Infinity; // 0 means no limit
   }
   return [
-    ["Damage", weapon.damage, false],
+    ["Damage", damage, false],
     ["Cooldown", weapon.cooldown, true],
     ["Shot speed", weapon.projectileSpeed, false],
     ["Range", range, false],
     ["Shots", weapon.count, false],
-    ["Pierce", weapon.pierce, false]
+    ["Pierce", weapon.pierce, false],
+    perSecond
   ];
 }
 
 // Rows of { label, value, change }, where change is 1 when the candidate is better than the
 // equipped weapon, -1 when worse and 0 when the same. Both must be the same kind. With nothing
-// equipped (null) every row is better.
-function compareWeapons(candidate, equipped) {
+// equipped (null) every row is better. Give the player to compare the damage they would deal.
+function compareWeapons(candidate, equipped, player = null) {
   let old = null;
   if (equipped !== null) {
-    old = weaponStatList(equipped);
+    old = weaponStatList(equipped, player);
   }
-  return weaponStatList(candidate).map(([label, value, lowerIsBetter], i) => {
+  return weaponStatList(candidate, player).map(([label, value, lowerIsBetter], i) => {
     let change = 1;
     if (old !== null) {
       const other = old[i][1];

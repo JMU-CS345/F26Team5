@@ -12,7 +12,6 @@ const GAME_STATES = Object.freeze({
   CUSTOMIZE: "customize", // character creator, step 3: pick the look (#23)
   PLAYING: "playing",
   INVENTORY: "inventory",
-  SHOP: "shop", // buying from a merchant, with the world on hold
   DEAD: "dead",
   COMPLETE: "complete" // the run is won: the completion screen
 });
@@ -184,26 +183,6 @@ class Game {
     }
     const last = Math.max(0, getCreditsLines().length - CREDITS_VISIBLE_LINES);
     this.creditsScroll = Math.min(last, Math.max(0, this.creditsScroll + step));
-    return true;
-  }
-
-  isShop() {
-    return this.state === GAME_STATES.SHOP;
-  }
-
-  openShop() {
-    if (!this.isPlaying()) {
-      return false;
-    }
-    this.state = GAME_STATES.SHOP;
-    return true;
-  }
-
-  closeShop() {
-    if (!this.isShop()) {
-      return false;
-    }
-    this.state = GAME_STATES.PLAYING;
     return true;
   }
 
