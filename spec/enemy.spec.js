@@ -373,6 +373,31 @@ describe("Enemy sprite frames", function () {
     expect(creatureFrame(99)).toEqual({ sheet: CREATURE_SHEET, x: 144, y: 144 });
     expect(creatureFrame(123)).toEqual({ sheet: CREATURE_SHEET, x: 48, y: 192 });
   });
+
+  it("holds the Jelly's second frame in a hop and shows its first frame on landing", function () {
+    const jelly = createEnemy("Jelly", 0, 0);
+    const sprite = ENEMY_ART.Jelly.sprite;
+    expect(enemySpriteFrame(jelly, sprite, 0)).toBe(sprite.frames[0]);
+    expect(enemySpriteFrame(jelly, sprite, sprite.frameTime)).toBe(sprite.frames[1]);
+
+    jelly.setState("hop", ENEMY_TYPES.Jelly.hopFrames);
+    expect(enemySpriteFrame(jelly, sprite, 123)).toBe(sprite.frames[1]);
+
+    jelly.setState("idle", ENEMY_TYPES.Jelly.hopRest);
+    expect(enemySpriteFrame(jelly, sprite, 123)).toBe(sprite.frames[0]);
+    jelly.stateTimer--;
+    expect(enemySpriteFrame(jelly, sprite, sprite.frameTime * 7)).toBe(sprite.frames[1]);
+  });
+
+  it("holds the Bouncer's second hop frame only while airborne", function () {
+    const bouncer = createEnemy("Bouncer", 0, 0);
+    const sprite = ENEMY_ART.Bouncer.sprite;
+    bouncer.state = "bounce";
+    bouncer.z = 1;
+    expect(enemySpriteFrame(bouncer, sprite, 0)).toBe(sprite.directions.down.hop[1]);
+    bouncer.z = 0;
+    expect(enemySpriteFrame(bouncer, sprite, 0)).toBe(sprite.directions.down.hop[0]);
+  });
 });
 
 describe("validateEnemyTypes", function () {
@@ -423,6 +448,9 @@ describe("validateEnemyTypes", function () {
     expect(validateEnemyTypes(tableWith({ move: "wanderChase" })).length).toBe(1);
     expect(validateEnemyTypes(tableWith({ move: "keepDistance" })).length).toBe(1);
     expect(validateEnemyTypes(tableWith({ move: "wanderChase", wanderSpeed: 0.2 }))).toEqual([]);
+    expect(validateEnemyTypes({
+      DemonKnight: { ...ENEMY_TYPES.DemonKnight, stompFrames: undefined }
+    })).toContain("DemonKnight: stomp needs stompFrames of at least 1");
   });
 
   it("reports every problem, not just the first", function () {
@@ -772,6 +800,27 @@ describe("New enemies", function () {
       knight.walkFrames = sprite.frameTime * 2;
       expect(enemySpriteFrame(knight, sprite, 0)).toBe(sprite.walkCycle[2]);
     });
+
+    it("moves toward the player in stomps with a pause between them", function () {
+      const knight = make("DemonKnight", 96, 96);
+      knight.type = { ...knight.type, stompFrames: 2, stompRest: 2 };
+      knight.detectionRange = 1000;
+      player.pos.set(400, 96);
+      const start = knight.pos.copy();
+
+      knight.update(player, room);
+      knight.update(player, room);
+      expect(knight.pos.x).toBeGreaterThan(start.x);
+      const afterStomp = knight.pos.copy();
+
+      knight.update(player, room);
+      knight.update(player, room);
+      expect(knight.pos.x).toBe(afterStomp.x);
+      expect(knight.pos.y).toBe(afterStomp.y);
+
+      knight.update(player, room);
+      expect(knight.pos.x).toBeGreaterThan(afterStomp.x);
+    });
   });
 
   describe("Blockette", function () {
@@ -1000,7 +1049,7 @@ describe("Enemy phases", function () {
 
     it("fall back to the base type for a DemonKnight above the threshold", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
-      expect(demon.getMoveName()).toBe("chase");
+      expect(demon.getMoveName()).toBe("stomp");
       expect(demon.getAttack()).toBe(ENEMY_TYPES.DemonKnight.attack);
       expect(demon.getSpeed()).toBe(1);
     });
@@ -1010,7 +1059,7 @@ describe("Enemy phases", function () {
       demon.health = 10;
       expect(demon.getSpeed()).toBe(1.6);
       expect(demon.getAttack()).toBe(ENEMY_TYPES.DemonKnight.phases[0].attack);
-      expect(demon.getMoveName()).toBe("chase");
+      expect(demon.getMoveName()).toBe("stomp");
     });
 
     it("use a phase move name when it has one", function () {
