@@ -21,6 +21,24 @@
 //                room templates, which makes their rooms vaults.
 // validateDungeonDefinitions() checks all of this, and the specs run it.
 
+// Each dungeon's rooms are the previous dungeon's plus a few harder ones, so they are built up in
+// layers instead of being listed three times.
+const STAGE_1_ROOMS = Object.freeze([
+      "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "split", "zombie-den",
+      "bat-cave", "skeleton-hall", "bouncer-court", "pit-bridge", "pit-checker", "pit-ring",
+      "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
+      "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
+      "boss-demon", "boss-pits"
+]);
+const STAGE_2_ROOMS = Object.freeze([
+  ...STAGE_1_ROOMS, "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
+  "spark-grove", "knight-and-bark", "pit-lanes"
+]);
+const STAGE_3_ROOMS = Object.freeze([
+  ...STAGE_2_ROOMS, "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
+  "boss-court"
+]);
+
 const DUNGEON_DEFINITIONS = Object.freeze([
   {
     name: "Mossy Cellars",
@@ -29,13 +47,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     enemyDensity: 0.7,
     tileTint: null,
     lockedChests: ["red"],
-    rooms: [
-      "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "split", "zombie-den",
-      "bat-cave", "skeleton-hall", "bouncer-court", "pit-bridge", "pit-checker", "pit-ring",
-      "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
-      "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
-      "boss-demon", "boss-pits"
-    ], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
+    rooms: [...STAGE_1_ROOMS], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
   },
   {
     name: "Sunken Crypt",
@@ -44,14 +56,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     enemyDensity: 0.8,
     tileTint: [150, 175, 255],
     lockedChests: ["blue"],
-    rooms: [
-      "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "split", "zombie-den",
-      "bat-cave", "skeleton-hall", "bouncer-court", "pit-bridge", "pit-checker", "pit-ring",
-      "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
-      "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
-      "boss-demon", "boss-pits", "gauntlet", "turret-room", "shield-patrol", "wizard-gang",
-      "bouncer-hall", "spark-grove", "knight-and-bark", "pit-lanes"
-    ], // Enemies: adds Spark Bark, Blockette, SWMG Members, turrets
+    rooms: [...STAGE_2_ROOMS], // Enemies: adds Spark Bark, Blockette, SWMG Members, turrets
   },
   {
     name: "Ember Vault",
@@ -60,35 +65,13 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     enemyDensity: 0.9,
     tileTint: [255, 150, 130],
     lockedChests: ["green"],
-    rooms: [
-      "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "split", "zombie-den",
-      "bat-cave", "skeleton-hall", "bouncer-court", "pit-bridge", "pit-checker", "pit-ring",
-      "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
-      "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
-      "boss-demon", "boss-pits", "gauntlet", "turret-room", "shield-patrol", "wizard-gang",
-      "bouncer-hall", "spark-grove", "knight-and-bark", "pit-lanes", "spark-crossfire", "bastion",
-      "turret-gallery", "killing-floor", "shield-maze", "boss-court"
-    ], // Enemies: every room, including the turret and killing rooms
+    rooms: [...STAGE_3_ROOMS], // Enemies: every room, including the turret and killing rooms
   }
 ]);
 
 // The room templates a dungeon is built from, in room-templates.js order.
 function templatesForDungeon(definition, templates = ROOM_TEMPLATES) {
   return templates.filter((t) => definition.rooms.includes(t.name));
-}
-
-// How much health the enemies of a room drawing have in all, before any health scaling. A rough
-// measure of how hard the room is.
-function roomThreat(template) {
-  let total = 0;
-  for (const row of template.rows) {
-    for (const ch of row) {
-      if (ENEMY_CHARS[ch] !== undefined) {
-        total += ENEMY_TYPES[ENEMY_CHARS[ch]].maxHealth;
-      }
-    }
-  }
-  return total;
 }
 
 // Makes the dungeon for stage 0, 1 or 2 (the first, second or third). options are the ones for

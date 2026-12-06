@@ -5,7 +5,7 @@ const SHOP_PANEL = Object.freeze({ x: 220, y: 90, w: 840, h: 540 });
 const SHOP_ROW_HEIGHT = 58;
 const SHOP_VISIBLE_ROWS = 5;
 
-function drawShopMenu(menu, buyerInventory) {
+function drawShopMenu(menu, buyerInventory, player = null) {
   if (!menu || !menu.isActive()) {
     return;
   }
@@ -50,7 +50,7 @@ function drawShopMenu(menu, buyerInventory) {
     text(selling ? "You have nothing I want." : "Sold out! Come back another time.", x + w / 2, y + h / 2 - 20);
   } else {
     drawShopRows(rows, menu.index, gold, selling, x + 30, y + 112);
-    drawShopDetails(rows[Math.min(menu.index, rows.length - 1)], selling, x + 510, y + 112);
+    drawShopDetails(rows[Math.min(menu.index, rows.length - 1)], selling, x + 510, y + 112, player);
   }
 
   fill(menu.message === "" ? 0 : 255, 235, 120);
@@ -116,9 +116,9 @@ function drawShopTabs(selling, x, y) {
   text("Sell", x + 70, y);
 }
 
-function drawShopDetails(row, selling, x, y) {
+function drawShopDetails(row, selling, x, y, player = null) {
   drawItemSprite(row.item, x, y, 72);
-  const lines = inventoryItemInformation(row.item);
+  const lines = inventoryItemInformation(row.item, player);
   fill(255);
   textAlign(LEFT, TOP);
   textStyle(BOLD);

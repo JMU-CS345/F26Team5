@@ -546,6 +546,28 @@ describe("Melee attack and bounce", function () {
   });
 });
 
+describe("Bouncer wall movement", function () {
+  it("finds its way around a wall when the player is beyond it", function () {
+    const room = new NormalRoom(0, 0, 640, 400);
+    for (let row = 1; row < room.rows - 1; row++) {
+      if (row !== 11 && row !== 12) {
+        room.setTile(20, row, TILE.INTERIOR_WALL);
+      }
+    }
+    const bouncer = createEnemy("Bouncer", 288, 352);
+    bouncer.detectionRange = 500;
+    bouncer.attackTimer = 10000;
+    const player = new Player(400, 368);
+
+    for (let frame = 0; frame < 700 && bouncer.pos.x <= 320; frame++) {
+      bouncer.update(player, room);
+      expect(room.collidesWithWall(bouncer.getBounds())).toBe(false);
+    }
+
+    expect(bouncer.pos.x).toBeGreaterThan(320);
+  });
+});
+
 describe("validateEnemyTypes for hop, bounce and melee", function () {
   const melee = { kind: "melee", cooldown: 60, damage: 1, reach: 26, windup: 20, recover: 24 };
 
@@ -792,9 +814,12 @@ describe("Choosing sprite frames", function () {
     expect(enemySpriteFrame(bouncer, sprite, 0)).toBe(left.hop[0]);
     bouncer.setState("windup", 5);
     expect(enemySpriteFrame(bouncer, sprite, 50)).toBe(left.hop[0]);
-    bouncer.setState("hop", 5);
-    expect(enemySpriteFrame(bouncer, sprite, 0)).toBe(left.hop[0]);
+    bouncer.setState("bounce", 5);
+    bouncer.z = 1;
+    expect(enemySpriteFrame(bouncer, sprite, 0)).toBe(left.hop[1]);
     expect(enemySpriteFrame(bouncer, sprite, sprite.frameTime)).toBe(left.hop[1]);
+    bouncer.z = 0;
+    expect(enemySpriteFrame(bouncer, sprite, 0)).toBe(left.hop[0]);
     bouncer.setState("attack", 5);
     expect(enemySpriteFrame(bouncer, sprite, 0)).toBe(left.attack[0]);
   });

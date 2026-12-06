@@ -411,6 +411,17 @@ function enemySpriteFrame(enemy, sprite, tick) {
     return sprite.aimFrames[aimFrameIndex(enemy.facingAngle, sprite.aimFrames.length)];
   }
   let frames = sprite.frames;
+  if (enemy.type.move === "hop" && enemy.state === "hop" && frames.length > 1) {
+    return frames[1];
+  }
+  if (
+    enemy.type.move === "hop" &&
+    enemy.state === "idle" &&
+    enemy.type.hopRest > 0 &&
+    enemy.stateTimer === enemy.type.hopRest
+  ) {
+    return frames[0];
+  }
   if (sprite.walk) {
     const set = sprite.walk[enemy.facingDir];
     if (set.act && isAttackingState(enemy.state)) {
@@ -428,8 +439,8 @@ function enemySpriteFrame(enemy, sprite, tick) {
   if (sprite.directions) {
     const set = sprite.directions[enemy.facingDir];
     frames = [set.hop[0]]; // still while resting, winding up or recovering
-    if (enemy.state === "hop" || enemy.state === "bounce") {
-      frames = set.hop;
+    if (enemy.state === "hop" || (enemy.state === "bounce" && enemy.z > 0)) {
+      frames = [set.hop[1]];
     } else if (enemy.state === "attack") {
       frames = set.attack;
     }

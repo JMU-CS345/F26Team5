@@ -19,14 +19,15 @@ function getSkillChoiceAction(key, keyCode) {
 }
 
 // Does what a key does on the open screen. Returns true when the key meant something here.
-function performSkillChoiceAction(menu, action) {
+// keyNames are the names of the skill keys, for the "Learned ..." notice (see the menu).
+function performSkillChoiceAction(menu, action, keyNames) {
   if (action === null) {
     return false;
   }
   if (action.type === "move") {
     menu.moveCursor(action.step);
   } else {
-    menu.confirmHighlighted();
+    menu.confirmHighlighted(keyNames);
   }
   return true;
 }

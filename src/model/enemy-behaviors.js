@@ -29,6 +29,16 @@ const ENEMY_MOVES = Object.freeze({
     }
   },
 
+  // Advances toward the player in short stomping bursts with a pause between them.
+  stomp: {
+    run: function (enemy, player, room) {
+      const period = enemy.type.stompFrames + enemy.type.stompRest;
+      if ((enemy.age - 1) % period < enemy.type.stompFrames) {
+        enemy.moveAlongTiles(player, room);
+      }
+    }
+  },
+
   // Ambles along a straight line in a random direction until the player is noticed, then follows
   // the tiles to them. Seeing the player starts a charge: it speeds up (by type.sightAccel a frame)
   // to type.sightSpeed and holds that speed all the way to the spot where it last saw them, even if
@@ -313,24 +323,28 @@ function wanderMemory(enemy) {
   return enemy.memory.wander;
 }
 
-// What a bouncer remembers: the axis it is closing in along, and the sidestep it is in the middle of.
+// What a bouncer remembers: the axis it is closing in along.
 function bounceMemory(enemy) {
   if (!enemy.memory.bounce) {
-    enemy.memory.bounce = { axis: null, sidestepFrames: 0, sidestepX: 0, sidestepY: 0, sidestepSide: 1 };
+    enemy.memory.bounce = { axis: null };
   }
   return enemy.memory.bounce;
 }
 
 const ENEMY_BOUNCE_SLACK = 12; // pixels the other axis must be ahead before a bouncer switches to it
-const ENEMY_SIDESTEP_FRAMES = 40; // how long a bouncer keeps edging around something that blocked it
 
 // Moves a bouncer one step along (stepX, stepY) and makes it face that way. False if it is blocked.
 function bounceMove(enemy, stepX, stepY, room) {
   const x = enemy.pos.x;
   const y = enemy.pos.y;
   const speed = enemy.getSpeed();
-  moveWithCollision(enemy, stepX * speed, stepY * speed, room);
-  if (enemy.pos.x === x && enemy.pos.y === y) {
+  const dx = stepX * speed;
+  const dy = stepY * speed;
+  moveWithCollision(enemy, dx, dy, room);
+  if (
+    Math.abs(enemy.pos.x - x - dx) > 0.000001 ||
+    Math.abs(enemy.pos.y - y - dy) > 0.000001
+  ) {
     return false;
   }
   enemy.faceDirection(stepX, stepY); // look where it is bouncing
@@ -338,8 +352,7 @@ function bounceMove(enemy, stepX, stepY, room) {
 }
 
 // One step of a bouncer toward its target: along one axis, switching axis only when the other
-// is clearly further, so it does not zigzag. When something blocks the way it edges around it
-// (toward the player's side, or a remembered side if they are straight behind it) for a while.
+// is clearly further, so it does not zigzag. A blocked step follows the tile route around walls.
 function bounceStep(enemy, player, room) {
   const bounce = bounceMemory(enemy);
   const target = enemy.getTarget(player, room);
@@ -349,20 +362,16 @@ function bounceStep(enemy, player, room) {
     return;
   }
   enemy.setState("bounce", 0); // the sprite bounces while it is in this state
+  const speed = enemy.getSpeed();
+  if (enemy.route && enemy.route.length > 0) {
+    enemy.walkTileRoute(target, room, speed);
+    return;
+  }
   const center = enemy.getCenter();
   const dx = target.x - center.x;
   const dy = target.y - center.y;
-  const speed = enemy.getSpeed();
   if (Math.abs(dx) < speed && Math.abs(dy) < speed) {
     return; // on top of the target
-  }
-  if (bounce.sidestepFrames > 0) {
-    bounce.sidestepFrames--;
-    if (bounceMove(enemy, bounce.sidestepX, bounce.sidestepY, room)) {
-      return;
-    }
-    bounce.sidestepFrames = 0;
-    bounce.sidestepSide = -bounce.sidestepSide; // blocked that way too, so try the other way next
   }
   let horizontal = bounce.axis === "x";
   if (
@@ -381,17 +390,12 @@ function bounceStep(enemy, player, room) {
   const sx = Math.sign(dx);
   const sy = Math.sign(dy);
   if (bounceMove(enemy, horizontal ? sx : 0, horizontal ? 0 : sy, room)) {
+    enemy.route = null;
+    enemy.routeGoal = null;
+    enemy.routeAge = 0;
     return;
   }
-  const sideX = horizontal ? 0 : sx || bounce.sidestepSide;
-  const sideY = horizontal ? sy || bounce.sidestepSide : 0;
-  if (bounceMove(enemy, sideX, sideY, room)) {
-    bounce.sidestepX = sideX;
-    bounce.sidestepY = sideY;
-    bounce.sidestepFrames = ENEMY_SIDESTEP_FRAMES;
-  } else {
-    bounce.sidestepSide = -bounce.sidestepSide;
-  }
+  enemy.walkTileRoute(target, room, speed);
 }
 
 // One frame of the hop cycle. dashState is the state name used while dashing.

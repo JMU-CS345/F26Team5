@@ -507,6 +507,17 @@ describe("SkillChoiceMenu", function () {
     expect(menu.noticeFrames).toBe(SKILL_NOTICE_FRAMES);
   });
 
+  it("names the keys it is given in the notice, not fixed ones", function () {
+    const { menu } = openMenu(["flash"]);
+    menu.confirmHighlighted({ skill: "E", switchSkill: "R" });
+    expect(menu.noticeText).toContain("Press R to switch");
+    expect(menu.noticeText).not.toContain("Shift");
+    const first = openMenu();
+    first.run.player.profile.equippedSkill = null; // nothing on the skill key yet, so this one goes on it
+    first.menu.confirmHighlighted({ skill: "Z", switchSkill: "R" });
+    expect(first.menu.noticeText).toContain("Press Z to use");
+  });
+
   it("says how to switch to a skill when another is on the E key already", function () {
     const { menu } = openMenu(["flash"]);
     expect(menu.getRows().map((r) => r.id)).toEqual(["drill", "mend", "basketball"]);
