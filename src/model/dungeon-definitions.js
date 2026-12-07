@@ -10,6 +10,7 @@
 //   roomCount    how many rooms, counting the start and boss rooms
 //   enemyDensity fraction of each room's enemies that spawn (0 to 1; boss-type enemies always do)
 //   healthScale  enemies spawn with this many times their normal health
+//   theme        the area theme (area-themes.js): darkness, decoration, barrels, traps, shrines
 //   tileTint     [r, g, b] the room pictures are tinted with, or null for the art as it is. A
 //                stand-in for a tileset of its own: to give a dungeon its own sheets, load them in
 //                room-view.js and have drawTile use them for rooms of that dungeon.
@@ -47,6 +48,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     roomCount: 10,
     healthScale: 1,
     enemyDensity: 0.7,
+    theme: "mossy",
     tileTint: null,
     lockedChests: ["red"],
     rooms: [...STAGE_1_ROOMS], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
@@ -56,6 +58,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     roomCount: 13,
     healthScale: 1.25,
     enemyDensity: 0.8,
+    theme: "crypt",
     tileTint: [150, 175, 255],
     lockedChests: ["red", "blue"],
     rooms: [...STAGE_2_ROOMS], // Enemies: adds Spark Bark, Blockette, SWMG Members, turrets
@@ -65,6 +68,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     roomCount: 16,
     healthScale: 1.5,
     enemyDensity: 0.9,
+    theme: "ember",
     tileTint: [255, 150, 130],
     lockedChests: ["red", "blue", "green"],
     rooms: [...STAGE_3_ROOMS], // Enemies: every room, including the turret and killing rooms
@@ -99,6 +103,8 @@ function generateDungeonFor(stage, options = {}) {
   dungeon.stage = stage;
   dungeon.name = definition.name;
   stockDungeonLocks(dungeon, definition.lockedChests || []);
+  // after the locks, so their chests stay clear
+  dressDungeon(dungeon, definition.theme, createRng(dungeon.seed + 7919));
   return dungeon;
 }
 
@@ -130,6 +136,9 @@ function validateDungeonDefinitions(definitions = DUNGEON_DEFINITIONS, templates
     if (d.tileTint !== null && !(Array.isArray(d.tileTint) && d.tileTint.length === 3 &&
         d.tileTint.every((v) => Number.isInteger(v) && v >= 0 && v <= 255))) {
       bad("tileTint must be null or three whole numbers from 0 to 255");
+    }
+    if (!AREA_THEMES[d.theme]) {
+      bad("theme must be one of " + Object.keys(AREA_THEMES).join(", "));
     }
     if (d.lockedChests !== undefined
         && !(Array.isArray(d.lockedChests) && d.lockedChests.every((c) => LOCK_COLORS.includes(c)))) {

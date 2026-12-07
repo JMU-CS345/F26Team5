@@ -76,6 +76,7 @@ class Player {
     this.swingBuffer = 0; // frames a swing pressed during a swing is still remembered
     this.swingDir = null; // and the way it was aimed
     this.invulnFrames = 0; // frames left in which hits do nothing
+    this.shrineBuff = null; // { kind, frames } while a shrine's boost lasts (dungeon-hazards.js)
     this.dashFrames = 0; // frames of dash left
     this.dashCooldown = 0; // frames until the player can dash again
     this.dashVel = new p5.Vector(0, 0); // pixels per frame while dashing
@@ -514,7 +515,15 @@ class Player {
   }
 
   get speed() {
-    return this.stats.speed;
+    return this.stats.speed * this.shrineFactor("speed");
+  }
+
+  // How much a shrine's boost multiplies a stat ("damage" or "speed") by: 1 without one.
+  shrineFactor(stat) {
+    if (this.shrineBuff === null) {
+      return 1;
+    }
+    return SHRINES[this.shrineBuff.kind][stat];
   }
 
   get maxHealth() {
@@ -535,7 +544,7 @@ class Player {
 
   // Damage is scaled by the matching stat, with a bonus for the player's own element.
   getDamage(baseDamage, element) {
-    const damage = scaleDamage(baseDamage, element, this.stats);
+    const damage = scaleDamage(baseDamage, element, this.stats) * this.shrineFactor("damage");
     if (this.matchesClass(element)) {
       return damage * CLASS_DAMAGE_BONUS;
     }
@@ -885,6 +894,12 @@ class Player {
     }
     if (this.invulnFrames > 0) {
       this.invulnFrames--;
+    }
+    if (this.shrineBuff !== null) {
+      this.shrineBuff.frames--;
+      if (this.shrineBuff.frames <= 0) {
+        this.shrineBuff = null;
+      }
     }
     if (this.dashCooldown > 0) {
       this.dashCooldown--;

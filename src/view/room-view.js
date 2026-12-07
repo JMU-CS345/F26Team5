@@ -34,6 +34,9 @@ function drawTile(g, room, col, row) {
       const [sc, sr] = WALL_SPRITES[variant];
       g.image(tileImages.walls, dx, dy, ts, ts, sc * ts, sr * ts, ts, ts);
     }
+  } else if (type === TILE.BARREL || type === TILE.KEG) {
+    g.image(tileImages.floor, dx, dy);
+    drawBarrelTile(g, dx, dy, type);
   } else if (type === TILE.PIT) {
     g.image(tileImages.pit, dx, dy, ts, ts, getPitVariant(room, col, row) * ts, 0, ts, ts);
   } else {
@@ -67,6 +70,10 @@ function buildRoomGraphic(room) {
         drawTile(g, room, col, row);
       }
     }
+  }
+  if (room.area) {
+    g.noTint();
+    drawFloorDressing(g, room);
   }
   return g;
 }
