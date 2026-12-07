@@ -6,6 +6,7 @@ const GAME_STATES = Object.freeze({
   TITLE: "title", // the first screen
   SETTINGS: "settings", // opened from the title or the pause menu
   CREDITS: "credits", // opened from the title
+  EDITOR: "editor", // the room editor, opened from the title
   PAUSED: "paused", // a run that is on hold
   MODEL: "model", // character creator, step 1: pick a playermodel
   MENU: "menu", // character creator, step 2: pick a class
@@ -96,6 +97,27 @@ class Game {
   // True while a run waits behind the pause menu, or the settings opened from it.
   isRunOnHold() {
     return this.isPaused() || (this.isSettings() && this.settingsReturn === GAME_STATES.PAUSED);
+  }
+
+  isEditor() {
+    return this.state === GAME_STATES.EDITOR;
+  }
+
+  // The room editor opens from the title screen and goes back to it.
+  openEditor() {
+    if (!this.isTitle()) {
+      return false;
+    }
+    this.state = GAME_STATES.EDITOR;
+    return true;
+  }
+
+  closeEditor() {
+    if (!this.isEditor()) {
+      return false;
+    }
+    this.state = GAME_STATES.TITLE;
+    return true;
   }
 
   // New Run on the title screen: on to the start of the character creator.

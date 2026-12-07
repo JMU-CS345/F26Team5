@@ -77,8 +77,9 @@ function templatesForDungeon(definition, templates = ROOM_TEMPLATES) {
 // Makes the dungeon for stage 0, 1 or 2 (the first, second or third). options are the ones for
 // generateDungeon (seed, screenX, screenY and so on); the roomCount, templates, healthScale and
 // tileTint come from the dungeon's definition, and so do its locked chests and the keys for them
-// (see stockDungeonLocks). The result also says which dungeon it is: dungeon.stage (0, 1 or 2) and
-// dungeon.name.
+// (see stockDungeonLocks). options.extraTemplates is a list of rooms to use as well as the
+// definition's (the rooms made in the room editor, see custom-rooms.js). The result also says which
+// dungeon it is: dungeon.stage (0, 1 or 2) and dungeon.name.
 function generateDungeonFor(stage, options = {}) {
   const definition = DUNGEON_DEFINITIONS[stage];
   if (!definition) {
@@ -87,7 +88,7 @@ function generateDungeonFor(stage, options = {}) {
   const dungeon = generateDungeon({
     ...options,
     roomCount: definition.roomCount,
-    templates: templatesForDungeon(definition),
+    templates: [...templatesForDungeon(definition), ...(options.extraTemplates || [])],
     healthScale: definition.healthScale,
     enemyDensity: definition.enemyDensity,
     tileTint: definition.tileTint
