@@ -22,8 +22,12 @@ const BARREL_GOLD = 10;
 
 const SHRINE_REACH = 22; // pixels from the shrine's middle the player can use it from
 const SHRINES = Object.freeze({
-  fury: Object.freeze({ label: "Shrine of Fury", buff: "Fury", frames: 900, damage: 1.5, speed: 1 }),
-  swiftness: Object.freeze({ label: "Shrine of Swiftness", buff: "Swiftness", frames: 900, damage: 1, speed: 1.35 }),
+  fury: Object.freeze({
+    label: "Shrine of Fury", buff: "Fury", frames: 900, damage: 1.5, speed: 1
+  }),
+  swiftness: Object.freeze({
+    label: "Shrine of Swiftness", buff: "Swiftness", frames: 900, damage: 1, speed: 1.35
+  }),
   renewal: Object.freeze({ label: "Shrine of Renewal", buff: null, frames: 0, damage: 1, speed: 1 })
 });
 const SHRINE_KINDS = Object.freeze(Object.keys(SHRINES));
@@ -182,9 +186,10 @@ function updateHazards(run) {
 
   const player = run.player;
   const ts = room.tileSize;
-  const onTile = (box, col, row) => box.x < room.x + (col + 1) * ts && box.x + box.w > room.x + col * ts
+  const onTile = (box, col, row) => box.x < room.x + (col + 1) * ts
+    && box.x + box.w > room.x + col * ts
     && box.y < room.y + (row + 1) * ts && box.y + box.h > room.y + row * ts;
-  for (const trap of room.traps || []) {
+  room.traps.forEach((trap, trapIndex) => {
     trap.tiles.forEach(({ col, row }, i) => {
       if (trapPhase(trap, i, frame) !== "active") {
         return;
@@ -196,14 +201,16 @@ function updateHazards(run) {
       for (const e of room.enemies) {
         const c = e.getCenter();
         const box = { x: c.x - 2, y: c.y - 2, w: 4, h: 4 }; // its feet, more or less
-        if (e.isDead() || e.isSpawning() || e.type.flies || !onTile(box, col, row) || e.trapRound === round) {
+        if (e.isDead() || e.isSpawning() || e.type.flies || !onTile(box, col, row)
+            || (e.trapRounds && e.trapRounds[trapIndex] === round)) {
           continue;
         }
-        e.trapRound = round;
+        e.trapRounds = e.trapRounds || {}; // the round each strip last hurt it in
+        e.trapRounds[trapIndex] = round;
         const before = e.health;
         e.takeDamage(TRAP_ENEMY_DAMAGE, null);
         run.feel.numbers.push({ x: c.x, y: c.y, amount: before - e.health, age: 0 });
       }
     });
-  }
+  });
 }

@@ -155,14 +155,16 @@ function drawRoomFeatures(room) {
   noStroke();
   for (const trap of room.traps) {
     trap.tiles.forEach(({ col, row }, i) => {
-      drawTrapTile(trap.kind, trapPhase(trap, i, frame), room.x + col * ts, room.y + row * ts, frame + i * 3);
+      const phase = trapPhase(trap, i, frame);
+      drawTrapTile(trap.kind, phase, room.x + col * ts, room.y + row * ts, frame + i * 3);
     });
   }
   if (room.shrine) {
     drawShrine(room.shrine, frameCount);
   }
   for (const torch of room.torches) {
-    drawTorch(room.x + torch.col * ts, room.y + torch.row * ts, room.area.light, frameCount + torch.col * 13);
+    const flicker = frameCount + torch.col * 13;
+    drawTorch(room.x + torch.col * ts, room.y + torch.row * ts, room.area.light, flicker);
   }
   pop();
 }
@@ -206,7 +208,10 @@ function drawShrine(shrine, t) {
   rect(shrine.x - 6, shrine.y - 2, 12, 8);
   fill(120, 118, 125);
   rect(shrine.x - 7, shrine.y - 3, 14, 2);
-  const bob = shrine.used ? 0 : 2 * sin(t * 0.06);
+  let bob = 0;
+  if (!shrine.used) {
+    bob = 2 * sin(t * 0.06);
+  }
   if (shrine.used) {
     fill(80, 80, 85);
   } else {
@@ -256,7 +261,8 @@ function roomLights(run) {
   const lights = [{ x: c.x, y: c.y, r: PLAYER_LIGHT }];
   for (const torch of room.torches) {
     const flicker = noise(frameCount * 0.05 + torch.col) * 8;
-    lights.push({ x: room.x + (torch.col + 0.5) * ts, y: room.y + (torch.row + 0.6) * ts, r: TORCH_LIGHT + flicker });
+    const x = room.x + (torch.col + 0.5) * ts;
+    lights.push({ x, y: room.y + (torch.row + 0.6) * ts, r: TORCH_LIGHT + flicker });
   }
   if (room.shrine && !room.shrine.used) {
     lights.push({ x: room.shrine.x, y: room.shrine.y - 8, r: SHRINE_LIGHT });
@@ -274,7 +280,8 @@ function roomLights(run) {
   }
   for (const effect of run.effects.list) {
     if (effect.kind === "blast") {
-      lights.push({ x: effect.x, y: effect.y, r: BLAST_LIGHT * (1 - effect.age / EFFECT_FRAMES.blast) });
+      const fade = 1 - effect.age / EFFECT_FRAMES.blast;
+      lights.push({ x: effect.x, y: effect.y, r: BLAST_LIGHT * fade });
     }
   }
   return lights;
@@ -326,7 +333,7 @@ function drawEmbers(room) {
   push();
   noStroke();
   for (const decal of room.decals) {
-    if (decal.kind !== "ember") {
+    if (decal.kind !== "ember" || room.getTile(decal.col, decal.row) !== TILE.FLOOR) {
       continue;
     }
     const x = room.x + decal.col * ts + 4 + decal.dx * 8;

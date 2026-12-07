@@ -1,5 +1,6 @@
-// The look and the hazards of each dungeon's area, after Diablo's act tilesets: one set of tile art,
-// dressed differently. room-dressing.js places what a theme asks for, and dungeon-hazards.js runs it.
+// The look and the hazards of each dungeon's area, after Diablo's act tilesets: one set of tile
+// art, dressed differently. room-dressing.js places what a theme asks for, and dungeon-hazards.js
+// runs it.
 // No p5 drawing calls, so Jasmine can test it without a canvas.
 //
 // Fields:

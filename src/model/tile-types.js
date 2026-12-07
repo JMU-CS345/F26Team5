@@ -35,7 +35,8 @@ const TILE_PROPERTIES = Object.freeze({
   [TILE.DUNGEON_ENTRANCE]: { solid: false, partOfWall: false },
   [TILE.HOUSE]: { solid: true, partOfWall: false },
   [TILE.HOUSE_DOOR]: { solid: false, partOfWall: false },
-  [TILE.OVERWORLD_EXIT]: { solid: false, partOfWall: true }, // set in the outer wall, like an open door
+  // set in the outer wall, like an open door
+  [TILE.OVERWORLD_EXIT]: { solid: false, partOfWall: true },
   [TILE.BARREL]: { solid: true, partOfWall: false, drillable: true, breakable: true },
   [TILE.KEG]: { solid: true, partOfWall: false, drillable: true, breakable: true }
 });

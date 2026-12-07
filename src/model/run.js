@@ -308,10 +308,11 @@ class Run {
     }
   }
 
-  // Keeps the shots still flying. A shot that stopped against a barrel or keg breaks it first.
+  // Keeps the shots still flying. A shot that stopped against a barrel or keg breaks it first. A
+  // lightning strike just runs out where it landed, so it breaks nothing.
   breakWithShots(shots) {
     for (const p of shots) {
-      if (!p.alive) {
+      if (!p.alive && !p.isStrike) {
         breakTilesIn(this, p.getBounds());
       }
     }

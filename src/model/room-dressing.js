@@ -11,7 +11,8 @@ const TORCH_SPACING = 6; // tiles between torches
 
 // The tile under a pixel of the room.
 function tileOfPixel(room, x, y) {
-  return { col: Math.floor((x - room.x) / room.tileSize), row: Math.floor((y - room.y) / room.tileSize) };
+  const ts = room.tileSize;
+  return { col: Math.floor((x - room.x) / ts), row: Math.floor((y - room.y) / ts) };
 }
 
 // The tiles anyone has to be able to reach: inside every way in or out, every enemy spawn, every
@@ -27,7 +28,12 @@ function keyTilesOf(room) {
     }
   }
   if (room.template) {
-    tiles.push(...room.template.spawns.map((s) => ({ col: s.col, row: s.row })));
+    for (const s of room.template.spawns) {
+      tiles.push({ col: s.col, row: s.row });
+      for (const stop of s.patrol || []) {
+        tiles.push({ col: s.col + stop.dx, row: s.row + stop.dy }); // a patrol walks these
+      }
+    }
     if (room.template.player) {
       tiles.push(room.template.player);
     }
@@ -104,7 +110,8 @@ function floorTilesOf(room) {
 }
 
 function touchesWall(room, col, row) {
-  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => TILE_PROPERTIES[room.getTile(col + dc, row + dr)].solid);
+  const solidAt = ([dc, dr]) => TILE_PROPERTIES[room.getTile(col + dc, row + dr)].solid;
+  return [[1, 0], [-1, 0], [0, 1], [0, -1]].some(solidAt);
 }
 
 function placeDecals(room, theme, rng) {
@@ -112,7 +119,8 @@ function placeDecals(room, theme, rng) {
   for (const { col, row } of floorTilesOf(room)) {
     if (rng() < theme.decalChance) {
       // where in the tile and which way round, so the view draws the same picture every time
-      room.decals.push({ col, row, kind: pick(theme.decals, rng), dx: rng(), dy: rng(), flip: rng() < 0.5 });
+      const kind = pick(theme.decals, rng);
+      room.decals.push({ col, row, kind, dx: rng(), dy: rng(), flip: rng() < 0.5 });
     }
   }
 }
@@ -123,7 +131,8 @@ function placeTorches(room, theme, rng) {
   const spots = [];
   for (let row = 1; row < room.rows; row++) {
     for (let col = 1; col < room.cols - 1; col++) {
-      const northWall = room.getTile(col, row - 1) === TILE.WALL && room.getTile(col, row - 2) === TILE.WALL;
+      const northWall = room.getTile(col, row - 1) === TILE.WALL
+        && room.getTile(col, row - 2) === TILE.WALL;
       if (northWall && room.getTile(col, row) === TILE.FLOOR) {
         spots.push({ col, row: row - 1 });
       }
@@ -149,11 +158,15 @@ function placeBarrels(room, theme, rng, keyTiles) {
     if (placed >= want) {
       break;
     }
-    if (!touchesWall(room, col, row) || tilesAway(col, row, keyTiles) < 1
+    // 2 tiles from anything key: big enemies spawn over the tiles round their own
+    if (!touchesWall(room, col, row) || tilesAway(col, row, keyTiles) < 2
         || tilesAway(col, row, entries) <= DOOR_CLEARANCE) {
       continue;
     }
-    const type = rng() < theme.kegChance ? TILE.KEG : TILE.BARREL;
+    let type = TILE.BARREL;
+    if (rng() < theme.kegChance) {
+      type = TILE.KEG;
+    }
     room.setTile(col, row, type);
     if (keyTilesConnected(room, keyTiles)) {
       placed++;
@@ -180,8 +193,8 @@ function placeTraps(room, theme, rng) {
       const col = start.col + dc * i;
       const row = start.row + dr * i;
       const taken = room.traps.some((trap) => tilesAway(col, row, trap.tiles) < 2);
-      if (room.getTile(col, row) !== TILE.FLOOR || taken || tilesAway(col, row, entries) < TRAP_CLEARANCE
-          || tilesAway(col, row, chests) < 1) {
+      if (room.getTile(col, row) !== TILE.FLOOR || taken
+          || tilesAway(col, row, entries) < TRAP_CLEARANCE || tilesAway(col, row, chests) < 1) {
         break;
       }
       tiles.push({ col, row });
@@ -213,7 +226,8 @@ function dressDungeon(dungeon, themeName, rng) {
     }
   }
   // Shrines go in rooms that have no locked chest or key, in the middle of open floor.
-  const candidates = shuffled(dungeon.rooms.filter((r) => r.role === "normal" && r.lockRole === null), rng);
+  const open = dungeon.rooms.filter((r) => r.role === "normal" && r.lockRole === null);
+  const candidates = shuffled(open, rng);
   for (const room of candidates.slice(0, theme.shrines)) {
     const keyTiles = keyTilesOf(room);
     const entries = entryTilesOf(room);

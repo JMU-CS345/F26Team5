@@ -10,7 +10,7 @@
 //   roomCount    how many rooms, counting the start and boss rooms
 //   enemyDensity fraction of each room's enemies that spawn (0 to 1; boss-type enemies always do)
 //   healthScale  enemies spawn with this many times their normal health
-//   theme        the area theme (area-themes.js): its darkness, decoration, barrels, traps and shrines
+//   theme        the area theme (area-themes.js): darkness, decoration, barrels, traps, shrines
 //   tileTint     [r, g, b] the room pictures are tinted with, or null for the art as it is. A
 //                stand-in for a tileset of its own: to give a dungeon its own sheets, load them in
 //                room-view.js and have drawTile use them for rooms of that dungeon.
@@ -99,7 +99,8 @@ function generateDungeonFor(stage, options = {}) {
   dungeon.stage = stage;
   dungeon.name = definition.name;
   stockDungeonLocks(dungeon, definition.lockedChests || []);
-  dressDungeon(dungeon, definition.theme, createRng(dungeon.seed + 7919)); // after the locks, so chests stay clear
+  // after the locks, so their chests stay clear
+  dressDungeon(dungeon, definition.theme, createRng(dungeon.seed + 7919));
   return dungeon;
 }
 

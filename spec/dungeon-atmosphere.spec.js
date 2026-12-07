@@ -69,7 +69,8 @@ describe("Room dressing", () => {
   it("never cuts off a door, an enemy, a chest or the player's spawn", () => {
     for (const dungeon of dungeons) {
       for (const room of dungeon.rooms) {
-        expect(keyTilesConnected(room, keyTilesOf(room))).withContext(dungeon.name + " room " + room.id).toBe(true);
+        const where = dungeon.name + " room " + room.id;
+        expect(keyTilesConnected(room, keyTilesOf(room))).withContext(where).toBe(true);
         for (const t of keyTilesOf(room)) {
           expect(TILE_PROPERTIES[room.getTile(t.col, t.row)].solid).toBe(false);
         }
@@ -85,6 +86,7 @@ describe("Room dressing", () => {
           for (let col = 0; col < room.cols; col++) {
             if (TILE_PROPERTIES[room.getTile(col, row)].breakable) {
               expect(tilesAway(col, row, entries)).toBeGreaterThan(DOOR_CLEARANCE);
+              expect(tilesAway(col, row, keyTilesOf(room))).toBeGreaterThan(1);
             }
           }
         }
@@ -116,8 +118,9 @@ describe("Room dressing", () => {
       }
     }
     expect(barrels).toBeGreaterThan(dungeons.length); // more than one a dungeon on average
-    expect(dungeons.filter((d) => d.stage === 0).every((d) => d.rooms.every((r) => r.traps.length === 0))).toBe(true);
-    expect(dungeons.filter((d) => d.stage > 0).some((d) => d.rooms.some((r) => r.traps.length > 0))).toBe(true);
+    const hasTraps = (d) => d.rooms.some((r) => r.traps.length > 0);
+    expect(dungeons.filter((d) => d.stage === 0).some(hasTraps)).toBe(false);
+    expect(dungeons.filter((d) => d.stage > 0).some(hasTraps)).toBe(true);
   });
 
   it("puts shrines on open floor in rooms without a lock, at most the area's count", () => {
@@ -245,6 +248,17 @@ describe("Barrels and kegs", () => {
     const before = run.player.health;
     breakTile(run, 10, 7);
     expect(run.player.health).toBeLessThan(before);
+  });
+
+  it("are not set off by a lightning strike that runs out next to them", () => {
+    const { room, run } = dressedRun();
+    room.setTile(10, 7, TILE.KEG);
+    const c = tileCenter(room, 10, 7);
+    run.enemyProjectiles.push(new LightningStrike(c.x - 8, c.y, 1, 2, 2));
+    for (let i = 0; i < 10; i++) {
+      run.update(STILL());
+    }
+    expect(room.getTile(10, 7)).toBe(TILE.KEG);
   });
 
   it("sets off other kegs nearby in a chain, a moment later", () => {
