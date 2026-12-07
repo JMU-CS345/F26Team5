@@ -12,13 +12,16 @@ const TILE = Object.freeze({
   DUNGEON_ENTRANCE: 6, // overworld only: walking onto it leads into a dungeon
   HOUSE: 7, // overworld only: the roof and walls of a house
   HOUSE_DOOR: 8, // a house's door, outside or inside: walking onto it goes through
-  OVERWORLD_EXIT: 9 // a start room's way out to the overworld: always open
+  OVERWORLD_EXIT: 9, // a start room's way out to the overworld: always open
+  BARREL: 10, // breaks when hit, and sometimes drops gold (dungeon-hazards.js)
+  KEG: 11 // a powder keg: blows up when hit, hurting everything near it
 });
 
 // solid: blocks walking, shots and sight.
 // hazard: a pit. Walkers that end up over it fall in, but shots and sight pass over it, and
 // enemies keep out of it on their own. Only a shove (or a flier) takes anything over one.
 // partOfWall: counts as part of the outer wall when working out edges and corners.
+// breakable: a shot or the sword breaks it, and it turns into floor (see dungeon-hazards.js).
 // drillable: something drilling underground (see skills.js) passes through. Only the walls inside a
 // room are: the outer wall, doors and houses are not.
 // To add a tile type, add it to TILE and give it an entry here.
@@ -32,5 +35,7 @@ const TILE_PROPERTIES = Object.freeze({
   [TILE.DUNGEON_ENTRANCE]: { solid: false, partOfWall: false },
   [TILE.HOUSE]: { solid: true, partOfWall: false },
   [TILE.HOUSE_DOOR]: { solid: false, partOfWall: false },
-  [TILE.OVERWORLD_EXIT]: { solid: false, partOfWall: true } // set in the outer wall, like an open door
+  [TILE.OVERWORLD_EXIT]: { solid: false, partOfWall: true }, // set in the outer wall, like an open door
+  [TILE.BARREL]: { solid: true, partOfWall: false, drillable: true, breakable: true },
+  [TILE.KEG]: { solid: true, partOfWall: false, drillable: true, breakable: true }
 });

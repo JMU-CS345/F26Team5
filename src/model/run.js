@@ -280,6 +280,7 @@ class Run {
     for (const { target, dealt } of player.slashBox.resolve(this.room.enemies)) {
       this.recordHit(target, dealt, true, sword.lifeSteal);
     }
+    breakTilesIn(this, rect); // the sword smashes barrels too
   }
 
   // The player walks into enemies with the sword held out: each one touched is hurt and shoved
@@ -305,6 +306,16 @@ class Run {
     if (bounced) {
       player.shove(dir.copy().mult(-1));
     }
+  }
+
+  // Keeps the shots still flying. A shot that stopped against a barrel or keg breaks it first.
+  breakWithShots(shots) {
+    for (const p of shots) {
+      if (!p.alive) {
+        breakTilesIn(this, p.getBounds());
+      }
+    }
+    return shots.filter((p) => p.alive);
   }
 
   // Plays one frame. input is what the player is doing:
@@ -421,13 +432,14 @@ class Run {
         }
       }
     }
-    this.projectiles = this.projectiles.filter((p) => p.alive);
+    this.projectiles = this.breakWithShots(this.projectiles);
 
     for (const p of this.enemyProjectiles) {
       p.update(room);
       projectileHitsPlayer(p, player);
     }
-    this.enemyProjectiles = this.enemyProjectiles.filter((p) => p.alive);
+    this.enemyProjectiles = this.breakWithShots(this.enemyProjectiles);
+    updateHazards(this); // traps, and kegs set off by other kegs
 
     if (player.health < healthBefore) {
       this.sounds.push("hurt");

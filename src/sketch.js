@@ -298,6 +298,10 @@ function interact() {
     activeDialogue.start(npc);
     return true;
   }
+  if (useShrine(run.player, run.room)) {
+    gameAudio.playSfx("chest");
+    return true;
+  }
   if (openNearbyChest()) {
     return true;
   }
@@ -628,6 +632,7 @@ function drawRunWorld(run) {
   scale(WORLD_ZOOM);
   translate(shake.x - camera.x, shake.y - camera.y);
   drawRoom(room, getRoomGraphic(room));
+  drawRoomFeatures(room); // traps, the shrine and torches
   if (run.isVictoryPortalActive()) {
     const { x, y, w, h } = room.getVictoryPortalBounds();
     push();
@@ -691,6 +696,8 @@ function drawRunWorld(run) {
   }
   pop();
   drawEffects(run.effects.list);
+  drawLighting(run);
+  drawShrinePrompt(room, player, interactKey);
   for (const npc of room.npcs) {
     const verb = isMerchant(npc) ? "Shop" : "Talk";
     drawNpcLabel(npc, player, activeDialogue.isActive(), "[" + interactKey + "] " + verb);
@@ -703,6 +710,7 @@ function drawRunWorld(run) {
 function drawRunHud(run) {
   const { player, room } = run;
   drawHealthBar(player);
+  drawShrineBuff(player);
   drawGoldHud(player.inventory);
   drawXpHud(player);
   drawSkillHud(player, getSkillKeyNames());
