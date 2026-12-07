@@ -76,7 +76,11 @@ describe("dialogueBoxRect", function () {
     for (const template of OVERWORLD_TEMPLATES) {
       const npcs = [...template.npcs, ...template.houses.flatMap((house) => house.npcs)];
       for (const npc of npcs) {
-        for (const page of npc.dialogue) {
+        let pages = npc.dialogue;
+        if (!Array.isArray(pages)) {
+          pages = [...pages.first, ...(pages.repeat || [])];
+        }
+        for (const page of pages) {
           pageCount++;
           const text = typeof page === "string" ? page : page.text;
           const choices = page && Array.isArray(page.choices) ? page.choices.length : 0;
