@@ -1059,7 +1059,9 @@ describe("the three dungeons", function () {
           expect(dungeon.name).toBe(definition.name);
           expect(dungeon.rooms.length).toBe(definition.roomCount);
           for (const room of dungeon.rooms) {
-            expect(definition.rooms).toContain(room.template.name);
+            if (!room.isCave) {
+              expect(definition.rooms).toContain(room.template.name); // caves are made fresh
+            }
             expect(room.healthScale).toBe(definition.healthScale);
             expect(room.tileTint).toEqual(definition.tileTint);
           }

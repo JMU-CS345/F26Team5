@@ -304,6 +304,20 @@ function buildDebugCategories() {
       }
     },
     {
+      label: "Go to cave",
+      run: (ctx) => {
+        const dungeon = ctx.run.dungeon;
+        const cave = dungeon ? dungeon.rooms.find((room) => room.isCave) : null;
+        if (!cave) {
+          return dungeon ? "This dungeon has no cave" : "Not in a dungeon";
+        }
+        // Walk in through a door of the room next to it, so the player lands just inside the cave.
+        const exit = dungeon.rooms.flatMap((room) => room.exits).find((e) => e.toId === cave.id);
+        ctx.run.useExit(exit);
+        return "Went to the cave";
+      }
+    },
+    {
       label: "Toggle Elder NPC",
       run: (ctx) => {
         toggleTopRightNpc(ctx.run, ctx.dialogue);

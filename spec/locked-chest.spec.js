@@ -714,7 +714,10 @@ describe("a dungeon's locked chests and keys", function () {
     const plain = generateDungeon({
       seed: 12,
       roomCount: DUNGEON_DEFINITIONS[0].roomCount,
-      templates: templatesForDungeon(DUNGEON_DEFINITIONS[0])
+      templates: templatesForDungeon(DUNGEON_DEFINITIONS[0]),
+      caveChance: DUNGEON_DEFINITIONS[0].caveChance,
+      maxCaves: DUNGEON_DEFINITIONS[0].maxCaves,
+      caveEnemies: DUNGEON_DEFINITIONS[0].caveEnemies
     });
     expect(layout(generateDungeonFor(0, { seed: 12 }))).toBe(layout(plain));
     expect(lockedChestsOf(plain).length).toBe(0);

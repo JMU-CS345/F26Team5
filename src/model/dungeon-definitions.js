@@ -19,6 +19,11 @@
 //                one each, in a vault: an ordinary room set aside for it. A key of each color is left
 //                in a key room of its own (see dungeon-locks.js). Locked chests can also be drawn into
 //                room templates, which makes their rooms vaults.
+//   caveChance   0 to 1: the chance each ordinary room is a cave instead (cave-generator.js), a
+//                room made fresh every run that is bigger than the screen
+//   maxCaves     the most caves the dungeon gets
+//   caveEnemies  the enemy letters (see ENEMY_CHARS) caves are filled with; only the small ones in
+//                CAVE_ENEMY_LETTERS can be used
 // validateDungeonDefinitions() checks all of this, and the specs run it.
 
 // Each dungeon's rooms are the previous dungeon's plus a few harder ones, so they are built up in
@@ -47,6 +52,9 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     enemyDensity: 0.7,
     tileTint: null,
     lockedChests: ["red"],
+    caveChance: 0.15,
+    maxCaves: 1,
+    caveEnemies: "JBSZ",
     rooms: [...STAGE_1_ROOMS], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
   },
   {
@@ -56,6 +64,9 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     enemyDensity: 0.8,
     tileTint: [150, 175, 255],
     lockedChests: ["blue"],
+    caveChance: 0.2,
+    maxCaves: 1,
+    caveEnemies: "JBSZTPY",
     rooms: [...STAGE_2_ROOMS], // Enemies: adds Spark Bark, Blockette, SWMG Members, turrets
   },
   {
@@ -65,6 +76,9 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     enemyDensity: 0.9,
     tileTint: [255, 150, 130],
     lockedChests: ["green"],
+    caveChance: 0.25,
+    maxCaves: 1,
+    caveEnemies: "JBSZTPYE",
     rooms: [...STAGE_3_ROOMS], // Enemies: every room, including the turret and killing rooms
   }
 ]);
@@ -90,7 +104,10 @@ function generateDungeonFor(stage, options = {}) {
     templates: templatesForDungeon(definition),
     healthScale: definition.healthScale,
     enemyDensity: definition.enemyDensity,
-    tileTint: definition.tileTint
+    tileTint: definition.tileTint,
+    caveChance: definition.caveChance,
+    maxCaves: definition.maxCaves,
+    caveEnemies: definition.caveEnemies
   });
   dungeon.stage = stage;
   dungeon.name = definition.name;
@@ -130,6 +147,16 @@ function validateDungeonDefinitions(definitions = DUNGEON_DEFINITIONS, templates
     if (d.lockedChests !== undefined
         && !(Array.isArray(d.lockedChests) && d.lockedChests.every((c) => LOCK_COLORS.includes(c)))) {
       bad("lockedChests must be a list of colors from " + LOCK_COLORS.join(", "));
+    }
+    if (typeof d.caveChance !== "number" || !(d.caveChance >= 0 && d.caveChance <= 1)) {
+      bad("caveChance must be a number from 0 to 1");
+    }
+    if (!Number.isInteger(d.maxCaves) || d.maxCaves < 0) {
+      bad("maxCaves must be a whole number of at least 0");
+    }
+    if (typeof d.caveEnemies !== "string" || d.caveEnemies === ""
+        || [...d.caveEnemies].some((ch) => !CAVE_ENEMY_LETTERS.includes(ch))) {
+      bad("caveEnemies must be letters from " + CAVE_ENEMY_LETTERS);
     }
     if (!Array.isArray(d.rooms) || d.rooms.length === 0) {
       bad("rooms must be a list of room template names");
