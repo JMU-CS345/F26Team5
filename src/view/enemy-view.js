@@ -282,6 +282,10 @@ function drawEffects(effects) {
   push();
   for (const effect of effects) {
     const t = effect.age / EFFECT_FRAMES[effect.kind];
+    if (effect.kind === "blast") {
+      drawBlast(effect.x, effect.y, t); // a keg going off (dressing-view.js)
+      continue;
+    }
     for (let i = 0; i < 6; i++) {
       const dx = cos((i * TWO_PI) / 6);
       const dy = sin((i * TWO_PI) / 6);
