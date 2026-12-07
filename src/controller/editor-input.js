@@ -543,12 +543,12 @@ function editorLayout(session) {
 
   add("name", 184, 10, 230, 36, editor.name, { focused: session.nameFocused });
   ROOM_ROLES.forEach((role, i) => {
-    add("role:" + role, 430 + i * 76, 10, 72, 36, role.charAt(0).toUpperCase() + role.slice(1), { on: editor.role === role });
+    add("role:" + role, 430 + i * 60, 10, 56, 36, role.charAt(0).toUpperCase() + role.slice(1), { on: editor.role === role });
   });
-  add("cols-", 684, 10, 30, 36, "-");
-  add("cols+", 780, 10, 30, 36, "+");
-  add("rows-", 832, 10, 30, 36, "-");
-  add("rows+", 928, 10, 30, 36, "+");
+  add("cols-", 748, 10, 28, 36, "-");
+  add("cols+", 836, 10, 28, 36, "+");
+  add("rows-", 884, 10, 28, 36, "-");
+  add("rows+", 972, 10, 28, 36, "+");
 
   EDITOR_PALETTE.forEach((item, i) => {
     const disabled = Boolean(item.roles) && !item.roles.includes(editor.role);

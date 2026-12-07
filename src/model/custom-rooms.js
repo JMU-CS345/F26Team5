@@ -61,6 +61,28 @@ function customRoomTemplate(entry) {
   return template;
 }
 
+// Rooms saved before there were chest rooms used 1, 2 and 3 for red, blue and green locked chests.
+// A chest room has one locked chest (a $) whose color the dungeon gives, so in a normal room the
+// first of them becomes the $ (and the room a chest room) and any others become floor. In any other
+// kind of room they all become floor, since only a chest room may have one.
+function migrateLockedChests(entry) {
+  if (!entry.rows.some((row) => /[123]/.test(row))) {
+    return;
+  }
+  const becomesChestRoom = entry.role === "normal" || entry.role === "chest";
+  let found = false;
+  entry.rows = entry.rows.map((row) => row.replace(/[123]/g, () => {
+    if (!becomesChestRoom || found) {
+      return ".";
+    }
+    found = true;
+    return LOCKED_CHEST_CHAR;
+  }));
+  if (entry.role === "normal") {
+    entry.role = "chest";
+  }
+}
+
 // The rooms saved in storage, or an empty list when there are none, storage is blocked (null) or
 // what is in it cannot be read. A damaged room is left out and the rest are kept.
 function loadCustomRooms(storage) {
@@ -84,6 +106,7 @@ function loadCustomRooms(storage) {
       continue;
     }
     const entry = customRoomTemplate(saved);
+    migrateLockedChests(entry);
     entry.stages = DUNGEON_DEFINITIONS.map((_, i) => Array.isArray(saved.stages) && saved.stages[i] === true);
     rooms.push(entry);
   }

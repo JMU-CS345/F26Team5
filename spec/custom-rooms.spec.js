@@ -58,6 +58,17 @@ describe("Custom rooms", function () {
       expect(roomProblems(boss).some((p) => p.includes("next area"))).toBe(true);
     });
 
+    it("wants a key room to have its k and a chest room its $", function () {
+      const key = copyOfRoom("key-hall", "my-key");
+      expect(roomProblems(key)).toEqual([]);
+      key.rows = key.rows.map((row) => row.replace("k", "."));
+      expect(roomProblems(key).join()).toContain("A key room needs exactly one k");
+      const chest = copyOfRoom("chest-vault", "my-chest");
+      expect(roomProblems(chest)).toEqual([]);
+      chest.role = "normal";
+      expect(roomProblems(chest).join()).toContain("Only a chest room can have a $");
+    });
+
     it("copes with a damaged room instead of throwing", function () {
       expect(roomProblems({ name: "x", role: "normal", rows: null }).length).toBeGreaterThan(0);
     });
@@ -82,6 +93,28 @@ describe("Custom rooms", function () {
       expect(loadCustomRooms(storage)).toEqual([]);
       storage.setItem(CUSTOM_ROOMS_KEY, JSON.stringify({ rooms: "no" }));
       expect(loadCustomRooms(storage)).toEqual([]);
+    });
+
+    it("turns an old room's colored locked chests into a chest room with a $", function () {
+      const storage = fakeStorage();
+      const old = copyOfRoom("pillars", "old-vault");
+      old.rows = old.rows.map((row, i) => (i === 5 ? row.slice(0, 4) + "2" + row.slice(5, 9) + "3" + row.slice(10) : row));
+      storage.setItem(CUSTOM_ROOMS_KEY, JSON.stringify({ rooms: [old] }));
+      const [room] = loadCustomRooms(storage);
+      expect(room.role).toBe("chest");
+      expect(room.rows.join("").split("$").length - 1).toBe(1); // the first becomes the $
+      expect(room.rows.join("")).not.toMatch(/[123]/);
+      expect(roomProblems(room)).toEqual([]);
+    });
+
+    it("turns the colored chests of an old room that is not a normal room into floor", function () {
+      const storage = fakeStorage();
+      const old = copyOfRoom("key-hall", "old-key");
+      old.rows = old.rows.map((row, i) => (i === 5 ? row.slice(0, 4) + "1" + row.slice(5) : row));
+      storage.setItem(CUSTOM_ROOMS_KEY, JSON.stringify({ rooms: [old] }));
+      const [room] = loadCustomRooms(storage);
+      expect(room.role).toBe("key");
+      expect(room.rows.join("")).not.toMatch(/[123$]/);
     });
 
     it("drops a damaged room and keeps the others", function () {
@@ -127,6 +160,27 @@ describe("Custom rooms", function () {
       expect(seen).toBe(true);
     });
 
+    it("uses a key room and a chest room made in the editor, which are stocked like the built-in ones", function () {
+      const extra = usableCustomTemplates([copyOfRoom("key-hall", "my-key", [true, false, false]),
+        copyOfRoom("chest-vault", "my-chest", [true, false, false])], 0);
+      expect(extra.map((t) => t.role)).toEqual(["key", "chest"]);
+      let sawKey = 0;
+      let sawChest = 0;
+      for (let seed = 1; seed <= 60; seed++) {
+        const dungeon = generateDungeonFor(0, { seed, extraTemplates: extra });
+        expect(dungeon.rooms.filter((r) => r.role === "chest").length).toBe(1);
+        expect(dungeon.rooms.filter((r) => r.role === "key").length).toBe(1);
+        const keyRoom = dungeon.rooms.find((r) => r.role === "key");
+        const chestRoom = dungeon.rooms.find((r) => r.role === "chest");
+        expect(keyRoom.items.length).toBe(1);
+        expect(chestRoom.chests[0].isLocked()).toBe(true);
+        sawKey += keyRoom.template.name === "my-key" ? 1 : 0;
+        sawChest += chestRoom.template.name === "my-chest" ? 1 : 0;
+      }
+      expect(sawKey).toBeGreaterThan(0);
+      expect(sawChest).toBeGreaterThan(0);
+    });
+
     it("builds the same dungeon as before when there are no extra rooms", function () {
       const plain = generateDungeonFor(0, { seed: 7 });
       const none = generateDungeonFor(0, { seed: 7, extraTemplates: [] });
@@ -151,6 +205,15 @@ describe("Custom rooms", function () {
       const withRoute = ROOM_TEMPLATES.find((t) => t.patrols && t.patrols.length > 0);
       const [back] = read(roomExportText({ ...withRoute, name: "routed", stages: [] }));
       expect(back.patrols).toEqual(withRoute.patrols);
+    });
+
+    it("exports a key room and a chest room with their kind", function () {
+      const [key] = read(roomExportText(copyOfRoom("key-hall", "my-key")));
+      expect(key.role).toBe("key");
+      expect(key.rows.join("")).toContain("k");
+      const [chest] = read(roomExportText(copyOfRoom("chest-vault", "my-chest")));
+      expect(chest.role).toBe("chest");
+      expect(validateRoomTemplates([...ROOM_TEMPLATES, key, chest])).toEqual([]);
     });
 
     it("says how to use a room that is in no dungeon yet", function () {

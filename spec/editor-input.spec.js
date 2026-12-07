@@ -369,7 +369,8 @@ describe("The room editor's screen layout", function () {
       expect(ids).toContain("pal:" + item.char);
     }
     for (const id of ["name", "test", "save", "export", "export-all", "undo", "redo", "eraser", "clear",
-      "library", "new", "back", "role:start", "role:normal", "role:boss", "cols-", "cols+", "rows-", "rows+",
+      "library", "new", "back", "role:start", "role:normal", "role:boss", "role:key", "role:chest",
+      "cols-", "cols+", "rows-", "rows+",
       "stage:0", "stage:1", "stage:2"]) {
       expect(ids).toContain(id);
     }
@@ -412,6 +413,18 @@ describe("The room editor's screen layout", function () {
       .toEqual({ type: "cell", col: 23, row: 14 });
     expect(editorHit(layout, grid.x + grid.cell * grid.cols + 1, grid.y)).toBeNull();
     expect(editorHit(layout, 5, 700)).toBeNull();
+  });
+
+  it("offers the key and the locked chest only in the kind of room that has them", function () {
+    const byId = (id) => editorLayout(session).widgets.find((w) => w.id === id);
+    expect(byId("pal:k").disabled).toBe(true);
+    expect(byId("pal:$").disabled).toBe(true);
+    session.setRole("key");
+    expect(byId("pal:k").disabled).toBe(false);
+    expect(byId("pal:$").disabled).toBe(true);
+    session.setRole("chest");
+    expect(byId("pal:k").disabled).toBe(true);
+    expect(byId("pal:$").disabled).toBe(false);
   });
 
   it("marks what is selected and what the kind of room cannot use", function () {

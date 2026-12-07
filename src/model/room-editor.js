@@ -5,8 +5,8 @@
 //
 // The rules for painting follow the validator's, so drawing rarely makes a room it would reject:
 // doors are two tiles wide, go on the outer wall only, keep a wall tile between them and clear the
-// floor just inside; there is one @, one = and one > at most; and a start room (or boss room) always
-// keeps the pieces it needs. A change the rules do not allow is refused with a reason in
+// floor just inside; there is one @, one k, one $, one = and one > at most; and a start, boss, key or
+// chest room always keeps the pieces it needs. A change the rules do not allow is refused with a reason in
 // editor.message, and the rest of the validator's checks are left to roomProblems.
 
 const EDITOR_MIN_COLS = 8;
@@ -33,9 +33,8 @@ const EDITOR_PALETTE = Object.freeze([
   { char: ONWARD_DOOR_CHAR, label: "Next area", roles: ["boss"] },
   { char: PLAYER_START_CHAR, label: "Player", roles: ["start"] },
   { char: CHEST_CHAR, label: "Chest" },
-  { char: "1", label: "Red chest" },
-  { char: "2", label: "Blue chest" },
-  { char: "3", label: "Green chest" },
+  { char: KEY_CHAR, label: "Key", roles: ["key"] },
+  { char: LOCKED_CHEST_CHAR, label: "Locked chest", roles: ["chest"] },
   ...Object.keys(ENEMY_CHARS).map((char) => ({ char, label: EDITOR_ENEMY_LABELS[char] || ENEMY_CHARS[char] }))
 ].map((item) => Object.freeze(item)));
 
@@ -96,7 +95,7 @@ class RoomEditor {
     if (role === "boss") {
       this.grid[Math.floor(rows / 2)][Math.floor(cols / 2)] = "D";
     }
-    this.ensureRolePieces();
+    this.ensureRolePieces(); // a key room's k, a chest room's $, a start room's @ and way out
     this.undoStack = [];
     this.redoStack = [];
     this.pending = null;
@@ -343,8 +342,8 @@ class RoomEditor {
     if (this.grid[row][col] === char) {
       return false;
     }
-    if (char === PLAYER_START_CHAR) {
-      this.replaceAll(PLAYER_START_CHAR, "."); // there is only one start
+    if (char === PLAYER_START_CHAR || char === KEY_CHAR || char === LOCKED_CHEST_CHAR) {
+      this.replaceAll(char, "."); // there is only one start, one key and one locked chest
     }
     this.grid[row][col] = char;
     this.version++;
@@ -381,7 +380,8 @@ class RoomEditor {
   // ---- the room as a whole
 
   // Changes what kind of room this is. Pieces that only the old kind may have go, and pieces the
-  // new kind needs are added (a start room's @ and way out, a boss room's next-area door).
+  // new kind needs are added (a start room's @ and way out, a boss room's next-area door, a key room's
+  // k and a chest room's $).
   setRole(role) {
     if (!ROOM_ROLES.includes(role) || role === this.role) {
       return false;
@@ -395,13 +395,19 @@ class RoomEditor {
       if (role !== "boss") {
         this.removeDoorRuns(ONWARD_DOOR_CHAR);
       }
+      if (role !== "key") {
+        this.replaceAll(KEY_CHAR, ".");
+      }
+      if (role !== "chest") {
+        this.replaceAll(LOCKED_CHEST_CHAR, ".");
+      }
       this.ensureRolePieces();
       this.version++;
       return true;
     });
   }
 
-  // Adds what a start or boss room cannot do without, where there is room for it.
+  // Adds what a start, boss, key or chest room cannot do without, where there is room for it.
   ensureRolePieces() {
     const rows = this.rowsText().join("");
     if (this.role === "start") {
@@ -414,6 +420,12 @@ class RoomEditor {
     }
     if (this.role === "boss" && !rows.includes(ONWARD_DOOR_CHAR)) {
       this.placeOnWall(ONWARD_DOOR_CHAR, "N", Math.floor(this.cols / 2));
+    }
+    if (this.role === "key" && !rows.includes(KEY_CHAR)) {
+      this.putAtFreeFloor(KEY_CHAR);
+    }
+    if (this.role === "chest" && !rows.includes(LOCKED_CHEST_CHAR)) {
+      this.putAtFreeFloor(LOCKED_CHEST_CHAR);
     }
   }
 
@@ -530,8 +542,10 @@ class RoomEditor {
 }
 
 // The room for Play Test: a real room made from the template, with the player standing where the @
-// is, or else just inside the first door. It has no neighbors, so its doors stay shut. x and y are
-// where it sits in the world. The template must be a good one (see roomProblems).
+// is, or else just inside the first door. It has no neighbors, so its doors stay shut. A key room
+// has its key lying where the k is and a chest room its locked chest where the $ is, in red (a
+// dungeon gives them their colors, see dungeon-locks.js). x and y are where it sits in the world.
+// The template must be a good one (see roomProblems).
 function buildEditorTestRoom(template, x, y) {
   const parsed = parseRoomTemplate(template);
   if (!parsed.player) {
@@ -539,5 +553,8 @@ function buildEditorTestRoom(template, x, y) {
     const inside = door ? doorTiles(parsed.cols, parsed.rows, door.side, door.start).inside[0] : null;
     parsed.player = inside || { col: Math.floor(parsed.cols / 2), row: Math.floor(parsed.rows / 2) };
   }
-  return new TemplateRoom(x, y, parsed);
+  const room = new TemplateRoom(x, y, parsed);
+  addChestAtSpot(room, "red");
+  addKeyAtSpot(room, "red");
+  return room;
 }

@@ -6,8 +6,9 @@
 // it is a wall until the generator opens it. A = is the way out to the overworld (start rooms
 // only): it is open from the start, and never needs another room next to it. A > is the door to
 // the next area (boss rooms only): it is shut until the room is cleared, and no other room is
-// ever placed against it. A C is a treasure chest standing on floor, and a 1, 2 or 3 a red, blue or
-// green locked chest (LOCKED_CHEST_CHARS).
+// ever placed against it. A C is a treasure chest standing on floor. A k is a key lying on the floor
+// (key rooms only) and a $ a locked chest standing on it (chest rooms only): the dungeon decides
+// their color when it is built, and matches every chest to a key, see dungeon-locks.js.
 const ROOM_CHARS = Object.freeze({
   "#": TILE.WALL,
   ".": TILE.FLOOR,
@@ -17,9 +18,8 @@ const ROOM_CHARS = Object.freeze({
   "=": TILE.OVERWORLD_EXIT,
   ">": TILE.DOOR_CLOSED,
   C: TILE.FLOOR,
-  1: TILE.FLOOR,
-  2: TILE.FLOOR,
-  3: TILE.FLOOR
+  k: TILE.FLOOR,
+  $: TILE.FLOOR
 });
 const ENEMY_CHARS = Object.freeze({
   J: "Jelly",
@@ -40,14 +40,16 @@ const OVERWORLD_EXIT_CHAR = "=";
 const ONWARD_DOOR_CHAR = ">";
 const PLAYER_START_CHAR = "@";
 const CHEST_CHAR = "C";
-// The locked chests, by the digit that draws them, in the order of the colors in LOCK_COLORS.
-const LOCKED_CHEST_CHARS = Object.freeze({ 1: "red", 2: "blue", 3: "green" });
-const ROOM_ROLES = Object.freeze(["start", "normal", "boss"]);
+const KEY_CHAR = "k"; // a key room has exactly one
+const LOCKED_CHEST_CHAR = "$"; // a chest room has exactly one
+// start: where a dungeon begins. normal: any ordinary room. boss: the last room. key: holds a key.
+// chest: holds a locked chest. A key room and a chest room are ordinary rooms in every other way.
+const ROOM_ROLES = Object.freeze(["start", "normal", "boss", "key", "chest"]);
 const SIDE_LABELS = Object.freeze({ N: "north", E: "east", S: "south", W: "west" });
 const DOOR_WIDTH = 2; // tiles. Every door is this wide so any two doors can meet.
 
 function isWalkableChar(ch) {
-  return ch === "." || ch === CHEST_CHAR || LOCKED_CHEST_CHARS[ch] !== undefined
+  return ch === "." || ch === CHEST_CHAR || ch === KEY_CHAR || ch === LOCKED_CHEST_CHAR
     || ch === PLAYER_START_CHAR
     || ch === OVERWORLD_EXIT_CHAR || ENEMY_CHARS[ch] !== undefined;
 }
@@ -109,8 +111,9 @@ function doorTiles(cols, rows, side, start) {
 //   spawns  [{ type, col, row }] one per enemy letter. An enemy the template gives a route (see
 //           template.patrols) also has patrol: a list of { dx, dy } tile offsets from its own tile
 //   player  { col, row } where @ is, or null
-//   chests  [{ col, row }] one per C, and { col, row, lock } one per locked chest (1, 2 or 3), where
-//           lock is its color
+//   chests  [{ col, row }] one per C
+//   keySpot        { col, row } where the k is (the key goes there), or null
+//   chestSpot      { col, row } where the $ is (the locked chest goes there), or null
 //   doors   [{ index, side, start, tiles: [{col, row}, ...] }] one per drawn door
 //   overworldExit  { side, start, tiles, inside } for the = way out (tiles in the wall, inside the two
 //           floor tiles next to them), or null
@@ -128,6 +131,8 @@ function parseRoomTemplate(template) {
     spawns: [],
     player: null,
     chests: [],
+    keySpot: null,
+    chestSpot: null,
     doors: [],
     overworldExit: null,
     onwardDoor: null
@@ -145,8 +150,10 @@ function parseRoomTemplate(template) {
       } else {
         if (ch === CHEST_CHAR) {
           parsed.chests.push({ col, row });
-        } else if (LOCKED_CHEST_CHARS[ch] !== undefined) {
-          parsed.chests.push({ col, row, lock: LOCKED_CHEST_CHARS[ch] });
+        } else if (ch === KEY_CHAR) {
+          parsed.keySpot = { col, row };
+        } else if (ch === LOCKED_CHEST_CHAR) {
+          parsed.chestSpot = { col, row };
         }
         tiles.push(ROOM_CHARS[ch]);
       }
@@ -232,6 +239,8 @@ function validateRoomTemplates(templates = ROOM_TEMPLATES) {
 
     const unknown = new Set();
     let starts = 0;
+    let keys = 0;
+    let lockedChests = 0;
     for (const row of t.rows) {
       for (const ch of row) {
         if (ROOM_CHARS[ch] === undefined && ENEMY_CHARS[ch] === undefined && ch !== PLAYER_START_CHAR) {
@@ -239,6 +248,10 @@ function validateRoomTemplates(templates = ROOM_TEMPLATES) {
         }
         if (ch === PLAYER_START_CHAR) {
           starts++;
+        } else if (ch === KEY_CHAR) {
+          keys++;
+        } else if (ch === LOCKED_CHEST_CHAR) {
+          lockedChests++;
         }
       }
     }
@@ -291,6 +304,18 @@ function validateRoomTemplates(templates = ROOM_TEMPLATES) {
     }
     if (role !== "start" && starts > 0) {
       bad("only a start room can have an @");
+    }
+    if (role === "key" && keys !== 1) {
+      bad("a key room needs exactly one k (it has " + keys + ")");
+    }
+    if (role !== "key" && keys > 0) {
+      bad("only a key room can have a k");
+    }
+    if (role === "chest" && lockedChests !== 1) {
+      bad("a chest room needs exactly one $ (it has " + lockedChests + ")");
+    }
+    if (role !== "chest" && lockedChests > 0) {
+      bad("only a chest room can have a $");
     }
 
     // The outer ring is wall or door. Corners are always wall. Doors only go on the ring.
@@ -459,10 +484,9 @@ class TemplateRoom extends Room {
     this.spawned = false;
     this.tileGrid = [];
     this.generateLayout();
-    this.chests = template.chests.map(({ col, row, lock = null }) => new Chest(
+    this.chests = template.chests.map(({ col, row }) => new Chest(
       x + (col + 0.5) * this.tileSize - CHEST_SIZE / 2,
-      y + (row + 0.5) * this.tileSize - CHEST_SIZE / 2,
-      lock
+      y + (row + 0.5) * this.tileSize - CHEST_SIZE / 2
     ));
   }
 

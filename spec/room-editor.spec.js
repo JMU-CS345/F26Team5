@@ -16,6 +16,22 @@ describe("RoomEditor", function () {
       expect(editor.problems([])).toEqual([]);
     });
 
+    it("is valid as every kind of room", function () {
+      for (const role of ROOM_ROLES) {
+        editor.makeBlank(role, 24, 15);
+        expect(editor.problems([])).withContext(role).toEqual([]);
+      }
+    });
+
+    it("has the piece its kind needs: a key room's k and a chest room's $", function () {
+      editor.makeBlank("key", 24, 15);
+      expect(count("k")).toBe(1);
+      expect(count("$")).toBe(0);
+      editor.makeBlank("chest", 24, 15);
+      expect(count("$")).toBe(1);
+      expect(count("k")).toBe(0);
+    });
+
     it("is also valid as a start room and as a boss room", function () {
       for (const role of ["start", "boss"]) {
         editor.makeBlank(role, 24, 15);
@@ -91,6 +107,28 @@ describe("RoomEditor", function () {
       expect(editor.message).toContain("start");
       expect(editor.paint(5, 0, ">")).toBe(false);
       expect(editor.message).toContain("boss");
+      expect(editor.paint(10, 10, "k")).toBe(false);
+      expect(editor.message).toContain("key rooms");
+      expect(editor.paint(10, 10, "$")).toBe(false);
+      expect(editor.message).toContain("chest rooms");
+    });
+
+    it("keeps only one key in a key room and one locked chest in a chest room, moving it when placed again", function () {
+      editor.makeBlank("key", 24, 15);
+      editor.paint(5, 5, "k");
+      editor.paint(9, 9, "k");
+      expect(count("k")).toBe(1);
+      expect(editor.cellAt(9, 9)).toBe("k");
+      editor.makeBlank("chest", 24, 15);
+      editor.paint(5, 5, "$");
+      editor.paint(9, 9, "$");
+      expect(count("$")).toBe(1);
+      expect(editor.cellAt(9, 9)).toBe("$");
+    });
+
+    it("has no old colored locked chests to paint", function () {
+      expect(editor.paint(5, 5, "1")).toBe(false);
+      expect(editor.cellAt(5, 5)).toBe(".");
     });
   });
 
@@ -166,6 +204,29 @@ describe("RoomEditor", function () {
       expect(editor.problems([])).toEqual([]);
       editor.setRole("normal");
       expect(count(">")).toBe(0);
+    });
+
+    it("gives a key room its k and a chest room its $, and takes them away again", function () {
+      editor.setRole("key");
+      expect(count("k")).toBe(1);
+      expect(editor.problems([])).toEqual([]);
+      editor.setRole("chest");
+      expect(count("k")).toBe(0);
+      expect(count("$")).toBe(1);
+      expect(editor.problems([])).toEqual([]);
+      editor.setRole("normal");
+      expect(count("$")).toBe(0);
+      expect(editor.problems([])).toEqual([]);
+    });
+
+    it("moves between every pair of kinds of room without ever making a bad room", function () {
+      for (const from of ROOM_ROLES) {
+        for (const to of ROOM_ROLES) {
+          editor.makeBlank(from, 24, 15);
+          editor.setRole(to);
+          expect(editor.problems([])).withContext(from + " to " + to).toEqual([]);
+        }
+      }
     });
 
     it("does nothing for the role it already has or one that does not exist", function () {
@@ -308,6 +369,29 @@ describe("RoomEditor", function () {
       }
       expect(run.room).toBe(room);
       expect(room.exits).toEqual([]);
+    });
+
+    it("stands a red key where the k is, in a key room", function () {
+      editor.makeBlank("key", 24, 15);
+      const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
+      expect(room.items.length).toBe(1);
+      expect(room.items[0].item instanceof Key).toBe(true);
+      expect(room.items[0].item.color).toBe("red");
+      expect(room.chests).toEqual([]);
+    });
+
+    it("stands a red locked chest where the $ is, in a chest room, and it opens for a red key", function () {
+      editor.makeBlank("chest", 24, 15);
+      const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
+      expect(room.chests.length).toBe(1);
+      expect(room.chests[0].lockColor).toBe("red");
+      const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() },
+        "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
+      run.player.inventory.add(createKey("red"));
+      const chest = room.chests[0];
+      run.player.pos.x = chest.x;
+      run.player.pos.y = chest.y + chest.size;
+      expect(chest.open(run, createRng(1))).toBe(true);
     });
 
     it("lets a boss room be played to the end without anywhere to go on to", function () {

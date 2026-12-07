@@ -14,9 +14,8 @@ const EDITOR_CHAR_COLORS = Object.freeze({
   ">": PALETTE.hurtRed,
   "@": PALETTE.green,
   C: PALETTE.amber,
-  1: PALETTE.red,
-  2: PALETTE.blue,
-  3: PALETTE.leaf,
+  k: PALETTE.highlight,
+  $: PALETTE.red,
   J: PALETTE.leaf,
   Z: PALETTE.stone,
   S: PALETTE.silver,
@@ -81,6 +80,17 @@ function drawEditorPlayer(x, y) {
 const editorIconEnemies = {}; // letter -> an enemy kept just to be drawn
 const editorIconChests = {}; // letter -> a chest kept just to be drawn
 let editorExitIcon = null; // the way-out tile, drawn once
+let editorKeyIcon = null; // a key kept just to be drawn
+
+// A red key standing still on the floor at 0, 0, with nothing bobbing it up and down.
+function editorIconKey() {
+  if (editorKeyIcon === null) {
+    editorKeyIcon = new ItemDrop(0, 0, createKey("red"));
+    editorKeyIcon.bobOffset = 0;
+    editorKeyIcon.z = 0;
+  }
+  return editorKeyIcon;
+}
 
 // The enemy for a letter, standing still with its feet at 0, 0 and fully there (not fading in).
 function editorIconEnemy(char) {
@@ -127,13 +137,20 @@ function drawEditorIcon(char, x, y, size) {
       drawEditorFlatSwatch(char, 0, 0, TILE_SIZE * 2, 255);
     }
     pop();
-  } else if (char === CHEST_CHAR || LOCKED_CHEST_CHARS[char] !== undefined) {
+  } else if (char === KEY_CHAR) {
+    const key = editorIconKey();
+    push();
+    translate(x, y);
+    scale(size / key.size);
+    drawItemDrop(key);
+    pop();
+  } else if (char === CHEST_CHAR || char === LOCKED_CHEST_CHAR) {
     if (chestSheet === null) {
       drawEditorFlatSwatch(char, x, y, size, 255);
       return;
     }
     if (!editorIconChests[char]) {
-      editorIconChests[char] = new Chest(0, 0, LOCKED_CHEST_CHARS[char] || null);
+      editorIconChests[char] = new Chest(0, 0, char === LOCKED_CHEST_CHAR ? "red" : null);
     }
     push();
     translate(x, y);
@@ -219,6 +236,12 @@ function getEditorPreview(editor, tint) {
     for (const enemy of room.enemies) {
       enemy.spawnTimer = 0;
     }
+    addChestAtSpot(room, "red"); // a dungeon gives the color; red stands in for it here
+    addKeyAtSpot(room, "red");
+    for (const drop of room.items) {
+      drop.bobOffset = 0;
+      drop.z = 0;
+    }
     editorPreview = { editor, key, room, graphic: buildRoomGraphic(room) };
   } catch (error) {
     editorPreview = { editor, key, room: null, graphic: null };
@@ -240,6 +263,9 @@ function drawEditorPreview(preview, grid) {
   image(preview.graphic, 0, 0);
   for (const chest of preview.room.chests) {
     drawChestSprite(chest);
+  }
+  for (const drop of preview.room.items) {
+    drawItemDrop(drop);
   }
   const start = preview.room.template.player;
   if (start) {
@@ -560,8 +586,8 @@ function drawEditorScreen(session, pointer) {
   fill(PALETTE.hint);
   textSize(15);
   textAlign(CENTER, CENTER);
-  text(editor.cols + " wide", 747, 28);
-  text(editor.rows + " tall", 895, 28);
+  text(editor.cols + " wide", 806, 28);
+  text(editor.rows + " tall", 942, 28);
   textAlign(LEFT, TOP);
   textSize(16);
   text("Use in dungeons:", 1056, 308);

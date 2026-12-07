@@ -54,18 +54,17 @@ const EDITOR_ITEM_HELP = Object.freeze({
     what: "A treasure chest. Opening it gives a weapon, and the deeper the dungeon, the better the weapon can be.",
     use: "Stands on floor. Leave plain floor below it for the weapon it holds."
   },
-  1: lockedChestHelp("Red", "red"),
-  2: lockedChestHelp("Blue", "blue"),
-  3: lockedChestHelp("Green", "green")
+  [KEY_CHAR]: {
+    title: "Key",
+    what: "A key lying on the floor. Picking it up lets the player open one locked chest of its color. The color is not drawn here: the dungeon gives it one when it is built, and gives the matching locked chest to one of its chest rooms. Shown red here.",
+    use: "Key rooms only, exactly one. Placing it again moves it. Put it on open floor, and guard it with enemies. Each dungeon uses as many key rooms as it has locked chests: one, two and three."
+  },
+  [LOCKED_CHEST_CHAR]: {
+    title: "Locked chest",
+    what: "A chest that only opens for a key of its color, and offers a choice of skills. The dungeon gives it its color when it is built, and leaves the matching key in one of its key rooms. Shown red here.",
+    use: "Chest rooms only, exactly one. Placing it again moves it. Put it on open floor with plain floor below it, and guard it with enemies. Each dungeon uses as many chest rooms as it has locked chests: one, two and three."
+  }
 });
-
-function lockedChestHelp(name, color) {
-  return {
-    title: name + " locked chest",
-    what: "A chest that only opens for a " + color + " key, and offers a choice of skills.",
-    use: "Draw one wherever you want it. The dungeon leaves a matching key lying in another room by itself, so you never place the key. Stands on floor."
-  };
-}
 
 // How each enemy behaves and what it asks of a room, by its letter.
 const EDITOR_ENEMY_HELP = Object.freeze({
@@ -198,11 +197,13 @@ function editorWidgetHelp(id) {
     "role:start": ["Start room", "The first room of a dungeon. It needs one player start (@) and one way out to the overworld (=)."],
     "role:normal": ["Normal room", "Any room between the start and the boss. It needs at least one door."],
     "role:boss": ["Boss room", "The last room of a dungeon. It needs a next-area door (>), which stays shut until the room is cleared."],
+    "role:key": ["Key room", "A room that holds a key (k). A dungeon builds in one key room for each of its locked chests, and leaves each chest's key in a different one. It needs at least one door, and enemies guarding the key make it a challenge."],
+    "role:chest": ["Chest room", "A room that holds a locked chest ($). A dungeon builds in one chest room for each of its locked chests: one in dungeon 1, two in dungeon 2 and three in dungeon 3. It needs at least one door."],
     "cols-": ["Narrower", "One tile narrower, down to 8. Tiles and doors keep their place counted from the top left."],
     "cols+": ["Wider", "One tile wider, up to 40. Tiles and doors keep their place counted from the top left."],
     "rows-": ["Shorter", "One tile shorter, down to 8. Tiles and doors keep their place counted from the top left."],
     "rows+": ["Taller", "One tile taller, up to 25. Tiles and doors keep their place counted from the top left."],
-    test: ["Play Test", "Play this room now in the real game, with doors shut. Nothing you do there changes your saved progress. Press Esc to come back. It needs a room with no problems."],
+    test: ["Play Test", "Play this room now in the real game, with doors shut. Nothing you do there changes your saved progress. In a chest room you are given a red key, so you can open the chest. Press Esc to come back. It needs a room with no problems."],
     save: ["Save", "Keep this room in your browser (Ctrl+S). A saved room is used in runs only for the dungeons ticked below, and only when it has no problems."],
     export: ["Export", "Copy this room as text to paste into the ROOM_TEMPLATES list in room-templates.js, to make it a permanent room for the whole team."],
     "export-all": ["Export all", "Copy every saved room as text, ready to paste into room-templates.js."],
@@ -254,6 +255,10 @@ function roomTips(template) {
   });
   if (template.role === "boss" && !template.rows.join("").includes("D")) {
     tips.push("This boss room has no boss yet. Draw a Demon Knight (D) in it.");
+  }
+  if ((template.role === "key" || template.role === "chest") && !template.rows.join("").split("").some((ch) => ENEMY_CHARS[ch] !== undefined)) {
+    tips.push("This " + template.role + " room has no enemies. Put some around the "
+      + (template.role === "key" ? "key" : "chest") + " to guard it.");
   }
   return tips;
 }

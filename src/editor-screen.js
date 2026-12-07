@@ -184,6 +184,9 @@ function startEditorTest(template) {
     game.selectedClass || "Fire", game.selectedModel || PLAYER_MODEL_NAMES[0], game.appearance || makeAppearance(),
     null, null, null, new Profile(), 0
   );
+  if (template.role === "chest") {
+    testRun.player.inventory.add(createKey("red")); // so the chest can be opened
+  }
   editorTest = { run: testRun, room, template, previousRun, cleared: false };
   run = testRun; // the HUD and the draw code read the current run
   clearDyingEnemies();

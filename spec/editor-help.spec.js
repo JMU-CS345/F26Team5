@@ -35,12 +35,25 @@ describe("Editor help", function () {
       expect(editorItemHelp(">").use).toContain("Boss rooms only");
     });
 
-    it("tells you that you never place the key of a locked chest", function () {
+    it("explains that a dungeon gives the key and the locked chest their color", function () {
+      expect(editorItemHelp(KEY_CHAR).use).toContain("Key rooms only");
+      expect(editorItemHelp(KEY_CHAR).what).toContain("the dungeon gives it one");
+      expect(editorItemHelp(LOCKED_CHEST_CHAR).use).toContain("Chest rooms only");
+      expect(editorItemHelp(LOCKED_CHEST_CHAR).what).toContain("gives it its color");
+    });
+
+    it("says how many key rooms and chest rooms a dungeon uses", function () {
+      expect(editorItemHelp(KEY_CHAR).use).toContain("one, two and three");
+      expect(editorItemHelp(LOCKED_CHEST_CHAR).use).toContain("one, two and three");
+      expect(editorWidgetHelp("role:chest").text).toContain("three in dungeon 3");
+      expect(editorWidgetHelp("role:key").text).toContain("each of its locked chests");
+    });
+
+    it("has no help left for the old colored chests", function () {
       for (const char of ["1", "2", "3"]) {
-        expect(editorItemHelp(char).use).toContain("key");
+        expect(EDITOR_ITEM_HELP[char]).toBeUndefined();
+        expect(editorPaletteItem(char)).toBeNull();
       }
-      expect(editorItemHelp("1").what).toContain("red");
-      expect(editorItemHelp("3").what).toContain("green");
     });
   });
 
@@ -149,6 +162,14 @@ describe("Editor help", function () {
     it("says a boss room has no boss yet", function () {
       expect(roomTips(room(open(12), "boss"))[0]).toContain("no boss");
       expect(roomTips(room(open(12), "normal"))).toEqual([]);
+    });
+
+    it("suggests guarding the key and the chest in a room with no enemies", function () {
+      const rows = open(12);
+      expect(roomTips(room(put(rows, 5, 5, "k"), "key"))[0]).toContain("key room has no enemies");
+      expect(roomTips(room(put(rows, 5, 5, "$"), "chest"))[0]).toContain("chest room has no enemies");
+      expect(roomTips(room(put(put(rows, 5, 5, "k"), 8, 8, "Z"), "key"))).toEqual([]);
+      expect(roomTips(room(rows, "normal"))).toEqual([]); // an ordinary room is fine without enemies
     });
 
     it("never disagrees with the game's own rooms about what is fine to use", function () {
