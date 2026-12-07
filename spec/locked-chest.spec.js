@@ -801,7 +801,10 @@ describe("a dungeon's locked chests and keys", function () {
       seed: 12,
       roomCount: DUNGEON_DEFINITIONS[1].roomCount,
       lockedRooms: DUNGEON_DEFINITIONS[1].lockedChests.length,
-      templates: templatesForDungeon(DUNGEON_DEFINITIONS[1])
+      templates: templatesForDungeon(DUNGEON_DEFINITIONS[1]),
+      caveChance: DUNGEON_DEFINITIONS[1].caveChance,
+      maxCaves: DUNGEON_DEFINITIONS[1].maxCaves,
+      caveEnemies: DUNGEON_DEFINITIONS[1].caveEnemies
     });
     expect(layout(generateDungeonFor(1, { seed: 12 }))).toBe(layout(plain));
     expect(lockedChestsOf(plain).length).toBe(0); // the generator lays rooms out; stocking is a separate step
