@@ -1,12 +1,12 @@
 describe("Screen menus", function () {
-  it("lists Continue, New Run, Settings and Credits on the title screen", function () {
+  it("lists Continue, New Run, Settings, Room Editor and Credits on the title screen", function () {
     const picked = [];
     const menu = buildTitleMenu({
       newRun: () => picked.push("new"),
       settings: () => picked.push("settings"),
       credits: () => picked.push("credits")
     });
-    expect(menu.items.map((i) => i.label)).toEqual(["Continue", "New Run", "Settings", "Credits"]);
+    expect(menu.items.map((i) => i.label)).toEqual(["Continue", "New Run", "Settings", "Room Editor", "Credits"]);
     handleWidgetMenuKey(menu, 13);
     handleWidgetMenuKey(menu, 40);
     handleWidgetMenuKey(menu, 32);

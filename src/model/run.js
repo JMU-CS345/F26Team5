@@ -43,6 +43,31 @@ function readBankedGold(saved) {
 
 const RUN_WIN_DELAY = 150; // frames between the Archmage dying and the portal opening
 
+// Creates the children of an enemy that splits on death. Hopping minions leap away from the spot
+// where it fell; other minions use the regular harmless spawn-in.
+function spawnSplitEnemies(enemy, room) {
+  const split = enemy.type.splitOnDeath;
+  if (!split) {
+    return;
+  }
+  const type = ENEMY_TYPES[split.minion];
+  const center = enemy.getCenter();
+  for (let i = 0; i < split.count; i++) {
+    const angle = (i * Math.PI * 2) / split.count;
+    const x = center.x + Math.cos(angle) * type.length / 2;
+    const y = center.y + Math.sin(angle) * type.width / 2;
+    const minion = createEnemy(split.minion, x - type.length / 2, y - type.width / 2, type.move !== "hop");
+    minion.maxHealth = Math.max(1, Math.round(type.maxHealth * room.healthScale));
+    minion.health = minion.maxHealth;
+    minion.summoned = enemy.summoned === true;
+    if (type.move === "hop") {
+      minion.memory.hopDir = new p5.Vector(Math.cos(angle), Math.sin(angle));
+      minion.setState("hop", type.hopFrames);
+    }
+    room.enemies.push(minion);
+  }
+}
+
 class Run {
   // With just a dungeon, the run starts in the dungeon's start room. With an overworld it starts
   // there instead, and dungeon may be null: dungeonFactory(entrance, overworld) makes the dungeon
@@ -280,6 +305,7 @@ class Run {
     for (const { target, dealt } of player.slashBox.resolve(this.room.enemies)) {
       this.recordHit(target, dealt, true, sword.lifeSteal);
     }
+    breakTilesIn(this, rect); // the sword smashes barrels too
   }
 
   // The player walks into enemies with the sword held out: each one touched is hurt and shoved
@@ -305,6 +331,17 @@ class Run {
     if (bounced) {
       player.shove(dir.copy().mult(-1));
     }
+  }
+
+  // Keeps the shots still flying. A shot that stopped against a barrel or keg breaks it first. A
+  // lightning strike just runs out where it landed, so it breaks nothing.
+  breakWithShots(shots) {
+    for (const p of shots) {
+      if (!p.alive && !p.isStrike) {
+        breakTilesIn(this, p.getBounds());
+      }
+    }
+    return shots.filter((p) => p.alive);
   }
 
   // Plays one frame. input is what the player is doing:
@@ -421,13 +458,14 @@ class Run {
         }
       }
     }
-    this.projectiles = this.projectiles.filter((p) => p.alive);
+    this.projectiles = this.breakWithShots(this.projectiles);
 
     for (const p of this.enemyProjectiles) {
       p.update(room);
       projectileHitsPlayer(p, player);
     }
-    this.enemyProjectiles = this.enemyProjectiles.filter((p) => p.alive);
+    this.enemyProjectiles = this.breakWithShots(this.enemyProjectiles);
+    updateHazards(this); // traps, and kegs set off by other kegs
 
     if (player.health < healthBefore) {
       this.sounds.push("hurt");
@@ -438,6 +476,7 @@ class Run {
       if (!enemy.summoned) {
         this.stats.kills++;
       }
+      spawnSplitEnemies(enemy, room);
       if (!enemy.fell) {
         const center = enemy.getCenter();
         this.effects.add("poof", center.x, center.y);
