@@ -63,6 +63,41 @@ const EDITOR_ITEM_HELP = Object.freeze({
     title: "Locked chest",
     what: "A chest that only opens for a key of its color, and offers a choice of skills. The dungeon gives it its color when it is built, and leaves the matching key in one of its key rooms. Shown red here.",
     use: "Chest rooms only, exactly one. Placing it again moves it. Put it on open floor with plain floor below it, and guard it with enemies. Each dungeon uses as many chest rooms as it has locked chests: one, two and three."
+  },
+  b: {
+    title: "Barrel",
+    what: "A solid, breakable barrel that sometimes drops a little gold.",
+    use: "Place it on a floor tile. The player's sword or a shot can break it."
+  },
+  q: {
+    title: "Powder keg",
+    what: "A solid, breakable keg that explodes, hurts nearby enemies and the player, and can set off other kegs.",
+    use: "Place it on a floor tile. Break it with the player's sword or a shot, or let another keg's blast reach it."
+  },
+  "^": {
+    title: "Spikes",
+    what: "A floor trap that warns before its spikes fire, then rests before the next cycle.",
+    use: "Place adjacent tiles to make a trap strip. The spikes travel along connected tiles; jumping avoids their damage."
+  },
+  "!": {
+    title: "Fire trap",
+    what: "A floor trap that warns before flames erupt, then rests before the next cycle.",
+    use: "Place adjacent tiles to make a trap strip. The flames travel along connected tiles; jumping avoids their damage."
+  },
+  F: {
+    title: "Shrine of Fury",
+    what: "A shrine that makes the player's attacks stronger for a time.",
+    use: "There can be only one shrine in a room. Place another shrine to move it; use it by standing close."
+  },
+  W: {
+    title: "Shrine of Swiftness",
+    what: "A shrine that makes the player move faster for a time.",
+    use: "There can be only one shrine in a room. Place another shrine to move it; use it by standing close."
+  },
+  N: {
+    title: "Shrine of Renewal",
+    what: "A shrine that fully heals the player.",
+    use: "There can be only one shrine in a room. Place another shrine to move it; use it by standing close."
   }
 });
 
@@ -71,6 +106,10 @@ const EDITOR_ENEMY_HELP = Object.freeze({
   J: {
     what: "Hops straight at the player, over walls and obstacles alike.",
     use: "Works anywhere, even behind pillars, because its hops ignore walls."
+  },
+  M: {
+    what: "A slower, tougher Jelly that splits into two regular Jellies when defeated.",
+    use: "Its hops are slower, but it takes more hits to defeat and leaves two Jellies to finish the fight."
   },
   Z: {
     what: "Shambles about slowly and only sees along the row or column it faces. When it spots the player it charges to that spot, even if they have moved off the line.",
@@ -102,7 +141,7 @@ const EDITOR_ENEMY_HELP = Object.freeze({
   },
   L: {
     what: "Patrols, and shrugs off any hit that lands on its front. A hit on its side or back hurts. It has no attack, but touching it does damage.",
-    use: "With no route it walks with the wall on its right hand, round the room and round anything standing in it. Rooms that already have patrol routes keep them, but this editor cannot draw routes yet."
+    use: "With no route it walks with the wall on its right hand, round the room and round anything standing in it. Click this enemy in the room, then click walkable tiles in the order it should visit."
   },
   P: {
     what: "Wanders, and fires a bolt along one of four straight lines, but only when the player is standing on that line.",
@@ -179,10 +218,14 @@ function editorItemHelp(char) {
   if (ENEMY_CHARS[char] !== undefined) {
     const item = editorPaletteItem(char);
     const words = EDITOR_ENEMY_HELP[char];
+    const type = ENEMY_TYPES[ENEMY_CHARS[char]];
+    const use = type.move === "patrol"
+      ? "Click this enemy in the room to edit its path, then click walkable tiles in order. While editing, right-click any pathing enemy to clear its route. Escape exits path mode."
+      : words ? words.use : "Stands on floor.";
     return {
       title: item ? item.label : ENEMY_CHARS[char],
       what: words ? words.what : "An enemy.",
-      use: words ? words.use : "Stands on floor.",
+      use,
       facts: editorEnemyFacts(ENEMY_CHARS[char])
     };
   }
@@ -218,6 +261,15 @@ function editorWidgetHelp(id) {
   if (fixed[id]) {
     return { title: fixed[id][0], text: fixed[id][1] };
   }
+  if (id.startsWith("category:")) {
+    const category = EDITOR_PALETTE_CATEGORIES.find((entry) => entry.id === id.slice(9));
+    if (category) {
+      return {
+        title: category.label + " palette",
+        text: "Show " + category.label.toLowerCase() + " for the room. Choose an item here to paint it onto the room grid."
+      };
+    }
+  }
   if (id.startsWith("stage:")) {
     const definition = DUNGEON_DEFINITIONS[Number(id.slice(6))];
     return {
@@ -233,7 +285,7 @@ function editorWidgetHelp(id) {
 // room wants a boss. Nothing here stops a room being saved, tested or used.
 function roomTips(template) {
   const tips = [];
-  const around = { D: 2, K: 1, G: 1 }; // tiles needed on every side of the tile it is drawn on
+  const around = { D: 2, K: 1, G: 1, M: 1 }; // tiles needed on every side of the tile it is drawn on
   template.rows.forEach((row, r) => {
     [...row].forEach((char, c) => {
       const reach = around[char];

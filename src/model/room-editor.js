@@ -17,8 +17,8 @@ const EDITOR_UNDO_LIMIT = 100;
 const EDITOR_DOOR_CHARS = Object.freeze([DOOR_CHAR, OVERWORLD_EXIT_CHAR, ONWARD_DOOR_CHAR]);
 
 const EDITOR_ENEMY_LABELS = Object.freeze({
-  J: "Jelly", Z: "Ghoul", S: "Skeleton", B: "Bat", E: "Peeper Jr", K: "Bouncer", T: "Spark Bark",
-  L: "Blockette", P: "Wizard P", Y: "Wizard Y", G: "Wizard G", D: "Demon Knight"
+  J: "Jelly", M: "Big Jelly", Z: "Ghoul", S: "Skulleton", B: "Bat", E: "Peeper Jr.", K: "Bouncer", T: "Spark Bark",
+  L: "Blockette", P: "Shadow Wizard P", Y: "Shadow Wizard Y", G: "Shadow Wizard G", D: "Demon Knight"
 });
 
 // What can be painted, in the order of the palette. roles says which rooms may have it (all when it
@@ -27,19 +27,37 @@ const EDITOR_PALETTE = Object.freeze([
   { char: "#", label: "Wall" },
   { char: ".", label: "Floor" },
   { char: "o", label: "Pit" },
-  { char: "x", label: "Pillar" },
+  { char: "x", label: "Interior wall" },
   { char: DOOR_CHAR, label: "Door" },
-  { char: OVERWORLD_EXIT_CHAR, label: "Way out", roles: ["start"] },
+  { char: OVERWORLD_EXIT_CHAR, label: "Overworld exit", roles: ["start"] },
   { char: ONWARD_DOOR_CHAR, label: "Next area", roles: ["boss"] },
   { char: PLAYER_START_CHAR, label: "Player", roles: ["start"] },
   { char: CHEST_CHAR, label: "Chest" },
   { char: KEY_CHAR, label: "Key", roles: ["key"] },
   { char: LOCKED_CHEST_CHAR, label: "Locked chest", roles: ["chest"] },
+  { char: "b", label: "Barrel" },
+  { char: "q", label: "Powder keg" },
+  { char: "^", label: "Spikes" },
+  { char: "!", label: "Fire trap" },
+  { char: "F", label: SHRINES.fury.label },
+  { char: "W", label: SHRINES.swiftness.label },
+  { char: "N", label: SHRINES.renewal.label },
   ...Object.keys(ENEMY_CHARS).map((char) => ({ char, label: EDITOR_ENEMY_LABELS[char] || ENEMY_CHARS[char] }))
 ].map((item) => Object.freeze(item)));
 
 function editorPaletteItem(char) {
   return EDITOR_PALETTE.find((item) => item.char === char) || null;
+}
+
+function editorPlacementFootprint(char) {
+  const type = ENEMY_TYPES[ENEMY_CHARS[char]];
+  if (!type) {
+    return { cols: 1, rows: 1 };
+  }
+  return {
+    cols: Math.ceil(type.length / TILE_SIZE),
+    rows: Math.ceil(type.width / TILE_SIZE)
+  };
 }
 
 function isDoorChar(char) {
@@ -345,6 +363,11 @@ class RoomEditor {
     if (char === PLAYER_START_CHAR || char === KEY_CHAR || char === LOCKED_CHEST_CHAR) {
       this.replaceAll(char, "."); // there is only one start, one key and one locked chest
     }
+    if (SHRINE_CHARS[char] !== undefined) {
+      for (const shrineChar of Object.keys(SHRINE_CHARS)) {
+        this.replaceAll(shrineChar, "."); // the room can have only one shrine
+      }
+    }
     this.grid[row][col] = char;
     this.version++;
     return true;
@@ -365,6 +388,50 @@ class RoomEditor {
     this.grid[row][col] = ".";
     this.version++;
     return true;
+  }
+
+  // Adds the next stop to a pathing enemy's route. reset starts a fresh route for that enemy.
+  addPatrolStop(startCol, startRow, col, row, reset = false) {
+    this.message = "";
+    if (!isPathingEnemyChar(this.cellAt(startCol, startRow))) {
+      return this.refuse("An enemy path must start on a pathing enemy.");
+    }
+    if (!this.inBounds(col, row) || !isWalkableChar(this.cellAt(col, row))) {
+      return this.refuse("Patrol stops must be on walkable tiles.");
+    }
+    const current = this.patrols.find((route) => route[0].col === startCol && route[0].row === startRow);
+    if (!reset && current === undefined) {
+      return this.refuse("Choose a pathing enemy to start its path.");
+    }
+    const previous = reset ? { col: startCol, row: startRow } : current[current.length - 1];
+    if (previous.col === col && previous.row === row) {
+      return this.refuse("Choose a different tile for the next patrol stop.");
+    }
+    return this.edit(() => {
+      if (reset) {
+        this.patrols = this.patrols.filter((route) => route[0].col !== startCol || route[0].row !== startRow);
+        this.patrols.push([{ col: startCol, row: startRow }]);
+      }
+      const route = this.patrols.find((path) => path[0].col === startCol && path[0].row === startRow);
+      route.push({ col, row });
+      this.version++;
+      return true;
+    });
+  }
+
+  // Removes an enemy's route without removing the enemy itself.
+  clearPatrol(col, row) {
+    this.message = "";
+    const before = this.patrols.length;
+    const remaining = this.patrols.filter((route) => route[0].col !== col || route[0].row !== row);
+    if (remaining.length === before) {
+      return false;
+    }
+    return this.edit(() => {
+      this.patrols = remaining;
+      this.version++;
+      return true;
+    });
   }
 
   replaceAll(from, to) {
@@ -516,10 +583,10 @@ class RoomEditor {
     this.version++;
   }
 
-  // The patrol routes that still make sense: each starts on a Blockette and only stops on floor.
+  // The enemy routes that still make sense: each starts on a pathing enemy and stops on walkable tiles.
   validPatrols() {
     return this.patrols.filter((route) => route.length >= 2
-      && this.cellAt(route[0].col, route[0].row) === "L"
+      && isPathingEnemyChar(this.cellAt(route[0].col, route[0].row))
       && route.every((stop) => {
         const char = this.cellAt(stop.col, stop.row);
         return char !== null && isWalkableChar(char);

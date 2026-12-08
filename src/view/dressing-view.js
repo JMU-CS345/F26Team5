@@ -146,7 +146,7 @@ function drawBarrelTile(g, dx, dy, type) {
 
 // The traps, the shrine and the torches of a dressed room.
 function drawRoomFeatures(room) {
-  if (!room.area) {
+  if (!room.area && room.traps.length === 0 && !room.shrine) {
     return;
   }
   const ts = room.tileSize;
@@ -162,9 +162,11 @@ function drawRoomFeatures(room) {
   if (room.shrine) {
     drawShrine(room.shrine, frameCount);
   }
-  for (const torch of room.torches) {
-    const flicker = frameCount + torch.col * 13;
-    drawTorch(room.x + torch.col * ts, room.y + torch.row * ts, room.area.light, flicker);
+  if (room.area) {
+    for (const torch of room.torches) {
+      const flicker = frameCount + torch.col * 13;
+      drawTorch(room.x + torch.col * ts, room.y + torch.row * ts, room.area.light, flicker);
+    }
   }
   pop();
 }

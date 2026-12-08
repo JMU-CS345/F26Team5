@@ -59,6 +59,47 @@ describe("EditorSession", function () {
       session.setRole("normal"); // the player tool is not for this kind of room
       expect(session.selected).toBe("#");
     });
+
+    it("switches categories and keeps the selected tool in the visible palette", function () {
+      expect(session.paletteCategory).toBe("terrain");
+      expect(session.handleWidget("category:enemies")).toBeNull();
+      expect(session.paletteCategory).toBe("enemies");
+      expect(session.selected).toBe("J");
+      expect(session.selectItem("D")).toBe(true);
+      expect(session.paletteCategory).toBe("enemies");
+      expect(session.selectCategory("objects")).toBe(true);
+      expect(session.selected).toBe("C");
+      expect(session.selectCategory("unknown")).toBe(false);
+    });
+
+    it("starts an enemy path by clicking its enemy and clears the path with right-click", function () {
+      session.editor.paint(5, 5, "L");
+      session.patrolCell(5, 5);
+      expect(session.pathMode).toBe(true);
+      expect(session.paletteCategory).toBe("enemies");
+      session.patrolCell(8, 5);
+      session.patrolCell(8, 8);
+      expect(session.editor.toTemplate().patrols).toEqual([
+        [{ col: 5, row: 5 }, { col: 8, row: 5 }, { col: 8, row: 8 }]
+      ]);
+      session.patrolCell(5, 5, true);
+      expect(session.editor.toTemplate().patrols).toBeUndefined();
+      expect(session.editor.cellAt(5, 5)).toBe("L");
+    });
+
+    it("uses Escape to finish path editing before leaving the editor", function () {
+      session.editor.paint(5, 5, "L");
+      session.patrolCell(5, 5);
+      expect(key(27)).toEqual({ handled: true, effect: null });
+      expect(session.pathMode).toBe(false);
+    });
+
+    it("leaves path mode when a different room is opened", function () {
+      session.editor.paint(5, 5, "L");
+      session.patrolCell(5, 5);
+      session.open(new RoomEditor(), [false, false, false], null);
+      expect(session.pathMode).toBe(false);
+    });
   });
 
   describe("saving", function () {
@@ -363,10 +404,25 @@ describe("The room editor's screen layout", function () {
     expect(big.cell * 25).toBeLessThanOrEqual(EDITOR_GRID_AREA.h);
   });
 
-  it("has a palette button for every item and a button for every action", function () {
+  it("shows each category and only its palette items, with a button for every action", function () {
     const ids = layout.widgets.map((w) => w.id);
-    for (const item of EDITOR_PALETTE) {
-      expect(ids).toContain("pal:" + item.char);
+    const categorizedChars = EDITOR_PALETTE_CATEGORIES.flatMap(editorCategoryChars);
+    expect(new Set(categorizedChars).size).toBe(EDITOR_PALETTE.length);
+    expect(categorizedChars.slice().sort()).toEqual(EDITOR_PALETTE.map((item) => item.char).sort());
+    for (const category of EDITOR_PALETTE_CATEGORIES) {
+      expect(ids).toContain("category:" + category.id);
+    }
+    for (const char of editorCategoryChars(EDITOR_PALETTE_CATEGORIES[0])) {
+      expect(ids).toContain("pal:" + char);
+    }
+    expect(ids).not.toContain("pal:J");
+    for (const category of EDITOR_PALETTE_CATEGORIES) {
+      session.selectCategory(category.id);
+      const categoryIds = editorLayout(session).widgets.map((w) => w.id);
+      for (const char of editorCategoryChars(category)) {
+        expect(categoryIds).toContain("pal:" + char);
+      }
+      expect(categoryIds).not.toContain("path");
     }
     for (const id of ["name", "test", "save", "export", "export-all", "undo", "redo", "eraser", "clear",
       "library", "new", "back", "role:start", "role:normal", "role:boss", "role:key", "role:chest",
@@ -406,6 +462,9 @@ describe("The room editor's screen layout", function () {
   it("finds the widget or the tile at a point", function () {
     const play = layout.widgets.find((w) => w.id === "test");
     expect(editorHit(layout, play.x + 3, play.y + 3)).toEqual({ type: "widget", id: "test" });
+    const category = layout.widgets.find((w) => w.id === "category:markers");
+    expect(editorHit(layout, category.x + 3, category.y + 3))
+      .toEqual({ type: "widget", id: "category:markers" });
     const { grid } = layout;
     expect(editorHit(layout, grid.x + 2, grid.y + 2)).toEqual({ type: "cell", col: 0, row: 0 });
     expect(editorHit(layout, grid.x + grid.cell * 3 + 1, grid.y + grid.cell * 2 + 1)).toEqual({ type: "cell", col: 3, row: 2 });
@@ -417,6 +476,7 @@ describe("The room editor's screen layout", function () {
 
   it("offers the key and the locked chest only in the kind of room that has them", function () {
     const byId = (id) => editorLayout(session).widgets.find((w) => w.id === id);
+    session.selectCategory("objects");
     expect(byId("pal:k").disabled).toBe(true);
     expect(byId("pal:$").disabled).toBe(true);
     session.setRole("key");
@@ -430,13 +490,14 @@ describe("The room editor's screen layout", function () {
   it("marks what is selected and what the kind of room cannot use", function () {
     const byId = (id) => editorLayout(session).widgets.find((w) => w.id === id);
     expect(byId("pal:#").on).toBe(true);
+    session.selectCategory("markers");
     expect(byId("pal:@").disabled).toBe(true);
     expect(byId("role:normal").on).toBe(true);
     session.setRole("start");
     expect(byId("pal:@").disabled).toBe(false);
     session.toggleEraser();
     expect(byId("eraser").on).toBe(true);
-    expect(byId("pal:#").on).toBe(false);
+    expect(byId("pal:@").on).toBe(false);
   });
 
   it("lays out the library and finds its rows", function () {

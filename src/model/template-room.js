@@ -8,7 +8,9 @@
 // the next area (boss rooms only): it is shut until the room is cleared, and no other room is
 // ever placed against it. A C is a treasure chest standing on floor. A k is a key lying on the floor
 // (key rooms only) and a $ a locked chest standing on it (chest rooms only): the dungeon decides
-// their color when it is built, and matches every chest to a key, see dungeon-locks.js.
+// their color when it is built, and matches every chest to a key, see dungeon-locks.js. b and q are
+// barrels and powder kegs. ^ and ! are spike and fire traps; adjacent ones form a trap strip. F, W
+// and N are shrines of Fury, Swiftness and Renewal; a room can have only one shrine.
 const ROOM_CHARS = Object.freeze({
   "#": TILE.WALL,
   ".": TILE.FLOOR,
@@ -19,10 +21,20 @@ const ROOM_CHARS = Object.freeze({
   ">": TILE.DOOR_CLOSED,
   C: TILE.FLOOR,
   k: TILE.FLOOR,
-  $: TILE.FLOOR
+  $: TILE.FLOOR,
+  b: TILE.BARREL,
+  q: TILE.KEG,
+  "^": TILE.FLOOR,
+  "!": TILE.FLOOR,
+  F: TILE.FLOOR,
+  W: TILE.FLOOR,
+  N: TILE.FLOOR
 });
+const TRAP_CHARS = Object.freeze({ "^": "spikes", "!": "fire" });
+const SHRINE_CHARS = Object.freeze({ F: "fury", W: "swiftness", N: "renewal" });
 const ENEMY_CHARS = Object.freeze({
   J: "Jelly",
+  M: "BigJelly",
   Z: "Ghoul",
   S: "Skeleton",
   B: "Bat",
@@ -51,7 +63,13 @@ const DOOR_WIDTH = 2; // tiles. Every door is this wide so any two doors can mee
 function isWalkableChar(ch) {
   return ch === "." || ch === CHEST_CHAR || ch === KEY_CHAR || ch === LOCKED_CHEST_CHAR
     || ch === PLAYER_START_CHAR
-    || ch === OVERWORLD_EXIT_CHAR || ENEMY_CHARS[ch] !== undefined;
+    || ch === OVERWORLD_EXIT_CHAR || ENEMY_CHARS[ch] !== undefined
+    || TRAP_CHARS[ch] !== undefined || SHRINE_CHARS[ch] !== undefined;
+}
+
+function isPathingEnemyChar(ch) {
+  const type = ENEMY_TYPES[ENEMY_CHARS[ch]];
+  return type !== undefined && type.move === "patrol";
 }
 
 // Finds every run of + (or of another character, such as the = of the overworld exit) along the
@@ -105,13 +123,44 @@ function doorTiles(cols, rows, side, start) {
   return { wall, inside };
 }
 
+function groupTrapCells(cells) {
+  const remaining = new Map(cells.map((cell) => [cell.col + "," + cell.row, cell]));
+  const traps = [];
+  const ordered = cells.slice().sort((a, b) => a.row - b.row || a.col - b.col);
+  for (const start of ordered) {
+    const startKey = start.col + "," + start.row;
+    if (!remaining.has(startKey)) {
+      continue;
+    }
+    const queue = [remaining.get(startKey)];
+    remaining.delete(startKey);
+    const tiles = [];
+    for (let i = 0; i < queue.length; i++) {
+      const cell = queue[i];
+      tiles.push({ col: cell.col, row: cell.row });
+      for (const [dc, dr] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+        const key = (cell.col + dc) + "," + (cell.row + dr);
+        const next = remaining.get(key);
+        if (next && next.kind === cell.kind) {
+          remaining.delete(key);
+          queue.push(next);
+        }
+      }
+    }
+    traps.push(makeTrap(start.kind, tiles, 0));
+  }
+  return traps;
+}
+
 // Reads one template into the shape the generator and TemplateRoom use:
 //   { name, role, text, cols, rows, grid, spawns, player, doors, overworldExit }
 //   grid    tile types, row by row (doors are walls until opened)
-//   spawns  [{ type, col, row }] one per enemy letter. An enemy the template gives a route (see
+//   spawns  [{ type, col, row }] one per enemy letter. A pathing enemy with a route (see
 //           template.patrols) also has patrol: a list of { dx, dy } tile offsets from its own tile
 //   player  { col, row } where @ is, or null
 //   chests  [{ col, row }] one per C
+//   traps   [{ kind, tiles, offset }] connected trap strips
+//   shrine  { kind, col, row } or null
 //   keySpot        { col, row } where the k is (the key goes there), or null
 //   chestSpot      { col, row } where the $ is (the locked chest goes there), or null
 //   doors   [{ index, side, start, tiles: [{col, row}, ...] }] one per drawn door
@@ -129,6 +178,8 @@ function parseRoomTemplate(template) {
     rows: text.length,
     grid: [],
     spawns: [],
+    traps: [],
+    shrine: null,
     player: null,
     chests: [],
     keySpot: null,
@@ -137,6 +188,7 @@ function parseRoomTemplate(template) {
     overworldExit: null,
     onwardDoor: null
   };
+  const trapCells = [];
   for (let row = 0; row < parsed.rows; row++) {
     const tiles = [];
     for (let col = 0; col < parsed.cols; col++) {
@@ -146,6 +198,12 @@ function parseRoomTemplate(template) {
         tiles.push(TILE.FLOOR);
       } else if (ch === PLAYER_START_CHAR) {
         parsed.player = { col, row };
+        tiles.push(TILE.FLOOR);
+      } else if (TRAP_CHARS[ch] !== undefined) {
+        trapCells.push({ kind: TRAP_CHARS[ch], col, row });
+        tiles.push(TILE.FLOOR);
+      } else if (SHRINE_CHARS[ch] !== undefined) {
+        parsed.shrine = { kind: SHRINE_CHARS[ch], col, row };
         tiles.push(TILE.FLOOR);
       } else {
         if (ch === CHEST_CHAR) {
@@ -160,6 +218,7 @@ function parseRoomTemplate(template) {
     }
     parsed.grid.push(tiles);
   }
+  parsed.traps = groupTrapCells(trapCells);
   // A route starts on the tile of the enemy that walks it. Its stops become offsets from that tile.
   for (const route of template.patrols || []) {
     const spawn = parsed.spawns.find((s) => s.col === route[0].col && s.row === route[0].row);
@@ -241,6 +300,7 @@ function validateRoomTemplates(templates = ROOM_TEMPLATES) {
     let starts = 0;
     let keys = 0;
     let lockedChests = 0;
+    let shrines = 0;
     for (const row of t.rows) {
       for (const ch of row) {
         if (ROOM_CHARS[ch] === undefined && ENEMY_CHARS[ch] === undefined && ch !== PLAYER_START_CHAR) {
@@ -253,15 +313,21 @@ function validateRoomTemplates(templates = ROOM_TEMPLATES) {
         } else if (ch === LOCKED_CHEST_CHAR) {
           lockedChests++;
         }
+        if (SHRINE_CHARS[ch] !== undefined) {
+          shrines++;
+        }
       }
     }
     if (unknown.size > 0) {
       bad("unknown character " + [...unknown].map((c) => '"' + c + '"').join(" "));
       return;
     }
+    if (shrines > 1) {
+      bad("a room can have at most one shrine");
+    }
 
-    // Patrol routes: each is a list of { col, row } stops that starts on the tile of a patrolling
-    // enemy (a Blockette, L) and stays on floor. The enemy walks them in turn, then back to the start.
+    // Enemy routes: each is a list of { col, row } stops that starts on a pathing enemy and stays on
+    // walkable tiles. The enemy walks them in turn, then back to the start.
     if (t.patrols !== undefined) {
       if (!Array.isArray(t.patrols)) {
         bad("patrols must be a list of routes");
@@ -286,9 +352,8 @@ function validateRoomTemplates(templates = ROOM_TEMPLATES) {
           }
           const first = route[0];
           const startChar = first.row >= 0 && first.row < rows ? t.rows[first.row][first.col] : undefined;
-          const startType = ENEMY_TYPES[ENEMY_CHARS[startChar]];
-          if (!startType || startType.move !== "patrol") {
-            bad(where + " must start on the tile of a patrolling enemy (a Blockette, L)");
+          if (!isPathingEnemyChar(startChar)) {
+            bad(where + " must start on the tile of a pathing enemy");
           }
           const key = first.col + "," + first.row;
           if (startTiles.has(key)) {
@@ -478,6 +543,11 @@ class TemplateRoom extends Room {
   constructor(x, y, template) {
     super(x, y, template.cols * TILE_SIZE, template.rows * TILE_SIZE);
     this.template = template;
+    this.traps = (template.traps || []).map((trap) =>
+      makeTrap(trap.kind, trap.tiles.map((tile) => ({ ...tile })), trap.offset));
+    this.shrine = template.shrine
+      ? makeShrine(this, template.shrine.col, template.shrine.row, template.shrine.kind)
+      : null;
     this.doors = template.doors;
     this.overworldExit = template.overworldExit; // null unless this is a start room
     this.onwardDoor = template.onwardDoor; // null unless this is a boss room with a > door

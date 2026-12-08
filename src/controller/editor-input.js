@@ -7,9 +7,30 @@ const EDITOR_STATUS_FRAMES = 240; // how long a message stays on the screen
 const EDITOR_GUARD_FRAMES = 240; // how long a second press may confirm throwing something away
 const EDITOR_TOOLTIP_DELAY = 12; // frames the mouse rests on a button before its help shows
 const EDITOR_GRID_AREA = Object.freeze({ x: 184, y: 64, w: 856, h: 600 });
+const EDITOR_CATEGORY_TOP = 64;
+const EDITOR_CATEGORY_ROW_STEP = 34;
+const EDITOR_PALETTE_ROW_STEP = 38;
+const EDITOR_PALETTE_TOP = EDITOR_CATEGORY_TOP + 2 * EDITOR_CATEGORY_ROW_STEP + 8;
 const EDITOR_LIBRARY_ROWS = 14; // rooms shown at once in the library
 const EDITOR_LIBRARY_ROW_HEIGHT = 34;
 const EDITOR_LIBRARY_AREA = Object.freeze({ x: 184, y: 112, w: 856 });
+
+const EDITOR_PALETTE_CATEGORIES = Object.freeze([
+  Object.freeze({ id: "terrain", label: "Terrain", chars: Object.freeze(["#", ".", "o", "x"]) }),
+  Object.freeze({ id: "markers", label: "Markers", chars: Object.freeze(["+", "=", ">", "@"]) }),
+  Object.freeze({ id: "objects", label: "Objects", chars: Object.freeze(["C", "k", "$", "b", "q", "^", "!", "F", "W", "N"]) }),
+  Object.freeze({ id: "enemies", label: "Enemies", enemyTypes: true })
+]);
+
+function editorCategoryChars(category) {
+  return category.enemyTypes
+    ? EDITOR_PALETTE.filter((item) => ENEMY_CHARS[item.char] !== undefined).map((item) => item.char)
+    : category.chars;
+}
+
+function editorCategoryFor(char) {
+  return EDITOR_PALETTE_CATEGORIES.find((category) => editorCategoryChars(category).includes(char)) || null;
+}
 
 // Every tile on the straight line between two tiles, so a fast drag leaves no gaps.
 function editorLineCells(col0, row0, col1, row1) {
@@ -49,8 +70,11 @@ class EditorSession {
     this.rowsCache = null;
     this.mode = "edit"; // "edit" or "library"
     this.libraryIndex = 0;
+    this.paletteCategory = "terrain";
     this.selected = "#"; // the palette character being painted
     this.eraser = false;
+    this.pathMode = false;
+    this.pathStart = null;
     this.nameFocused = false;
     this.nameSelected = false; // the name is all selected, so the next key replaces it
     this.message = "";
@@ -74,6 +98,8 @@ class EditorSession {
     this.nameFocused = false;
     this.nameSelected = false;
     this.lastCell = null;
+    this.pathMode = false;
+    this.pathStart = null;
     this.cleanKey = this.currentKey();
   }
 
@@ -172,13 +198,73 @@ class EditorSession {
       this.say(item.label + " is only for " + item.roles.join(" or ") + " rooms.");
       return false;
     }
+    this.paletteCategory = editorCategoryFor(char).id;
     this.selected = char;
     this.eraser = false;
+    this.pathMode = false;
+    this.pathStart = null;
+    return true;
+  }
+
+  selectCategory(id) {
+    const category = EDITOR_PALETTE_CATEGORIES.find((entry) => entry.id === id);
+    if (category === undefined || category.id === this.paletteCategory) {
+      return false;
+    }
+    this.paletteCategory = category.id;
+    const chars = editorCategoryChars(category);
+    if (!chars.includes(this.selected)) {
+      this.selected = chars[0];
+      this.eraser = false;
+      this.pathMode = false;
+      this.pathStart = null;
+    }
     return true;
   }
 
   toggleEraser() {
     this.eraser = !this.eraser;
+    this.pathMode = false;
+    this.pathStart = null;
+  }
+
+  // Click a pathing enemy to set its route; while editing, right-click one to clear its route.
+  patrolCell(col, row, erase = false) {
+    const char = this.editor.cellAt(col, row);
+    if (erase) {
+      if (!isPathingEnemyChar(char)) {
+        this.say("Right-click a pathing enemy to clear its path.");
+        return;
+      }
+      if (!this.editor.clearPatrol(col, row)) {
+        this.say("This enemy has no path to clear.");
+      }
+      if (this.pathStart && this.pathStart.col === col && this.pathStart.row === row) {
+        this.pathStart = null;
+      }
+      return;
+    }
+    if (isPathingEnemyChar(char)) {
+      this.paletteCategory = editorCategoryFor(char).id;
+      this.selected = char;
+      this.eraser = false;
+      this.pathMode = true;
+      this.pathStart = { col, row, reset: true };
+      this.say("Enemy selected. Click walkable tiles in order to draw its path.");
+      return;
+    }
+    if (this.pathStart === null) {
+      this.say("Click a pathing enemy in the room to start its path.");
+      return;
+    }
+    const changed = this.editor.addPatrolStop(
+      this.pathStart.col, this.pathStart.row, col, row, this.pathStart.reset
+    );
+    if (changed) {
+      this.pathStart.reset = false;
+    } else if (this.editor.message !== "") {
+      this.say(this.editor.message);
+    }
   }
 
   strokeCell(col, row, erase) {
@@ -391,6 +477,7 @@ class EditorSession {
     const item = editorPaletteItem(this.selected);
     if (item.roles && !item.roles.includes(role)) {
       this.selected = "#";
+      this.paletteCategory = "terrain";
     }
   }
 
@@ -424,6 +511,8 @@ class EditorSession {
       this.focusName();
     } else if (id.startsWith("role:")) {
       this.setRole(id.slice(5));
+    } else if (id.startsWith("category:")) {
+      this.selectCategory(id.slice(9));
     } else if (id.startsWith("pal:")) {
       this.selectItem(id.slice(4));
     } else if (id.startsWith("stage:")) {
@@ -440,10 +529,13 @@ class EditorSession {
       this.toggleEraser();
     } else if (id === "undo") {
       this.editor.undo();
+      this.pathStart = null;
     } else if (id === "redo") {
       this.editor.redo();
+      this.pathStart = null;
     } else if (id === "clear") {
       this.editor.clear();
+      this.pathStart = null;
     } else if (id === "save") {
       this.save();
     } else if (id === "library") {
@@ -511,10 +603,12 @@ class EditorSession {
       } else {
         this.editor.undo();
       }
+      this.pathStart = null;
       return done();
     }
     if (ctrl && keyCode === 89) {
       this.editor.redo();
+      this.pathStart = null;
       return done();
     }
     if (ctrl && keyCode === 83) {
@@ -522,6 +616,11 @@ class EditorSession {
       return done();
     }
     if (keyCode === 27) {
+      if (this.pathMode) {
+        this.pathMode = false;
+        this.pathStart = null;
+        return done();
+      }
       return done(this.requestBack());
     }
     if (!ctrl && (keyCode === 69)) {
@@ -550,12 +649,20 @@ function editorLayout(session) {
   add("rows-", 884, 10, 28, 36, "-");
   add("rows+", 972, 10, 28, 36, "+");
 
-  EDITOR_PALETTE.forEach((item, i) => {
+  EDITOR_PALETTE_CATEGORIES.forEach((category, i) => {
+    add("category:" + category.id, 12 + (i % 2) * 84,
+      EDITOR_CATEGORY_TOP + Math.floor(i / 2) * EDITOR_CATEGORY_ROW_STEP, 80, 28, category.label,
+      { on: session.paletteCategory === category.id });
+  });
+  const category = EDITOR_PALETTE_CATEGORIES.find((entry) => entry.id === session.paletteCategory);
+  const categoryChars = editorCategoryChars(category);
+  const paletteItems = EDITOR_PALETTE.filter((item) => categoryChars.includes(item.char));
+  paletteItems.forEach((item, i) => {
     const disabled = Boolean(item.roles) && !item.roles.includes(editor.role);
-    add("pal:" + item.char, 12 + (i % 2) * 84, 64 + Math.floor(i / 2) * 44, 80, 40, item.label,
+    add("pal:" + item.char, 12 + (i % 2) * 84,
+      EDITOR_PALETTE_TOP + Math.floor(i / 2) * EDITOR_PALETTE_ROW_STEP, 80, EDITOR_PALETTE_ROW_STEP, item.label,
       { char: item.char, on: !session.eraser && session.selected === item.char, disabled });
   });
-
   const x = 1056;
   add("test", x, 64, 212, 44, "Play Test", { primary: true });
   add("save", x, 116, 212, 32, "Save");

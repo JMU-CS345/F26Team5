@@ -438,8 +438,8 @@ describe("rooms can give each Blockette its own route", function () {
       expect(problems([[{ col: 2, row: 2 }, { col: 2, row: 2 }]]).join()).toContain("same tile");
     });
 
-    it("rejects a route that does not start on a Blockette, and two routes from one Blockette", function () {
-      expect(problems([[{ col: 3, row: 2 }, { col: 8, row: 2 }]]).join()).toContain("must start on the tile of a patrolling enemy");
+    it("rejects a route that does not start on a pathing enemy, and two routes from one enemy", function () {
+      expect(problems([[{ col: 3, row: 2 }, { col: 8, row: 2 }]]).join()).toContain("must start on the tile of a pathing enemy");
       const route = [{ col: 2, row: 2 }, { col: 8, row: 2 }];
       expect(problems([route, route]).join()).toContain("start on the same tile");
     });

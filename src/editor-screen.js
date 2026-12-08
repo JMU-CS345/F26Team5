@@ -71,8 +71,13 @@ function editorMousePressed() {
   if (hit === null) {
     session.nameFocused = false;
   } else if (hit.type === "cell") {
-    session.pressCell(hit.col, hit.row, rightButton);
-    editorPainting = rightButton ? "erase" : "paint";
+    const char = session.editor.cellAt(hit.col, hit.row);
+    if (session.pathMode || (!rightButton && !session.eraser && isPathingEnemyChar(char))) {
+      session.patrolCell(hit.col, hit.row, rightButton);
+    } else {
+      session.pressCell(hit.col, hit.row, rightButton);
+      editorPainting = rightButton ? "erase" : "paint";
+    }
   } else if (!rightButton) {
     runEditorEffect(session.handleWidget(hit.id));
   }
@@ -274,7 +279,7 @@ function updateEditorTest() {
   if (testRun.room.cleared) {
     editorTest.cleared = true;
   }
-  drawRunScene(testRun);
+  drawRunScene(testRun, true);
   drawEditorTestOverlay(testRun);
 }
 

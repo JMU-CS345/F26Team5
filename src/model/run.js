@@ -43,6 +43,31 @@ function readBankedGold(saved) {
 
 const RUN_WIN_DELAY = 150; // frames between the Archmage dying and the portal opening
 
+// Creates the children of an enemy that splits on death. Hopping minions leap away from the spot
+// where it fell; other minions use the regular harmless spawn-in.
+function spawnSplitEnemies(enemy, room) {
+  const split = enemy.type.splitOnDeath;
+  if (!split) {
+    return;
+  }
+  const type = ENEMY_TYPES[split.minion];
+  const center = enemy.getCenter();
+  for (let i = 0; i < split.count; i++) {
+    const angle = (i * Math.PI * 2) / split.count;
+    const x = center.x + Math.cos(angle) * type.length / 2;
+    const y = center.y + Math.sin(angle) * type.width / 2;
+    const minion = createEnemy(split.minion, x - type.length / 2, y - type.width / 2, type.move !== "hop");
+    minion.maxHealth = Math.max(1, Math.round(type.maxHealth * room.healthScale));
+    minion.health = minion.maxHealth;
+    minion.summoned = enemy.summoned === true;
+    if (type.move === "hop") {
+      minion.memory.hopDir = new p5.Vector(Math.cos(angle), Math.sin(angle));
+      minion.setState("hop", type.hopFrames);
+    }
+    room.enemies.push(minion);
+  }
+}
+
 class Run {
   // With just a dungeon, the run starts in the dungeon's start room. With an overworld it starts
   // there instead, and dungeon may be null: dungeonFactory(entrance, overworld) makes the dungeon
@@ -451,6 +476,7 @@ class Run {
       if (!enemy.summoned) {
         this.stats.kills++;
       }
+      spawnSplitEnemies(enemy, room);
       if (!enemy.fell) {
         const center = enemy.getCenter();
         this.effects.add("poof", center.x, center.y);

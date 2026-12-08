@@ -47,6 +47,21 @@ const ENEMY_SPRITE_SIZE = 16; // every sprite cell is 16x16 pixels in its sheet
 
 const JELLY_SHEET = "assets/enemy/Jelly.png";
 const CREATURE_SHEET = "assets/enemy/tiny-creatures.png";
+const JELLY_SPRITE = {
+  frameTime: 20,
+  frames: [
+    { sheet: JELLY_SHEET, x: 0, y: 16 },
+    { sheet: JELLY_SHEET, x: 16, y: 16 }
+  ]
+};
+const BIG_JELLY_SPRITE = {
+  frameTime: 20,
+  scale: 1,
+  frames: [
+    { sheet: JELLY_SHEET, x: 0, y: 48, w: 32, h: 32, ax: 16, ay: 32 },
+    { sheet: JELLY_SHEET, x: 32, y: 48, w: 32, h: 32, ax: 16, ay: 32 }
+  ]
+};
 
 // A frame of the Tiny Creatures sheet by tile number, 10 tiles per row counting from 0.
 function creatureFrame(tile) {
@@ -162,13 +177,10 @@ function wizardWalk(w, h, firstRow, poseRow) {
 
 const ENEMY_ART = Object.freeze({
   Jelly: {
-    sprite: {
-      frameTime: 20,
-      frames: [
-        { sheet: JELLY_SHEET, x: 0, y: 16 },
-        { sheet: JELLY_SHEET, x: 16, y: 16 }
-      ]
-    }
+    sprite: JELLY_SPRITE
+  },
+  BigJelly: {
+    sprite: BIG_JELLY_SPRITE
   },
   Ghoul: {
     // 16x32 art on a 16x16 hitbox: his feet stand on the bottom of the hitbox and he rises above it.

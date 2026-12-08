@@ -99,6 +99,7 @@
 //                  for DEFAULT_ENEMY_HEIGHT, which no jump clears.
 //   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
 //   bouncePeriod   frames between the bounces of a "bounce" move (default 30).
+//   splitOnDeath   optional { minion, count }: spawn that many enemies when this one dies.
 
 const ENEMY_TYPES = Object.freeze({
   Jelly: {
@@ -115,6 +116,25 @@ const ENEMY_TYPES = Object.freeze({
     hopHeight: 10, // how high the hop lifts it, so it really hops (see height.js)
     height: 12, // short: a jumping player higher than this goes over it
     attack: null,
+    boss: false,
+    weakTo: ["Ice"],
+    resists: ["Fire"],
+    color: [220, 80, 80]
+  },
+  BigJelly: {
+    length: 32,
+    width: 32,
+    speed: 0.7,
+    maxHealth: 9,
+    detectionRange: 200,
+    contactDamage: 1,
+    move: "hop",
+    hopRest: 55,
+    hopFrames: 16,
+    hopSpeed: 1.4,
+    hopHeight: 10,
+    attack: null,
+    splitOnDeath: { minion: "Jelly", count: 2 },
     boss: false,
     weakTo: ["Ice"],
     resists: ["Fire"],
@@ -686,6 +706,14 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     }
     if (type.attack !== null) {
       checkEnemyAttack(type.attack, bad);
+    }
+    if (type.splitOnDeath !== undefined) {
+      const split = type.splitOnDeath;
+      if (!split || typeof split !== "object" || Array.isArray(split)
+          || !Object.keys(types).includes(split.minion)
+          || !Number.isInteger(split.count) || split.count < 1) {
+        bad("splitOnDeath must be { minion (an enemy type), count }");
+      }
     }
     if (type.phases !== undefined) {
       checkEnemyPhases(type.phases, bad);

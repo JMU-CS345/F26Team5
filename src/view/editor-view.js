@@ -17,6 +17,14 @@ const EDITOR_CHAR_COLORS = Object.freeze({
   k: PALETTE.highlight,
   $: PALETTE.red,
   J: PALETTE.leaf,
+  M: PALETTE.leaf,
+  b: PALETTE.peach,
+  q: PALETTE.hurtRed,
+  "^": PALETTE.silver,
+  "!": PALETTE.orange,
+  F: PALETTE.hurtRed,
+  W: PALETTE.sky,
+  N: PALETTE.green,
   Z: PALETTE.stone,
   S: PALETTE.silver,
   B: PALETTE.mist,
@@ -79,6 +87,7 @@ function drawEditorPlayer(x, y) {
 
 const editorIconEnemies = {}; // letter -> an enemy kept just to be drawn
 const editorIconChests = {}; // letter -> a chest kept just to be drawn
+const editorIconProps = {}; // barrel and keg pictures kept for the palette
 let editorExitIcon = null; // the way-out tile, drawn once
 let editorKeyIcon = null; // a key kept just to be drawn
 
@@ -104,6 +113,16 @@ function editorIconEnemy(char) {
   return editorIconEnemies[char];
 }
 
+function editorIconProp(char) {
+  if (!editorIconProps[char]) {
+    const graphic = createGraphics(TILE_SIZE, TILE_SIZE);
+    graphic.noSmooth();
+    drawBarrelTile(graphic, 0, 0, char === "q" ? TILE.KEG : TILE.BARREL);
+    editorIconProps[char] = graphic;
+  }
+  return editorIconProps[char];
+}
+
 // How many pixels the enemy's picture covers on its longer side, which sets how far it is shrunk.
 function editorEnemyPictureSize(enemy) {
   const art = ENEMY_ART[enemy.typeName];
@@ -121,7 +140,26 @@ function drawEditorIcon(char, x, y, size) {
     drawEditorFlatSwatch(char, x, y, size, 255);
     return;
   }
-  if (ENEMY_CHARS[char] !== undefined) {
+  if (char === "b" || char === "q") {
+    image(editorIconProp(char), x, y, size, size);
+  } else if (char === "^" || char === "!") {
+    push();
+    translate(x, y);
+    scale(size / TILE_SIZE);
+    drawTrapTile(char === "^" ? "spikes" : "fire", "active", 0, 0, frameCount);
+    pop();
+  } else if (SHRINE_CHARS[char] !== undefined) {
+    push();
+    translate(x + size / 2, y + size / 2);
+    scale(size / TILE_SIZE);
+    drawShrine({
+      kind: SHRINE_CHARS[char],
+      x: TILE_SIZE / 2,
+      y: TILE_SIZE / 2,
+      used: false
+    }, frameCount);
+    pop();
+  } else if (ENEMY_CHARS[char] !== undefined) {
     const enemy = editorIconEnemy(char);
     push();
     translate(x + size / 2, y + size - 1);
@@ -261,6 +299,7 @@ function drawEditorPreview(preview, grid) {
   translate(grid.x, grid.y);
   scale(grid.cell / TILE_SIZE);
   image(preview.graphic, 0, 0);
+  drawRoomFeatures(preview.room);
   for (const chest of preview.room.chests) {
     drawChestSprite(chest);
   }
@@ -374,7 +413,7 @@ function drawEditorGrid(session, grid, pointer) {
       }
     }
   }
-  // a patrol route, in the order its Blockette walks it
+  // an enemy route, in the order its pathing enemy walks it
   stroke(PALETTE.frost);
   strokeWeight(2);
   for (const route of editor.validPatrols()) {
@@ -382,6 +421,26 @@ function drawEditorGrid(session, grid, pointer) {
       line(grid.x + (route[i - 1].col + 0.5) * grid.cell, grid.y + (route[i - 1].row + 0.5) * grid.cell,
         grid.x + (route[i].col + 0.5) * grid.cell, grid.y + (route[i].row + 0.5) * grid.cell);
     }
+    noStroke();
+    textAlign(CENTER, CENTER);
+    textSize(Math.max(8, Math.floor(grid.cell * 0.35)));
+    route.forEach((stop, i) => {
+      const x = grid.x + (stop.col + 0.5) * grid.cell;
+      const y = grid.y + (stop.row + 0.5) * grid.cell;
+      fill(...PALETTE.black, 190);
+      ellipse(x, y, grid.cell * 0.52, grid.cell * 0.52);
+      fill(PALETTE.frost);
+      text(String(i + 1), x, y);
+    });
+    stroke(PALETTE.frost);
+    strokeWeight(2);
+  }
+  if (session.pathStart !== null) {
+    noFill();
+    stroke(PALETTE.highlight);
+    strokeWeight(3);
+    ellipse(grid.x + (session.pathStart.col + 0.5) * grid.cell,
+      grid.y + (session.pathStart.row + 0.5) * grid.cell, grid.cell * 0.85, grid.cell * 0.85);
   }
   // faint lines between the tiles, so it is easy to see where a click will land
   if (grid.cell >= 14) {
@@ -394,7 +453,7 @@ function drawEditorGrid(session, grid, pointer) {
       line(grid.x, grid.y + row * grid.cell, grid.x + grid.cols * grid.cell, grid.y + row * grid.cell);
     }
   }
-  // the outline of the room, and the tile under the mouse
+  // the outline of the room, and the placement footprint under the mouse
   noFill();
   stroke(PALETTE.slate);
   strokeWeight(2);
@@ -402,10 +461,16 @@ function drawEditorGrid(session, grid, pointer) {
   const col = Math.floor((pointer.x - grid.x) / grid.cell);
   const row = Math.floor((pointer.y - grid.y) / grid.cell);
   if (pointer.x >= grid.x && pointer.y >= grid.y && col < grid.cols && row < grid.rows) {
+    const footprint = session.eraser || session.pathMode
+      ? { cols: 1, rows: 1 }
+      : editorPlacementFootprint(session.selected);
+    const w = footprint.cols * grid.cell;
+    const h = footprint.rows * grid.cell;
     noFill();
     stroke(PALETTE.white);
     strokeWeight(2);
-    rect(grid.x + col * grid.cell, grid.y + row * grid.cell, grid.cell, grid.cell);
+    rect(grid.x + (col + 0.5) * grid.cell - w / 2,
+      grid.y + (row + 0.5) * grid.cell - h / 2, w, h);
   }
   pop();
 }
@@ -608,10 +673,15 @@ function drawEditorScreen(session, pointer) {
     fill(PALETTE.prompt);
     textSize(18);
     text(session.message, 612, 688);
+  } else if (session.pathMode) {
+    fill(PALETTE.hint);
+    textSize(15);
+    text("Enemy path: click walkable tiles in order. Click another pathing enemy to switch; right-click one to clear. Esc: finish.",
+      612, 688);
   } else {
     fill(PALETTE.hint);
     textSize(15);
-    text("Click or drag to paint   Right-click or E: erase   Ctrl+Z / Ctrl+Y: undo, redo   Ctrl+S: save   Esc: back",
+    text("Click or drag to paint   Click a pathing enemy to draw its path   Right-click or E: erase   Ctrl+Z / Ctrl+Y: undo, redo   Ctrl+S: save   Esc: back",
       612, 688);
   }
   drawEditorTooltip(session, layout, pointer);

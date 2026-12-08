@@ -46,6 +46,15 @@ describe("RoomEditor", function () {
     });
   });
 
+  describe("Editor placement footprint", function () {
+    it("uses each enemy's hitbox size in tiles and defaults other items to one tile", function () {
+      expect(editorPlacementFootprint("J")).toEqual({ cols: 1, rows: 1 });
+      expect(editorPlacementFootprint("M")).toEqual({ cols: 2, rows: 2 });
+      expect(editorPlacementFootprint("D")).toEqual({ cols: 4, rows: 4 });
+      expect(editorPlacementFootprint("#")).toEqual({ cols: 1, rows: 1 });
+    });
+  });
+
   describe("every room that comes with the game", function () {
     it("opens in the editor, has no problems, and comes back out unchanged", function () {
       for (const template of ROOM_TEMPLATES) {
@@ -124,6 +133,19 @@ describe("RoomEditor", function () {
       editor.paint(9, 9, "$");
       expect(count("$")).toBe(1);
       expect(editor.cellAt(9, 9)).toBe("$");
+    });
+
+    it("allows hazard placement and keeps only one shrine in the room", function () {
+      for (const char of ["b", "q", "^", "!", "F", "W", "N"]) {
+        expect(editorPaletteItem(char)).not.toBeNull();
+      }
+      editor.paint(5, 5, "F");
+      editor.paint(7, 7, "W");
+      expect(count("F")).toBe(0);
+      expect(count("W")).toBe(1);
+      editor.paint(9, 9, "N");
+      expect(count("W")).toBe(0);
+      expect(count("N")).toBe(1);
     });
 
     it("has no old colored locked chests to paint", function () {
@@ -336,6 +358,33 @@ describe("RoomEditor", function () {
       expect(opened.toTemplate().patrols || []).not.toContain(withRoute.patrols[0]);
       expect(opened.problems([])).toEqual([]);
     });
+
+    it("draws an ordered route for each Blockette and includes it in the room template", function () {
+      editor.paint(5, 5, "L");
+      editor.paint(15, 5, "L");
+      expect(editor.addPatrolStop(5, 5, 8, 5, true)).toBe(true);
+      expect(editor.addPatrolStop(5, 5, 8, 8)).toBe(true);
+      expect(editor.addPatrolStop(15, 5, 18, 5, true)).toBe(true);
+      expect(editor.toTemplate().patrols).toEqual([
+        [{ col: 5, row: 5 }, { col: 8, row: 5 }, { col: 8, row: 8 }],
+        [{ col: 15, row: 5 }, { col: 18, row: 5 }]
+      ]);
+    });
+
+    it("refuses an unwalkable or repeated stop and can undo and clear a route", function () {
+      editor.paint(5, 5, "L");
+      editor.addPatrolStop(5, 5, 8, 5, true);
+      expect(editor.addPatrolStop(5, 5, 8, 5)).toBe(false);
+      expect(editor.message).toContain("different tile");
+      expect(editor.addPatrolStop(5, 5, 8, 6)).toBe(true); // plain floor
+      expect(editor.addPatrolStop(5, 5, 9, 0)).toBe(false);
+      expect(editor.message).toContain("walkable");
+      expect(editor.undo()).toBe(true);
+      expect(editor.toTemplate().patrols[0]).toEqual([{ col: 5, row: 5 }, { col: 8, row: 5 }]);
+      expect(editor.clearPatrol(5, 5)).toBe(true);
+      expect(editor.cellAt(5, 5)).toBe("L");
+      expect(editor.toTemplate().patrols).toBeUndefined();
+    });
   });
 
   describe("Play Test room", function () {
@@ -369,6 +418,35 @@ describe("RoomEditor", function () {
       }
       expect(run.room).toBe(room);
       expect(room.exits).toEqual([]);
+    });
+
+    it("places the Big Jelly from the editor palette", function () {
+      expect(editorPaletteItem("M")).toEqual(jasmine.objectContaining({ label: "Big Jelly" }));
+      editor.paint(10, 5, "M");
+      const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
+      new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() },
+        "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
+      expect(room.enemies.some((enemy) => enemy.typeName === "BigJelly")).toBe(true);
+    });
+
+    it("builds barrels, kegs, traps and a shrine from the room drawing", function () {
+      editor.paint(5, 5, "b");
+      editor.paint(6, 5, "q");
+      editor.paint(8, 5, "^");
+      editor.paint(9, 5, "^");
+      editor.paint(10, 5, "!");
+      editor.paint(12, 5, "W");
+      expect(editor.problems([])).toEqual([]);
+      const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
+      expect(room.getTile(5, 5)).toBe(TILE.BARREL);
+      expect(room.getTile(6, 5)).toBe(TILE.KEG);
+      expect(room.traps).toEqual([
+        makeTrap("spikes", [{ col: 8, row: 5 }, { col: 9, row: 5 }], 0),
+        makeTrap("fire", [{ col: 10, row: 5 }], 0)
+      ]);
+      expect(room.shrine).toEqual(jasmine.objectContaining({
+        kind: "swiftness", col: 12, row: 5
+      }));
     });
 
     it("stands a red key where the k is, in a key room", function () {

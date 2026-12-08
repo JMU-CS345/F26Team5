@@ -157,6 +157,21 @@ describe("Enemy types", function () {
     const knight = new Enemy(10, 20, "DemonKnight");
     expect(knight.getBounds()).toEqual({ x: 10, y: 20, w: 64, h: 64 });
   });
+
+  it("makes the Big Jelly a larger, slower, tougher Jelly with its own sheet frames", function () {
+    const big = createEnemy("BigJelly", 0, 0);
+    expect(big.getBounds()).toEqual({ x: 0, y: 0, w: 32, h: 32 });
+    expect(big.maxHealth).toBeGreaterThan(ENEMY_TYPES.Jelly.maxHealth);
+    expect(big.type.move).toBe(ENEMY_TYPES.Jelly.move);
+    expect(big.type.hopSpeed).toBeLessThan(ENEMY_TYPES.Jelly.hopSpeed);
+    expect(big.type.hopRest).toBeGreaterThan(ENEMY_TYPES.Jelly.hopRest);
+    expect(ENEMY_ART.BigJelly.sprite).not.toBe(ENEMY_ART.Jelly.sprite);
+    expect(ENEMY_ART.BigJelly.sprite.scale).toBe(1);
+    expect(ENEMY_ART.BigJelly.sprite.frames).toEqual([
+      jasmine.objectContaining({ sheet: "assets/enemy/Jelly.png", x: 0, y: 48, w: 32, h: 32, ax: 16, ay: 32 }),
+      jasmine.objectContaining({ sheet: "assets/enemy/Jelly.png", x: 32, y: 48, w: 32, h: 32, ax: 16, ay: 32 })
+    ]);
+  });
 });
 
 describe("Enemy sight, timers and facing", function () {
@@ -233,6 +248,33 @@ describe("removeDeadEnemies", function () {
     const room = new NormalRoom(0, 0, 160, 160);
     expect(removeDeadEnemies(room)).toEqual([]);
     expect(room.enemies.every((e) => e.isDead())).toBe(true);
+  });
+});
+
+describe("Big Jelly splitting", function () {
+  it("spawns two scaled, regular Jellies when defeated", function () {
+    const room = new NormalRoom(0, 0, 640, 400);
+    room.healthScale = 2;
+    room.getPlayerSpawn = () => ({ x: 320, y: 200 });
+    room.enemies = [createEnemy("BigJelly", 80, 80)];
+    const run = new Run({ start: room }, "Fire");
+    room.enemies[0].health = 0;
+
+    run.update({ move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) });
+
+    expect(room.enemies.length).toBe(2);
+    expect(room.enemies.every((enemy) => enemy.typeName === "Jelly")).toBe(true);
+    expect(room.enemies.every((enemy) => enemy.maxHealth === 6 && enemy.health === 6)).toBe(true);
+    expect(room.enemies.every((enemy) => enemy.state === "hop" && !enemy.isSpawning())).toBe(true);
+    expect(room.enemies.map((enemy) => Math.sign(enemy.memory.hopDir.x))).toEqual([1, -1]);
+    const initialCenters = room.enemies.map((enemy) => enemy.getCenter().x);
+    for (let frame = 0; frame < 4; frame++) {
+      run.update({ move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) });
+    }
+    expect(room.enemies[0].getCenter().x).toBeGreaterThan(initialCenters[0]);
+    expect(room.enemies[1].getCenter().x).toBeLessThan(initialCenters[1]);
+    expect(room.enemies.every((enemy) => enemy.z > 0)).toBe(true);
+    expect(run.stats.kills).toBe(1);
   });
 });
 
@@ -426,6 +468,13 @@ describe("validateEnemyTypes", function () {
     expect(validateEnemyTypes(tableWith({ maxHealth: "3" })).length).toBe(1);
     expect(validateEnemyTypes(tableWith({ speed: -1 })).length).toBe(1);
     expect(validateEnemyTypes(tableWith({ length: 0 })).length).toBe(1);
+  });
+
+  it("catches invalid split-on-death minions and counts", function () {
+    expect(validateEnemyTypes(tableWith({ splitOnDeath: { minion: "Missing", count: 2 } })))
+      .toContain("Test: splitOnDeath must be { minion (an enemy type), count }");
+    expect(validateEnemyTypes(tableWith({ splitOnDeath: { minion: "Test", count: 0 } })))
+      .toContain("Test: splitOnDeath must be { minion (an enemy type), count }");
   });
 
   it("catches a boss flag that is not true or false", function () {

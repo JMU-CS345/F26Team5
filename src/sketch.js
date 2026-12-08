@@ -649,14 +649,14 @@ function updateCamera() {
 }
 
 // Draws the whole run: the world, then the HUD on top of it.
-function drawRunScene(run) {
-  drawRunWorld(run);
+function drawRunScene(run, advanceDeathFades = game.isPlaying() || game.isDead()) {
+  drawRunWorld(run, advanceDeathFades);
   drawRunHud(run);
 }
 
 // Draws the room and everything standing in it: items, shots, the player, enemies and NPCs.
 // Everything here sits at world positions, so it is drawn shifted by the camera.
-function drawRunWorld(run) {
+function drawRunWorld(run, advanceDeathFades) {
   const { player, room } = run;
   push();
   const shake = run.feel.getOffset(settings);
@@ -718,7 +718,7 @@ function drawRunWorld(run) {
       drawEnemyDebug(e, room, player);
     }
   }
-  drawDyingEnemies(game.isPlaying() || game.isDead()); // they hold still on any menu
+  drawDyingEnemies(advanceDeathFades); // they hold still on any menu
   push();
   followGap();
   drawSkillEffects(player); // the flash's ring and the drill's dirt, over what is on the ground

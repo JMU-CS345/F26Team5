@@ -108,6 +108,15 @@ describe("Editor help", function () {
         expect(editorItemHelp(char).facts.length).toBeGreaterThanOrEqual(2);
       }
     });
+
+    it("explains the in-room path workflow for pathing enemies", function () {
+      for (const [char, typeName] of Object.entries(ENEMY_CHARS)) {
+        if (ENEMY_TYPES[typeName].move === "patrol") {
+          expect(editorItemHelp(char).use).toContain("Click this enemy in the room");
+          expect(editorItemHelp(char).use).toContain("While editing, right-click any pathing enemy");
+        }
+      }
+    });
   });
 
   describe("for the buttons", function () {
