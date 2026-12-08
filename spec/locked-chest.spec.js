@@ -285,42 +285,88 @@ describe("a locked chest", function () {
   });
 });
 
-describe("locked chests in a room template", function () {
-  const rows = ["###++###", "#......#", "#.1.2.3#", "#..C...#", "########"];
+describe("key rooms and chest rooms in a room template", function () {
+  const plainRows = (middle) => ["################", "#..............#", "+..............+", "+..............+",
+    "#..............#", ...middle, "#..............#", "#..............#", "################"];
+  const keyRows = plainRows(["#.....k........#", "#..............#"]);
+  const chestRows = plainRows(["#.....$........#", "#..............#"]);
+  const keyRoom = { name: "k-room", role: "key", rows: keyRows };
+  const chestRoom = { name: "c-room", role: "chest", rows: chestRows };
 
-  it("reads 1, 2 and 3 as red, blue and green locked chests on floor", function () {
-    const template = parseRoomTemplate({ name: "lock-test", rows });
-    expect(template.chests).toEqual([
-      { col: 2, row: 2, lock: "red" },
-      { col: 4, row: 2, lock: "blue" },
-      { col: 6, row: 2, lock: "green" },
-      { col: 3, row: 3 }
-    ]);
-    for (const chest of template.chests) {
-      expect(template.grid[chest.row][chest.col]).toBe(TILE.FLOOR);
-    }
+  it("reads k as where the key goes and $ as where the locked chest goes, both on floor", function () {
+    const withKey = parseRoomTemplate(keyRoom);
+    expect(withKey.keySpot).toEqual({ col: 6, row: 5 });
+    expect(withKey.chestSpot).toBe(null);
+    expect(withKey.grid[5][6]).toBe(TILE.FLOOR);
+    const withChest = parseRoomTemplate(chestRoom);
+    expect(withChest.chestSpot).toEqual({ col: 6, row: 5 });
+    expect(withChest.keySpot).toBe(null);
+    expect(withChest.grid[5][6]).toBe(TILE.FLOOR);
   });
 
-  it("builds locked chests in the room, and an ordinary one beside them", function () {
-    const room = new TemplateRoom(0, 0, parseRoomTemplate({ name: "lock-test", rows }));
-    expect(room.chests.map((c) => c.lockColor)).toEqual(["red", "blue", "green", null]);
-    expect(room.chests[0].getCenter().x).toBe(2.5 * TILE_SIZE);
+  it("is not a chest or a key until a dungeon stocks it: the color is the dungeon's to give", function () {
+    expect(new TemplateRoom(0, 0, parseRoomTemplate(chestRoom)).chests).toEqual([]);
+    expect(new TemplateRoom(0, 0, parseRoomTemplate(keyRoom)).items).toEqual([]);
   });
 
-  it("passes the room checks, and counts as floor for the way round", function () {
-    const big = ["################", "#..............#", "+...1..2..3....+", "+..............+",
-      ...Array(6).fill("#..............#"), "################"];
-    expect(validateRoomTemplates([{ name: "lock-test", role: "normal", rows: big }])).toEqual([]);
-    // A chest walled in by the wall tiles cannot be walked to, and the checks say so.
-    const walledIn = ["################", "#..............#", "+..............+", "#.xxx..........#",
-      "#.x3x..........#", "#.xxx..........#", ...Array(4).fill("#..............#"), "################"];
-    const problems = validateRoomTemplates([{ name: "walled", role: "normal", rows: walledIn }]).join("\n");
-    expect(problems).not.toContain("unknown character");
+  it("passes the room checks, with the k and the $ counting as floor for the way round", function () {
+    expect(validateRoomTemplates([keyRoom, chestRoom, { name: "n", role: "normal", rows: plainRows(["#..............#", "#..............#"]) }]))
+      .toEqual([]);
   });
 
-  it("has a legend line for the new letters", function () {
-    expect(Object.keys(LOCKED_CHEST_CHARS)).toEqual(["1", "2", "3"]);
-    expect(Object.values(LOCKED_CHEST_CHARS)).toEqual(LOCK_COLORS);
+  it("wants exactly one k in a key room and exactly one $ in a chest room", function () {
+    const none = (role) => validateRoomTemplates([{ name: "r", role, rows: plainRows(["#..............#", "#..............#"]) }]).join();
+    expect(none("key")).toContain("a key room needs exactly one k (it has 0)");
+    expect(none("chest")).toContain("a chest room needs exactly one $ (it has 0)");
+    const two = plainRows(["#.....k..k.....#", "#..............#"]);
+    expect(validateRoomTemplates([{ name: "r", role: "key", rows: two }]).join()).toContain("(it has 2)");
+    const twoChests = plainRows(["#.....$..$.....#", "#..............#"]);
+    expect(validateRoomTemplates([{ name: "r", role: "chest", rows: twoChests }]).join()).toContain("(it has 2)");
+  });
+
+  it("keeps the k to key rooms and the $ to chest rooms", function () {
+    const check = (role, rows) => validateRoomTemplates([{ name: "r", role, rows }]).join();
+    expect(check("normal", keyRows)).toContain("only a key room can have a k");
+    expect(check("chest", keyRows)).toContain("only a key room can have a k");
+    expect(check("normal", chestRows)).toContain("only a chest room can have a $");
+    expect(check("key", chestRows)).toContain("only a chest room can have a $");
+  });
+
+  it("no longer reads 1, 2 and 3 as locked chests", function () {
+    const old = plainRows(["#.....1........#", "#..............#"]);
+    expect(validateRoomTemplates([{ name: "r", role: "normal", rows: old }]).join()).toContain("unknown character");
+  });
+
+  it("has the new letters and kinds of room", function () {
+    expect(KEY_CHAR).toBe("k");
+    expect(LOCKED_CHEST_CHAR).toBe("$");
+    expect(ROOM_ROLES).toEqual(["start", "normal", "boss", "key", "chest"]);
+  });
+
+  describe("the rooms that come with the game", function () {
+    const ofRole = (role) => ROOM_TEMPLATES.filter((t) => t.role === role);
+
+    it("has key rooms and chest rooms, each with enemies guarding the way in", function () {
+      expect(ofRole("key").length).toBeGreaterThanOrEqual(3);
+      expect(ofRole("chest").length).toBeGreaterThanOrEqual(3);
+      for (const template of [...ofRole("key"), ...ofRole("chest")]) {
+        expect(parseRoomTemplate(template).spawns.length).withContext(template.name).toBeGreaterThan(0);
+      }
+    });
+
+    it("gives every dungeon at least one chest room and one key room to build from", function () {
+      for (const definition of DUNGEON_DEFINITIONS) {
+        const pool = templatesForDungeon(definition);
+        expect(pool.some((t) => t.role === "chest")).withContext(definition.name).toBe(true);
+        expect(pool.some((t) => t.role === "key")).withContext(definition.name).toBe(true);
+      }
+    });
+
+    it("gives the later dungeons the harder chest rooms too", function () {
+      const chestRooms = DUNGEON_DEFINITIONS.map((d) => templatesForDungeon(d).filter((t) => t.role === "chest").length);
+      expect(chestRooms[0]).toBeLessThan(chestRooms[1]);
+      expect(chestRooms[1]).toBeLessThan(chestRooms[2]);
+    });
   });
 });
 
@@ -641,9 +687,11 @@ describe("findLockSpots", function () {
 
 describe("a dungeon's locked chests and keys", function () {
   const stages = [0, 1, 2];
+  const roomsOfRole = (dungeon, role) => dungeon.rooms.filter((r) => r.role === role);
+  const sortedColors = (list) => list.slice().sort();
 
-  it("lists the colors of locked chests in every dungeon definition", function () {
-    expect(DUNGEON_DEFINITIONS.map((d) => d.lockedChests)).toEqual([["red"], ["blue"], ["green"]]);
+  it("lists the colors of locked chests in every dungeon definition: one, two and three", function () {
+    expect(DUNGEON_DEFINITIONS.map((d) => d.lockedChests)).toEqual([["red"], ["red", "blue"], ["red", "blue", "green"]]);
     expect(validateDungeonDefinitions()).toEqual([]);
   });
 
@@ -654,48 +702,85 @@ describe("a dungeon's locked chests and keys", function () {
     expect(validateDungeonDefinitions([notAList]).join()).toContain("lockedChests");
   });
 
-  it("puts one locked chest of the definition's color in an ordinary room of every dungeon", function () {
+  it("flags a dungeon too small for a chest room and a key room for each of its chests", function () {
+    const small = { ...DUNGEON_DEFINITIONS[2], name: "Small", roomCount: 7 }; // 5 rooms between, 3 chests need 6
+    expect(validateDungeonDefinitions([small]).join()).toContain("leave room for a chest room and a key room");
+    expect(validateDungeonDefinitions([{ ...small, roomCount: 8 }])).toEqual([]);
+  });
+
+  it("builds a dungeon with as many chest rooms and key rooms as it has locked chests, in its room count", function () {
+    for (const stage of stages) {
+      for (let seed = 1; seed <= 15; seed++) {
+        const dungeon = generateDungeonFor(stage, { seed });
+        expect(roomsOfRole(dungeon, "chest").length).withContext("chest rooms, dungeon " + (stage + 1)).toBe(stage + 1);
+        expect(roomsOfRole(dungeon, "key").length).withContext("key rooms, dungeon " + (stage + 1)).toBe(stage + 1);
+        expect(dungeon.rooms.length).toBe(DUNGEON_DEFINITIONS[stage].roomCount);
+        expect(roomsOfRole(dungeon, "start").length).toBe(1);
+        expect(roomsOfRole(dungeon, "boss").length).toBe(1);
+      }
+    }
+  });
+
+  it("puts one locked chest of each of the definition's colors in a chest room, at its $", function () {
     for (const stage of stages) {
       for (let seed = 1; seed <= 15; seed++) {
         const dungeon = generateDungeonFor(stage, { seed });
         const found = lockedChestsOf(dungeon);
-        expect(found.length).toBe(1);
-        expect(found[0].chest.lockColor).toBe(DUNGEON_DEFINITIONS[stage].lockedChests[0]);
-        expect(found[0].room.role).toBe("normal");
-        expect(found[0].chest.opened).toBe(false);
+        expect(found.length).toBe(stage + 1);
+        expect(sortedColors(found.map((f) => f.chest.lockColor))).toEqual(sortedColors(DUNGEON_DEFINITIONS[stage].lockedChests));
+        for (const { room, chest } of found) {
+          expect(room.role).toBe("chest");
+          expect(room.chests.length).toBe(1);
+          expect(chest.opened).toBe(false);
+          const spot = room.template.chestSpot;
+          expect(chest.getCenter().x).toBeCloseTo(room.x + (spot.col + 0.5) * room.tileSize, 5);
+          expect(chest.getCenter().y).toBeCloseTo(room.y + (spot.row + 0.5) * room.tileSize, 5);
+        }
+        expect(new Set(found.map((f) => f.room)).size).toBe(stage + 1);
       }
     }
   });
 
-  it("leaves a matching key in a different room that is not the boss room", function () {
+  it("leaves a matching key for every chest in a key room of its own, at its k, never in the chest's room", function () {
     for (const stage of stages) {
       for (let seed = 1; seed <= 15; seed++) {
         const dungeon = generateDungeonFor(stage, { seed });
-        const [{ room: chestRoom, chest }] = lockedChestsOf(dungeon);
         const keys = keyDropsOf(dungeon);
-        expect(keys.length).toBe(1);
-        expect(keys[0].drop.item.color).toBe(chest.lockColor);
-        expect(keys[0].room).not.toBe(chestRoom);
-        expect(keys[0].room.role).not.toBe("boss");
+        expect(keys.length).toBe(stage + 1);
+        expect(sortedColors(keys.map((k) => k.drop.item.color))).toEqual(sortedColors(DUNGEON_DEFINITIONS[stage].lockedChests));
+        expect(new Set(keys.map((k) => k.room)).size).toBe(stage + 1);
+        const chestRooms = lockedChestsOf(dungeon).map((f) => f.room);
+        for (const { room, drop } of keys) {
+          expect(room.role).toBe("key");
+          expect(room.items.length).toBe(1);
+          expect(chestRooms).not.toContain(room);
+          const spot = room.template.keySpot;
+          expect(drop.getBounds().x + drop.getBounds().w / 2).toBeCloseTo(room.x + (spot.col + 0.5) * room.tileSize, 5);
+        }
       }
     }
   });
 
-  it("puts both on open floor inside their rooms, clear of the walls", function () {
-    for (let seed = 1; seed <= 15; seed++) {
-      const dungeon = generateDungeonFor(0, { seed });
-      const [{ room, chest }] = lockedChestsOf(dungeon);
-      const [{ room: keyRoom, drop }] = keyDropsOf(dungeon);
-      expect(room.collidesWithWall({ x: chest.x, y: chest.y, w: chest.size, h: chest.size })).toBe(false);
-      expect(keyRoom.collidesWithWall(drop.getBounds())).toBe(false);
-      expect(room.pitTilesUnder({ x: chest.x, y: chest.y, w: chest.size, h: chest.size }).length).toBe(0);
+  it("puts both on open floor inside their rooms, clear of the walls and pits", function () {
+    for (const stage of stages) {
+      for (let seed = 1; seed <= 10; seed++) {
+        const dungeon = generateDungeonFor(stage, { seed });
+        for (const { room, chest } of lockedChestsOf(dungeon)) {
+          const box = { x: chest.x, y: chest.y, w: chest.size, h: chest.size };
+          expect(room.collidesWithWall(box)).toBe(false);
+          expect(room.pitTilesUnder(box).length).toBe(0);
+        }
+        for (const { room, drop } of keyDropsOf(dungeon)) {
+          expect(room.collidesWithWall(drop.getBounds())).toBe(false);
+        }
+      }
     }
   });
 
-  it("lets the player pick the key up and open the chest with it", function () {
+  it("lets the player pick a key up and open the chest of its color with it", function () {
     const dungeon = generateDungeonFor(1, { seed: 6 });
-    const [{ chest }] = lockedChestsOf(dungeon);
     const [{ room, drop }] = keyDropsOf(dungeon);
+    const { chest } = lockedChestsOf(dungeon).find((f) => f.chest.lockColor === drop.item.color);
     const player = new Player(drop.x, drop.y, "Fire");
     expect(pickupItemDrops(player, room).length).toBe(1);
     const run = { room, stage: 1, chestsSinceRare: 0, player };
@@ -706,65 +791,58 @@ describe("a dungeon's locked chests and keys", function () {
   it("is stocked the same way every time for a seed, and with the layout the generator made", function () {
     const snapshot = (dungeon) => JSON.stringify([
       dungeon.rooms.map((r) => r.template.name),
-      lockedChestsOf(dungeon).map((f) => [f.room.id, f.chest.x, f.chest.y]),
-      keyDropsOf(dungeon).map((f) => [f.room.id, f.drop.x, f.drop.y])
+      lockedChestsOf(dungeon).map((f) => [f.room.id, f.chest.lockColor, f.chest.x, f.chest.y]),
+      keyDropsOf(dungeon).map((f) => [f.room.id, f.drop.item.color, f.drop.x, f.drop.y])
     ]);
     expect(snapshot(generateDungeonFor(0, { seed: 12 }))).toBe(snapshot(generateDungeonFor(0, { seed: 12 })));
+    expect(snapshot(generateDungeonFor(2, { seed: 12 }))).toBe(snapshot(generateDungeonFor(2, { seed: 12 })));
     const layout = (dungeon) => dungeon.rooms.map((r) => r.template.name).join();
     const plain = generateDungeon({
       seed: 12,
-      roomCount: DUNGEON_DEFINITIONS[0].roomCount,
-      templates: templatesForDungeon(DUNGEON_DEFINITIONS[0])
+      roomCount: DUNGEON_DEFINITIONS[1].roomCount,
+      lockedRooms: DUNGEON_DEFINITIONS[1].lockedChests.length,
+      templates: templatesForDungeon(DUNGEON_DEFINITIONS[1])
     });
-    expect(layout(generateDungeonFor(0, { seed: 12 }))).toBe(layout(plain));
-    expect(lockedChestsOf(plain).length).toBe(0);
+    expect(layout(generateDungeonFor(1, { seed: 12 }))).toBe(layout(plain));
+    expect(lockedChestsOf(plain).length).toBe(0); // the generator lays rooms out; stocking is a separate step
   });
 
-  it("gives a key for every locked chest, including ones drawn into a template", function () {
-    const rows = ["###++###########", ...Array(9).fill("#..............#"), "#.....1........#",
-      ...Array(3).fill("#..............#"), "################"];
-    const drawn = { name: "vault", role: "normal", rows };
-    const room = (name) => ({ name, role: "normal", rows: [
-      "################", "#..............#", "+..............+", "+..............+", "#..............#",
-      "#..............#", "#..............#", "#..............#", "#..............#", "#..............#",
-      "################"] });
-    const templates = [ROOM_TEMPLATES.find((t) => t.name === "start-hall"),
-      ROOM_TEMPLATES.find((t) => t.name === "boss-demon"), room("plain-a"), room("plain-b"), room("plain-c"),
-      drawn];
-    let sawDrawn = 0;
-    for (let seed = 1; seed <= 40; seed++) {
-      const dungeon = generateDungeon({ seed, roomCount: 6, templates });
-      stockDungeonLocks(dungeon, []);
-      const found = lockedChestsOf(dungeon);
-      if (found.length === 0) {
-        continue;
-      }
-      sawDrawn++;
-      const keys = keyDropsOf(dungeon);
-      expect(keys.length).toBe(found.length);
-      expect(keys[0].drop.item.color).toBe("red");
-      expect(keys[0].room).not.toBe(found[0].room);
+  it("deals the colors out to the chest rooms differently from seed to seed", function () {
+    const colorOrders = new Set();
+    for (let seed = 1; seed <= 30; seed++) {
+      colorOrders.add(lockedChestsOf(generateDungeonFor(2, { seed })).map((f) => f.chest.lockColor).join());
     }
-    expect(sawDrawn).toBeGreaterThan(0);
+    expect(colorOrders.size).toBeGreaterThan(1);
   });
 
-  it("adds a chest for each color asked for, in different rooms where it can", function () {
+  it("builds a dungeon without lock rooms exactly as before when it is asked for none", function () {
+    const templates = templatesForDungeon(DUNGEON_DEFINITIONS[0]);
+    const without = generateDungeon({ seed: 5, roomCount: 8, templates });
+    expect(roomsOfRole(without, "chest").length + roomsOfRole(without, "key").length).toBe(0);
+    expect(without.rooms.every((r) => ["start", "normal", "boss"].includes(r.role))).toBe(true);
+  });
+
+  it("adds a chest for each extra color asked for, in a vault where there is no chest room left", function () {
     const dungeon = generateDungeonFor(0, { seed: 3 }); // has its red one already
-    stockDungeonLocks(dungeon, ["blue", "green"]);
+    stockDungeonLocks(dungeon, ["red", "blue", "green"]); // red is there: only blue and green are added
     const found = lockedChestsOf(dungeon);
-    expect(found.map((f) => f.chest.lockColor).sort()).toEqual(["blue", "green", "red"]);
+    expect(sortedColors(found.map((f) => f.chest.lockColor))).toEqual(["blue", "green", "red"]);
     expect(new Set(found.map((f) => f.room)).size).toBe(3);
-    expect(keyDropsOf(dungeon).map((f) => f.drop.item.color).sort()).toEqual(["blue", "green", "red"]);
+    expect(sortedColors(keyDropsOf(dungeon).map((f) => f.drop.item.color))).toEqual(["blue", "green", "red"]);
   });
 
-  it("adds no second key to a chest that has one, if it is stocked again", function () {
-    const dungeon = generateDungeonFor(2, { seed: 9 });
-    stockDungeonLocks(dungeon, []);
-    expect(keyDropsOf(dungeon).length).toBe(1);
-    expect(lockedChestsOf(dungeon).length).toBe(1);
+  it("adds nothing when it is stocked again", function () {
+    for (const stage of stages) {
+      const dungeon = generateDungeonFor(stage, { seed: 9 });
+      const before = JSON.stringify([lockedChestsOf(dungeon).length, keyDropsOf(dungeon).length]);
+      stockDungeonLocks(dungeon, []);
+      stockDungeonLocks(dungeon, DUNGEON_DEFINITIONS[stage].lockedChests);
+      expect(JSON.stringify([lockedChestsOf(dungeon).length, keyDropsOf(dungeon).length])).toBe(before);
+      expect(lockedChestsOf(dungeon).length).toBe(stage + 1);
+    }
   });
 
-  describe("vaults and key rooms", function () {
+  describe("chest rooms and key rooms", function () {
     const everyDungeon = (check) => {
       for (const stage of stages) {
         for (let seed = 1; seed <= 25; seed++) {
@@ -777,15 +855,16 @@ describe("a dungeon's locked chests and keys", function () {
       expect(new Room(0, 0, 160, 160).lockRole).toBe(null);
     });
 
-    it("sets aside a vault for the locked chest and a different room for its key", function () {
-      everyDungeon((dungeon) => {
-        const [{ room: vault }] = lockedChestsOf(dungeon);
-        const [{ room: keyRoom }] = keyDropsOf(dungeon);
-        expect(vault.lockRole).toBe("vault");
-        expect(keyRoom.lockRole).toBe("key");
-        expect(keyRoom).not.toBe(vault);
-        expect(dungeon.rooms.filter((r) => r.lockRole === "vault").length).toBe(1);
-        expect(dungeon.rooms.filter((r) => r.lockRole === "key").length).toBe(1);
+    it("sets aside a vault for each locked chest and a different room for its key", function () {
+      everyDungeon((dungeon, stage) => {
+        expect(dungeon.rooms.filter((r) => r.lockRole === "vault").length).toBe(stage + 1);
+        expect(dungeon.rooms.filter((r) => r.lockRole === "key").length).toBe(stage + 1);
+        for (const { room } of lockedChestsOf(dungeon)) {
+          expect(room.lockRole).toBe("vault");
+        }
+        for (const { room } of keyDropsOf(dungeon)) {
+          expect(room.lockRole).toBe("key");
+        }
       });
     });
 
@@ -807,17 +886,25 @@ describe("a dungeon's locked chests and keys", function () {
       });
     });
 
-    it("makes them from ordinary room templates with enemies, as any ordinary room has", function () {
+    it("are made from the chest room and key room templates, which have enemies as any room has", function () {
       everyDungeon((dungeon) => {
         for (const room of dungeon.rooms.filter((r) => r.lockRole !== null)) {
-          expect(room.role).toBe("normal");
-          expect(room.template.role).toBe("normal");
+          expect(["chest", "key"]).toContain(room.role);
+          expect(room.template.role).toBe(room.role);
           expect(room.template.spawns.length).toBeGreaterThan(0);
         }
       });
     });
 
-    it("never makes a room that has an ordinary chest into one (the dead-end rooms have one)", function () {
+    it("never include the start or boss room, and the boss is still reachable", function () {
+      everyDungeon((dungeon) => {
+        expect(dungeon.start.lockRole).toBe(null);
+        expect(dungeon.boss.lockRole).toBe(null);
+        expect(doorDistances(dungeon.rooms, 0)[dungeon.boss.id]).toBeGreaterThan(0);
+      });
+    });
+
+    it("never make a room that has an ordinary chest into one (the dead-end rooms have one)", function () {
       let sawDeadEnd = false;
       everyDungeon((dungeon) => {
         for (const room of dungeon.rooms) {
@@ -832,50 +919,75 @@ describe("a dungeon's locked chests and keys", function () {
       expect(sawDeadEnd).toBe(true);
     });
 
-    it("sets aside no more rooms when the dungeon is stocked again", function () {
+    it("set aside no more rooms when the dungeon is stocked again", function () {
       const dungeon = generateDungeonFor(1, { seed: 4 });
       const before = dungeon.rooms.map((r) => r.lockRole).join();
       stockDungeonLocks(dungeon, []);
       expect(dungeon.rooms.map((r) => r.lockRole).join()).toBe(before);
     });
+  });
 
-    it("makes a vault of a room with a locked chest drawn into its template, and a key room for its key", function () {
-      const rows = ["###++###########", ...Array(9).fill("#..............#"), "#.....1........#", ...Array(3).fill("#..............#"), "################"];
-      const plain = (name) => ({ name, role: "normal", rows: [
-        "################", "#..............#", "+..............+", "+..............+", "#..............#",
-        "#..............#", "#..............#", "#..............#", "#..............#", "#..............#",
-        "################"] });
-      const templates = [ROOM_TEMPLATES.find((t) => t.name === "start-hall"),
-        ROOM_TEMPLATES.find((t) => t.name === "boss-demon"), plain("plain-a"), plain("plain-b"), plain("plain-c"),
-        { name: "drawn", role: "normal", rows }];
-      let sawDrawn = 0;
-      for (let seed = 1; seed <= 40; seed++) {
-        const dungeon = generateDungeon({ seed, roomCount: 6, templates });
-        stockDungeonLocks(dungeon, []);
-        const found = lockedChestsOf(dungeon);
-        if (found.length === 0) {
-          continue;
+  describe("a room list with no chest rooms or key rooms", function () {
+    // The way a dungeon was stocked before there were such rooms, still used where there are none.
+    const ordinary = (definition) => templatesForDungeon(definition).filter((t) => t.role !== "key" && t.role !== "chest");
+
+    it("builds none, and makes a vault and a key room from ordinary rooms instead", function () {
+      for (const stage of stages) {
+        for (let seed = 1; seed <= 15; seed++) {
+          const definition = DUNGEON_DEFINITIONS[stage];
+          const dungeon = generateDungeon({ seed, roomCount: definition.roomCount, lockedRooms: definition.lockedChests.length,
+            templates: ordinary(definition) });
+          expect(roomsOfRole(dungeon, "chest").length + roomsOfRole(dungeon, "key").length).toBe(0);
+          stockDungeonLocks(dungeon, definition.lockedChests);
+          expect(lockedChestsOf(dungeon).length).toBe(stage + 1);
+          expect(keyDropsOf(dungeon).length).toBe(stage + 1);
+          for (const { room } of lockedChestsOf(dungeon)) {
+            expect(room.role).toBe("normal");
+            expect(room.lockRole).toBe("vault");
+          }
+          for (const { room } of keyDropsOf(dungeon)) {
+            expect(room.lockRole).toBe("key");
+            expect(room.role).not.toBe("boss");
+          }
         }
-        sawDrawn++;
-        expect(found[0].room.lockRole).toBe("vault");
-        expect(keyDropsOf(dungeon)[0].room.lockRole).toBe("key");
       }
-      expect(sawDrawn).toBeGreaterThan(0);
+    });
+
+    it("builds only the kind it has: chest rooms with no key rooms still get their keys, elsewhere", function () {
+      const definition = DUNGEON_DEFINITIONS[1];
+      const templates = templatesForDungeon(definition).filter((t) => t.role !== "key");
+      for (let seed = 1; seed <= 10; seed++) {
+        const dungeon = generateDungeon({ seed, roomCount: definition.roomCount, lockedRooms: 2, templates });
+        expect(roomsOfRole(dungeon, "chest").length).toBe(2);
+        expect(roomsOfRole(dungeon, "key").length).toBe(0);
+        stockDungeonLocks(dungeon, definition.lockedChests);
+        expect(lockedChestsOf(dungeon).every((f) => f.room.role === "chest")).toBe(true);
+        expect(sortedColors(keyDropsOf(dungeon).map((f) => f.drop.item.color))).toEqual(["blue", "red"]);
+        for (const { room } of keyDropsOf(dungeon)) {
+          expect(room.role).toBe("normal");
+        }
+      }
     });
 
     it("still gives every chest a key when there are not enough free rooms: keys share a key room", function () {
-      const dungeon = generateDungeon({ seed: 2, roomCount: 5, templates: templatesForDungeon(DUNGEON_DEFINITIONS[0]) });
+      const dungeon = generateDungeon({ seed: 2, roomCount: 5, templates: ordinary(DUNGEON_DEFINITIONS[0]) });
       stockDungeonLocks(dungeon, ["red", "blue", "green"]);
-      const chests = lockedChestsOf(dungeon);
-      expect(chests.length).toBe(3);
-      expect(keyDropsOf(dungeon).map((f) => f.drop.item.color).sort()).toEqual(["blue", "green", "red"]);
+      expect(lockedChestsOf(dungeon).length).toBe(3);
+      expect(sortedColors(keyDropsOf(dungeon).map((f) => f.drop.item.color))).toEqual(["blue", "green", "red"]);
       for (const { room } of keyDropsOf(dungeon)) {
         expect(room.role).not.toBe("boss");
       }
     });
   });
 
-  it("does nothing for a dungeon with no locked chests asked for or drawn", function () {
+  it("builds a small dungeon with as many pairs as fit, never chests without keys", function () {
+    const templates = templatesForDungeon(DUNGEON_DEFINITIONS[2]);
+    const dungeon = generateDungeon({ seed: 4, roomCount: 7, lockedRooms: 3, templates }); // 5 slots: 2 pairs
+    expect(roomsOfRole(dungeon, "chest").length).toBe(2);
+    expect(roomsOfRole(dungeon, "key").length).toBe(2);
+  });
+
+  it("does nothing for a dungeon with no locked chests asked for", function () {
     const templates = templatesForDungeon(DUNGEON_DEFINITIONS[0]);
     const dungeon = generateDungeon({ seed: 5, roomCount: 8, templates });
     stockDungeonLocks(dungeon, []);

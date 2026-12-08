@@ -8,16 +8,22 @@
 //   #  wall            .  floor           o  pit        x  interior wall (an obstacle)
 //   +  a door (on the outer wall only, always 2 tiles side by side)
 //   =  the way out to the overworld (on the outer wall only, always 2 tiles side by side)
-//   J  Jelly   Z  Ghoul   S  Skeleton   B  Bat   E  Peeper Jr. (an eye turret)
+//   b  barrel (breakable, sometimes drops gold)   q  explosive powder keg
+//   ^  spikes   !  fire trap (connected matching tiles form a traveling strip)
+//   F  Shrine of Fury   W  Shrine of Swiftness   N  Shrine of Renewal (one shrine per room)
+//   J  Jelly   M  Big Jelly (32x32; splits into two Jellies)   Z  Ghoul
+//   S  Skeleton   B  Bat   E  Peeper Jr. (an eye turret)
 //   D  Demon Knight (the boss, 64x64, on floor)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
 //   P  purple Shadow Wizard   Y  yellow Shadow Wizard   G  green Shadow Wizard (32x32)
 //   @  where the player starts (start rooms only, exactly one)
 //   C  a treasure chest, on floor (leave plain floor below it for the weapon it holds)
-//   1  2  3  a red, blue or green locked chest, on floor. It opens only for a key of its color, and
-//            offers a choice of skills. Every locked chest in a dungeon gets a matching key left lying in
-//            another room (see model/dungeon-locks.js), so draw one wherever you want one.
+//   k  a key, lying on the floor (key rooms only, exactly one). It opens a locked chest in the same
+//      dungeon. Its color is given when the dungeon is built, so the same room can hold any color.
+//   $  a locked chest, on floor (chest rooms only, exactly one). It opens only for a key of its color
+//      and offers a choice of skills. Its color is given when the dungeon is built, and the matching
+//      key is left lying in one of the dungeon's key rooms (see model/dungeon-locks.js).
 //
 // Walls can also stick out of the outer wall into the room, drawn with more #. They have wall
 // art with sloped corners, so each one must be at least 2 tiles thick. Use x for anything thinner.
@@ -37,7 +43,11 @@
 // the outer wall (not touching a door). It is open from the start, whether or not another room is
 // next to it. Like a door it needs plain floor just inside it. Only start rooms can have one.
 //
-// role: "start" (the first room), "boss" (the last room) or "normal" (everything else).
+// role: "start" (the first room), "boss" (the last room), "key" (holds a key, see k), "chest" (holds a
+// locked chest, see $) or "normal" (everything else). A key room and a chest room are ordinary rooms
+// in every other way: draw enemies, walls and pits in them as in any other. Each dungeon uses as many
+// of each as it has locked chests (dungeon-definitions.js), so dungeon 1 uses one chest room and one
+// key room, dungeon 2 two of each and dungeon 3 three.
 // Size: 8 to 40 tiles wide and 8 to 25 tall. Every room needs at least one door.
 // Patrols: a room can give its Blockettes a route. Add  patrols: [ [ { col, row }, ... ], ... ]  after
 // rows. Each route is a list of stops (the column and row of a floor tile, counting from 0 at the
@@ -918,6 +928,132 @@ const ROOM_TEMPLATES = [
       "#..........................#",
       "#..........................#",
       "#############++#############"
+    ]
+  },
+  {
+    name: "key-hall",
+    role: "key",
+    // A key in the middle of a hall, with a Ghoul in each corner.
+    rows: [
+      "###########++###########",
+      "#......................#",
+      "#..Z................Z..#",
+      "#......................#",
+      "#......................#",
+      "+......................+",
+      "+..........k...........+",
+      "#......................#",
+      "#......................#",
+      "#......................#",
+      "#..Z................Z..#",
+      "#......................#",
+      "###########++###########"
+    ]
+  },
+  {
+    name: "key-pillars",
+    role: "key",
+    // The key between four pillars, with Skeletons shooting from the corners.
+    rows: [
+      "#########++#########",
+      "#..................#",
+      "#..................#",
+      "#...S..........S...#",
+      "#..................#",
+      "#..................#",
+      "+.......x...x......+",
+      "+.........k........+",
+      "#.......x...x......#",
+      "#..................#",
+      "#..................#",
+      "#...S..........S...#",
+      "#..................#",
+      "#..................#",
+      "####################"
+    ]
+  },
+  {
+    name: "key-pit-ledge",
+    role: "key",
+    // The key on a ledge ringed by pits, with one way across. Bats fly over the pits.
+    rows: [
+      "##########++##########",
+      "#....................#",
+      "#...B............B...#",
+      "#......oooooooo......#",
+      "#......o......o......#",
+      "+.............o......+",
+      "+..........k..o......+",
+      "#......o......o......#",
+      "#......o......o......#",
+      "#......oooooooo......#",
+      "#...B............B...#",
+      "#....................#",
+      "######################"
+    ]
+  },
+  {
+    name: "chest-vault",
+    role: "chest",
+    // A locked chest in the middle of a room, with four Ghouls.
+    rows: [
+      "####################",
+      "#..................#",
+      "#..................#",
+      "#.....Z......Z.....#",
+      "#..................#",
+      "+..................+",
+      "+.........$........+",
+      "#..................#",
+      "#..................#",
+      "#.....Z......Z.....#",
+      "#..................#",
+      "#..................#",
+      "####################"
+    ]
+  },
+  {
+    name: "chest-pillars",
+    role: "chest",
+    // The chest between four pillars, with Peeper Jr. turrets in the corners and Skeletons.
+    rows: [
+      "###########++###########",
+      "#......................#",
+      "#......................#",
+      "#..E................E..#",
+      "#......................#",
+      "#.........x...x........#",
+      "+......................+",
+      "+......S....$...S......+",
+      "#......................#",
+      "#.........x...x........#",
+      "#......................#",
+      "#..E................E..#",
+      "#......................#",
+      "#......................#",
+      "###########++###########"
+    ]
+  },
+  {
+    name: "chest-moat",
+    role: "chest",
+    // The chest on an island ringed by pits, with one way across. Yellow wizards and Spark Barks guard it.
+    rows: [
+      "############++############",
+      "#........................#",
+      "#........................#",
+      "#...Y................Y...#",
+      "#........oooooooo........#",
+      "#........o......o........#",
+      "+........o......o........+",
+      "+........o..$...o........+",
+      "#........o......o........#",
+      "#........o......o........#",
+      "#........ooo..ooo........#",
+      "#...T................T...#",
+      "#........................#",
+      "#........................#",
+      "##########################"
     ]
   },
   {

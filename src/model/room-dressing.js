@@ -178,7 +178,6 @@ function placeBarrels(room, theme, rng, keyTiles) {
 
 // One or two straight strips of trap tiles across open floor, away from the doors and chests.
 function placeTraps(room, theme, rng) {
-  room.traps = [];
   const entries = entryTilesOf(room);
   const chests = room.chests.map((c) => tileOfPixel(room, c.x + c.size / 2, c.y + c.size / 2));
   const strips = randInt(1, 2, rng);
@@ -215,20 +214,21 @@ function dressDungeon(dungeon, themeName, rng) {
     room.area = theme;
     placeDecals(room, theme, rng);
     placeTorches(room, theme, rng);
-    room.traps = [];
     if (room.role !== "normal") {
       continue; // start and boss rooms stay clear for the way in and the boss fight
     }
     const keyTiles = keyTilesOf(room);
     placeBarrels(room, theme, rng, keyTiles);
-    if (theme.trap && rng() < theme.trapChance) {
+    if (room.traps.length === 0 && theme.trap && rng() < theme.trapChance) {
       placeTraps(room, theme, rng);
     }
   }
-  // Shrines go in rooms that have no locked chest or key, in the middle of open floor.
-  const open = dungeon.rooms.filter((r) => r.role === "normal" && r.lockRole === null);
+  // Keep authored shrines and add only enough generated ones to meet the area's count.
+  const authoredShrines = dungeon.rooms.filter((room) => room.shrine).length;
+  const shrineCount = Math.max(0, theme.shrines - authoredShrines);
+  const open = dungeon.rooms.filter((r) => r.role === "normal" && r.lockRole === null && !r.shrine);
   const candidates = shuffled(open, rng);
-  for (const room of candidates.slice(0, theme.shrines)) {
+  for (const room of candidates.slice(0, shrineCount)) {
     const keyTiles = keyTilesOf(room);
     const entries = entryTilesOf(room);
     const trapTiles = room.traps.flatMap((t) => t.tiles);

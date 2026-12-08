@@ -86,12 +86,26 @@ function releaseRoomGraphics(keepRooms) {
   }
 }
 
+// The dungeon for a stage, built with the rooms saved from the room editor that are switched on for
+// it (see custom-rooms.js). If anything goes wrong with those rooms the dungeon is built without
+// them, so a room made in the editor can never stop a run.
+function generateDungeonWithCustomRooms(stage) {
+  const options = { screenX: ROOM_X, screenY: ROOM_Y };
+  try {
+    const extraTemplates = usableCustomTemplates(loadCustomRooms(getBrowserStorage()), stage);
+    return generateDungeonFor(stage, { ...options, extraTemplates });
+  } catch (error) {
+    console.warn("The rooms from the room editor were left out of the dungeon:", error.message);
+    return generateDungeonFor(stage, options);
+  }
+}
+
 // Makes the dungeon for the overworld the player is entering it from (the first overworld has the
 // first dungeon, and so on), with its starting pickups. The run calls this the first time the
 // player walks onto the dungeon entrance in an overworld.
 function makeDungeon(entrance, fromOverworld) {
   releaseRoomGraphics(overworlds); // the last dungeon's pictures go, the overworlds' stay
-  const dungeon = generateDungeonFor(fromOverworld.index, { screenX: ROOM_X, screenY: ROOM_Y });
+  const dungeon = generateDungeonWithCustomRooms(fromOverworld.index);
   console.log(dungeon.name + " seed:", dungeon.seed); // pass this as seed to replay a dungeon
   const spawn = dungeon.start.getPlayerSpawn();
   // Placeholder pickups in the first dungeon, until room data supplies item placement.
@@ -176,6 +190,7 @@ function showTitleMenu() {
     canContinue: hasSave(getBrowserStorage()),
     newRun: () => game.startNewRun(),
     settings: openSettingsScreen,
+    editor: openRoomEditor,
     credits: () => game.openCredits()
   });
 }
@@ -391,7 +406,13 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/trainer.js", exists: () => typeof Trainer !== "undefined" },
   { file: "src/model/training-menu.js", exists: () => typeof TrainingMenu !== "undefined" },
   { file: "src/view/training-view.js", exists: () => typeof drawTrainingMenu !== "undefined" },
-  { file: "src/model/player-stats.js (the newest one)", exists: () => typeof applyStatLevels !== "undefined" }
+  { file: "src/model/player-stats.js (the newest one)", exists: () => typeof applyStatLevels !== "undefined" },
+  { file: "src/model/custom-rooms.js", exists: () => typeof loadCustomRooms !== "undefined" },
+  { file: "src/model/room-editor.js", exists: () => typeof RoomEditor !== "undefined" },
+  { file: "src/model/editor-help.js", exists: () => typeof editorItemHelp !== "undefined" },
+  { file: "src/controller/editor-input.js", exists: () => typeof EditorSession !== "undefined" },
+  { file: "src/view/editor-view.js", exists: () => typeof drawEditorScreen !== "undefined" },
+  { file: "src/editor-screen.js", exists: () => typeof openRoomEditor !== "undefined" }
 ];
 
 // The files that look missing or old, as a list (empty when all is well).
@@ -443,6 +464,12 @@ async function setup() {
   gameAudio = new GameAudio(settings);
   showTitleMenu();
   window.addEventListener("blur", pauseGame); // switching away from the window pauses a run
+  // The room editor erases with the right mouse button, so the browser's menu stays shut there.
+  document.addEventListener("contextmenu", (event) => {
+    if (game.isEditor()) {
+      event.preventDefault();
+    }
+  });
   setupDone = true;
 }
 
@@ -487,6 +514,10 @@ function draw() {
   }
   if (game.isCredits()) {
     drawCreditsScreen(game.creditsScroll);
+    return;
+  }
+  if (game.isEditor()) {
+    drawEditorFrame();
     return;
   }
   if (game.isPaused()) {
@@ -618,14 +649,14 @@ function updateCamera() {
 }
 
 // Draws the whole run: the world, then the HUD on top of it.
-function drawRunScene(run) {
-  drawRunWorld(run);
+function drawRunScene(run, advanceDeathFades = game.isPlaying() || game.isDead()) {
+  drawRunWorld(run, advanceDeathFades);
   drawRunHud(run);
 }
 
 // Draws the room and everything standing in it: items, shots, the player, enemies and NPCs.
 // Everything here sits at world positions, so it is drawn shifted by the camera.
-function drawRunWorld(run) {
+function drawRunWorld(run, advanceDeathFades) {
   const { player, room } = run;
   push();
   const shake = run.feel.getOffset(settings);
@@ -687,7 +718,7 @@ function drawRunWorld(run) {
       drawEnemyDebug(e, room, player);
     }
   }
-  drawDyingEnemies(game.isPlaying() || game.isDead()); // they hold still on any menu
+  drawDyingEnemies(advanceDeathFades); // they hold still on any menu
   push();
   followGap();
   drawSkillEffects(player); // the flash's ring and the drill's dirt, over what is on the ground
@@ -771,6 +802,9 @@ function keyPressed() {
     return;
   }
   gameAudio.retryMusic();
+  if (game.isEditor()) {
+    return editorKeyPressed(key, keyCode) ? false : undefined;
+  }
   if (game.isPlaying() && !activeShop.isActive() && !activeTraining.isActive() && !activeSkillChoice.isActive()
       && isDebugMenuToggleKey(key, keyCode)) {
     debugMenu.toggle();
@@ -988,6 +1022,10 @@ function handleDebugMenuKey(key, keyCode) {
 }
 
 function mousePressed() {
+  if (game.isEditor()) {
+    editorMousePressed();
+    return false;
+  }
   if (debugMenu.open || activeShop.isActive() || activeTraining.isActive() || activeSkillChoice.isActive()) {
     return false; // the menu is keyboard only; keep clicks off the HUD behind it
   }
@@ -1031,7 +1069,18 @@ function mousePressed() {
   return false;
 }
 
+function mouseDragged() {
+  if (game.isEditor()) {
+    editorMouseDragged();
+    return false;
+  }
+}
+
 function mouseReleased() {
+  if (game.isEditor()) {
+    editorMouseReleased();
+    return false;
+  }
   if (!game.isInventory() || inventoryDrag === null) {
     inventoryDrag = null;
     return;

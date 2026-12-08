@@ -235,9 +235,9 @@ describe("Jumping over enemies", function () {
 });
 
 describe("Enemies that hop", function () {
-  it("only Jelly and Bouncer leave the ground", function () {
+  it("Jelly, Big Jelly and Bouncer leave the ground", function () {
     for (const name of Object.keys(ENEMY_TYPES)) {
-      const hops = name === "Jelly" || name === "Bouncer";
+      const hops = name === "Jelly" || name === "BigJelly" || name === "Bouncer";
       expect(!!ENEMY_TYPES[name].hopHeight).toBe(hops);
     }
   });

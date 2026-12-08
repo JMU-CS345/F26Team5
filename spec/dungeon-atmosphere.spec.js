@@ -138,6 +138,21 @@ describe("Room dressing", () => {
     }
   });
 
+  it("preserves editor-authored traps and shrines when dressing a room", () => {
+    const room = new DressedRoom();
+    room.role = "normal";
+    room.lockRole = null;
+    room.traps = [makeTrap("fire", [{ col: 8, row: 8 }, { col: 9, row: 8 }], 12)];
+    room.shrine = makeShrine(room, 12, 8, "renewal");
+
+    dressDungeon({ rooms: [room] }, "crypt", createRng(7));
+
+    expect(room.traps).toEqual([makeTrap("fire", [{ col: 8, row: 8 }, { col: 9, row: 8 }], 12)]);
+    expect(room.shrine.kind).toBe("renewal");
+    expect(room.shrine.col).toBe(12);
+    expect(room.shrine.row).toBe(8);
+  });
+
   it("hangs torches on a north wall above floor", () => {
     for (const dungeon of dungeons) {
       for (const room of dungeon.rooms) {
