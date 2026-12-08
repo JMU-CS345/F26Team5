@@ -10,15 +10,17 @@
 //   roomCount    how many rooms, counting the start and boss rooms
 //   enemyDensity fraction of each room's enemies that spawn (0 to 1; boss-type enemies always do)
 //   healthScale  enemies spawn with this many times their normal health
+//   theme        the area theme (area-themes.js): darkness, decoration, barrels, traps, shrines
 //   tileTint     [r, g, b] the room pictures are tinted with, or null for the art as it is. A
 //                stand-in for a tileset of its own: to give a dungeon its own sheets, load them in
 //                room-view.js and have drawTile use them for rooms of that dungeon.
 //   rooms        the names of the room templates the dungeon is built from. It needs at least one
 //                start room, one boss room and one normal room.
-//   lockedChests optional: the colors (red, blue, green) of the locked chests to put in the dungeon,
-//                one each, in a vault: an ordinary room set aside for it. A key of each color is left
-//                in a key room of its own (see dungeon-locks.js). Locked chests can also be drawn into
-//                room templates, which makes their rooms vaults.
+//   lockedChests optional: the colors (red, blue, green) of the locked chests of the dungeon, one
+//                each. The dungeon is built with a chest room (role "chest") for every color and a
+//                key room (role "key") for every color too, counted in its roomCount, and a key of
+//                each color is left in one of the key rooms (see dungeon-locks.js). So its length is
+//                how many chests the dungeon has: one, two and three for the three dungeons.
 // validateDungeonDefinitions() checks all of this, and the specs run it.
 
 // Each dungeon's rooms are the previous dungeon's plus a few harder ones, so they are built up in
@@ -28,15 +30,16 @@ const STAGE_1_ROOMS = Object.freeze([
       "bat-cave", "skeleton-hall", "bouncer-court", "pit-bridge", "pit-checker", "pit-ring",
       "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
       "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
-      "boss-demon", "boss-pits"
+      "boss-demon", "boss-pits",
+  "key-hall", "key-pillars", "key-pit-ledge", "chest-vault"
 ]);
 const STAGE_2_ROOMS = Object.freeze([
   ...STAGE_1_ROOMS, "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
-  "spark-grove", "knight-and-bark", "pit-lanes"
+  "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars"
 ]);
 const STAGE_3_ROOMS = Object.freeze([
   ...STAGE_2_ROOMS, "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
-  "boss-court"
+  "boss-court", "chest-moat"
 ]);
 
 const DUNGEON_DEFINITIONS = Object.freeze([
@@ -45,6 +48,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     roomCount: 10,
     healthScale: 1,
     enemyDensity: 0.7,
+    theme: "mossy",
     tileTint: null,
     lockedChests: ["red"],
     rooms: [...STAGE_1_ROOMS], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
@@ -54,8 +58,9 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     roomCount: 13,
     healthScale: 1.25,
     enemyDensity: 0.8,
+    theme: "crypt",
     tileTint: [150, 175, 255],
-    lockedChests: ["blue"],
+    lockedChests: ["red", "blue"],
     rooms: [...STAGE_2_ROOMS], // Enemies: adds Spark Bark, Blockette, SWMG Members, turrets
   },
   {
@@ -63,8 +68,9 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     roomCount: 16,
     healthScale: 1.5,
     enemyDensity: 0.9,
+    theme: "ember",
     tileTint: [255, 150, 130],
-    lockedChests: ["green"],
+    lockedChests: ["red", "blue", "green"],
     rooms: [...STAGE_3_ROOMS], // Enemies: every room, including the turret and killing rooms
   }
 ]);
@@ -77,8 +83,9 @@ function templatesForDungeon(definition, templates = ROOM_TEMPLATES) {
 // Makes the dungeon for stage 0, 1 or 2 (the first, second or third). options are the ones for
 // generateDungeon (seed, screenX, screenY and so on); the roomCount, templates, healthScale and
 // tileTint come from the dungeon's definition, and so do its locked chests and the keys for them
-// (see stockDungeonLocks). The result also says which dungeon it is: dungeon.stage (0, 1 or 2) and
-// dungeon.name.
+// (see stockDungeonLocks). options.extraTemplates is a list of rooms to use as well as the
+// definition's (the rooms made in the room editor, see custom-rooms.js). The result also says which
+// dungeon it is: dungeon.stage (0, 1 or 2) and dungeon.name.
 function generateDungeonFor(stage, options = {}) {
   const definition = DUNGEON_DEFINITIONS[stage];
   if (!definition) {
@@ -87,7 +94,8 @@ function generateDungeonFor(stage, options = {}) {
   const dungeon = generateDungeon({
     ...options,
     roomCount: definition.roomCount,
-    templates: templatesForDungeon(definition),
+    lockedRooms: (definition.lockedChests || []).length,
+    templates: [...templatesForDungeon(definition), ...(options.extraTemplates || [])],
     healthScale: definition.healthScale,
     enemyDensity: definition.enemyDensity,
     tileTint: definition.tileTint
@@ -95,6 +103,8 @@ function generateDungeonFor(stage, options = {}) {
   dungeon.stage = stage;
   dungeon.name = definition.name;
   stockDungeonLocks(dungeon, definition.lockedChests || []);
+  // after the locks, so their chests stay clear
+  dressDungeon(dungeon, definition.theme, createRng(dungeon.seed + 7919));
   return dungeon;
 }
 
@@ -127,9 +137,16 @@ function validateDungeonDefinitions(definitions = DUNGEON_DEFINITIONS, templates
         d.tileTint.every((v) => Number.isInteger(v) && v >= 0 && v <= 255))) {
       bad("tileTint must be null or three whole numbers from 0 to 255");
     }
+    if (!AREA_THEMES[d.theme]) {
+      bad("theme must be one of " + Object.keys(AREA_THEMES).join(", "));
+    }
     if (d.lockedChests !== undefined
         && !(Array.isArray(d.lockedChests) && d.lockedChests.every((c) => LOCK_COLORS.includes(c)))) {
       bad("lockedChests must be a list of colors from " + LOCK_COLORS.join(", "));
+    } else if (d.lockedChests !== undefined && Number.isInteger(d.roomCount)
+        && d.roomCount - 2 < 2 * d.lockedChests.length) {
+      bad("roomCount must leave room for a chest room and a key room for each of its " + d.lockedChests.length
+        + " locked chests, besides the start and boss rooms");
     }
     if (!Array.isArray(d.rooms) || d.rooms.length === 0) {
       bad("rooms must be a list of room template names");

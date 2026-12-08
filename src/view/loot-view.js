@@ -42,25 +42,33 @@ function drawPrompt(label, centerX, y, textColor = PALETTE.prompt) {
   pop();
 }
 
-// The chest, its light beam while it opens, and the prompt when the player can open it.
-function drawChest(chest, player, keyName) {
-  let cell = CHEST_CLOSED_CELL;
-  let openCell = CHEST_OPEN_CELL;
+// The chest's picture alone: shut, or open once its lid has stopped rattling, in its own color if it
+// is a locked one. shake moves it sideways by that many pixels. The room editor draws chests with
+// this too.
+function drawChestSprite(chest, shake = 0) {
+  let cell = { x: CHEST_CLOSED_CELL.x, y: CHEST_CLOSED_CELL.y };
   if (chest.lockColor !== null) {
     cell = { x: CHEST_CLOSED_CELL.x, y: LOCKED_CHEST_ROWS[chest.lockColor] };
-    openCell = { x: CHEST_OPEN_CELL.x, y: LOCKED_CHEST_ROWS[chest.lockColor] };
   }
+  if (chest.opened && chest.openFrames >= CHEST_SHAKE_FRAMES) {
+    cell.x = CHEST_OPEN_CELL.x; // the open chest is on the same row, further along the sheet
+    cell.y = chest.lockColor === null ? CHEST_OPEN_CELL.y : LOCKED_CHEST_ROWS[chest.lockColor];
+  }
+  const s = chest.size;
+  image(chestSheet, chest.x + shake, chest.y, s, s, cell.x, cell.y, s, s);
+}
+
+// The chest, its light beam while it opens, and the prompt when the player can open it.
+function drawChest(chest, player, keyName) {
   let shake = 0;
   if (chest.opened && chest.openFrames < CHEST_SHAKE_FRAMES) {
     shake = 1;
     if (chest.openFrames % 4 < 2) {
       shake = -1;
     }
-  } else if (chest.opened) {
-    cell = openCell;
   }
+  drawChestSprite(chest, shake);
   const s = chest.size;
-  image(chestSheet, chest.x + shake, chest.y, s, s, cell.x, cell.y, s, s);
   const age = chest.openFrames - CHEST_SHAKE_FRAMES;
   if (chest.opened && age >= 0 && age < CHEST_BEAM_FRAMES) {
     const beamHeight = min(CHEST_BEAM_HEIGHT, age * 4);
