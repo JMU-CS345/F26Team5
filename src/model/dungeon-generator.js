@@ -242,7 +242,7 @@ function generateDungeon(options = {}) {
       if (!grown) {
         grown = attach(a, role === "normal" ? normals : lockPools[role], role);
       }
-      if (!grown)
+      if (!grown) {
         stuck.add(a.id);
       }
     }
