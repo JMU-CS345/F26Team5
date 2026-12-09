@@ -123,6 +123,14 @@ function ghoulWalk(walkRow, runRow) {
   };
 }
 
+// Riley art: 16x32 cells in a row at y = 0: standing, standing one pixel lower (so he breathes), and
+// holding up a pop quiz while he winds up. The 8x8 sheet of paper he throws is at the bottom left.
+const RILEY_SHEET = "assets/enemy/Riley.png";
+
+function rileyFrame(index) {
+  return { sheet: RILEY_SHEET, x: index * 16, y: 0, w: 16, h: 32 };
+}
+
 // Peeper Jr. art: eight 16x16 eye frames at y = 16, in the same order as the Spark Bark's. The
 // 8x8 shot is at the bottom left, from y = 32.
 const PEEPER_SHEET = "assets/enemy/Peeper.png";
@@ -196,6 +204,19 @@ const ENEMY_ART = Object.freeze({
         right: ghoulWalk(2, 6),
         left: ghoulWalk(3, 7)
       }
+    }
+  },
+  Riley: {
+    // 16x32 art on a 16x16 hitbox, like the Ghoul. He holds up the quiz while he winds up.
+    sprite: {
+      frameTime: 30,
+      scale: 1,
+      frames: [rileyFrame(0), rileyFrame(1)],
+      states: { windup: [rileyFrame(2)], attack: [rileyFrame(2)] }
+    },
+    projectile: {
+      frameTime: 8,
+      frames: [{ sheet: RILEY_SHEET, x: 0, y: 32, w: 8, h: 8 }]
     }
   },
   Skeleton: {
