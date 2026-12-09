@@ -24,15 +24,15 @@ describe("Light model", () => {
 
   describe("falloff", () => {
     it("is full at the light and gone at the radius", () => {
-      expect(lightFalloff(0, 50)).toBe(1);
-      expect(lightFalloff(50, 50)).toBe(0);
-      expect(lightFalloff(80, 50)).toBe(0);
+      expect(lightAtDistance(0, 50)).toBe(1);
+      expect(lightAtDistance(50, 50)).toBe(0);
+      expect(lightAtDistance(80, 50)).toBe(0);
     });
 
     it("never rises as the distance grows", () => {
       let last = Infinity;
       for (let d = 0; d <= 60; d += 0.5) {
-        const now = lightFalloff(d, 50);
+        const now = lightAtDistance(d, 50);
         expect(now).toBeLessThanOrEqual(last);
         last = now;
       }
@@ -40,12 +40,12 @@ describe("Light model", () => {
 
     it("is zero for a radius that is zero, negative or not a number", () => {
       for (const r of [0, -5, NaN, undefined]) {
-        expect(lightFalloff(3, r)).toBe(0);
+        expect(lightAtDistance(3, r)).toBe(0);
       }
     });
 
     it("treats a negative distance as at the light", () => {
-      expect(lightFalloff(-4, 50)).toBe(1);
+      expect(lightAtDistance(-4, 50)).toBe(1);
     });
   });
 
@@ -279,6 +279,15 @@ describe("Light model", () => {
       expect(lit(field, 100, 100)).toBe(0);
     });
 
+    it("skips lights with broken numbers or no color", () => {
+      const field = compute(makeRoom(), [
+        lamp(100, 100, 50, { intensity: NaN }), lamp(100, 100, 50, { color: [NaN, 0, 0] }),
+        lamp(100, 100, 50, { color: null }), lamp(Infinity, 100, 50)
+      ]);
+      expect(lit(field, 100, 100)).toBe(0);
+      expect(field.cellWork).toBe(0);
+    });
+
     it("works in the smallest room, one tile", () => {
       const room = new Room(0, 0, 16, 16);
       room.tileGrid = [[TILE.FLOOR]];
@@ -376,6 +385,15 @@ describe("Light model", () => {
       const before = collectLights(run, 0).length;
       enemy.state = "windup";
       expect(collectLights(run, 0).length).toBe(before + 1);
+    });
+
+    it("drops lights made from broken numbers", () => {
+      const { run } = makeRun();
+      const shot = new Projectile(100, 100, new p5.Vector(1, 0));
+      shot.scale = NaN;
+      run.projectiles.push(shot);
+      run.effects.list.push({ kind: "blast", x: NaN, y: 5, age: 1 });
+      expect(collectLights(run, 0).every(isUsableLight)).toBe(true);
     });
 
     it("lights blasts and sparks, fading as they age", () => {

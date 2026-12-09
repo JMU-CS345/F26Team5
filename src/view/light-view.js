@@ -6,12 +6,14 @@
 const SHOT_COLOR = [255, 220, 80];
 const ENEMY_SHOT_COLOR = [255, 90, 70];
 const EMBER_COLOR = [255, 120, 40];
-const GLOW_STRENGTH = 0.28; // how much of a light's color is added on top of the multiply
+const OVERLAY_STRENGTH = 0.85; // how hard lit stone is brightened and tinted
+const GLOW_STRENGTH = 0.12; // a little of the light's color added on top
 const SIMPLE_STEPS = 8; // rings per light in the simple look: more is a softer edge
 
 let lightField = null; // the light of the room being drawn, reused every frame
 let levelLayer = null; // one pixel per cell: what to multiply the room by
 let glowLayer = null; // one pixel per cell: what to add
+let overlayLayer = null; // one pixel per cell: what to overlay (grey is no change)
 let simpleLayer = null; // the simple look's darkness, as big as the room
 
 function makeLight(x, y, r, color, intensity, extra = {}) {
@@ -73,7 +75,7 @@ function collectLights(run, frame) {
       lights.push(makeLight(effect.x, effect.y, 36, [220, 220, 255], 0.5 * left, { glow: false }));
     }
   }
-  return lights;
+  return lights.filter(isUsableLight);
 }
 
 // A light for each shot. A strike only marks its spot red until the bolt lands, then flashes.
@@ -140,9 +142,13 @@ function drawFullLighting(room, lights, glow) {
   lightField.compute(lights, room.area, frameCount);
   levelLayer = makeLayer(levelLayer, lightField.cols, lightField.rows);
   glowLayer = makeLayer(glowLayer, lightField.cols, lightField.rows);
+  overlayLayer = makeLayer(overlayLayer, lightField.cols, lightField.rows);
   levelLayer.loadPixels();
   lightField.writeLevels(levelLayer.pixels);
   levelLayer.updatePixels();
+  overlayLayer.loadPixels();
+  lightField.writeOverlay(overlayLayer.pixels, OVERLAY_STRENGTH);
+  overlayLayer.updatePixels();
   glowLayer.loadPixels();
   lightField.writeGlow(glowLayer.pixels, GLOW_STRENGTH);
   glowLayer.updatePixels();
@@ -150,6 +156,8 @@ function drawFullLighting(room, lights, glow) {
   smooth(); // stretched up soft, so light fades instead of showing its cells
   blendMode(MULTIPLY);
   image(levelLayer, room.x, room.y, room.width, room.height);
+  blendMode(OVERLAY);
+  image(overlayLayer, room.x, room.y, room.width, room.height);
   blendMode(ADD);
   image(glowLayer, room.x, room.y, room.width, room.height);
   if (glow) {
@@ -158,20 +166,25 @@ function drawFullLighting(room, lights, glow) {
   pop();
 }
 
-// A soft halo around each bright light, kept inside the room.
+// A soft halo around each bright light, kept inside the room. A gradient fades smoothly, where
+// stacked circles would show their rims.
 function drawBloom(room, lights) {
   beginClip();
   rect(room.x, room.y, room.width, room.height);
   endClip();
   noStroke();
+  const ctx = drawingContext;
   for (const light of lights) {
     if (!light.glow) {
       continue;
     }
-    const alpha = Math.min(1, light.intensity) * 22;
-    fill(light.color[0], light.color[1], light.color[2], alpha);
-    circle(light.x, light.y, light.r * 0.5);
-    circle(light.x, light.y, light.r * 0.9);
+    const alpha = Math.min(1, light.intensity) * 0.35;
+    const color = light.color[0] + "," + light.color[1] + "," + light.color[2];
+    const halo = ctx.createRadialGradient(light.x, light.y, 0, light.x, light.y, light.r * 0.55);
+    halo.addColorStop(0, "rgba(" + color + "," + alpha + ")");
+    halo.addColorStop(1, "rgba(" + color + ",0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(light.x - light.r, light.y - light.r, light.r * 2, light.r * 2);
   }
 }
 

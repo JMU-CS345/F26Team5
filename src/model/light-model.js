@@ -13,13 +13,21 @@ const WALL_SOFT = 6; // pixels past a wall's face the light still reaches, so wa
 const MIN_LIGHT_LEVEL = 0.3; // nothing is ever darker than this, 0 is black and 1 is unlit
 const RAY_CACHE_MAX = 64;
 
+// Whether a light has real numbers to work with, so a broken one cannot spoil a frame.
+function isUsableLight(light) {
+  return Boolean(light) && light.r > 0 && light.intensity > 0 && Number.isFinite(light.x)
+    && Number.isFinite(light.y) && Number.isFinite(light.r) && Number.isFinite(light.intensity)
+    && Array.isArray(light.color) && light.color.every(Number.isFinite);
+}
+
 // How much of a light is left at dist: 1 at the light, 0 at its radius, never rising.
-function lightFalloff(dist, radius) {
+function lightAtDistance(dist, radius) {
   if (!(radius > 0) || dist >= radius) {
     return 0;
   }
-  const left = 1 - Math.max(dist, 0) / radius;
-  return left * left;
+  const ratio = Math.max(dist, 0) / radius;
+  const left = 1 - ratio * ratio;
+  return left * left; // broad in the middle, smooth to nothing at the edge
 }
 
 // Adds two light colors (each channel 0 to 1), staying within 0 to 1.
@@ -171,8 +179,7 @@ class LightField {
     this.green.fill(0);
     this.blue.fill(0);
     this.cellWork = 0;
-    const list = (lights || []).filter((light) => light && light.r > 0 && light.intensity > 0
-      && Number.isFinite(light.x) && Number.isFinite(light.y) && Number.isFinite(light.r));
+    const list = (lights || []).filter(isUsableLight);
     list.sort((a, b) => b.r * b.intensity - a.r * a.intensity);
     for (const light of list.slice(0, MAX_LIGHTS)) {
       this.addLight(light, frame);
@@ -215,7 +222,7 @@ class LightField {
         if (seen === 0) {
           continue;
         }
-        const amount = lightFalloff(dist, reachRadius) * strength * seen;
+        const amount = lightAtDistance(dist, reachRadius) * strength * seen;
         const cell = cy * this.cols + cx;
         this.red[cell] += colorR * amount;
         this.green[cell] += colorG * amount;
@@ -252,6 +259,17 @@ class LightField {
       out[cell * 4] = 255 * Math.min(1, this.red[cell] * strength);
       out[cell * 4 + 1] = 255 * Math.min(1, this.green[cell] * strength);
       out[cell * 4 + 2] = 255 * Math.min(1, this.blue[cell] * strength);
+      out[cell * 4 + 3] = 255;
+    }
+  }
+
+  // Fills an RGBA array to overlay on the room: mid grey (no change) with no light, lighter and
+  // tinted where lit, so lit stone brightens and keeps its detail instead of washing out.
+  writeOverlay(out, strength) {
+    for (let cell = 0; cell < this.cols * this.rows; cell++) {
+      out[cell * 4] = 128 + 127 * Math.min(1, this.red[cell] * strength);
+      out[cell * 4 + 1] = 128 + 127 * Math.min(1, this.green[cell] * strength);
+      out[cell * 4 + 2] = 128 + 127 * Math.min(1, this.blue[cell] * strength);
       out[cell * 4 + 3] = 255;
     }
   }
