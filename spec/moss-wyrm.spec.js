@@ -110,10 +110,10 @@ describe("Moss Wyrm", function () {
     expect(shots).toBe(0);
   });
 
-  it("is faster than the first Moss Wyrm was, and faster still once enraged", function () {
-    expect(wyrm.type.speed).toBeGreaterThanOrEqual(2);
+  it("is quicker than the first Moss Wyrm was, and quicker still once enraged", function () {
+    expect(wyrm.type.speed).toBeGreaterThan(1.1); // the first one's weave
     expect(wyrm.type.phases[0].speed).toBeGreaterThan(wyrm.type.speed);
-    expect(wyrm.type.hopSpeed).toBeGreaterThanOrEqual(6);
+    expect(wyrm.type.hopSpeed).toBeGreaterThan(4); // the first one's lunge
   });
 
   it("lunges again and again once enraged, resting between", function () {
@@ -347,13 +347,40 @@ describe("Moss Wyrm segments", function () {
     expect(wyrm.segmentPops.length).toBe(0); // the puff fades
   });
 
-  it("armors the head while any segment is left", function () {
-    expect(wyrm.takeDamage(5, null, null, { part: "head" })).toBe(false); // nothing got through
-    expect(wyrm.health).toBe(wyrm.maxHealth);
-    expect(wyrm.blockTimer).toBeGreaterThan(0); // and the view shows the hit glancing off
+  it("armors the head while any segment is left: it takes only a share of each hit", function () {
+    const armor = wyrm.type.segments.headArmor;
+    expect(armor).toBeGreaterThan(0);
+    expect(armor).toBeLessThan(1);
+    expect(wyrm.takeDamage(4, null, null, { part: "head" })).toBe(true);
+    expect(wyrm.health).toBeCloseTo(wyrm.maxHealth - 4 * armor, 5);
+    expect(wyrm.hurtTimer).toBeGreaterThan(0); // it shows the hit
+    expect(wyrm.segments.length).toBe(wyrm.type.segments.count); // and no segment lost any
+    expect(wyrm.segments.every((s) => s.health === wyrm.type.segments.health)).toBe(true);
   });
 
-  it("is open to a head hit once the body is gone", function () {
+  it("applies the head armor after an element's bonus", function () {
+    wyrm.takeDamage(2, null, "Fire", { part: "head" }); // weak to Fire: 4, then the armor
+    expect(wyrm.health).toBeCloseTo(wyrm.maxHealth - 4 * wyrm.type.segments.headArmor, 5);
+  });
+
+  it("is wounded in the head by hits to it while the body stays up", function () {
+    const config = wyrm.type.segments;
+    for (let i = 0; i < 20; i++) {
+      wyrm.takeDamage(4, null, null, { part: "head" });
+    }
+    expect(wyrm.getHeadHealth()).toBeCloseTo(wyrm.maxHealth - config.count * config.health - 20, 5);
+    expect(wyrm.segments.length).toBe(config.count);
+  });
+
+  it("dies, body and all, if the armored head runs out of health", function () {
+    for (let i = 0; i < 40; i++) {
+      wyrm.takeDamage(4, null, null, { part: "head" });
+    }
+    expect(wyrm.isDead()).toBe(true);
+    expect(wyrm.segments.length).toBe(0);
+  });
+
+  it("takes full damage in the head once the body is gone", function () {
     const config = wyrm.type.segments;
     wyrm.loseHealth(config.count * config.health);
     expect(wyrm.segments.length).toBe(0);
@@ -422,6 +449,14 @@ describe("Moss Wyrm segments", function () {
     wyrm.loseHealth(wyrm.maxHealth);
     expect(wyrm.isDead()).toBe(true);
     expect(wyrm.segments.length).toBe(0);
+  });
+
+  it("is rejected by the type check for a head armor outside 0 to 1", function () {
+    for (const headArmor of [-0.1, 1.5, undefined]) {
+      const seg = { ...ENEMY_TYPES.MossWyrm.segments, headArmor };
+      const bad = { ...ENEMY_TYPES.MossWyrm, segments: seg };
+      expect(validateEnemyTypes({ MossWyrm: bad }).some((m) => /segments/.test(m))).toBe(true);
+    }
   });
 
   it("is rejected by the type check when its segments leave the head no health", function () {

@@ -99,13 +99,14 @@
 //                  for DEFAULT_ENEMY_HEIGHT, which no jump clears.
 //   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
 //   bouncePeriod   frames between the bounces of a "bounce" move (default 30).
-//   segments       optional { count, size, tailSize, spacing, health, speedup }: a body of count
+//   segments       optional { count, size, tailSize, spacing, health, headArmor, speedup }: a body of count
 //                  segments that trails the head, like a snake. size and tailSize are the hitbox
 //                  sides in pixels of the segment behind the head and of the tail, spacing the
 //                  pixels between segment centers along the path the head took, health what each
 //                  segment has, and speedup the share of speed gained for each segment lost. A hit
 //                  on a segment hurts that segment, and when it is out of health it pops and the
-//                  rest close up. The head cannot be hurt while any segment is left. maxHealth is
+//                  rest close up. While any segment is left the head takes only headArmor (0 to 1) of
+//                  each hit it takes, and the wyrm dies if the head runs out. maxHealth is
 //                  the whole body: it must be more than count * health, and the rest is the head's.
 //                  Touching any segment hurts the player.
 //   splitOnDeath   optional { minion, count }: spawn that many enemies when this one dies.
@@ -300,28 +301,28 @@ const ENEMY_TYPES = Object.freeze({
 
   // Moss Wyrm: second Dungeon 1 mini-boss (#17). A fast flying serpent that weaves over pits and
   // rams you: it has no shots, so touching it is what hurts. Its body is a chain of segments: cut
-  // them off one by one (the head is armored until the body is gone) and it speeds up as it
+  // them off one by one (the head only takes a quarter of each hit until the body is gone) and it speeds up as it
   // shrinks. Below half health it enrages: it stops weaving and lunges in a straight line (hop),
   // rests a moment, and lunges again. The hop keys below are only used by that phase.
   MossWyrm: {
     length: 48,
     width: 36, // the head: the body trails behind it
-    speed: 2,
+    speed: 1.6,
     maxHealth: 60, // 7 segments of 5 health, then a head with 25
-    segments: { count: 7, size: 30, tailSize: 18, spacing: 20, health: 5, speedup: 0.05 },
+    segments: { count: 7, size: 30, tailSize: 18, spacing: 20, health: 5, headArmor: 0.25, speedup: 0.05 },
     detectionRange: 420,
     contactDamage: 1,
     move: "erratic",
     flies: true,
     noKnockback: true,
-    hopRest: 28,
+    hopRest: 34,
     hopFrames: 20,
-    hopSpeed: 6.5,
+    hopSpeed: 5.5,
     attack: null,
     phases: [
       {
         below: 0.5,
-        speed: 2.6,
+        speed: 2.1,
         move: "hop"
       }
     ],
@@ -732,9 +733,10 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
       const good = seg && typeof seg === "object" && Number.isInteger(seg.count) && seg.count >= 1
         && isNumberAtLeast(seg.size, 1) && isNumberAtLeast(seg.tailSize, 1)
         && isNumberAtLeast(seg.spacing, 1) && isNumberAtLeast(seg.health, 0.01)
+        && typeof seg.headArmor === "number" && seg.headArmor >= 0 && seg.headArmor <= 1
         && (seg.speedup === undefined || isNumberAtLeast(seg.speedup, 0));
       if (!good) {
-        bad("segments must be { count (a whole number), size, tailSize, spacing, health, speedup }");
+        bad("segments must be { count (a whole number), size, tailSize, spacing, health, headArmor (0 to 1), speedup }");
       } else if (!(type.maxHealth > seg.count * seg.health)) {
         bad("maxHealth must be more than segments.count * segments.health, so the head has some");
       }

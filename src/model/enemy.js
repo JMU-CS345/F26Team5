@@ -235,18 +235,18 @@ class Enemy {
   // statusElement can differ from element, which still controls elemental damage modifiers.
   // Returns false when a shield blocked the hit, so it did nothing, and true otherwise.
   // part says which part of a segmented body the hit landed on (see hitPart): a segment's index, or
-  // "head". A head hit does nothing while any segment is left (the body armors it). Leave part out
-  // for damage that is not aimed, like a burn or a keg, which wears the body down from the tail.
+  // "head". While any segment is left the body armors the head: it takes only type.segments.headArmor
+  // of the damage. Leave part out for damage that is not aimed, like a burn or a keg, which wears
+  // the body down from the tail.
   takeDamage(amount, fromDir, element = null, { push = 1, duration = 1, statusElement = element, part } = {}) {
     if (amount > 0 && this.blocksHit(fromDir)) {
       this.blockTimer = ENEMY_BLOCK_FRAMES;
       return false;
     }
-    if (amount > 0 && part === "head" && this.segments.length > 0) {
-      this.blockTimer = ENEMY_BLOCK_FRAMES;
-      return false;
-    }
     amount *= getElementMultiplier(this.type, element);
+    if (part === "head" && this.segments.length > 0) {
+      amount *= this.type.segments.headArmor;
+    }
     if (amount > 0) {
       this.hurtTimer = ENEMY_HURT_FRAMES;
     }
@@ -261,6 +261,8 @@ class Enemy {
     }
     if (typeof part === "number") {
       this.hitSegment(part, amount);
+    } else if (part === "head" && this.segments.length > 0) {
+      this.hitArmoredHead(amount);
     } else {
       this.loseHealth(amount);
     }
@@ -305,6 +307,26 @@ class Enemy {
     this.health = Math.max(0, this.health - taken);
     if (segment.health <= SEGMENT_EPSILON) {
       this.popSegment(index);
+    }
+    this.notePhaseChange(phaseBefore);
+  }
+
+  // The health the head has of its own: what is left of the whole after the segments' share.
+  getHeadHealth() {
+    return Math.max(0, this.health - this.segments.reduce((sum, segment) => sum + segment.health, 0));
+  }
+
+  // A hit on the head while the body is up. It wears the head's own health down, and if that runs
+  // out the wyrm dies, body and all.
+  hitArmoredHead(amount) {
+    const phaseBefore = this.getPhase();
+    if (amount >= this.getHeadHealth() - SEGMENT_EPSILON) {
+      while (this.segments.length > 0) {
+        this.popSegment(this.segments.length - 1);
+      }
+      this.health = 0;
+    } else {
+      this.health = Math.max(0, this.health - amount);
     }
     this.notePhaseChange(phaseBefore);
   }
