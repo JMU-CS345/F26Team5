@@ -395,13 +395,18 @@ function trim(s, c) {
   stamp(s, 21, ["     aaaaaa     "], { a: c });
 }
 
-// ---------- the 20 NPCs ----------
+// ---------- the 21 NPCs ----------
 
 const SKIN = { light: "#f0d0b0", fair: "#f6dcc4", tan: "#d8a878", brown: "#a8704a",
   dark: "#704828" };
 const EYE = { dark: "#202030", blue: "#2858c8", green: "#287838", brown: "#583010" };
 
 const NPCS = {
+  // Trainer (every overworld)
+  Mentor(s) {
+    hair.short(s, "#b8b8c0"); beard(s, "#b8b8c0"); robe(s, "#4a2a6a", "#2a1a10");
+    belt(s, "#c8a040", "#f5c32d"); items.staff(s, "#5a3a1a", "#f5c32d");
+  },
   // First meadow
   Wanderer(s) { hood(s, "#3f7a3a"); items.walkingStick(s, "#8a5a2a"); },
   Gardener(s) {
@@ -466,6 +471,7 @@ const NPCS = {
 
 // Colors of the base body for each NPC: skin, eyes, shirt, pants, shoes.
 const BODY = {
+  Mentor: [SKIN.tan, EYE.dark, "#4a2a6a", "#4a2a6a", "#2a1a10"],
   Wanderer: [SKIN.tan, EYE.dark, "#2e5a2a", "#6a4a2a", "#3a2a1a"],
   Gardener: [SKIN.light, EYE.blue, "#f0e8d0", "#6a4a2a", "#3a2a1a"],
   Scout: [SKIN.fair, EYE.green, "#4a8a3a", "#5a4a2a", "#3a2a1a"],
