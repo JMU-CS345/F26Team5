@@ -42,6 +42,7 @@ const ENEMY_CHARS = Object.freeze({
   K: "Bouncer",
   T: "SparkBark",
   D: "DemonKnight",
+  V: "MossWyrm",
   L: "Blockette",
   P: "ShadowWizardPurple",
   Y: "ShadowWizardYellow",

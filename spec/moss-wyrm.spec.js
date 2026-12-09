@@ -144,3 +144,88 @@ describe("Moss Wyrm", function () {
     expect(over.fell).toBe(false);
   });
 });
+
+describe("Moss Wyrm room in the first dungeon", function () {
+  const idle = { move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) };
+  const wyrmRooms = (dungeon) => dungeon.rooms.filter((r) => r.role === "boss"
+    && r.template.name === "boss-wyrm");
+
+  // A first dungeon built from a seed. Boss rooms come with their enemies once entered.
+  function dungeonWithWyrm() {
+    for (let seed = 1; seed < 200; seed++) {
+      const dungeon = generateDungeonFor(0, { seed, screenX: 320, screenY: 160 });
+      if (wyrmRooms(dungeon).length > 0) {
+        return dungeon;
+      }
+    }
+    return null;
+  }
+
+  it("is a valid boss room with one Moss Wyrm and a door to the next area", function () {
+    const template = ROOM_TEMPLATES.find((t) => t.name === "boss-wyrm");
+    expect(template.role).toBe("boss");
+    expect(validateRoomTemplates(ROOM_TEMPLATES)).toEqual([]);
+    const parsed = parseRoomTemplate(template);
+    expect(parsed.spawns.filter((e) => e.type === "MossWyrm").length).toBe(1);
+    expect(parsed.onwardDoor).not.toBeNull();
+  });
+
+  it("is in the first dungeon's rooms and in no other dungeon's", function () {
+    expect(DUNGEON_DEFINITIONS[0].rooms).toContain("boss-wyrm");
+    expect(DUNGEON_DEFINITIONS[1].rooms).not.toContain("boss-wyrm");
+    expect(DUNGEON_DEFINITIONS[2].rooms).not.toContain("boss-wyrm");
+    expect(validateDungeonDefinitions()).toEqual([]);
+  });
+
+  it("gives the first dungeon a Moss Wyrm room in some runs and a Demon Knight room in others", function () {
+    let wyrm = 0;
+    let knight = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const dungeon = generateDungeonFor(0, { seed, screenX: 320, screenY: 160 });
+      if (wyrmRooms(dungeon).length > 0) {
+        wyrm++;
+      } else {
+        knight++;
+      }
+    }
+    expect(wyrm).toBeGreaterThan(0);
+    expect(knight).toBeGreaterThan(0);
+  });
+
+  it("never puts the Moss Wyrm in the second or third dungeon", function () {
+    for (let seed = 1; seed <= 15; seed++) {
+      for (const stage of [1, 2]) {
+        const dungeon = generateDungeonFor(stage, { seed, screenX: 320, screenY: 160 });
+        expect(wyrmRooms(dungeon).length).toBe(0);
+      }
+    }
+  });
+
+  it("spawns the Wyrm on entering, shuts the doors, and opens them with boss loot when it dies", function () {
+    const dungeon = dungeonWithWyrm();
+    expect(dungeon).not.toBeNull();
+    const bossRoom = wyrmRooms(dungeon)[0];
+    const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    run.enterRoom(bossRoom);
+    run.placePlayer(bossRoom.getPlayerSpawn());
+    const wyrm = bossRoom.enemies.find((e) => e.typeName === "MossWyrm");
+    expect(wyrm).toBeDefined(); // enemyDensity never thins a boss
+    const doorTile = bossRoom.onwardDoor.tiles[0];
+    expect(bossRoom.getTile(doorTile.col, doorTile.row)).toBe(TILE.DOOR_CLOSED);
+    expect(bossRoom.cleared).toBe(false);
+
+    wyrm.health = 0;
+    run.update(idle);
+    expect(bossRoom.bossDefeated).toBe(true);
+    expect(bossRoom.cleared).toBe(true);
+    expect(bossRoom.onwardDoor.tiles.every((t) => bossRoom.getTile(t.col, t.row) === TILE.DOOR_OPEN)).toBe(true);
+    expect(bossRoom.items.length).toBeGreaterThan(0); // the boss loot roll
+  });
+
+  it("is not called a boss room with no boss by the editor", function () {
+    const rows = Array.from({ length: 12 }, (_, r) =>
+      r === 0 || r === 11 ? "#".repeat(12) : "#" + ".".repeat(10) + "#");
+    rows[6] = "#" + ".".repeat(5) + "V" + ".".repeat(4) + "#";
+    expect(roomTips({ name: "t", role: "boss", rows })).toEqual([]);
+  });
+});

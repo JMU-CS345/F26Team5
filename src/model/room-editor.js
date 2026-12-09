@@ -18,7 +18,7 @@ const EDITOR_DOOR_CHARS = Object.freeze([DOOR_CHAR, OVERWORLD_EXIT_CHAR, ONWARD_
 
 const EDITOR_ENEMY_LABELS = Object.freeze({
   J: "Jelly", M: "Big Jelly", Z: "Ghoul", S: "Skulleton", B: "Bat", E: "Peeper Jr.", K: "Bouncer", T: "Spark Bark",
-  L: "Blockette", P: "Shadow Wizard P", Y: "Shadow Wizard Y", G: "Shadow Wizard G", D: "Demon Knight"
+  L: "Blockette", P: "Shadow Wizard P", Y: "Shadow Wizard Y", G: "Shadow Wizard G", D: "Demon Knight", V: "Moss Wyrm"
 });
 
 // What can be painted, in the order of the palette. roles says which rooms may have it (all when it

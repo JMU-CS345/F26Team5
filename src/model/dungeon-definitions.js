@@ -51,7 +51,9 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     theme: "mossy",
     tileTint: null,
     lockedChests: ["red"],
-    rooms: [...STAGE_1_ROOMS], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
+    // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only). Its boss room is a
+    // Demon Knight room or the Moss Wyrm room (boss-wyrm, only here), picked at random.
+    rooms: [...STAGE_1_ROOMS, "boss-wyrm"],
   },
   {
     name: "Sunken Crypt",

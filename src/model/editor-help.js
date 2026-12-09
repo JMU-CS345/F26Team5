@@ -139,6 +139,10 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     what: "The boss. It stomps toward the player and fires bolts. Below half health it speeds up and fires a spread of three, then a spread of two. Hits never shove it.",
     use: "For boss rooms. Keep a 5x5 tile area around it clear. It drops a weapon."
   },
+  V: {
+    what: "A flying boss. It weaves over pits and spits a spread of three. Below half health it lunges in straight lines and alternates spreads of three and five. Hits never shove it.",
+    use: "For boss rooms. It flies, so pits do not stop it. Keep a 3x3 tile area around it clear. It drops a weapon."
+  },
   L: {
     what: "Patrols, and shrugs off any hit that lands on its front. A hit on its side or back hurts. It has no attack, but touching it does damage.",
     use: "With no route it walks with the wall on its right hand, round the room and round anything standing in it. Click this enemy in the room, then click walkable tiles in the order it should visit."
@@ -305,8 +309,9 @@ function roomTips(template) {
       }
     });
   });
-  if (template.role === "boss" && !template.rows.join("").includes("D")) {
-    tips.push("This boss room has no boss yet. Draw a Demon Knight (D) in it.");
+  const hasBoss = template.rows.join("").split("").some((ch) => ENEMY_CHARS[ch] !== undefined && ENEMY_TYPES[ENEMY_CHARS[ch]].boss);
+  if (template.role === "boss" && !hasBoss) {
+    tips.push("This boss room has no boss yet. Draw a Demon Knight (D) or a Moss Wyrm (V) in it.");
   }
   if ((template.role === "key" || template.role === "chest") && !template.rows.join("").split("").some((ch) => ENEMY_CHARS[ch] !== undefined)) {
     tips.push("This " + template.role + " room has no enemies. Put some around the "

@@ -1111,6 +1111,33 @@ const ROOM_TEMPLATES = [
     ]
   },
   {
+    name: "boss-wyrm",
+    role: "boss",
+    // The Moss Wyrm alone. It flies, so the moss pits do not slow it, but the player has to walk
+    // round them. Keep a 3x3 tile area around V clear: its hitbox is 32x32.
+    rows: [
+      "##############++################",
+      "#..............................#",
+      "#..............................#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#..............................#",
+      "#..............................#",
+      "+..............................+",
+      "+...............V..............+",
+      "#..............................#",
+      "#..............................#",
+      "#..............................#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#..............................#",
+      "#..............................#",
+      "##############>>################"
+    ]
+  },
+  {
     name: "boss-court",
     role: "boss",
     // The Demon Knight with Peeper Jr. turrets in the corners. Keep a 5x5 tile area around D clear.
