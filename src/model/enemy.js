@@ -585,6 +585,7 @@ class Enemy {
     }
     this.age++;
     const burn = this.statuses.update();
+    this.burnTick = burn; // what the burn took this frame, for the run to show
     if (burn > 0) {
       this.loseHealth(burn);
       if (this.isDead()) {

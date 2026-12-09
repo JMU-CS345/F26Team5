@@ -30,6 +30,11 @@ class GameFeel {
     this.numbers.push({ x, y, amount, age: 0 });
   }
 
+  // Damage that did not come from a blow, like a burn tick: a number, with no freeze or shake.
+  addNumber(x, y, amount, element = null) {
+    this.numbers.push({ x, y, amount, age: 0, element });
+  }
+
   // Uses up one frame of freeze. True while the world should stand still.
   consumeHitstop() {
     if (this.hitstop === 0) {

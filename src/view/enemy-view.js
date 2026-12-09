@@ -323,8 +323,8 @@ function drawDamageNumbers(numbers) {
   textSize(12);
   stroke(0);
   strokeWeight(2);
-  fill(255);
   for (const number of numbers) {
+    fill(...(number.element ? getElementColor(number.element) : [255, 255, 255]));
     text(Math.round(number.amount * 10) / 10, number.x, number.y - 8 - number.age * 0.5);
   }
   pop();

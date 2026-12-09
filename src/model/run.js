@@ -416,6 +416,10 @@ class Run {
     if (!player.isDead()) {
       for (const e of room.enemies) {
         e.update(player, room);
+        if (e.burnTick > 0) {
+          const center = e.getCenter();
+          this.feel.addNumber(center.x, center.y, e.burnTick, "Fire");
+        }
         e.damagePlayer(player);
         e.meleeHit(player);
         for (const shot of e.tryAttack(player, room)) {
