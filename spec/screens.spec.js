@@ -80,18 +80,66 @@ describe("Screen menus", function () {
       return buildSettingsMenu(settings, onChange, () => {});
     }
     function row(menu, start) {
-      return menu.items.find((i) => i.label.startsWith(start));
+      for (const tab of menu.tabs) {
+        const found = tab.menu.items.find((i) => i.label.startsWith(start));
+        if (found) {
+          return found;
+        }
+      }
+      return undefined;
     }
 
-    it("lists the graphics rows after the existing ones, before Back", function () {
-      const labels = build({ ...DEFAULT_SETTINGS }).items.map((i) => i.label);
-      expect(labels.slice(-5)).toEqual([
+    it("puts the graphics rows on their own tab, with Back on both tabs", function () {
+      const menu = build({ ...DEFAULT_SETTINGS });
+      expect(menu.tabs.map((t) => t.name)).toEqual(["General", "Graphics"]);
+      const general = menu.tabs[0].menu.items.map((i) => i.label);
+      expect(general[0]).toBe("Controls: Twin-stick");
+      expect(general[general.length - 1]).toBe("Back");
+      expect(general.some((l) => l.startsWith("Lighting"))).toBe(false);
+      const labels = menu.tabs[1].menu.items.map((i) => i.label);
+      expect(labels).toEqual([
         "Graphics preset: High",
         "Lighting: Full",
         "Glow & bloom: On",
         "Particles: On",
         "Back"
       ]);
+    });
+
+    it("switches tabs with Q, E and Tab, wrapping, and Back works on both", function () {
+      let backs = 0;
+      const menu = buildSettingsMenu({ ...DEFAULT_SETTINGS }, () => {}, () => backs++);
+      expect(menu.tab).toBe(0);
+      expect(handleWidgetMenuKey(menu, 69)).toBe(true);
+      expect(menu.tab).toBe(1);
+      handleWidgetMenuKey(menu, 9);
+      expect(menu.tab).toBe(0);
+      handleWidgetMenuKey(menu, 81);
+      expect(menu.tab).toBe(1);
+      handleWidgetMenuKey(menu, 27);
+      handleWidgetMenuKey(menu, 81);
+      handleWidgetMenuKey(menu, 27);
+      expect(backs).toBe(2);
+      menu.move(-1);
+      expect(menu.getSelected().label).toBe("Back");
+      menu.confirm();
+      expect(backs).toBe(3);
+    });
+
+    it("ignores the tab keys on a menu without tabs", function () {
+      const plain = new Menu([{ label: "A" }]);
+      expect(handleWidgetMenuKey(plain, 69)).toBe(false);
+      expect(handleWidgetMenuKey(plain, 9)).toBe(false);
+    });
+
+    it("opens on General again every time, with the rows where they were left", function () {
+      const settings = { ...DEFAULT_SETTINGS };
+      const first = build(settings);
+      first.switchTab(1);
+      first.adjust(1);
+      const second = build(settings);
+      expect(second.tab).toBe(0);
+      expect(second.tabs[1].menu.items[0].label).toBe("Graphics preset: Low");
     });
 
     it("cycles lighting both ways and wraps at the ends", function () {
@@ -162,10 +210,10 @@ describe("Screen menus", function () {
     it("drives the rows with the menu keys", function () {
       const settings = { ...DEFAULT_SETTINGS };
       const menu = build(settings);
-      for (let i = 0; i < 5; i++) {
-        handleWidgetMenuKey(menu, 40);
-      }
+      handleWidgetMenuKey(menu, 69);
       expect(menu.getSelected().label).toBe("Graphics preset: High");
+      handleWidgetMenuKey(menu, 40);
+      expect(menu.getSelected().label).toBe("Lighting: Full");
       handleWidgetMenuKey(menu, 39);
       expect(settings.lighting).toBe("off");
       handleWidgetMenuKey(menu, 13);
