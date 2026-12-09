@@ -59,6 +59,7 @@ function wardenOf(enemy, room) {
       exposeTimer: 0, // frames left with the shell open
       beams: [], // the lines being shown or fired: { x0, y0, x, y, hit, col, row }
       aim: 0, // radians, locked when the windup starts
+      room, // for the view, which draws the pillars that are still standing
       pillars: findPillars(room), // every pillar tile the room started with, to grow back
       phase: enemy.getPhase(),
       fired: false // true once this beam has been fired and its pillars checked
@@ -72,7 +73,7 @@ function findPillars(room) {
   for (let row = 0; row < room.tileGrid.length; row++) {
     for (let col = 0; col < room.tileGrid[row].length; col++) {
       if (room.getTile(col, row) === TILE.INTERIOR_WALL) {
-        tiles.push({ col, row });
+        tiles.push({ col, row, x: room.x + col * room.tileSize, y: room.y + row * room.tileSize });
       }
     }
   }

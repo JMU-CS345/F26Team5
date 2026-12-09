@@ -233,6 +233,12 @@ describe("Prism Warden", () => {
       expect(boss.warden.beams).toEqual([]);
     });
 
+    it("does nothing, and does not throw, when it has no room to trace in", () => {
+      const { boss, player } = setup();
+      expect(boss.tryAttack(player)).toEqual([]);
+      expect(boss.state).toBe("idle");
+    });
+
     it("starts nothing when the player is out of its range", () => {
       const { room, boss, player } = setup();
       boss.detectionRange = 50;
@@ -381,6 +387,49 @@ describe("Prism Warden", () => {
       boss.health = boss.maxHealth * 0.5;
       expect(() => step(boss, player, room)).not.toThrow();
       expect(boss.warden.pillars).toEqual([]);
+    });
+  });
+
+  describe("its art", () => {
+    const sprite = ENEMY_ART.PrismWarden.sprite;
+
+    it("has art for every state it can be in, on a sheet that exists", () => {
+      expect(validateEnemyArt()).toEqual([]);
+      const frames = allSpriteFrames(sprite);
+      expect(frames.length).toBe(5);
+      expect(frames.every((f) => f.sheet === "assets/enemy/Prism Warden.png" && f.w === 48)).toBe(true);
+    });
+
+    it("shows the shut crystal, the charging one and the split one", () => {
+      const { boss } = setup({ pillar: false });
+      expect(enemySpriteFrame(boss, sprite, 0).x).toBe(0);
+      boss.state = "windup";
+      expect(enemySpriteFrame(boss, sprite, 0).x).toBe(96);
+      boss.state = "attack";
+      expect(enemySpriteFrame(boss, sprite, 0).x).toBe(96);
+      boss.warden = { exposeTimer: 50, beams: [] };
+      boss.state = "recover";
+      expect(enemySpriteFrame(boss, sprite, 0).x).toBe(144);
+      boss.state = "idle";
+      expect(enemySpriteFrame(boss, sprite, 0).x).toBe(144);
+    });
+
+    it("never hides the warning: it winds up with the charging frame even while open", () => {
+      const { boss } = setup({ pillar: false });
+      boss.warden = { exposeTimer: 50, beams: [] };
+      boss.state = "windup";
+      expect(enemySpriteFrame(boss, sprite, 0).x).toBe(96);
+    });
+
+    it("goes back to the shut frames when the shell closes", () => {
+      const { boss } = setup({ pillar: false });
+      boss.warden = { exposeTimer: 0, beams: [] };
+      expect(enemySpriteFrame(boss, sprite, 0).x).toBeLessThan(96);
+    });
+
+    it("leaves other enemies' art alone", () => {
+      const bat = createEnemy("Bat", 0, 0);
+      expect(artState(bat)).toBe("idle");
     });
   });
 
