@@ -30,6 +30,130 @@
 //       { label: "Goodbye", action: "end" } ] }            // closes the dialogue
 // Keep a page to about three lines; the box grows for longer ones. Art: see view/npc-art.js.
 // A house's shopkeeper is an NPC with its own shop: { stock } (see shop.js): talking to them opens it.
+
+// Story topics: a menu page (id "ask") and the pages its choices go to. NPCs that use them say a
+// greeting first, then the menu; on later talks this run they go straight to the menu.
+const STORY_BACK = [
+  { label: "Ask something else", goto: "ask" },
+  { label: "Goodbye", action: "end" }
+];
+const STORY_WANDERER_TOPICS = [
+  {
+    id: "ask",
+    text: "Most folk left when monsters started crawling out of the cellars. What do you want to know?",
+    choices: [
+      { label: "What happened here?", goto: "what" },
+      { label: "Who is Aldric?", goto: "aldric" },
+      { label: "Any advice?", goto: "advice" },
+      { label: "Goodbye", action: "end" }
+    ]
+  },
+  {
+    id: "what",
+    text: "A year ago the ground started to hum. Then the cellars filled with jelly and bones. Then the glow started up on the peak.",
+    choices: STORY_BACK
+  },
+  {
+    id: "aldric",
+    text: "The old Mage's last apprentice. Brightest kid this valley ever had. He went up the peak after his sister died and never came down.",
+    choices: STORY_BACK
+  },
+  {
+    id: "advice",
+    text: "Monsters hit harder than they look, so keep moving. And talk to people. Everyone here knows a piece of it.",
+    choices: STORY_BACK
+  }
+];
+const STORY_MAGE_TOPICS = [
+  {
+    id: "ask",
+    text: "What would you like to know?",
+    choices: [
+      { label: "Who is Aldric?", goto: "aldric" },
+      { label: "What are the dungeons?", goto: "seals" },
+      { label: "Why send me?", goto: "why" },
+      { label: "Goodbye", action: "end" }
+    ]
+  },
+  {
+    id: "aldric",
+    text: "My last student. Fire came to him like breathing. When his sister Maren fell ill, he swore no spell would be beyond him."
+  },
+  {
+    id: "aldric-end",
+    text: "She died anyway. He climbed the peak with every book I owned on death. The glow you see at night is him, still trying.",
+    choices: STORY_BACK
+  },
+  {
+    id: "seals",
+    text: "I sealed him in behind three wards: the cellars, the crypt and the vault. Every monster down there is one of his spells leaking through."
+  },
+  {
+    id: "seals-end",
+    text: "Break all three and you will reach him. Fire, ice or mind, a steady hand beats a strong spell.",
+    choices: STORY_BACK
+  },
+  {
+    id: "why",
+    text: "Because I am too old, and because I could not do it myself. He was like a son to me. You walked in asking. That is enough.",
+    choices: STORY_BACK
+  }
+];
+const STORY_ELDER_TOPICS = [
+  {
+    id: "ask",
+    text: "Ask, and I will answer what I can.",
+    choices: [
+      { label: "Tell me about Thornvale", goto: "village" },
+      { label: "Tell me about the dungeons", goto: "dungeons" },
+      { label: "Any advice for the road?", goto: "advice" },
+      { label: "Goodbye", action: "end" }
+    ]
+  },
+  {
+    id: "village",
+    text: "Thornvale was a mage town once. Students came from three valleys to learn from the old Mage. Now it is three families and a trader.",
+    choices: STORY_BACK
+  },
+  {
+    id: "dungeons",
+    text: "The cellars were dug for wine. The crypt holds our dead. The vault Aldric built himself, with the Smith's iron. Each is worse than the last.",
+    choices: STORY_BACK
+  },
+  {
+    id: "advice",
+    text: "Keep your distance from skeletons and watch for swift bats. And when you meet the boy, remember he was one of us.",
+    choices: STORY_BACK
+  }
+];
+const STORY_HERMIT_TOPICS = [
+  {
+    id: "ask",
+    text: "I have lived on this peak since before the glow. Ask.",
+    choices: [
+      { label: "What is in the vault?", goto: "vault" },
+      { label: "How do I beat Aldric?", goto: "beat" },
+      { label: "What is he trying to do?", goto: "goal" },
+      { label: "Goodbye", action: "end" }
+    ]
+  },
+  {
+    id: "vault",
+    text: "Heat, and turrets in every wall. At the bottom waits one of his Demon Knights, angrier than the last. Ice cools it. Fire only feeds it.",
+    choices: STORY_BACK
+  },
+  {
+    id: "beat",
+    text: "His ice is the coldest in the world, so do not answer it with more. Mind magic gets through. He never could guard his own thoughts.",
+    choices: STORY_BACK
+  },
+  {
+    id: "goal",
+    text: "He is not trying to rule anything. He is trying to open a door that only opens one way. If he does, I do not think it closes again.",
+    choices: STORY_BACK
+  }
+];
+
 const OVERWORLD_TEMPLATES = Object.freeze([
   {
     name: "first-meadow",
@@ -138,27 +262,62 @@ const OVERWORLD_TEMPLATES = Object.freeze([
     ],
     npcs: [
       { name: "Mentor", col: 54, row: 60,
-        dialogue: [
-          "Gold is for shops. What you earn from a fight is yours to keep, even if the fight ends badly.",
-          "Spend it with me, and you come back stronger. Each lesson costs more than the last."
-        ],
+        dialogue: {
+          first: [
+            "So the old Mage took another apprentice. The last one was Aldric. You will hear that name a lot.",
+            "Gold you earn in a fight is yours to keep, even if the fight ends badly. Spend it with me and come back stronger."
+          ],
+          repeat: [
+            "Back again. Let us see what you have learned."
+          ]
+        },
         trainer: true },
       { name: "Wanderer", col: 46, row: 58,
-        dialogue: [
-          "Welcome to the meadow, traveler.",
-          "The cave to the north leads down into the dungeon.",
-          "Monsters hit harder than they look, so keep moving."
-        ] },
+        dialogue: {
+          first: [
+            "Welcome to Thornvale, traveler. Or what is left of it.",
+            ...STORY_WANDERER_TOPICS
+          ],
+          repeat: STORY_WANDERER_TOPICS
+        } },
       { name: "Gardener", col: 38, row: 58,
-        dialogue: [
-          "These trees take forever to grow.",
-          "Three families live in the cottages around here. Pop in and say hello."
-        ] },
+        dialogue: {
+          first: [
+            "These trees take forever to grow. Maren planted half of them, before the fever.",
+            "Her brother used to sit under that one and read. Funny how quiet it is now."
+          ],
+          repeat: [
+            "If you see Aldric up there... no, never mind. Mind the bats."
+          ]
+        } },
       { name: "Scout", col: 52, row: 22,
-        dialogue: [
-          "I have watched that cave all week. Strange noises come out of it at night.",
-          "If you go in, shut the doors behind you only when the room is clear."
-        ] }
+        dialogue: {
+          first: [
+            "I have watched that cave all week. Strange noises come out of it at night.",
+            {
+              id: "ask",
+              text: "My brother Bram went ahead to the peak to fight whatever is up there. If you get that far, will you look for him?",
+              choices: [
+                { label: "I will find him.", goto: "yes" },
+                { label: "Why did he go alone?", goto: "why" }
+              ]
+            },
+            {
+              id: "why",
+              text: "He wanted to be a hero. He was always the brave one, and I was the one who watched.",
+              choices: [
+                { label: "I will find him.", goto: "yes" }
+              ]
+            },
+            {
+              id: "yes",
+              text: "Thank you. Red scarf, talks too much. And shut the doors behind you only when a room is clear."
+            }
+          ],
+          repeat: [
+            "Any sign of Bram? Red scarf, talks too much. He has to be up on the peak somewhere."
+          ]
+        } }
     ],
     houses: [
       {
@@ -178,10 +337,13 @@ const OVERWORLD_TEMPLATES = Object.freeze([
         ],
         npcs: [
           { name: "Mage", col: 8, row: 4,
-            dialogue: [
-              "Another apprentice! My shelves are full of spellbooks, but none of them are for sale.",
-              "Practice your aim. Fire, ice or mind, a steady hand beats a strong spell."
-            ] }
+            dialogue: {
+              first: [
+                "Another apprentice. Sit, sit. Mind the books, some of them bite.",
+                ...STORY_MAGE_TOPICS
+              ],
+              repeat: STORY_MAGE_TOPICS
+            } }
         ]
       },
       {
@@ -201,10 +363,15 @@ const OVERWORLD_TEMPLATES = Object.freeze([
         ],
         npcs: [
           { name: "Trader", col: 6, row: 3,
-            dialogue: [
-              "Welcome! Potions and plain robes, all fairly priced.",
-              "Gold only, I am afraid. The monsters in the cave carry plenty."
-            ],
+            dialogue: {
+              first: [
+                "Welcome! Potions and plain robes, all fairly priced.",
+                "Gold only. The monsters carry plenty, and I have stopped asking where they get it."
+              ],
+              repeat: [
+                "Back for more? Have a look."
+              ]
+            },
             shop: {
               stock: [
                 { item: "HealthPotion", quantity: 5 },
@@ -236,11 +403,13 @@ const OVERWORLD_TEMPLATES = Object.freeze([
         ],
         npcs: [
           { name: "Elder", col: 5, row: 3,
-            dialogue: [
-              "Greetings, traveler! The dungeons ahead are perilous.",
-              "Keep your distance from skeletons and watch for swift bats.",
-              "May your arcane magic guide your journey. Good luck!"
-            ] }
+            dialogue: {
+              first: [
+                "Greetings, traveler. I have outlived everyone else who could tell you this story, so it falls to me.",
+                ...STORY_ELDER_TOPICS
+              ],
+              repeat: STORY_ELDER_TOPICS
+            } }
         ]
       }
     ]
@@ -352,26 +521,33 @@ const OVERWORLD_TEMPLATES = Object.freeze([
     ],
     npcs: [
       { name: "Mentor", col: 47, row: 47,
-        dialogue: [
-          "You are still standing. Good. The road ahead gives no second chances.",
-          "Let me teach you what the fighting has not."
-        ],
+        dialogue: {
+          first: [
+            "You are still standing. Good. The road ahead gives no second chances.",
+            "In the crypt you will see what Aldric has been doing with the dead. Do not let it shake you. Let me teach you what the fighting has not."
+          ],
+          repeat: [
+            "Back again. Show me what the cellars taught you."
+          ]
+        },
         trainer: true },
       { name: "Harvester", col: 18, row: 60,
         dialogue: [
           "Back from the cellars? You do not look worse for wear.",
           "The crypt below the chapel is colder and deeper than the cellars. Mind the pits.",
-          "Everything in there has more bite than what you just faced."
+          "The skeletons down there wear our grandparents' rings. Try not to look at their hands."
         ] },
       { name: "Herbalist", col: 50, row: 44,
         dialogue: [
           "Leaves turn early here. They say the crypt below the hill is why.",
-          "My cottage is the one with the green door, if you need a rest."
+          "Aldric came to me for herbs near the end. Nightshade and grave moss. I did not ask what for. I wish I had.",
+          "Go and see the Healer down the path. She knew Maren best."
         ] },
       { name: "Pilgrim", col: 62, row: 30,
         dialogue: [
-          "I walked all the way from the meadow to see that cave.",
-          "Bring a steady hand. Turrets and bouncers wait down there."
+          "I walked all the way from the meadow to see that crypt.",
+          "People say Aldric can bring back the dead. I lost my wife two winters ago.",
+          "I know. Whatever is down there is not her. Bring a steady hand: turrets and bouncers wait below."
         ] }
     ],
     houses: [
@@ -392,10 +568,43 @@ const OVERWORLD_TEMPLATES = Object.freeze([
         ],
         npcs: [
           { name: "Healer", col: 8, row: 4,
-            dialogue: [
-              "You made it out of the cellars in one piece. Rest as long as you like.",
-              "Nothing in here is for sale, but the kettle is always warm."
-            ] }
+            dialogue: {
+              first: [
+                "You made it out of the cellars in one piece. Rest as long as you like.",
+                {
+                  id: "maren",
+                  text: "So you are going after Aldric. Did the Mage tell you about Maren?",
+                  choices: [
+                    { label: "He said she died.", goto: "died" },
+                    { label: "Who was she?", goto: "who" }
+                  ]
+                },
+                {
+                  id: "who",
+                  text: "Aldric's little sister. She laughed at everything, even at the end. I nursed her through the fever."
+                },
+                {
+                  id: "died",
+                  text: "I tried everything I knew. Aldric never forgave me, or himself. He said magic that cannot save one girl is not worth having."
+                },
+                {
+                  id: "last",
+                  text: "If he is still in there somewhere, tell him Maren was not afraid. She told me so.",
+                  choices: [
+                    { label: "I will tell him.", action: "end" },
+                    { label: "He might be too far gone.", goto: "gone" }
+                  ]
+                },
+                {
+                  id: "gone",
+                  text: "Maybe. Then end it quickly. That is the kindest thing left. The kettle is always warm here."
+                }
+              ],
+              repeat: [
+                "The kettle is always warm. Rest, then go.",
+                "And remember: Maren was not afraid."
+              ]
+            } }
         ]
       },
       {
@@ -415,11 +624,16 @@ const OVERWORLD_TEMPLATES = Object.freeze([
         ],
         npcs: [
           { name: "Smith", col: 7, row: 4,
-            dialogue: [
-              "Metal rings differently in the crypt. The air down there is damp.",
-              "The Demons in these halls grow tougher each time. Mine is a shop, not a fortress.",
-              "Whatever is on the rack today, you can have for the right gold."
-            ],
+            dialogue: {
+              first: [
+                "Metal rings differently in the crypt. The air down there is damp.",
+                "I forged the vault door for Aldric. Best iron I ever worked. He paid in gold that was still warm. I should have asked why.",
+                "Whatever is on the rack today, you can have for the right gold."
+              ],
+              repeat: [
+                "Rack is how you left it. Have a look."
+              ]
+            },
             shop: {
               stock: [
                 { item: "DefaultSword", chance: 0.5 },
@@ -430,9 +644,15 @@ const OVERWORLD_TEMPLATES = Object.freeze([
               ]
             } },
           { name: "Apprentice", col: 12, row: 7,
-            dialogue: [
-              "I only sweep. The smith says I will pick up the hammer when my arms are stronger."
-            ] }
+            dialogue: {
+              first: [
+                "I only sweep. The smith says I will pick up the hammer when my arms are stronger.",
+                "He hardly sleeps since the glow got bright. He just stands at the window and stares at the peak."
+              ],
+              repeat: [
+                "Still sweeping."
+              ]
+            } }
         ]
       }
     ]
@@ -544,25 +764,34 @@ const OVERWORLD_TEMPLATES = Object.freeze([
     ],
     npcs: [
       { name: "Mentor", col: 42, row: 50,
-        dialogue: [
-          "So you have come this far. The last climb is the steepest.",
-          "Whatever you have earned, it is worth more spent than kept."
-        ],
+        dialogue: {
+          first: [
+            "So you have come this far. The last climb is the steepest.",
+            "I trained Aldric too, before the Mage took him for magic. He was better than you. He was also alone.",
+            "Whatever you have earned, it is worth more spent than kept."
+          ],
+          repeat: [
+            "One more lesson before the vault?"
+          ]
+        },
         trainer: true },
       { name: "Hermit", col: 74, row: 66,
-        dialogue: [
-          "Two dungeons behind you. You are braver than you look.",
-          "The vault ahead is hot enough to melt a sword. Bring everything you have.",
-          "Past it lies a hall where something much bigger is waiting."
-        ] },
+        dialogue: {
+          first: [
+            "Two dungeons behind you. You are braver than you look.",
+            ...STORY_HERMIT_TOPICS
+          ],
+          repeat: STORY_HERMIT_TOPICS
+        } },
       { name: "Veteran", col: 40, row: 46,
         dialogue: [
           "I walked into the vault once, a long time ago. I still hear the turrets in my sleep.",
-          "Take your time out here. The way back to the cottages is short."
+          "There were four of us. I came back. Take your time out here. The way back to the cottages is short."
         ] },
       { name: "Traveler", col: 26, row: 32,
         dialogue: [
-          "Whatever is at the end of the vault, it is not just another Demon Knight."
+          "Whatever is at the end of the vault, it is not just another Demon Knight.",
+          "I saw him once, through the vault's grate. He was talking to somebody. There was nobody there."
         ] }
     ],
     houses: [
@@ -584,7 +813,7 @@ const OVERWORLD_TEMPLATES = Object.freeze([
           { name: "Lookout", col: 5, row: 3,
             dialogue: [
               "From up here I can see the whole peak, and the vault's glow at night.",
-              "The glow has been getting brighter."
+              "The glow has been getting brighter. Some nights it looks like a doorway. Some nights it looks like a girl."
             ] }
         ]
       },
@@ -608,13 +837,37 @@ const OVERWORLD_TEMPLATES = Object.freeze([
           { name: "Innkeeper", col: 8, row: 4,
             dialogue: [
               "Welcome to the last inn before the vault. Rest, then go.",
+              "The lad in the corner with the red scarf has been here three days. Talk some sense into him, would you?",
               "The stew is not for sale, but the advice is free: do not stand still."
             ] },
           { name: "Patron", col: 13, row: 8,
-            dialogue: [
-              "I have been working up the nerve for three days.",
-              "Maybe tomorrow."
-            ] }
+            dialogue: {
+              first: [
+                "Who, me? I am just resting. Working up the nerve. Three days now.",
+                {
+                  id: "ask",
+                  text: "Wait. Did my brother send you? The Scout, back in the meadow?",
+                  choices: [
+                    { label: "He is worried about you.", goto: "worried" },
+                    { label: "Just passing through.", goto: "passing" }
+                  ]
+                },
+                {
+                  id: "worried",
+                  text: "Of course he is. He watches, I run ahead. Tell him... no. I will tell him myself. I am going home.",
+                  choices: [
+                    { label: "Good choice.", action: "end" }
+                  ]
+                },
+                {
+                  id: "passing",
+                  text: "Then go on, hero. Maybe tomorrow I will follow you in. Maybe tomorrow."
+                }
+              ],
+              repeat: [
+                "Maybe tomorrow. Or maybe home. Either beats sitting here."
+              ]
+            } }
         ]
       },
       {
@@ -633,10 +886,15 @@ const OVERWORLD_TEMPLATES = Object.freeze([
         ],
         npcs: [
           { name: "Quartermaster", col: 7, row: 4,
-            dialogue: [
-              "Not much gets through to this side of the vault. What I have is yours for gold.",
-              "Buy what you need now. There is no coming back for a refund."
-            ],
+            dialogue: {
+              first: [
+                "Not much gets through to this side of the vault. What I have is yours for gold.",
+                "Buy what you need now. There is no coming back for a refund."
+              ],
+              repeat: [
+                "Prices have not changed. Neither has the glow."
+              ]
+            },
             shop: {
               stock: [
                 { item: "HealthPotion", quantity: 8, price: 35 },
