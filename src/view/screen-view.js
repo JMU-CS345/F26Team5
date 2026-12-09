@@ -49,7 +49,7 @@ function drawPauseScreen(menu, message = "") {
 
 function drawSettingsScreen(menu) {
   drawScreenHeading("Settings");
-  drawMenu(menu, width / 2, 280);
+  drawMenu(menu, width / 2, 250);
   drawScreenHint("Up/Down: choose   Left/Right: change   Esc: back");
 }
 

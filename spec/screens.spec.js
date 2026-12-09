@@ -74,4 +74,102 @@ describe("Screen menus", function () {
     expect(menu.items[3].label).toBe("Screen shake: Off");
     expect(changes).toBe(43);
   });
+
+  describe("graphics rows", function () {
+    function build(settings, onChange = () => {}) {
+      return buildSettingsMenu(settings, onChange, () => {});
+    }
+    function row(menu, start) {
+      return menu.items.find((i) => i.label.startsWith(start));
+    }
+
+    it("lists the graphics rows after the existing ones, before Back", function () {
+      const labels = build({ ...DEFAULT_SETTINGS }).items.map((i) => i.label);
+      expect(labels.slice(-5)).toEqual([
+        "Graphics preset: High",
+        "Lighting: Full",
+        "Glow & bloom: On",
+        "Particles: On",
+        "Back"
+      ]);
+    });
+
+    it("cycles lighting both ways and wraps at the ends", function () {
+      const settings = { ...DEFAULT_SETTINGS };
+      const lighting = row(build(settings), "Lighting");
+      lighting.adjust(1);
+      expect(settings.lighting).toBe("off");
+      lighting.adjust(-1);
+      expect(settings.lighting).toBe("full");
+      lighting.adjust(-1);
+      expect(settings.lighting).toBe("simple");
+      lighting.action();
+      expect(settings.lighting).toBe("full");
+      expect(lighting.label).toBe("Lighting: Full");
+    });
+
+    it("recovers when lighting holds a value that is not in the list", function () {
+      const settings = { ...DEFAULT_SETTINGS, lighting: "bogus" };
+      const lighting = row(build(settings), "Lighting");
+      lighting.adjust(1);
+      expect(LIGHTING_MODES).toContain(settings.lighting);
+    });
+
+    it("toggles glow and particles with confirm, left and right", function () {
+      const settings = { ...DEFAULT_SETTINGS };
+      let changes = 0;
+      const menu = build(settings, () => changes++);
+      row(menu, "Glow").action();
+      row(menu, "Particles").adjust(-1);
+      expect(settings.glow).toBe(false);
+      expect(settings.particles).toBe(false);
+      expect(changes).toBe(2);
+    });
+
+    it("sets the three rows together from the preset row and wraps", function () {
+      const settings = { ...DEFAULT_SETTINGS };
+      const preset = row(build(settings), "Graphics preset");
+      preset.adjust(1);
+      expect(preset.label).toBe("Graphics preset: Low");
+      expect(settings).toEqual({
+        ...DEFAULT_SETTINGS,
+        lighting: "off",
+        glow: false,
+        particles: false
+      });
+      preset.adjust(1);
+      expect(preset.label).toBe("Graphics preset: Medium");
+      preset.adjust(-1);
+      preset.adjust(-1);
+      expect(preset.label).toBe("Graphics preset: High");
+    });
+
+    it("shows Custom when a row diverges and leaves it from either side", function () {
+      const settings = { ...DEFAULT_SETTINGS };
+      const menu = build(settings);
+      const preset = row(menu, "Graphics preset");
+      row(menu, "Particles").action();
+      expect(preset.label).toBe("Graphics preset: Custom");
+      preset.adjust(1);
+      expect(preset.label).toBe("Graphics preset: Low");
+      row(menu, "Lighting").adjust(1);
+      row(menu, "Lighting").adjust(1);
+      expect(preset.label).toBe("Graphics preset: Custom");
+      preset.adjust(-1);
+      expect(preset.label).toBe("Graphics preset: High");
+    });
+
+    it("drives the rows with the menu keys", function () {
+      const settings = { ...DEFAULT_SETTINGS };
+      const menu = build(settings);
+      for (let i = 0; i < 5; i++) {
+        handleWidgetMenuKey(menu, 40);
+      }
+      expect(menu.getSelected().label).toBe("Graphics preset: High");
+      handleWidgetMenuKey(menu, 39);
+      expect(settings.lighting).toBe("off");
+      handleWidgetMenuKey(menu, 13);
+      expect(settings.lighting).toBe("simple");
+    });
+  });
 });

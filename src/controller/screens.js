@@ -69,6 +69,38 @@ function toggleRow(settings, name, title, onChange) {
   );
 }
 
+// A row that steps through a list of values, wrapping at both ends.
+function choiceRow(settings, name, title, values, labels, onChange) {
+  return settingsRow(
+    () => title + ": " + labels[values.indexOf(settings[name])],
+    (step) => {
+      const at = values.indexOf(settings[name]);
+      settings[name] = values[(at + step + values.length) % values.length];
+    },
+    onChange
+  );
+}
+
+// Low, Medium and High set the three graphics rows together. From Custom, right goes to Low and
+// left to High.
+function graphicsPresetRow(settings, onChange) {
+  return settingsRow(
+    () => "Graphics preset: " + getGraphicsPreset(settings),
+    (step) => {
+      const at = GRAPHICS_PRESET_NAMES.indexOf(getGraphicsPreset(settings));
+      const count = GRAPHICS_PRESET_NAMES.length;
+      let next = (at + step + count) % count;
+      if (at === -1 && step < 0) {
+        next = count - 1;
+      } else if (at === -1) {
+        next = 0;
+      }
+      applyGraphicsPreset(settings, GRAPHICS_PRESET_NAMES[next]);
+    },
+    onChange
+  );
+}
+
 // Changes settings in place, then calls onChange so the sketch can save and apply them.
 function buildSettingsMenu(settings, onChange, onBack) {
   const names = { classic: "Classic", twinStick: "Twin-stick" };
@@ -90,6 +122,10 @@ function buildSettingsMenu(settings, onChange, onBack) {
     volumeRow(settings, "sfxVolume", "Sound volume", onChange),
     toggleRow(settings, "shake", "Screen shake", onChange),
     toggleRow(settings, "damageNumbers", "Damage numbers", onChange),
+    graphicsPresetRow(settings, onChange),
+    choiceRow(settings, "lighting", "Lighting", LIGHTING_MODES, ["Off", "Simple", "Full"], onChange),
+    toggleRow(settings, "glow", "Glow & bloom", onChange),
+    toggleRow(settings, "particles", "Particles", onChange),
     { label: "Back", action: onBack }
   ], onBack);
 }
