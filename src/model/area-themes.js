@@ -17,7 +17,7 @@
 //   shrines      how many shrines the dungeon has
 const AREA_THEMES = Object.freeze({
   mossy: Object.freeze({
-    darkness: 55,
+    darkness: 35,
     shade: [6, 12, 8],
     light: [255, 200, 120],
     decals: ["moss", "moss", "roots", "crack", "pebbles"],
@@ -30,7 +30,7 @@ const AREA_THEMES = Object.freeze({
     shrines: 2
   }),
   crypt: Object.freeze({
-    darkness: 95,
+    darkness: 65,
     shade: [4, 6, 18],
     light: [150, 190, 255],
     decals: ["puddle", "bones", "crack", "cobweb", "bones"],
@@ -43,7 +43,7 @@ const AREA_THEMES = Object.freeze({
     shrines: 2
   }),
   ember: Object.freeze({
-    darkness: 85,
+    darkness: 55,
     shade: [20, 4, 2],
     light: [255, 130, 60],
     decals: ["scorch", "ember", "crack", "ash", "ember"],

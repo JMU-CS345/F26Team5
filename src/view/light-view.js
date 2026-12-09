@@ -6,7 +6,7 @@
 const SHOT_COLOR = [255, 220, 80];
 const ENEMY_SHOT_COLOR = [255, 90, 70];
 const EMBER_COLOR = [255, 120, 40];
-const OVERLAY_STRENGTH = 0.85; // how hard lit stone is brightened and tinted
+const OVERLAY_STRENGTH = 1; // how hard lit stone is brightened and tinted
 const GLOW_STRENGTH = 0.12; // a little of the light's color added on top
 const SIMPLE_STEPS = 8; // rings per light in the simple look: more is a softer edge
 
@@ -25,7 +25,7 @@ function collectLights(run, frame) {
   const room = run.room;
   const ts = room.tileSize;
   const c = run.player.getCenter();
-  const lights = [makeLight(c.x, c.y, 110, [255, 235, 205], 0.8, { glow: false })];
+  const lights = [makeLight(c.x, c.y, 125, [255, 235, 205], 0.8, { glow: false })];
   if (run.player.isDashing()) {
     lights.push(makeLight(c.x, c.y, 80, [120, 220, 255], 0.9));
   }
@@ -33,7 +33,7 @@ function collectLights(run, frame) {
     // set on the wall's lower edge, so the light comes out into the room
     const x = room.x + (torch.col + 0.5) * ts;
     const y = room.y + (torch.row + 1) * ts + 3;
-    lights.push(makeLight(x, y, 95, room.area.light, 1, { flicker: 0.3, seed: torch.col, isStatic: true }));
+    lights.push(makeLight(x, y, 110, room.area.light, 1.1, { flicker: 0.3, seed: torch.col, isStatic: true }));
   }
   if (room.shrine && !room.shrine.used) {
     const color = SHRINE_COLORS[room.shrine.kind] || [255, 255, 255];

@@ -98,7 +98,7 @@ describe("Light model", () => {
 
     it("keeps every theme readable, not near black", () => {
       for (const area of Object.values(AREA_THEMES)) {
-        expect(Math.max(...ambientLevel(area))).toBeGreaterThan(0.5);
+        expect(Math.max(...ambientLevel(area))).toBeGreaterThan(0.7);
       }
     });
 
@@ -110,8 +110,10 @@ describe("Light model", () => {
     });
 
     it("floors at the minimum even for total darkness", () => {
-      expect(ambientLevel({ darkness: 255, shade: [0, 0, 0] })).toEqual([0.3, 0.3, 0.3]);
-      expect(ambientLevel({ darkness: 9999, shade: [0, 0, 0] })).toEqual([0.3, 0.3, 0.3]);
+      expect(ambientLevel({ darkness: 255, shade: [0, 0, 0] })).toEqual([MIN_LIGHT_LEVEL, MIN_LIGHT_LEVEL, MIN_LIGHT_LEVEL]);
+      expect(ambientLevel({ darkness: 9999, shade: [0, 0, 0] }))
+        .toEqual([MIN_LIGHT_LEVEL, MIN_LIGHT_LEVEL, MIN_LIGHT_LEVEL]);
+      expect(MIN_LIGHT_LEVEL).toBeGreaterThanOrEqual(0.4); // the floor is a real brightness
     });
 
     it("is full light with no theme or a broken one", () => {
@@ -399,9 +401,9 @@ describe("Light model", () => {
     it("lights blasts and sparks, fading as they age", () => {
       const { run } = makeRun();
       run.effects.add("blast", 100, 100);
-      const fresh = collectLights(run, 0).find((l) => l.r === 125).intensity;
+      const fresh = collectLights(run, 0).find((l) => l.color[1] === 170).intensity;
       run.effects.list[0].age = 20;
-      const old = collectLights(run, 0).find((l) => l.r === 125).intensity;
+      const old = collectLights(run, 0).find((l) => l.color[1] === 170).intensity;
       expect(old).toBeLessThan(fresh);
     });
   });

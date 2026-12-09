@@ -10,7 +10,7 @@ const LIGHT_RAYS = 72; // rays per light that measure how far it gets before a w
 const MAX_LIGHTS = 24; // more than this and the dimmest are dropped
 const MAX_LIGHT_RADIUS = 140; // pixels, so one huge light cannot cost a whole frame
 const WALL_SOFT = 6; // pixels past a wall's face the light still reaches, so walls are lit
-const MIN_LIGHT_LEVEL = 0.3; // nothing is ever darker than this, 0 is black and 1 is unlit
+const MIN_LIGHT_LEVEL = 0.45; // nothing is ever darker than this, 0 is black and 1 is unlit
 const RAY_CACHE_MAX = 64;
 
 // Whether a light has real numbers to work with, so a broken one cannot spoil a frame.
