@@ -10,7 +10,7 @@
 //               and ax (the art x that sits at the hitbox center, default w / 2). The sprite may
 //               add scale (screen pixels per art pixel, default hitbox length / 16) and
 //               states: { windup: [frames], attack: [frames], recover: [frames] } used while in
-//               that state.
+//               that state. exposed: [frames] is used while a Prism Warden's shell is open.
 //               directions: { down, up, left, right } each { hop: [frames], attack: [frames] }
 //               picks art by which side the player is on (no flipping). hop plays in the
 //               "hop" and "bounce" states, and hop[0] is shown while resting.
@@ -80,6 +80,12 @@ function skeletonFrame(col, row) {
 // goes step, standing, step, standing.
 function skeletonWalk(row, cycleColumns) {
   return { still: skeletonFrame(0, row), cycle: cycleColumns.map((col) => skeletonFrame(col, row)) };
+}
+
+const PRISM_WARDEN_SHEET = "assets/enemy/Prism Warden.png";
+
+function prismFrame(index) {
+  return { sheet: PRISM_WARDEN_SHEET, x: index * 48, y: 0, w: 48, h: 48 };
 }
 
 const BAT_SHEET = "assets/enemy/Bat.png";
@@ -329,6 +335,21 @@ const ENEMY_ART = Object.freeze({
       ]
     }
   },
+  PrismWarden: {
+    // 48x48 on a 48x48 hitbox: a floating crystal. Two idle frames, a charging frame while it
+    // winds up and fires, and a split frame with the core showing while its shell is open.
+    sprite: {
+      frameTime: 30,
+      scale: 1,
+      noFlip: true,
+      frames: [prismFrame(0), prismFrame(1)],
+      states: {
+        windup: [prismFrame(2)],
+        attack: [prismFrame(2)],
+        exposed: [prismFrame(3)]
+      }
+    }
+  },
   Blockette: {
     sprite: {
       frameTime: 12,
@@ -417,6 +438,15 @@ function isAttackingState(state) {
   return state === "windup" || state === "attack" || state === "recover";
 }
 
+// The state the art is picked by. A Prism Warden with its shell open shows the "exposed" art in every
+// state but windup, so the warning is never hidden.
+function artState(enemy) {
+  if (enemy.warden && enemy.warden.exposeTimer > 0 && enemy.state !== "windup") {
+    return "exposed";
+  }
+  return enemy.state;
+}
+
 // The frame to draw for this enemy right now. tick is any counter that grows each frame.
 function enemySpriteFrame(enemy, sprite, tick) {
   if (sprite.aimFrames) {
@@ -456,8 +486,8 @@ function enemySpriteFrame(enemy, sprite, tick) {
     } else if (enemy.state === "attack") {
       frames = set.attack;
     }
-  } else if (sprite.states && sprite.states[enemy.state]) {
-    frames = sprite.states[enemy.state];
+  } else if (sprite.states && sprite.states[artState(enemy)]) {
+    frames = sprite.states[artState(enemy)];
   } else if (sprite.walkCycle) {
     if (enemy.walkFrames === 0) {
       return sprite.frames[0];

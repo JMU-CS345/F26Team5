@@ -391,6 +391,7 @@ describe("Enemy sprite frames", function () {
     "assets/enemy/Peeper.png": { w: 194, h: 40 },
     "assets/enemy/Demon Knight.png": { w: 418, h: 144 },
     "assets/enemy/Blockette.png": { w: 139, h: 64 },
+    "assets/enemy/Prism Warden.png": { w: 192, h: 48 },
     "assets/enemy/Shadow Wizard Money Gang.png": { w: 194, h: 560 }
   };
 

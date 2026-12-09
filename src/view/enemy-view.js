@@ -141,6 +141,8 @@ function drawEnemy(enemy) {
   if (enemy.type.hopHeight) {
     drawShadow(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width, enemy.length, enemy.z);
   }
+  drawWardenPillars(enemy);
+  drawWardenOpenRing(enemy);
   push();
   translate(0, -enemy.z);
   // Facing up we see his back, so the bolt goes under the sprite. Every other side, it is on top.
@@ -151,6 +153,7 @@ function drawEnemy(enemy) {
     drawEnemyBody(enemy);
     drawEnemyZap(enemy);
   }
+  drawWardenBeams(enemy);
   if (enemy.isStunned()) {
     drawStunStars(enemy);
   }
