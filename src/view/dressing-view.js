@@ -1,21 +1,11 @@
 // Draws what room-dressing.js puts in a dungeon room: the floor decoration, barrels and kegs, wall
-// torches, traps and shrines, and the lighting: darkness over the room with holes cut around the
-// player, torches, shrines, fire and every shot in flight (after Diablo 2's light radius).
+// torches, traps and shrines. The lighting is in light-view.js.
 
-const PLAYER_LIGHT = 90; // pixels
-const TORCH_LIGHT = 70;
-const SHRINE_LIGHT = 44;
-const SHOT_LIGHT = 30;
-const FIRE_LIGHT = 22;
-const BLAST_LIGHT = 90;
-const LIGHT_STEPS = 8; // rings per light: more is a softer edge
 const SHRINE_COLORS = Object.freeze({
   fury: [255, 90, 60],
   swiftness: [90, 220, 255],
   renewal: [120, 255, 140]
 });
-
-let lightLayer = null; // one picture of the darkness, reused every frame
 
 // --- Drawn once into the room's picture (room-view.js) ---
 
@@ -253,84 +243,6 @@ function drawShrinePrompt(room, player, keyName) {
   if (shrine) {
     drawPrompt("[" + keyName + "] " + SHRINES[shrine.kind].label, shrine.x, shrine.y - 20);
   }
-}
-
-// Every light in the room this frame: { x, y, r } in world pixels.
-function roomLights(run) {
-  const room = run.room;
-  const ts = room.tileSize;
-  const c = run.player.getCenter();
-  const lights = [{ x: c.x, y: c.y, r: PLAYER_LIGHT }];
-  for (const torch of room.torches) {
-    const flicker = noise(frameCount * 0.05 + torch.col) * 8;
-    const x = room.x + (torch.col + 0.5) * ts;
-    lights.push({ x, y: room.y + (torch.row + 0.6) * ts, r: TORCH_LIGHT + flicker });
-  }
-  if (room.shrine && !room.shrine.used) {
-    lights.push({ x: room.shrine.x, y: room.shrine.y - 8, r: SHRINE_LIGHT });
-  }
-  for (const p of run.projectiles.concat(run.enemyProjectiles)) {
-    const b = p.getBounds();
-    lights.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, r: SHOT_LIGHT * p.scale });
-  }
-  for (const trap of room.traps) {
-    trap.tiles.forEach(({ col, row }, i) => {
-      if (trap.kind === "fire" && trapPhase(trap, i, room.hazardFrame || 0) === "active") {
-        lights.push({ x: room.x + (col + 0.5) * ts, y: room.y + (row + 0.5) * ts, r: FIRE_LIGHT });
-      }
-    });
-  }
-  for (const effect of run.effects.list) {
-    if (effect.kind === "blast") {
-      const fade = 1 - effect.age / EFFECT_FRAMES.blast;
-      lights.push({ x: effect.x, y: effect.y, r: BLAST_LIGHT * fade });
-    }
-  }
-  return lights;
-}
-
-// The darkness over a dressed room, with a soft hole around each light, then a faint warm glow
-// around the torches. Rooms without a theme (the overworld, houses) are not darkened.
-function drawLighting(run) {
-  const room = run.room;
-  if (!room.area) {
-    return;
-  }
-  // As big as the room: a cave is bigger than the screen, and darkness must cover all of it.
-  if (lightLayer === null || lightLayer.width !== room.width || lightLayer.height !== room.height) {
-    if (lightLayer !== null) {
-      lightLayer.remove();
-    }
-    lightLayer = createGraphics(room.width, room.height);
-    lightLayer.pixelDensity(1); // soft anyway, and a quarter of the work on a sharp screen
-  }
-  const g = lightLayer;
-  const lights = roomLights(run);
-  g.clear();
-  g.noStroke();
-  g.fill(...room.area.shade, room.area.darkness);
-  g.rect(0, 0, room.width, room.height);
-  g.erase(255 / LIGHT_STEPS + 12, 0);
-  for (const light of lights) {
-    for (let i = 0; i < LIGHT_STEPS; i++) {
-      g.circle(light.x - room.x, light.y - room.y, 2 * light.r * (1 - i / LIGHT_STEPS));
-    }
-  }
-  g.noErase();
-  image(g, room.x, room.y);
-
-  push();
-  beginClip(); // keep the glow inside the room, off the starfield around it
-  rect(room.x, room.y, room.width, room.height);
-  endClip();
-  blendMode(ADD);
-  noStroke();
-  fill(...room.area.light, 18);
-  for (const light of lights.slice(1)) {
-    circle(light.x, light.y, light.r * 1.4);
-  }
-  pop();
-  drawEmbers(room);
 }
 
 // Ember decals glow through the darkness.
