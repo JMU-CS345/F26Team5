@@ -262,15 +262,15 @@ function drawClassMenu(game) {
   drawMenuHints(accentOfHighlighted);
 }
 
-// Shows the chosen class during a run, bottom right, just above the Inventory button
+// Shows the chosen class during a run, top left, just under the health bar
 // (kept out of the top right, where the dungeon minimap goes).
 function drawClassLabel(mageClass) {
   push();
   noStroke();
   fill(...CLASS_COLORS[mageClass]);
   textSize(24);
-  textAlign(RIGHT, BOTTOM);
-  text(mageClass + " Mage", INVENTORY_HUD_BUTTON.x + INVENTORY_HUD_BUTTON.w, INVENTORY_HUD_BUTTON.y - 8);
+  textAlign(LEFT, CENTER);
+  text(mageClass + " Mage", 20, 66);
   pop();
 }
 
