@@ -9,7 +9,7 @@ describe("Compare and swap", function () {
     player = new Player(100, 100, "Fire");
     room = new NormalRoom(0, 0, 640, 400);
     spear = makeGeneratedWeapon(createRng(1), WEAPON_BASES[2], RARITIES[0]);
-    room.items = [makeWeaponDrop(100, 100, spear)];
+    room.items = [makeChoiceDrop(100, 100, spear)];
   });
 
   it("is not picked up by walking over it", function () {
@@ -107,7 +107,7 @@ describe("Compare and swap", function () {
 
   it("equips the new weapon and leaves the old one on the floor", function () {
     const old = player.getMeleeWeapon();
-    swapWeapon(player, room, room.items[0]);
+    swapEquipment(player, room, room.items[0]);
     expect(player.getMeleeWeapon()).toBe(spear);
     expect(player.inventory.quantityOf(old)).toBe(0);
     expect(room.items.length).toBe(1);
@@ -117,12 +117,12 @@ describe("Compare and swap", function () {
 
   it("leaves nothing when the slot was empty", function () {
     player.inventory.removeEquipped("melee");
-    swapWeapon(player, room, room.items[0]);
+    swapEquipment(player, room, room.items[0]);
     expect(room.items).toEqual([]);
   });
 
   it("drops a generated weapon from the inventory as a choice drop", function () {
-    swapWeapon(player, room, room.items[0]);
+    swapEquipment(player, room, room.items[0]);
     const slot = { kind: "equipment", equipmentName: "melee", item: spear, quantity: 1 };
     expect(dropInventorySlot(player.inventory, player, room, slot).collectible).toBe(false);
   });

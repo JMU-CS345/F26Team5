@@ -55,3 +55,14 @@ describe("Chest", function () {
     expect(names.size).toBeGreaterThan(20);
   });
 });
+
+describe("Gear from chests", function () {
+  it("rolls a rarity, stays modest and survives a save", function () {
+    for (let seed = 1; seed < 200; seed++) {
+      const gear = generateArmor(createRng(seed), { depth: 3 });
+      expect(gear instanceof Armor).toBeTrue();
+      expect(gear.defense).toBeLessThanOrEqual(3);
+      expect(itemFromSave(itemToSave(gear)).rarity).toBe(gear.rarity);
+    }
+  });
+});

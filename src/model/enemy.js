@@ -18,6 +18,7 @@ const ENEMY_REPLAN_FRAMES = 20; // how often a walking enemy rebuilds its tile r
 const ENEMY_WAKE_FRAMES = 60; // after the player walks in, enemies hold still and harmless this long
 const ENEMY_LINE_ALERT_FRAMES = 360; // a line-of-sight hunter keeps running to the spot this long
 const ENEMY_BLOCK_FRAMES = 8; // how long the shield flash lasts after a blocked hit
+const ENEMY_BACK_COSINE = 0.5; // a weak spot on the back can be hit from within 60 degrees of straight behind
 const ENEMY_FRONT_COSINE = Math.SQRT1_2; // a hit counts as head-on inside 45 degrees of the facing
 const ENEMY_FACING_VECTORS = Object.freeze({
   down: [0, 1],
@@ -70,6 +71,13 @@ class Enemy {
     this.facingLeft = false;
     this.facingDir = "down"; // "down", "up", "left" or "right", the side the player is on
     this.facingAngle = Math.PI / 2; // radians toward the player, 0 is right and y grows down
+    this.spinAngle = 0; // which way a spinner's front points: 0 is down, a quarter turn is right
+    this.spinLevel = 0; // how wound up a spinner is, 0 is normal speed
+    this.spinVelocity = null; // the way a spinner is travelling
+    this.spinMomentum = 0; // how much of a spinner's movement speed remains, from 0 to 1
+    this.spinDecelerationTimer = 0; // frames left before a spinner stops after hitting a spike
+    this.fuse = 0; // frames a Bomb Bat's fuse has burned, 0 until it is lit
+    this.selfDestructed = false;
     this.swingHit = false; // true once the current swing has hurt the player
     this.alertTimer = 0; // frames left of hunting the last place the player was seen
     this.statuses = new StatusEffects(); // burn, slow and stun from elemental hits
@@ -177,11 +185,20 @@ class Enemy {
     this.alertTimer = 0;
     this.lastKnown = null;
     this.resetMoveState();
+    if (ENEMY_MOVES[this.getMoveName()].spinWhileWaking) {
+      this.spinVelocity = null;
+      this.spinMomentum = 0;
+      this.spinDecelerationTimer = 0;
+      this.spinLevel = 0;
+    }
   }
 
   // True when a hit travelling along fromDir lands on the front of a shielded enemy (blocksFront).
   // A hit with no direction, or one that lands on a side or the back, is never blocked.
   blocksHit(fromDir) {
+    if (this.type.weakSpot === "back") {
+      return !this.hitsBack(fromDir);
+    }
     if (!this.type.blocksFront || !fromDir || fromDir.magSq() === 0) {
       return false;
     }
@@ -192,14 +209,66 @@ class Enemy {
     return headOn > ENEMY_FRONT_COSINE + 0.000001;
   }
 
+  // True when a hit travelling along fromDir strikes the back of a spinner, which means it travels
+  // the same way the front points. A hit with no direction misses the target.
+  hitsBack(fromDir) {
+    if (!fromDir || fromDir.magSq() === 0) {
+      return false;
+    }
+    const along = fromDir.x * Math.sin(this.spinAngle) + fromDir.y * Math.cos(this.spinAngle);
+    return along / fromDir.mag() > ENEMY_BACK_COSINE;
+  }
+
+  // The way a back hit sends a spinner. Dead center sends it along the hit; the further off center,
+  // the more it angles away from that side, up to 45 degrees. This is how the player aims.
+  launchDirection(fromDir, at) {
+    const length = fromDir.mag();
+    let x = fromDir.x / length;
+    let y = fromDir.y / length;
+    if (at) {
+      const center = this.getCenter();
+      // how far his middle is to one side of the line of the hit, from -1 to 1
+      const side = (center.x - at.x) * -y + (center.y - at.y) * x;
+      const bend = Math.max(-1, Math.min(1, side / (this.length / 2)));
+      [x, y] = [x - y * bend, y + x * bend];
+    }
+    const size = Math.hypot(x, y);
+    return { x: x / size, y: y / size };
+  }
+
+  // How many times faster than normal a spinner is going.
+  getSpinFactor() {
+    return 1 + this.spinLevel * (this.type.spinBoost || 0);
+  }
+
   // fromDir is the direction the hit travels. Leave it out for damage with no shove.
   // element is "Fire", "Ice" or "Mind" for an elemental hit: the damage is doubled if this enemy is
   // weak to it and halved if it resists (see weakTo and resists in enemy-types.js). Leave it out
   // for a neutral hit.
   // push is how hard the shove is and duration how long the status effect lasts, 1 is normal.
   // statusElement can differ from element, which still controls elemental damage modifiers.
-  // Returns false when a shield blocked the hit, so it did nothing, and true otherwise.
-  takeDamage(amount, fromDir, element = null, { push = 1, duration = 1, statusElement = element } = {}) {
+  // Returns false when the source is not allowed or a shield blocked the hit.
+  takeDamage(amount, fromDir, element = null, {
+    push = 1,
+    duration = 1,
+    statusElement = element,
+    source = "player",
+    at = null // { x, y }: the middle of what struck, for aiming a spinner
+  } = {}) {
+    if (this.type.damageOnlyFrom === "wallSpikes" && source === "player") {
+      if (amount <= 0 || !this.hitsBack(fromDir)) {
+        return false;
+      }
+      this.hurtTimer = ENEMY_HURT_FRAMES;
+      this.spinLevel = Math.min(this.type.maxSpinLevel, this.spinLevel + 1);
+      this.spinVelocity = this.launchDirection(fromDir, at);
+      this.spinMomentum = 1;
+      this.spinDecelerationTimer = 0;
+      return true;
+    }
+    if (this.type.damageOnlyFrom && source !== this.type.damageOnlyFrom) {
+      return false;
+    }
     if (amount > 0 && this.blocksHit(fromDir)) {
       this.blockTimer = ENEMY_BLOCK_FRAMES;
       return false;
@@ -216,6 +285,9 @@ class Enemy {
     }
     if (amount > 0) {
       this.statuses.apply(statusElement, duration);
+    }
+    if (amount > 0 && this.type.spinRate && source === "player") {
+      this.spinLevel = Math.min(this.type.maxSpinLevel, this.spinLevel + 1);
     }
     this.loseHealth(amount);
     return true;
@@ -280,7 +352,8 @@ class Enemy {
   // True while winding up an attack, or while its swing or aftermath plays out. Walkers stand
   // still for it, so the attack is telegraphed.
   isPlanted() {
-    return (this.state === "windup" || this.state === "attack" || this.state === "recover") && !this.isDirectMover();
+    return (this.state === "windup" || this.state === "attack" || this.state === "recover"
+      || this.state === "swing") && !this.isDirectMover();
   }
 
   // True for enemies that face the way they walk (type.facing) instead of turning to the player.
@@ -524,6 +597,10 @@ class Enemy {
       return;
     }
     if (this.isWaking()) {
+      const move = ENEMY_MOVES[this.getMoveName()];
+      if (move.spinWhileWaking) {
+        move.run(this, player, room);
+      }
       this.wakeTimer--;
       this.walkFrames = 0;
       return;
@@ -536,6 +613,10 @@ class Enemy {
     this.phaseFlashTimer = Math.max(0, this.phaseFlashTimer - 1);
     this.recoverTimer = Math.max(0, this.recoverTimer - 1);
     this.stateTimer = Math.max(0, this.stateTimer - 1);
+    if (this.state === "swing" && this.stateTimer === 0) {
+      this.setState("idle", 0);
+      this.facingDir = this.facingBeforeSwing;
+    }
     this.z = this.getAirHeight();
     const moveName = this.getMoveName();
     if (this.lastMoveName !== null && moveName !== this.lastMoveName) {
@@ -584,7 +665,8 @@ class Enemy {
   // Turrets stay put, and a dash keeps its line.
   separate(room) {
     const move = ENEMY_MOVES[this.getMoveName()];
-    if (!room || !room.enemies || move.stationary || (move.dashState && this.state === move.dashState)) {
+    if (!room || !room.enemies || move.stationary || (move.spinWhileWaking && !this.spinVelocity)
+        || (move.dashState && this.state === move.dashState)) {
       return;
     }
     const mine = this.getCenter();
@@ -827,18 +909,46 @@ class Enemy {
     return rectsOverlap(this.getBounds(), projectile.getBounds());
   }
 
+  canDeflect(projectile) {
+    return Boolean(this.type.deflects) && this.stunTimer === 0 && !this.statuses.isStunned()
+      && projectile.art !== "basketball";
+  }
+
+  deflect(projectile) {
+    if (this.state !== "swing") {
+      this.facingBeforeSwing = this.facingDir;
+    }
+    this.faceDirection(-projectile.vel.x, -projectile.vel.y);
+    this.state = "swing";
+    this.stateTimer = this.type.swingFrames;
+    projectile.vel.mult(-1);
+    projectile.reflected = true;
+    projectile.damage = 1;
+    projectile.homing = 0;
+    projectile.returns = false;
+    projectile.range = 0;
+  }
+
   damageFromProjectile(projectile) {
+    if (projectile.reflected) {
+      return false;
+    }
     if (this.isDead() || this.isSpawning() || !projectile.alive || projectile.fallingIntoPit) {
       return false;
     }
     if (projectile.hitEnemies.includes(this) || !this.isTouchingProjectile(projectile)) {
       return false;
     }
+    if (this.canDeflect(projectile)) {
+      this.deflect(projectile);
+      return false;
+    }
     const statusElement = projectile.statusElement === undefined
       ? projectile.element
       : projectile.statusElement;
     const hurt = this.takeDamage(projectile.damage, projectile.vel, projectile.element,
-      { duration: projectile.statusBonus, statusElement });
+      { duration: projectile.statusBonus, statusElement,
+        at: rectMiddle({ x: projectile.pos.x, y: projectile.pos.y, w: projectile.length, h: projectile.width }) });
     if (hurt && projectile.pierce > 0) {
       projectile.pierce--; // passes through, and will not hurt this enemy again
       projectile.hitEnemies.push(this);
@@ -859,7 +969,7 @@ class Enemy {
         || !rectsOverlap(this.getBounds(), hitbox)) {
       return false;
     }
-    this.takeDamage(amount, dir, element, { duration, statusElement });
+    this.takeDamage(amount, dir, element, { duration, statusElement, at: rectMiddle(hitbox) });
     this.ramCooldown = cooldown;
     return true;
   }
@@ -871,9 +981,13 @@ class Enemy {
     if (this.isDead() || this.isSpawning() || !rectsOverlap(this.getBounds(), hitbox)) {
       return false;
     }
-    this.takeDamage(amount, dir, element, options);
+    this.takeDamage(amount, dir, element, { ...options, at: rectMiddle(hitbox) });
     return true;
   }
+}
+
+function rectMiddle(rect) {
+  return { x: rect.x + rect.w / 2, y: rect.y + rect.h / 2 };
 }
 
 // Drops dead enemies from the room and returns them, so loot or a boss exit can react once.

@@ -72,7 +72,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     caveChance: 0.2,
     maxCaves: 1,
     caveEnemies: "JBSZTPY",
-    rooms: [...STAGE_2_ROOMS], // Enemies: adds Spark Bark, Blockette, SWMG Members, turrets
+    rooms: [...STAGE_2_ROOMS, "racket-court", "bomb-roost", "ballrog-den"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, turrets
   },
   {
     name: "Ember Vault",

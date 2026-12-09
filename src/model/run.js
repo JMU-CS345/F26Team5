@@ -70,7 +70,7 @@ function spawnSplitEnemies(enemy, room) {
 
 class Run {
   // With just a dungeon, the run starts in the dungeon's start room. With an overworld it starts
-  // there instead, and dungeon may be null: dungeonFactory(entrance, overworld) makes the dungeon
+  // there instead, and dungeon may be null: dungeonFactory(entrance, overworld, seed) makes the dungeon
   // when the player walks onto an entrance (see enterDungeon). overworld can also be a list of
   // overworlds, in the order the player reaches them; the run starts in the first. finalRoom is
   // where the boss room of the last overworld's dungeon leads (see advance).
@@ -87,6 +87,9 @@ class Run {
     this.room = null;
     this.projectiles = []; // the player's shots
     this.enemyProjectiles = [];
+    // One dungeon seed per overworld, picked up front and kept in the save, so Continue gives the
+    // same dungeons.
+    this.dungeonSeeds = this.overworlds.map(() => Math.floor(Math.random() * 4294967296));
     this.stats = makeRunStats();
     this.chestsSinceRare = 0; // bad-luck protection (chest.js)
     this.feel = new GameFeel(); // hitstop, shake and damage numbers
@@ -184,7 +187,7 @@ class Run {
       if (typeof this.dungeonFactory !== "function") {
         return false;
       }
-      dungeon = this.dungeonFactory(entrance, this.overworld);
+      dungeon = this.dungeonFactory(entrance, this.overworld, this.dungeonSeeds[this.stage]);
       this.dungeons.set(key, dungeon);
     }
     this.overworldReturn = this.overworld.getEntranceLanding(entrance);
@@ -458,7 +461,8 @@ class Run {
         }
       }
     }
-    this.projectiles = this.breakWithShots(this.projectiles);
+    this.enemyProjectiles.push(...this.projectiles.filter((p) => p.reflected));
+    this.projectiles = this.breakWithShots(this.projectiles.filter((p) => !p.reflected));
 
     for (const p of this.enemyProjectiles) {
       p.update(room);
@@ -473,16 +477,20 @@ class Run {
 
     const dead = removeDeadEnemies(room);
     for (const enemy of dead) {
-      if (!enemy.summoned) {
+      if (!enemy.summoned && !enemy.selfDestructed) {
         this.stats.kills++;
       }
       spawnSplitEnemies(enemy, room);
       if (!enemy.fell) {
         const center = enemy.getCenter();
-        this.effects.add("poof", center.x, center.y);
+        if (enemy.type.explodes) {
+          explode(this, center.x, center.y);
+        } else {
+          this.effects.add("poof", center.x, center.y);
+        }
       }
-      if (enemy.summoned) {
-        continue; // called in by a boss: no loot, or it could be farmed
+      if (enemy.summoned || enemy.selfDestructed) {
+        continue; // summoned enemies and enemies that blew themselves up do not give rewards
       }
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
       player.gainXp(xpForEnemy(enemy)); // experience goes straight to the player

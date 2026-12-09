@@ -7,7 +7,7 @@ describe("xpForEnemy", function () {
   it("pays an enemy's power times XP_PER_POWER", function () {
     expect(xp("Jelly")).toBe(enemyPower(ENEMY_TYPES.Jelly) * XP_PER_POWER);
     expect(xp("Bat")).toBe(enemyPower(ENEMY_TYPES.Bat) * XP_PER_POWER);
-    expect(xp("Jelly")).toBe(10);
+    expect(xp("Jelly")).toBe(16);
   });
 
   it("pays a stronger enemy more than a weaker one", function () {

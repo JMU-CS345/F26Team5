@@ -1,6 +1,6 @@
 // The profile: what the player keeps from one run to the next. Experience points, the levels
-// bought in each stat, skills and skill points stay when a run ends (by dying or by leaving the
-// page), and are wiped only when the game is won (resetAfterWin). Gold, weapons and gear are not
+// bought in each stat, skills and skill points stay through dying, restarting and Continue, and are
+// wiped by New Run on the title screen (reset) and by winning (resetAfterWin). Gold, weapons and gear are not
 // here: they belong to one run.
 // No p5 drawing calls and no direct use of the browser, so Jasmine can test it. Saving takes a
 // storage (anything with getItem and setItem, like the browser's localStorage) as an argument.
@@ -122,15 +122,20 @@ class Profile {
     return true;
   }
 
-  // The game was won: start again from nothing. Only the count of wins is kept.
+  // The game was won: count it and start again from nothing.
   resetAfterWin() {
+    this.wins++;
+    this.reset();
+  }
+
+  // Back to a new player's experience, levels and skills (New Run). Only the count of wins is kept.
+  reset() {
     const fresh = new Profile();
     this.xp = fresh.xp;
     this.statLevels = fresh.statLevels;
     this.skillPoints = fresh.skillPoints;
     this.unlockedSkills = fresh.unlockedSkills;
     this.equippedSkill = fresh.equippedSkill;
-    this.wins++;
     this._changed();
   }
 

@@ -35,6 +35,12 @@ describe("Editor help", function () {
       expect(editorItemHelp(">").use).toContain("Boss rooms only");
     });
 
+    it("calls the x tile an interior wall", function () {
+      expect(editorItemHelp("x").title).toBe("Interior wall");
+      expect(editorItemHelp("x").what).toContain("interior wall");
+      expect(editorItemHelp("#").use).toContain("interior wall");
+    });
+
     it("explains that a dungeon gives the key and the locked chest their color", function () {
       expect(editorItemHelp(KEY_CHAR).use).toContain("Key rooms only");
       expect(editorItemHelp(KEY_CHAR).what).toContain("the dungeon gives it one");
@@ -94,7 +100,7 @@ describe("Editor help", function () {
     it("says what it pays, the way the game works it out", function () {
       const jelly = ENEMY_TYPES.Jelly;
       expect(facts("J")).toContain(xpForEnemy({ type: jelly, maxHealth: jelly.maxHealth }) + " XP");
-      expect(facts("J")).toContain("25 gold");
+      expect(facts("J")).toContain("40 gold");
       const knight = ENEMY_TYPES.DemonKnight;
       expect(facts("D")).toContain(xpForEnemy({ type: knight, maxHealth: knight.maxHealth }) + " XP");
     });
@@ -163,9 +169,11 @@ describe("Editor help", function () {
       expect(roomTips(room(put(open(12), 1, 6, "G"))).length).toBe(1);
     });
 
-    it("counts a pit or a pillar in the way as well as a wall", function () {
+    it("counts a pit or an interior wall in the way as well as a wall", function () {
       expect(roomTips(room(put(put(open(12), 6, 6, "D"), 7, 7, "o")))[0]).toContain("pit");
-      expect(roomTips(room(put(put(open(12), 6, 6, "K"), 7, 7, "x"))).length).toBe(1);
+      const tips = roomTips(room(put(put(open(12), 6, 6, "K"), 7, 7, "x")));
+      expect(tips.length).toBe(1);
+      expect(tips[0]).toContain("interior wall");
     });
 
     it("says a boss room has no boss yet", function () {

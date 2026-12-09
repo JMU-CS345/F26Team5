@@ -14,6 +14,9 @@
 //   J  Jelly   M  Big Jelly (32x32; splits into two Jellies)   Z  Ghoul
 //   S  Skeleton   B  Bat   E  Peeper Jr. (an eye turret)
 //   D  Demon Knight (the boss, 64x64, on floor)
+//   A  Rackette (a patrolling Blockette variant with a racket)
+//   O  Bomb Bat (flies in, stops and explodes)
+//   R  Ballrog (a miniboss, 60x60; see wallSpikes and miniboss on his room)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
 //   P  purple Shadow Wizard   Y  yellow Shadow Wizard   G  green Shadow Wizard (32x32)
@@ -1054,6 +1057,80 @@ const ROOM_TEMPLATES = [
       "#........................#",
       "#........................#",
       "##########################"
+    ]
+  },
+  {
+    name: "racket-court",
+    role: "normal",
+    // Two Rackettes going round the room, with a net of blocks down the middle.
+    rows: [
+      "#########++#########",
+      "#..................#",
+      "#..................#",
+      "#....A.............#",
+      "#........##........#",
+      "#........##........#",
+      "+..................+",
+      "+..................+",
+      "#........##........#",
+      "#........##........#",
+      "#.............A....#",
+      "#..................#",
+      "#..................#",
+      "#########++#########"
+    ]
+  },
+  {
+    name: "bomb-roost",
+    role: "normal",
+    // Three Bomb Bats among interior walls.
+    rows: [
+      "###++##########++###",
+      "#..................#",
+      "#..................#",
+      "#.....##.O..##.....#",
+      "#.....##....##.....#",
+      "#..................#",
+      "+.........O........+",
+      "+..................+",
+      "#..................#",
+      "#.....##....##.....#",
+      "#.....##.O..##.....#",
+      "#..................#",
+      "#..................#",
+      "###++##########++###"
+    ]
+  },
+  {
+    name: "ballrog-den",
+    role: "normal",
+    miniboss: true,
+    // Ballrog's room: an open floor with spikes along stretches of every wall.
+    wallSpikes: [
+      { side: "N", from: 4, to: 9 }, { side: "N", from: 20, to: 25 },
+      { side: "S", from: 4, to: 9 }, { side: "S", from: 20, to: 25 },
+      { side: "W", from: 3, to: 6 }, { side: "W", from: 11, to: 14 },
+      { side: "E", from: 3, to: 6 }, { side: "E", from: 11, to: 14 }
+    ],
+    rows: [
+      "##############++##############",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "+.............R..............+",
+      "+............................+",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "##############++##############"
     ]
   },
   {

@@ -45,7 +45,10 @@ const ENEMY_CHARS = Object.freeze({
   L: "Blockette",
   P: "ShadowWizardPurple",
   Y: "ShadowWizardYellow",
-  G: "ShadowWizardGreen"
+  G: "ShadowWizardGreen",
+  R: "Ballrog",
+  A: "Rackette",
+  O: "BombBat"
 });
 const DOOR_CHAR = "+";
 const OVERWORLD_EXIT_CHAR = "=";
@@ -152,6 +155,28 @@ function groupTrapCells(cells) {
   return traps;
 }
 
+// Turns template.wallSpikes ([{ side, from, to }], tile numbers along that outer wall, both ends
+// included) into one { side, col, row } per spiked wall tile.
+function parseWallSpikes(template) {
+  if (!template.rows.some((row) => row.includes("R"))) {
+    return [];
+  }
+  const lastCol = template.rows[0].length - 1;
+  const lastRow = template.rows.length - 1;
+  const tiles = [];
+  const configuredSpikes = Array.isArray(template.wallSpikes) ? template.wallSpikes : [];
+  for (const { side, from, to } of configuredSpikes) {
+    for (let i = from; i <= to; i++) {
+      tiles.push({
+        side,
+        col: side === "W" ? 0 : side === "E" ? lastCol : i,
+        row: side === "N" ? 0 : side === "S" ? lastRow : i
+      });
+    }
+  }
+  return tiles;
+}
+
 // Reads one template into the shape the generator and TemplateRoom use:
 //   { name, role, text, cols, rows, grid, spawns, player, doors, overworldExit }
 //   grid    tile types, row by row (doors are walls until opened)
@@ -186,7 +211,9 @@ function parseRoomTemplate(template) {
     chestSpot: null,
     doors: [],
     overworldExit: null,
-    onwardDoor: null
+    onwardDoor: null,
+    miniboss: template.miniboss === true, // the generator puts exactly one of these in a dungeon
+    wallSpikes: parseWallSpikes(template)
   };
   const trapCells = [];
   for (let row = 0; row < parsed.rows; row++) {
@@ -332,6 +359,45 @@ function validateRoomTemplates(templates = ROOM_TEMPLATES) {
     }
     if (shrines > 1) {
       bad("a room can have at most one shrine");
+    }
+    const hasBallrog = t.rows.some((row) => row.includes("R"));
+    if (t.wallSpikes !== undefined) {
+      if (!hasBallrog) {
+        bad("wall spikes need Ballrog in the room");
+      } else if (Array.isArray(t.wallSpikes) && t.wallSpikes.length === 0) {
+        bad("a room with Ballrog needs at least one wall spike");
+      }
+      if (!Array.isArray(t.wallSpikes)) {
+        bad("wallSpikes must be a list of { side, from, to } wall ranges");
+      } else {
+        const usedTiles = new Set();
+        for (const spike of t.wallSpikes) {
+          if (!spike || !["N", "E", "S", "W"].includes(spike.side)
+              || !Number.isInteger(spike.from) || !Number.isInteger(spike.to)) {
+            bad("wallSpikes must be a list of { side, from, to } wall ranges");
+            continue;
+          }
+          const length = spike.side === "N" || spike.side === "S" ? cols : rows;
+          if (spike.from < 0 || spike.to < spike.from || spike.to >= length) {
+            bad("wall spike range is outside the room");
+            continue;
+          }
+          for (let along = spike.from; along <= spike.to; along++) {
+            const wall = spike.side === "N" ? t.rows[0][along]
+              : spike.side === "S" ? t.rows[rows - 1][along]
+              : spike.side === "W" ? t.rows[along][0] : t.rows[along][cols - 1];
+            const key = spike.side + ":" + along;
+            if (wall !== "#") {
+              bad("wall spikes can only be placed on wall tiles");
+            } else if (usedTiles.has(key)) {
+              bad("wall spike ranges cannot overlap");
+            }
+            usedTiles.add(key);
+          }
+        }
+      }
+    } else if (hasBallrog) {
+      bad("a room with Ballrog needs at least one wall spike");
     }
 
     // Enemy routes: each is a list of { col, row } stops that starts on a pathing enemy and stays on
@@ -557,6 +623,7 @@ class TemplateRoom extends Room {
       ? makeShrine(this, template.shrine.col, template.shrine.row, template.shrine.kind)
       : null;
     this.doors = template.doors;
+    this.wallSpikes = template.wallSpikes || [];
     this.overworldExit = template.overworldExit; // null unless this is a start room
     this.onwardDoor = template.onwardDoor; // null unless this is a boss room with a > door
     this.spawned = false;
@@ -602,7 +669,9 @@ class TemplateRoom extends Room {
       if (spawn.patrol) {
         enemy.patrolPath = spawn.patrol.map((stop) => ({ ...stop })); // its own route, from the drawing
       }
-      enemy.maxHealth = Math.max(1, Math.round(type.maxHealth * this.healthScale));
+      // Not for one only spikes can hurt (Ballrog): its health is the number of spike hits.
+      const scale = type.damageOnlyFrom ? 1 : this.healthScale;
+      enemy.maxHealth = Math.max(1, Math.round(type.maxHealth * scale));
       enemy.health = enemy.maxHealth;
       this.enemies.push(enemy);
     });

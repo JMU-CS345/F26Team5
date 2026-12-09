@@ -467,17 +467,17 @@ describe("scaleDamage", () => {
     expect(scaleDamage(1, "Fire", getStatsForClass(null))).toBe(1);
   });
 
-  it("adds 25% of base damage per stat point above 1", () => {
+  it("adds DAMAGE_PER_STAT_POINT of base damage per stat point above 1", () => {
     const stats = { ...BASE_STATS, resolve: 3 };
-    expect(scaleDamage(1, "Fire", stats)).toBeCloseTo(1.5);
-    expect(scaleDamage(2, "Fire", stats)).toBeCloseTo(3);
+    expect(scaleDamage(1, "Fire", stats)).toBeCloseTo(1 + 2 * DAMAGE_PER_STAT_POINT);
+    expect(scaleDamage(2, "Fire", stats)).toBeCloseTo(2 * (1 + 2 * DAMAGE_PER_STAT_POINT));
   });
 
   it("uses the stat that matches the element", () => {
     const stats = { ...BASE_STATS, resolve: 5, constitution: 1, intelligence: 3 };
-    expect(scaleDamage(1, "Fire", stats)).toBeCloseTo(2);
+    expect(scaleDamage(1, "Fire", stats)).toBeCloseTo(1 + 4 * DAMAGE_PER_STAT_POINT);
     expect(scaleDamage(1, "Ice", stats)).toBeCloseTo(1);
-    expect(scaleDamage(1, "Mind", stats)).toBeCloseTo(1.5);
+    expect(scaleDamage(1, "Mind", stats)).toBeCloseTo(1 + 2 * DAMAGE_PER_STAT_POINT);
   });
 
   it("does not scale an unknown or missing element", () => {
@@ -513,8 +513,8 @@ describe("Player stats", () => {
 
   it("scales damage by the matching stat", () => {
     const player = new Player(0, 0, "Fire");
-    // resolve 6 gives 2.25x stat scaling, then the class-match bonus applies.
-    expect(player.getDamage(1, "Fire")).toBeCloseTo(2.25 * CLASS_DAMAGE_BONUS);
+    // resolve 6 gives 5 points of stat scaling, then the class-match bonus applies.
+    expect(player.getDamage(1, "Fire")).toBeCloseTo((1 + 5 * DAMAGE_PER_STAT_POINT) * CLASS_DAMAGE_BONUS);
     expect(player.getDamage(1, "Ice")).toBeCloseTo(1);
   });
 
@@ -522,8 +522,8 @@ describe("Player stats", () => {
     const fire = new Player(0, 0, "Fire").fire(new p5.Vector(1, 0));
     const ice = new Player(0, 0, "Ice").fire(new p5.Vector(1, 0));
     const base = WEAPON_DEFS.Fireballer.options.damage; // all three starters hit for the same
-    expect(fire.damage).toBeCloseTo(base * 2.25 * CLASS_DAMAGE_BONUS);
-    expect(ice.damage).toBeCloseTo(base * 2.25 * CLASS_DAMAGE_BONUS);
+    expect(fire.damage).toBeCloseTo(base * (1 + 5 * DAMAGE_PER_STAT_POINT) * CLASS_DAMAGE_BONUS);
+    expect(ice.damage).toBeCloseTo(base * (1 + 5 * DAMAGE_PER_STAT_POINT) * CLASS_DAMAGE_BONUS);
   });
 });
 
@@ -918,8 +918,8 @@ describe("Player i-frames and armor", function () {
   });
 
   it("lowers damage by armor, never below the minimum", function () {
-    wear(1);
-    player.takeDamage(3);
+    wear(10); // halves a hit
+    player.takeDamage(4);
     expect(player.health).toBe(player.maxHealth - 2);
     player.invulnFrames = 0;
     player.takeDamage(0.25);

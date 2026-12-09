@@ -11,6 +11,7 @@ const PLAYER_FALL_FRAMES = 40; // how long the fall into a pit lasts before the 
 const PIT_FALL_DAMAGE = 1; // health lost by falling into a pit
 const PLAYER_IFRAMES = 45; // no more hits for this long after one lands
 const MIN_HIT_DAMAGE = 0.5; // armor never takes a hit below this
+const ARMOR_SCALE = 10; // a hit is multiplied by ARMOR_SCALE / (ARMOR_SCALE + defense)
 const MELEE_BUFFER_FRAMES = 8; // a swing pressed this close to the end of one is remembered
 const COMBO_WINDOW_FRAMES = 8; // how soon after a swing the next one still counts toward the combo
 const COMBO_STEPS = 3;
@@ -596,7 +597,9 @@ class Player {
     if (amount <= 0 || this.invulnFrames > 0 || this.isDead()) {
       return;
     }
-    this.health = Math.max(0, this.health - Math.max(MIN_HIT_DAMAGE, amount - this.getDefense()));
+    const reduced = amount * ARMOR_SCALE / (ARMOR_SCALE + this.getDefense());
+    const left = this.health - Math.max(MIN_HIT_DAMAGE, reduced);
+    this.health = Math.max(0, Math.round(left * 100) / 100); // two decimals, so no stray slivers
     this.invulnFrames = PLAYER_IFRAMES;
     this.cancelCharge(); // a hit breaks the charge
     this.swordCharge = 0;

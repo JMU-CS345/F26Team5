@@ -264,7 +264,7 @@ describe("Big Jelly splitting", function () {
 
     expect(room.enemies.length).toBe(2);
     expect(room.enemies.every((enemy) => enemy.typeName === "Jelly")).toBe(true);
-    expect(room.enemies.every((enemy) => enemy.maxHealth === 6 && enemy.health === 6)).toBe(true);
+    expect(room.enemies.every((enemy) => enemy.maxHealth === 12 && enemy.health === 12)).toBe(true);
     expect(room.enemies.every((enemy) => enemy.state === "hop" && !enemy.isSpawning())).toBe(true);
     expect(room.enemies.map((enemy) => Math.sign(enemy.memory.hopDir.x))).toEqual([1, -1]);
     const initialCenters = room.enemies.map((enemy) => enemy.getCenter().x);
@@ -282,8 +282,8 @@ describe("DemonKnight", function () {
   it("is a boss with the stats the issue asks for", function () {
     const demon = new Enemy(0, 0, "DemonKnight");
     expect(demon.type.boss).toBe(true);
-    expect(demon.maxHealth).toBeGreaterThanOrEqual(30);
-    expect(demon.maxHealth).toBeLessThanOrEqual(50);
+    expect(demon.maxHealth).toBeGreaterThanOrEqual(60);
+    expect(demon.maxHealth).toBeLessThanOrEqual(100);
     expect(demon.speed).toBe(1);
     expect(demon.contactDamage).toBeGreaterThanOrEqual(2);
     expect(demon.contactDamage).toBeLessThanOrEqual(3);
@@ -339,23 +339,23 @@ describe("Enemy type table", function () {
 
   it("keeps Jelly, Ghoul and DemonKnight inside the ranges the issues ask for", function () {
     const jelly = ENEMY_TYPES.Jelly;
-    expect(jelly.maxHealth).toBeGreaterThanOrEqual(3);
-    expect(jelly.maxHealth).toBeLessThanOrEqual(5);
+    expect(jelly.maxHealth).toBeGreaterThanOrEqual(6);
+    expect(jelly.maxHealth).toBeLessThanOrEqual(10);
     expect(jelly.speed).toBeGreaterThanOrEqual(0.5);
     expect(jelly.speed).toBeLessThanOrEqual(1);
     expect(jelly.contactDamage).toBe(1);
 
     const zombie = ENEMY_TYPES.Ghoul;
-    expect(zombie.maxHealth).toBeGreaterThanOrEqual(5);
-    expect(zombie.maxHealth).toBeLessThanOrEqual(8);
+    expect(zombie.maxHealth).toBeGreaterThanOrEqual(10);
+    expect(zombie.maxHealth).toBeLessThanOrEqual(16);
     expect(zombie.speed).toBeGreaterThanOrEqual(0.5);
     expect(zombie.speed).toBeLessThanOrEqual(1);
     expect(zombie.contactDamage).toBeGreaterThanOrEqual(1);
     expect(zombie.contactDamage).toBeLessThanOrEqual(2);
 
     const demon = ENEMY_TYPES.DemonKnight;
-    expect(demon.maxHealth).toBeGreaterThanOrEqual(30);
-    expect(demon.maxHealth).toBeLessThanOrEqual(50);
+    expect(demon.maxHealth).toBeGreaterThanOrEqual(60);
+    expect(demon.maxHealth).toBeLessThanOrEqual(100);
     expect(demon.speed).toBe(1);
     expect(demon.contactDamage).toBeGreaterThanOrEqual(2);
     expect(demon.contactDamage).toBeLessThanOrEqual(3);
@@ -381,6 +381,8 @@ describe("Enemy sprite frames", function () {
   // Add a line here when a type uses a new sprite sheet. The sizes keep a typo in a frame
   // rectangle from drawing half a sprite.
   const SHEET_SIZES = {
+    "assets/enemy/Rackette.png": { w: 128, h: 192 },
+    "assets/enemy/Ballrog.png": { w: 2944, h: 64 },
     "assets/enemy/Bouncer.png": { w: 149, h: 288 },
     "assets/enemy/Jelly.png": { w: 157, h: 272 },
     "assets/enemy/Spark Bark.png": { w: 128, h: 80 },
@@ -481,6 +483,30 @@ describe("validateEnemyTypes", function () {
     expect(validateEnemyTypes(tableWith({ boss: "yes" })).length).toBe(1);
   });
 
+  it("only accepts wallSpikes as a damage-only source", function () {
+    expect(validateEnemyTypes(tableWith({ damageOnlyFrom: "wallSpikes" }))).toEqual([]);
+    expect(validateEnemyTypes(tableWith({ damageOnlyFrom: "player" })))
+      .toContain('Test: damageOnlyFrom must be "wallSpikes" or left out');
+  });
+
+  it("requires a valid swing duration for projectile deflection", function () {
+    expect(validateEnemyTypes(tableWith({ deflects: "yes", swingFrames: 18 })))
+      .toContain("Test: deflects must be true or false");
+    expect(validateEnemyTypes(tableWith({ deflects: true })))
+      .toContain("Test: deflects needs swingFrames of at least 1");
+    expect(validateEnemyTypes(tableWith({ deflects: true, swingFrames: 18 }))).toEqual([]);
+  });
+
+  it("requires all fuse timings and an explosion for fuse movement", function () {
+    expect(validateEnemyTypes({
+      BombBat: { ...ENEMY_TYPES.BombBat, stopFrames: undefined }
+    })).toContain("BombBat: fuse needs stopFrames of at least 1");
+    expect(validateEnemyTypes({
+      BombBat: { ...ENEMY_TYPES.BombBat, explodes: false }
+    })).toContain("BombBat: fuse needs explodes true");
+    expect(validateEnemyTypes({ BombBat: ENEMY_TYPES.BombBat })).toEqual([]);
+  });
+
   it("catches a bad attack", function () {
     const goodAttack = ENEMY_TYPES.Skeleton.attack;
     expect(validateEnemyTypes(tableWith({ attack: { ...goodAttack, kind: "laser" } })).length)
@@ -529,7 +555,7 @@ describe("createEnemy", function () {
     const b = createEnemy("Jelly", 50, 50);
     a.takeDamage(1);
     expect(b.health).toBe(b.maxHealth);
-    expect(ENEMY_TYPES.Jelly.maxHealth).toBe(3);
+    expect(ENEMY_TYPES.Jelly.maxHealth).toBe(6);
   });
 });
 
@@ -606,6 +632,8 @@ describe("Every enemy type", function () {
         enemy = createEnemy(name, 100, 100);
       });
 
+      const allowedDamageOptions = type.damageOnlyFrom ? { source: type.damageOnlyFrom } : {};
+
       it("spawns at full health with a hitbox", function () {
         expect(enemy.health).toBe(type.maxHealth);
         expect(enemy.getBounds().w).toBeGreaterThan(0);
@@ -614,10 +642,10 @@ describe("Every enemy type", function () {
       });
 
       it("takes damage, flashes, and dies after maxHealth hits of 1", function () {
-        enemy.takeDamage(1);
+        enemy.takeDamage(1, null, null, allowedDamageOptions);
         expect(enemy.hurtTimer).toBeGreaterThan(0);
         for (let i = 1; i < type.maxHealth; i++) {
-          enemy.takeDamage(1);
+          enemy.takeDamage(1, null, null, allowedDamageOptions);
         }
         expect(enemy.isDead()).toBe(true);
       });
@@ -625,15 +653,22 @@ describe("Every enemy type", function () {
       it("is hurt and consumes a projectile that hits it", function () {
         const center = enemy.getCenter();
         const shot = new Projectile(center.x, center.y, new p5.Vector(1, 0));
-        expect(enemy.damageFromProjectile(shot)).toBe(true);
-        expect(enemy.health).toBe(type.maxHealth - shot.damage);
-        expect(shot.alive).toBe(false);
+        if (type.deflects) {
+          expect(enemy.damageFromProjectile(shot)).toBe(false);
+          expect(enemy.health).toBe(type.maxHealth);
+          expect(shot.reflected).toBe(true);
+          expect(shot.alive).toBe(true);
+        } else {
+          expect(enemy.damageFromProjectile(shot)).toBe(true);
+          expect(enemy.health).toBe(type.maxHealth - (type.damageOnlyFrom ? 0 : shot.damage));
+          expect(shot.alive).toBe(false);
+        }
       });
 
       it("is removed from the room when it dies", function () {
         const other = createEnemy("Jelly", 300, 300);
         room.enemies = [enemy, other];
-        enemy.takeDamage(type.maxHealth);
+        enemy.takeDamage(type.maxHealth, null, null, allowedDamageOptions);
         const removed = removeDeadEnemies(room);
         expect(removed).toEqual([enemy]);
         expect(room.enemies).toEqual([other]);
@@ -642,7 +677,7 @@ describe("Every enemy type", function () {
       it("does nothing once dead", function () {
         placePlayerRightOf(enemy, player, 10);
         enemy.attackTimer = 0;
-        enemy.takeDamage(type.maxHealth);
+        enemy.takeDamage(type.maxHealth, null, null, allowedDamageOptions);
         const before = enemy.pos.copy();
         enemy.update(player, room);
         expect(enemy.pos.x).toBe(before.x);
@@ -1065,13 +1100,13 @@ describe("Enemy phases", function () {
     it("is null above the threshold and at exactly 50%", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
       expect(demon.getPhase()).toBeNull();
-      demon.health = 20;
+      demon.health = 40;
       expect(demon.getPhase()).toBeNull();
     });
 
     it("is active below the threshold", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
-      demon.health = 19;
+      demon.health = 39;
       expect(demon.getPhase()).toBe(ENEMY_TYPES.DemonKnight.phases[0]);
     });
 
@@ -1079,9 +1114,9 @@ describe("Enemy phases", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
       const phases = [{ below: 0.75, speed: 2 }, { below: 0.25, speed: 3 }];
       demon.type = Object.assign({}, demon.type, { phases: phases });
-      demon.health = 20;
+      demon.health = 40;
       expect(demon.getPhase()).toBe(phases[0]);
-      demon.health = 5;
+      demon.health = 10;
       expect(demon.getPhase()).toBe(phases[1]);
     });
   });
@@ -1105,7 +1140,7 @@ describe("Enemy phases", function () {
 
     it("use the phase values below the threshold", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
-      demon.health = 10;
+      demon.health = 20;
       expect(demon.getSpeed()).toBe(1.6);
       expect(demon.getAttack()).toBe(ENEMY_TYPES.DemonKnight.phases[0].attack);
       expect(demon.getMoveName()).toBe("stomp");
@@ -1114,7 +1149,7 @@ describe("Enemy phases", function () {
     it("use a phase move name when it has one", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
       demon.type = Object.assign({}, demon.type, { phases: [{ below: 0.5, move: "erratic" }] });
-      demon.health = 10;
+      demon.health = 20;
       expect(demon.getMoveName()).toBe("erratic");
     });
 
@@ -1122,7 +1157,7 @@ describe("Enemy phases", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
       demon.type = Object.assign({}, demon.type, { phases: [{ below: 0.5, move: "none" }] });
       demon.speed = 0;
-      demon.health = 10;
+      demon.health = 20;
       expect(demon.getSpeed()).toBe(0);
     });
   });
@@ -1131,7 +1166,7 @@ describe("Enemy phases", function () {
     it("moves at the phase speed", function () {
       const demon = createEnemy("DemonKnight", 96, 96); // on the tile grid, so it runs straight along its row
       placePlayerRightOf(demon, player, 200);
-      demon.health = 10;
+      demon.health = 20;
       const startX = demon.pos.x;
       demon.update(player, room);
       expect(demon.pos.x - startX).toBeCloseTo(1.6, 3);
@@ -1140,7 +1175,7 @@ describe("Enemy phases", function () {
     it("fires the phase attack with its count", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
       placePlayerRightOf(demon, player, 200);
-      demon.health = 10;
+      demon.health = 20;
       demon.attackTimer = 0;
       expect(tryAttackThroughWindup(demon, player).length).toBe(3);
       expect(demon.attackTimer).toBe(ENEMY_TYPES.DemonKnight.phases[0].attack.cooldown);
@@ -1159,21 +1194,21 @@ describe("Enemy phases", function () {
     it("clamps attackTimer to the new cooldown", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
       demon.attackTimer = 500;
-      demon.takeDamage(21);
+      demon.takeDamage(41);
       expect(demon.attackTimer).toBe(ENEMY_TYPES.DemonKnight.phases[0].attack.cooldown);
     });
 
     it("never raises attackTimer", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
       demon.attackTimer = 10;
-      demon.takeDamage(21);
+      demon.takeDamage(41);
       expect(demon.attackTimer).toBe(10);
     });
 
     it("flashes after the crossing hit and stops after the flash frames", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
       expect(demon.justChangedPhase()).toBe(false);
-      demon.takeDamage(21);
+      demon.takeDamage(41);
       expect(demon.justChangedPhase()).toBe(true);
       for (let i = 0; i < ENEMY_PHASE_FLASH_FRAMES; i++) {
         demon.update(player, room);
@@ -1185,7 +1220,7 @@ describe("Enemy phases", function () {
       const demon = createEnemy("DemonKnight", 100, 100);
       demon.takeDamage(5);
       expect(demon.justChangedPhase()).toBe(false);
-      demon.takeDamage(21);
+      demon.takeDamage(41);
       demon.phaseFlashTimer = 0;
       demon.takeDamage(1);
       expect(demon.justChangedPhase()).toBe(false);

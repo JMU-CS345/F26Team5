@@ -89,8 +89,8 @@ function releaseRoomGraphics(keepRooms) {
 // The dungeon for a stage, built with the rooms saved from the room editor that are switched on for
 // it (see custom-rooms.js). If anything goes wrong with those rooms the dungeon is built without
 // them, so a room made in the editor can never stop a run.
-function generateDungeonWithCustomRooms(stage) {
-  const options = { screenX: ROOM_X, screenY: ROOM_Y };
+function generateDungeonWithCustomRooms(stage, seed) {
+  const options = { screenX: ROOM_X, screenY: ROOM_Y, seed };
   try {
     const extraTemplates = usableCustomTemplates(loadCustomRooms(getBrowserStorage()), stage);
     return generateDungeonFor(stage, { ...options, extraTemplates });
@@ -101,34 +101,20 @@ function generateDungeonWithCustomRooms(stage) {
 }
 
 // Makes the dungeon for the overworld the player is entering it from (the first overworld has the
-// first dungeon, and so on), with its starting pickups. The run calls this the first time the
+// first dungeon, and so on). The run calls this the first time the
 // player walks onto the dungeon entrance in an overworld.
-function makeDungeon(entrance, fromOverworld) {
+function makeDungeon(entrance, fromOverworld, seed) {
   releaseRoomGraphics(overworlds); // the last dungeon's pictures go, the overworlds' stay
-  const dungeon = generateDungeonWithCustomRooms(fromOverworld.index);
+  const dungeon = generateDungeonWithCustomRooms(fromOverworld.index, seed);
   console.log(dungeon.name + " seed:", dungeon.seed); // pass this as seed to replay a dungeon
-  const spawn = dungeon.start.getPlayerSpawn();
-  // Placeholder pickups in the first dungeon, until room data supplies item placement.
-  dungeon.start.items = fromOverworld.index > 0 ? [] : [
-    new ItemDrop(spawn.x + 48, spawn.y - 48, createCatalogItem("ApprenticeRobe")),
-    new ItemDrop(spawn.x - 48, spawn.y + 48, createCatalogItem("HealthPotion"))
-  ];
+  dungeon.start.items = []; // nothing lies in the starting room
   clearDyingEnemies();
   return dungeon;
 }
 
-// The browser's storage, or null where the page may not use it (some private windows).
-function browserStorage() {
-  try {
-    return window.localStorage;
-  } catch (error) {
-    return null;
-  }
-}
-
 // Saves the profile. It runs after every change to it (see Profile.onChange).
 function saveCurrentProfile() {
-  saveProfile(game.profile, browserStorage());
+  saveProfile(game.profile, getBrowserStorage());
 }
 
 // Starts a new run with the class, model and look picked on the menus. It begins in the first
@@ -149,7 +135,7 @@ function continueGame() {
   const save = loadSave(getBrowserStorage());
   releaseRoomGraphics(null);
   overworlds = createOverworlds(ROOM_X, ROOM_Y);
-  const loaded = save === null ? null : runFromSave(save, overworlds, makeDungeon, makeFinalRoom());
+  const loaded = save === null ? null : runFromSave(save, overworlds, makeDungeon, makeFinalRoom(), game.profile);
   if (loaded === null || !game.continueRun(save)) {
     showTitleMenu();
     return;
@@ -216,6 +202,10 @@ function handleMenuKey(key) {
 // Ends the character creator and starts the run.
 function finishCustomizing() {
   if (game.finishCustomization()) {
+    // A New Run starts over. Done here, so backing out of the character creator loses nothing.
+    game.profile.reset();
+    deleteSave(getBrowserStorage());
+    saveBank(0); // no gold carries over either
     startRun();
   }
 }
@@ -322,7 +312,7 @@ function interact() {
   }
   const drop = findChoiceDrop(run.player, run.room);
   if (drop) {
-    swapWeapon(run.player, run.room, drop);
+    swapEquipment(run.player, run.room, drop);
     recordFoundItem(run.stats, drop.item);
     gameAudio.playSfx("pickup");
     return true;
@@ -452,7 +442,7 @@ async function setup() {
   buildBackground();
   frameRate(60); // movement is pixels per frame, so keep the frame rate fixed
   game = new Game();
-  game.profile = loadProfile(browserStorage()); // what the last visit left: experience, levels, skills
+  game.profile = loadProfile(getBrowserStorage()); // what the last visit left: experience, levels, skills
   game.profile.onChange = saveCurrentProfile;
   bankedGold = loadBank();
   activeDialogue = new DialogueBox();
@@ -621,6 +611,9 @@ function draw() {
     activeDialogue.close();
     debugMenu.close();
     if (game.completeRun()) {
+      deleteSave(getBrowserStorage()); // a won game cannot be continued
+      game.profile.resetAfterWin(); // the next game starts without these skills and levels
+      saveBank(0);
       completionFrame = 0;
       resetCompletionParticles();
     }
@@ -756,7 +749,7 @@ function drawRunHud(run) {
   }
   const choice = findChoiceDrop(player, room);
   if (choice && game.isPlaying() && !player.isDead() && !activeDialogue.isActive()) {
-    const slot = weaponSlotName(choice.item);
+    const slot = equipSlotName(choice.item);
     drawCompareCard(choice.item, player.inventory.getEquipped(slot),
       bindings.getKeyName("interact"), player);
   }
@@ -953,12 +946,19 @@ function keyPressed() {
       return false;
     }
   }
-  if (game.isDead() && keyCode === ENTER && game.newRun()) {
+  if (game.isDead() && keyCode === ENTER && game.restartAfterDeath()) {
+    startRun(); // the same character, with the same skills
+    saveGame(getBrowserStorage(), run); // so Continue is there after leaving the page
+    return false;
+  }
+  if (game.isDead() && keyCode === ESCAPE && game.newRun()) {
     showTitleMenu(); // back to the title
+    return false;
   }
   if (game.isComplete() && keyCode === ENTER) {
     if (isCompletionIntroDone(completionFrame)) {
       game.closeCompletion(); // back to the title
+      showTitleMenu(); // rebuilt, so Continue is greyed out
     } else {
       completionFrame = COMPLETION_TIMING.end; // skip the intro
     }

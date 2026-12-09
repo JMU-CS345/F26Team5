@@ -60,6 +60,18 @@ describe("EditorSession", function () {
       expect(session.selected).toBe("#");
     });
 
+    it("only offers wall spikes in rooms with Ballrog", function () {
+      session.selectCategory("objects");
+      const spikeButton = () => editorLayout(session).widgets.find((item) => item.id === "pal:" + WALL_SPIKE_TOOL);
+      expect(spikeButton().disabled).toBe(true);
+      expect(spikeButton().disabledReason).toBe("Wall spikes need Ballrog in the room.");
+      expect(session.selectItem(WALL_SPIKE_TOOL)).toBe(false);
+      session.editor.paint(12, 7, "R");
+      expect(spikeButton().disabled).toBe(false);
+      expect(spikeButton().disabledReason).toBeNull();
+      expect(session.selectItem(WALL_SPIKE_TOOL)).toBe(true);
+    });
+
     it("switches categories and keeps the selected tool in the visible palette", function () {
       expect(session.paletteCategory).toBe("terrain");
       expect(session.handleWidget("category:enemies")).toBeNull();

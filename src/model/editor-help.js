@@ -12,7 +12,7 @@ const EDITOR_ITEM_HELP = Object.freeze({
   "#": {
     title: "Wall",
     what: "A solid wall. Nothing walks through it.",
-    use: "The outer ring of every room is wall, except where doors go. A wall you draw sticking into the room must be at least 2 tiles thick: use a Pillar for anything thinner. Click a door on the outer wall with this to turn it back into wall."
+    use: "The outer ring of every room is wall, except where doors go. A wall you draw sticking into the room must be at least 2 tiles thick: use an interior wall for anything thinner. Click a door on the outer wall with this to turn it back into wall."
   },
   ".": {
     title: "Floor",
@@ -25,9 +25,9 @@ const EDITOR_ITEM_HELP = Object.freeze({
     use: "Use pits for hazards and to steer fights. Leave a way round or across, so the floor stays in one piece."
   },
   x: {
-    title: "Pillar",
-    what: "A single block that nothing walks through.",
-    use: "For cover and to steer enemies. Draw anything thinner than 2 tiles with pillars, since walls must be at least 2 thick."
+    title: "Interior wall",
+    what: "A solid interior wall inside the room. Nothing walks through it.",
+    use: "Use for cover and to steer enemies. Interior walls can be one tile thick; walls around the room must be at least 2 tiles thick."
   },
   [DOOR_CHAR]: {
     title: "Door",
@@ -79,6 +79,11 @@ const EDITOR_ITEM_HELP = Object.freeze({
     what: "A floor trap that warns before its spikes fire, then rests before the next cycle.",
     use: "Place adjacent tiles to make a trap strip. The spikes travel along connected tiles; jumping avoids their damage."
   },
+  [WALL_SPIKE_TOOL]: {
+    title: "Wall spike",
+    what: "A spike fixed to an outer wall. Ballrog is the only enemy it can hurt.",
+    use: "Only available when Ballrog is in the room. Click a wall tile to place spikes; use the eraser or right-click to remove them."
+  },
   "!": {
     title: "Fire trap",
     what: "A floor trap that warns before flames erupt, then rests before the next cycle.",
@@ -105,7 +110,7 @@ const EDITOR_ITEM_HELP = Object.freeze({
 const EDITOR_ENEMY_HELP = Object.freeze({
   J: {
     what: "Hops straight at the player, over walls and obstacles alike.",
-    use: "Works anywhere, even behind pillars, because its hops ignore walls."
+    use: "Works anywhere, even behind interior walls, because its hops ignore walls."
   },
   M: {
     what: "A slower, tougher Jelly that splits into two regular Jellies when defeated.",
@@ -113,7 +118,7 @@ const EDITOR_ENEMY_HELP = Object.freeze({
   },
   Z: {
     what: "Shambles about slowly and only sees along the row or column it faces. When it spots the player it charges to that spot, even if they have moved off the line.",
-    use: "Pillars and corners hide the player from it; long straight halls make it dangerous."
+    use: "Interior walls and corners hide the player from it; long straight halls make it dangerous."
   },
   S: {
     what: "Keeps its distance and shoots single bolts, aiming a little ahead of a moving player.",
@@ -138,6 +143,18 @@ const EDITOR_ENEMY_HELP = Object.freeze({
   D: {
     what: "The boss. It stomps toward the player and fires bolts. Below half health it speeds up and fires a spread of three, then a spread of two. Hits never shove it.",
     use: "For boss rooms. Keep a 5x5 tile area around it clear. It drops a weapon."
+  },
+  R: {
+    what: "A miniboss who spins in place until a hit to his back launches him in the hit's direction. He slows to a stop after hitting a wall spike; only wall spikes can hurt him.",
+    use: "Add wall spikes manually along the walls. A room with Ballrog needs at least one wall spike."
+  },
+  A: {
+    what: "Patrols like a Blockette, but swings its racket to knock shots back from any side. A sword still hurts it.",
+    use: "Put it on a route where players will want to shoot from far off."
+  },
+  O: {
+    what: "A slow flier that chases the player, comes to a stop and explodes. It also explodes when killed.",
+    use: "Give the player room to back away. Its blast sets off powder kegs."
   },
   L: {
     what: "Patrols, and shrugs off any hit that lands on its front. A hit on its side or back hurts. It has no attack, but touching it does damage.",
@@ -285,7 +302,7 @@ function editorWidgetHelp(id) {
 // room wants a boss. Nothing here stops a room being saved, tested or used.
 function roomTips(template) {
   const tips = [];
-  const around = { D: 2, K: 1, G: 1, M: 1 }; // tiles needed on every side of the tile it is drawn on
+  const around = { R: 2, D: 2, K: 1, G: 1, M: 1 }; // tiles needed on every side of the tile it is drawn on
   template.rows.forEach((row, r) => {
     [...row].forEach((char, c) => {
       const reach = around[char];
@@ -298,7 +315,7 @@ function roomTips(template) {
           if (cell === undefined || !isWalkableChar(cell)) {
             const side = 2 * reach + 1;
             tips.push("The " + editorPaletteItem(char).label + " at column " + c + ", row " + r + " is big. Keep a "
-              + side + "x" + side + " tile area around it clear, but a wall, pit or pillar is in the way.");
+              + side + "x" + side + " tile area around it clear, but a wall, pit or interior wall is in the way.");
             return;
           }
         }

@@ -21,6 +21,7 @@ const EDITOR_CHAR_COLORS = Object.freeze({
   b: PALETTE.peach,
   q: PALETTE.hurtRed,
   "^": PALETTE.silver,
+  [WALL_SPIKE_TOOL]: PALETTE.silver,
   "!": PALETTE.orange,
   F: PALETTE.hurtRed,
   W: PALETTE.sky,
@@ -35,7 +36,10 @@ const EDITOR_CHAR_COLORS = Object.freeze({
   P: PALETTE.violet,
   Y: PALETTE.highlight,
   G: PALETTE.green,
-  D: PALETTE.red
+  D: PALETTE.red,
+  R: PALETTE.hurtRed,
+  A: PALETTE.frost,
+  O: PALETTE.red
 });
 
 // Tiles that are just the ground or a wall, drawn without a letter when there is no art.
@@ -148,6 +152,13 @@ function drawEditorIcon(char, x, y, size) {
     scale(size / TILE_SIZE);
     drawTrapTile(char === "^" ? "spikes" : "fire", "active", 0, 0, frameCount);
     pop();
+  } else if (char === WALL_SPIKE_TOOL) {
+    push();
+    translate(x, y);
+    scale(size / TILE_SIZE);
+    image(tileImages.ceiling, 0, 0);
+    drawWallSpikes({ x: 0, y: 0, tileSize: TILE_SIZE, wallSpikes: [{ side: "N", col: 0, row: 0 }] });
+    pop();
   } else if (SHRINE_CHARS[char] !== undefined) {
     push();
     translate(x + size / 2, y + size / 2);
@@ -200,7 +211,7 @@ function drawEditorIcon(char, x, y, size) {
   }
 }
 
-// A wall, floor, pit, pillar, door or exit tile, cut from the game's tile pictures.
+// A wall, floor, pit, interior wall, door or exit tile, cut from the game's tile pictures.
 function drawEditorTileIcon(char, x, y, size) {
   const ts = TILE_SIZE;
   if (char === "#") {
@@ -299,6 +310,7 @@ function drawEditorPreview(preview, grid) {
   translate(grid.x, grid.y);
   scale(grid.cell / TILE_SIZE);
   image(preview.graphic, 0, 0);
+  drawWallSpikes(preview.room);
   drawRoomFeatures(preview.room);
   for (const chest of preview.room.chests) {
     drawChestSprite(chest);
@@ -562,8 +574,7 @@ function drawEditorTooltip(session, layout, pointer) {
     title = help.title;
     paragraphs = [[help.what, PALETTE.white], ["How to use it: " + help.use, PALETTE.silver], ...help.facts.map((f) => [f, PALETTE.prompt])];
     if (widget.disabled) {
-      const roles = editorPaletteItem(widget.char).roles;
-      paragraphs.unshift(["Not for this kind of room: only for " + roles.join(" or ") + " rooms.", PALETTE.hurtRed]);
+      paragraphs.unshift([widget.disabledReason, PALETTE.hurtRed]);
     }
   } else {
     const help = editorWidgetHelp(id);

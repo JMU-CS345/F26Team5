@@ -19,8 +19,8 @@
 //               above 0, cycle plays, one frame per frameTime. Facing is the side the enemy
 //               looks (the player's side, or the way it walks for type.facing "travel"), and
 //               the art is never flipped. A set may also have run (a cycle played instead of
-//               cycle while the enemy is in the "run" state) and act (one frame shown while it
-//               is winding up, attacking or recovering: the attack pose). The sprite may add
+//               cycle while the enemy is in the "run" state), act (one frame shown while it is
+//               winding up, attacking or recovering), or swing (a deflect pose). The sprite may add
 //               runFrameTime (frames per run frame, default frameTime).
 //               walkCycle: frames for art with only one view (a boss). They play while the
 //               enemy is walking, and frames[0] is shown standing still. states still apply.
@@ -89,6 +89,10 @@ function batFrame(index) {
   return { sheet: BAT_SHEET, x: index * 16, y: 16 };
 }
 
+function bombBatFrame(index) {
+  return { sheet: BAT_SHEET, x: index * 16, y: 48 };
+}
+
 const BOUNCER_SHEET = "assets/enemy/Bouncer.png";
 const SPARK_BARK_SHEET = "assets/enemy/Spark Bark.png";
 
@@ -150,6 +154,18 @@ function blocketteWalk(row) {
   };
 }
 
+// Rackette art. Walking is 16x32 cells, two frames per row: down, up, right, left.
+const RACKETTE_SHEET = "assets/enemy/Rackette.png";
+
+function racketteWalk(row, swing) {
+  const cell = (col) => ({ sheet: RACKETTE_SHEET, x: col * 16, y: row * 32, w: 16, h: 32 });
+  return {
+    still: cell(0),
+    cycle: [cell(0), cell(1)],
+    swing: { sheet: RACKETTE_SHEET, x: 0, ...swing }
+  };
+}
+
 // Shadow Wizard Money Gang art, one sheet for all three. Each wizard has rows for walking down,
 // up, right and left (two frames each), a row of four attack poses (down, right, up, left), and
 // the art for its attack:
@@ -175,7 +191,30 @@ function wizardWalk(w, h, firstRow, poseRow) {
   return walk;
 }
 
+// Ballrog.png is one row of 46 frames of a full turn: frame 0 faces the screen (the target is
+// hidden), and the front swings to the right from there.
+const BALLROG_SHEET = "assets/enemy/Ballrog.png";
+const BALLROG_FRAMES = Array.from({ length: 46 }, (_, i) => (
+  { sheet: BALLROG_SHEET, x: i * 64, y: 0, w: 64, h: 64, ay: 62 }
+));
+
 const ENEMY_ART = Object.freeze({
+  Rackette: {
+    sprite: {
+      frameTime: 12,
+      scale: 1,
+      frames: [{ sheet: RACKETTE_SHEET, x: 0, y: 0, w: 16, h: 32 }],
+      walk: {
+        down: racketteWalk(0, { y: 128, w: 16, h: 16 }),
+        up: racketteWalk(1, { y: 144, w: 16, h: 16 }),
+        right: racketteWalk(2, { y: 160, w: 32, h: 16, ax: 8 }),
+        left: racketteWalk(3, { y: 176, w: 32, h: 16, ax: 24 })
+      }
+    }
+  },
+  Ballrog: {
+    sprite: { frameTime: 1, scale: 1, noFlip: true, frames: [BALLROG_FRAMES[0]], spinFrames: BALLROG_FRAMES }
+  },
   Jelly: {
     sprite: JELLY_SPRITE
   },
@@ -219,6 +258,9 @@ const ENEMY_ART = Object.freeze({
   },
   Bat: {
     sprite: { frameTime: 8, frames: [batFrame(0), batFrame(1)] }
+  },
+  BombBat: {
+    sprite: { frameTime: 8, frames: [bombBatFrame(0), bombBatFrame(1)] }
   },
   PeeperJr: {
     // The eye turns to look at the player, like the Spark Bark's. Frame 0 looks at the viewer,
@@ -407,9 +449,9 @@ function allSpriteFrames(sprite) {
   }
   for (const dirName of Object.keys(sprite.walk || {})) {
     const set = sprite.walk[dirName];
-    list = list.concat(set.still, set.cycle, set.run || [], set.act || []);
+    list = list.concat(set.still, set.cycle, set.run || [], set.act || [], set.swing || []);
   }
-  return list.concat(sprite.aimFrames || [], sprite.walkCycle || []);
+  return list.concat(sprite.aimFrames || [], sprite.walkCycle || [], sprite.spinFrames || []);
 }
 
 // True in the states where an enemy is making an attack, so the art shows the attack pose.
@@ -421,6 +463,10 @@ function isAttackingState(state) {
 function enemySpriteFrame(enemy, sprite, tick) {
   if (sprite.aimFrames) {
     return sprite.aimFrames[aimFrameIndex(enemy.facingAngle, sprite.aimFrames.length)];
+  }
+  if (sprite.spinFrames) {
+    const turn = enemy.spinAngle / (Math.PI * 2);
+    return sprite.spinFrames[Math.round(turn * sprite.spinFrames.length) % sprite.spinFrames.length];
   }
   let frames = sprite.frames;
   if (enemy.type.move === "hop" && enemy.state === "hop" && frames.length > 1) {
@@ -436,6 +482,9 @@ function enemySpriteFrame(enemy, sprite, tick) {
   }
   if (sprite.walk) {
     const set = sprite.walk[enemy.facingDir];
+    if (set.swing && enemy.state === "swing") {
+      return set.swing;
+    }
     if (set.act && isAttackingState(enemy.state)) {
       return set.act;
     }

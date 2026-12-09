@@ -210,7 +210,7 @@ function dropGearFor(enemy, depth, rng = Math.random) {
   const center = enemy.getCenter();
   const weapon = generateWeapon(rng, { depth, source: table.source });
   const half = ITEM_DROP_SIZE / 2;
-  return [makeWeaponDrop(center.x - half, center.y - half, weapon)];
+  return [makeChoiceDrop(center.x - half, center.y - half, weapon)];
 }
 
 // Makes drops for the given money ids (a list from makeChange), all starting in the air on the point

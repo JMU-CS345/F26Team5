@@ -15,7 +15,27 @@
 //   interrupt(enemy)  what a hit, or running into the player, does to it
 // Anything a behavior must remember from one frame to the next goes in enemy.memory, which is
 // emptied whenever the enemy's move state is reset. Do not add fields to Enemy for it.
+const ENEMY_SPIN_DECELERATION_FRAMES = 60;
+
 const ENEMY_MOVES = Object.freeze({
+  // Ballrog: stalks, winds up, charges off the walls and then stands dizzy (see ballrogStep). A hit
+  // to the back launches him at any point; he then bounces until a spike hit slows him to a stop.
+  spin: {
+    direct: true,
+    roams: true, // it never goes after the player
+    spinWhileWaking: true,
+    run: function (enemy, player, room) {
+      if (!player || enemy.isWaking() || enemy.spinVelocity) {
+        spinStep(enemy, room, enemy.isWaking());
+        if (enemy.spinVelocity) {
+          enemy.memory.ballrog = { mode: "dizzy", timer: BALLROG.dizzyFrames };
+        }
+        return;
+      }
+      ballrogStep(enemy, player, room);
+    }
+  },
+
   // Stands still, for turrets.
   none: {
     stationary: true,
@@ -112,6 +132,31 @@ const ENEMY_MOVES = Object.freeze({
   },
 
   // Zigzags toward the player. enemy.age counts frames, so the wobble is repeatable.
+  // A fuse starts when it first spots the player: full speed, then slowing, then still, then
+  // detonation. Stuns and shoves hold the fuse where it is.
+  fuse: {
+    run: function (enemy, player, room) {
+      const target = enemy.getTarget(player, room);
+      if (!target && enemy.fuse === 0) {
+        return;
+      }
+      const { chaseFrames, slowFrames, stopFrames } = enemy.type;
+      enemy.fuse++;
+      if (enemy.fuse >= chaseFrames + slowFrames + stopFrames) {
+        enemy.selfDestructed = true;
+        enemy.loseHealth(enemy.health);
+        return;
+      }
+      const pace = Math.min(1, Math.max(0, (chaseFrames + slowFrames - enemy.fuse) / slowFrames));
+      if (!target || pace === 0) {
+        return;
+      }
+      const step = target.sub(enemy.getCenter()).setMag(enemy.getSpeed() * pace);
+      step.rotate(Math.sin(enemy.age / ENEMY_WOBBLE_TIME) * ENEMY_WOBBLE_ANGLE);
+      moveWithCollision(enemy, step.x, step.y, room);
+    }
+  },
+
   erratic: {
     run: function (enemy, player, room) {
       const target = enemy.getTarget(player, room);
@@ -321,6 +366,119 @@ function wanderMemory(enemy) {
     enemy.memory.wander = { dir: null, timer: 0 };
   }
   return enemy.memory.wander;
+}
+
+const BALLROG = Object.freeze({
+  stalkFrames: 100, windupFrames: 45, chargeFrames: 180, dizzyFrames: 90,
+  stalkPace: 0.6, chargePace: 3, windupTurn: 6, // times his speed and his spinRate
+  bounces: 2, enragedBounces: 3 // walls a charge comes off; more below half health
+});
+
+// One frame of Ballrog on his own. Each wall a charge hits throws out a ring of fire (the
+// ballrogBurst attack). While dizzy he does not turn, so the player can get behind him.
+function ballrogStep(enemy, player, room) {
+  const memory = enemy.memory.ballrog
+    || (enemy.memory.ballrog = { mode: "stalk", timer: BALLROG.stalkFrames });
+  const pace = enemy.speed * enemy.statuses.getSpeedFactor();
+  const turn = (factor) => {
+    enemy.spinAngle = (enemy.spinAngle + enemy.type.spinRate * factor) % (Math.PI * 2);
+  };
+  const next = (mode, timer) => Object.assign(memory, { mode, timer });
+  memory.timer--;
+  if (memory.mode === "stalk") {
+    turn(1);
+    const step = player.getCenter().sub(enemy.getCenter()).setMag(pace * BALLROG.stalkPace);
+    moveWithCollision(enemy, step.x, step.y, room);
+    if (memory.timer <= 0) {
+      next("windup", BALLROG.windupFrames);
+    }
+  } else if (memory.mode === "windup") {
+    turn(BALLROG.windupTurn); // the warning: he revs up on the spot
+    if (memory.timer <= 0) {
+      memory.dir = player.getCenter().sub(enemy.getCenter()).normalize();
+      memory.bounces = enemy.health < enemy.maxHealth / 2 ? BALLROG.enragedBounces : BALLROG.bounces;
+      next("charge", BALLROG.chargeFrames);
+    }
+  } else if (memory.mode === "charge") {
+    turn(BALLROG.windupTurn);
+    let bounced = false;
+    for (const axis of ["x", "y"]) {
+      const step = memory.dir[axis] * pace * BALLROG.chargePace;
+      const before = enemy.pos[axis];
+      moveWithCollision(enemy, axis === "x" ? step : 0, axis === "y" ? step : 0, room);
+      if (Math.abs(enemy.pos[axis] - before - step) >= 0.01) {
+        memory.dir[axis] *= -1;
+        bounced = true;
+      }
+    }
+    if (bounced) {
+      enemy.memory.burst = true;
+      memory.bounces--;
+    }
+    if (memory.bounces <= 0 || memory.timer <= 0) {
+      next("dizzy", BALLROG.dizzyFrames);
+    }
+  } else if (memory.timer <= 0) {
+    next("stalk", BALLROG.stalkFrames);
+  }
+}
+
+// One frame of a spinner: turn, travel if launched, and reflect whichever direction is blocked.
+function spinStep(enemy, room, stayStill = false) {
+  if (enemy.spinDecelerationTimer > 0) {
+    enemy.spinDecelerationTimer--;
+    enemy.spinMomentum = enemy.spinDecelerationTimer / ENEMY_SPIN_DECELERATION_FRAMES;
+    if (enemy.spinDecelerationTimer === 0) {
+      enemy.spinMomentum = 0;
+      enemy.spinVelocity = null;
+      enemy.spinLevel = 0;
+    }
+  }
+  const statusFactor = enemy.statuses.getSpeedFactor();
+  const spinLevelFactor = enemy.getSpinFactor();
+  const spinFactor = statusFactor * (1 + (spinLevelFactor - 1) * enemy.spinMomentum);
+  enemy.spinAngle = (enemy.spinAngle + enemy.type.spinRate * spinFactor) % (Math.PI * 2);
+  if (!enemy.spinVelocity || stayStill) {
+    return;
+  }
+  const movementFactor = spinLevelFactor * statusFactor * enemy.spinMomentum;
+  const speed = enemy.speed * movementFactor;
+  for (const axis of ["x", "y"]) {
+    const step = enemy.spinVelocity[axis] * speed;
+    const before = enemy.pos[axis];
+    moveWithCollision(enemy, axis === "x" ? step : 0, axis === "y" ? step : 0, room);
+    if (Math.abs(enemy.pos[axis] - before - step) < 0.01) {
+      continue;
+    }
+    const side = axis === "x" ? (step > 0 ? "E" : "W") : (step > 0 ? "S" : "N");
+    if (touchesWallSpikes(enemy, room, side) && enemy.type.damageOnlyFrom === "wallSpikes") {
+      enemy.takeDamage(1, null, null, { source: "wallSpikes" });
+      enemy.spinDecelerationTimer = ENEMY_SPIN_DECELERATION_FRAMES;
+    } else if (enemy.spinDecelerationTimer === 0) {
+      enemy.spinLevel = 0;
+    }
+    enemy.spinVelocity[axis] *= -1;
+  }
+}
+
+// True when the enemy is up against a spiked stretch of the room's outer wall on this side.
+function touchesWallSpikes(enemy, room, side) {
+  const ts = room && room.tileSize;
+  return ((room && room.wallSpikes) || []).some((spike) => {
+    if (spike.side !== side) {
+      return false;
+    }
+    const alongX = side === "N" || side === "S";
+    const start = alongX ? room.x + spike.col * ts : room.y + spike.row * ts;
+    const from = alongX ? enemy.pos.x : enemy.pos.y;
+    const size = alongX ? enemy.length : enemy.width;
+    // An interior wall elsewhere does not count; check the distance from the outer wall's inner face.
+    const face = side === "N" ? enemy.pos.y - (room.y + (spike.row + 1) * ts)
+      : side === "S" ? room.y + spike.row * ts - (enemy.pos.y + enemy.width)
+      : side === "W" ? enemy.pos.x - (room.x + (spike.col + 1) * ts)
+      : room.x + spike.col * ts - (enemy.pos.x + enemy.length);
+    return Math.abs(face) < ts && from < start + ts && from + size > start;
+  });
 }
 
 // What a bouncer remembers: the axis it is closing in along.
@@ -593,6 +751,19 @@ function faceAttackDirection(enemy, dx, dy) {
 //   run(enemy, player, room)  runs once per frame and returns an array of new projectiles, often empty
 //   interrupt(enemy, attack)  what a hit does to the enemy while it is winding the attack up
 const ENEMY_ATTACKS = Object.freeze({
+  // A ring of shots each time Ballrog's charge hits a wall.
+  ballrogBurst: {
+    run: function (enemy, player, room) {
+      if (!enemy.memory.burst) {
+        return [];
+      }
+      enemy.memory.burst = false;
+      const aim = player.getCenter().sub(enemy.getCenter());
+      return fireShots(enemy, aim, enemy.getAttack());
+    },
+    interrupt: function () {} // hits do not stop it
+  },
+
   // Fires count projectiles at the player, spread degrees apart, once the cooldown is over.
   // Needs a clear line of sight. Optional attack.windup frames telegraph the shot (the enemy
   // shakes and the aim is locked when the windup starts), attack.lead from 0 to 1 aims ahead of

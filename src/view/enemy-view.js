@@ -143,6 +143,13 @@ function drawEnemy(enemy) {
   }
   push();
   translate(0, -enemy.z);
+  const slowing = enemy.type.explodes && enemy.fuse > enemy.type.chaseFrames;
+  const blink = slowing && enemy.fuse > enemy.type.chaseFrames + enemy.type.slowFrames ? 4 : 9;
+  if (slowing && Math.floor(enemy.fuse / blink) % 2 === 0) {
+    noStroke();
+    fill(255, 220, 80, 170);
+    circle(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width / 2, enemy.length * 1.5);
+  }
   // Facing up we see his back, so the bolt goes under the sprite. Every other side, it is on top.
   if (enemy.facingDir === "up") {
     drawEnemyZap(enemy);
@@ -226,6 +233,10 @@ function drawLightningStrike(p) {
 }
 
 function drawEnemyProjectile(p) {
+  if (p.reflected) {
+    drawProjectile(p);
+    return;
+  }
   if (p.isStrike) {
     drawLightningStrike(p);
     return;

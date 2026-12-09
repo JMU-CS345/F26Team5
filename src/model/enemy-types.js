@@ -12,9 +12,13 @@
 //   move           a key of ENEMY_MOVES (enemy-behaviors.js). Hopping and bouncing moves go
 //                  straight at the player through anything. The others follow the tiles around
 //                  walls. Every other enemy needs a clear line of sight to shoot or to use
-//                  sightSpeed.
+//                  sightSpeed. "fuse" needs chaseFrames, slowFrames, stopFrames and explodes: true.
 //   noKnockback    optional, true for an enemy that is never shoved by a hit or by contact. Bosses
 //                  and the Spark Bark have it.
+//   deflects       optional, true for an enemy that knocks projectiles back instead of taking damage.
+//   swingFrames    how long a deflecting enemy stays still after turning to a projectile.
+//   damageOnlyFrom optional, the only source allowed to damage this enemy ("wallSpikes").
+//   explodes       optional, true if it explodes when it dies.
 //   facing         optional. "travel" means the enemy faces the way it walks instead of turning to
 //                  the player, and only turns to the player to attack. Needed by anything whose
 //                  front matters (a shield) or that walks about without chasing.
@@ -106,7 +110,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 16,
     width: 16,
     speed: 1,
-    maxHealth: 3,
+    maxHealth: 6,
     detectionRange: 200,
     contactDamage: 1,
     move: "hop",
@@ -125,7 +129,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 32,
     width: 32,
     speed: 0.7,
-    maxHealth: 9,
+    maxHealth: 18,
     detectionRange: 200,
     contactDamage: 1,
     move: "hop",
@@ -144,7 +148,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 16,
     width: 16, // the art is 16x32, but he is tall rather than wide, so the hitbox stays 16x16
     speed: 0.75,
-    maxHealth: 5,
+    maxHealth: 10,
     detectionRange: 160,
     contactDamage: 1,
     move: "wanderChase",
@@ -162,7 +166,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 16,
     width: 16,
     speed: 0.6,
-    maxHealth: 3,
+    maxHealth: 6,
     detectionRange: 260,
     contactDamage: 1,
     move: "keepDistance",
@@ -178,7 +182,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 16,
     width: 16,
     speed: 1.4,
-    maxHealth: 2,
+    maxHealth: 4,
     detectionRange: 220,
     contactDamage: 1,
     move: "erratic",
@@ -188,11 +192,31 @@ const ENEMY_TYPES = Object.freeze({
     weakTo: ["Fire"],
     color: [140, 90, 60]
   },
+  // A slower Bat with a fuse. Once it spots the player it flies in, slows to a stop and explodes.
+  // It also explodes if killed.
+  BombBat: {
+    length: 16,
+    width: 16,
+    speed: 1,
+    maxHealth: 4,
+    detectionRange: 220,
+    contactDamage: 1,
+    move: "fuse",
+    flies: true,
+    explodes: true,
+    chaseFrames: 150,
+    slowFrames: 90,
+    stopFrames: 45,
+    attack: null,
+    boss: false,
+    weakTo: ["Fire"],
+    color: [220, 60, 20]
+  },
   PeeperJr: {
     length: 16,
     width: 16,
     speed: 0,
-    maxHealth: 4,
+    maxHealth: 8,
     detectionRange: 280,
     contactDamage: 1,
     move: "none", // a turret that turns to track the player. It can be knocked back.
@@ -215,7 +239,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 32,
     width: 32,
     speed: 0.9, // it bounces after the player the whole time, along one axis at a time
-    maxHealth: 5,
+    maxHealth: 10,
     detectionRange: 220,
     contactDamage: 1,
     move: "bounce",
@@ -233,7 +257,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 16,
     width: 16,
     speed: 0,
-    maxHealth: 4,
+    maxHealth: 8,
     detectionRange: 240,
     contactDamage: 1,
     move: "none", // a turret
@@ -251,7 +275,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 64,
     width: 64,
     speed: 1,
-    maxHealth: 40,
+    maxHealth: 80,
     detectionRange: 400,
     contactDamage: 2,
     move: "stomp",
@@ -297,7 +321,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 64,
     width: 64,
     speed: 0.8,
-    maxHealth: 130,
+    maxHealth: 260,
     detectionRange: 500,
     contactDamage: 1,
     move: "chase",
@@ -338,11 +362,35 @@ const ENEMY_TYPES = Object.freeze({
     color: [60, 40, 140]
   },
 
+  // The miniboss of the second dungeon. He spins in place until the player launches him; only wall
+  // spikes can hurt him.
+  Ballrog: {
+    length: 60,
+    width: 60,
+    speed: 1.1,
+    maxHealth: 8,
+    detectionRange: 600,
+    contactDamage: 1,
+    move: "spin",
+    spinRate: 0.035, // radians per frame at normal speed (about 3 seconds a turn)
+    spinBoost: 0.4,
+    maxSpinLevel: 4,
+    damageOnlyFrom: "wallSpikes",
+    noKnockback: true,
+    attack: { kind: "ballrogBurst", cooldown: 1, damage: 1, speed: 2.2, count: 10, spread: 36,
+      color: [255, 120, 40] },
+    lootTable: "elite",
+    boss: true, // health bar, always spawns, never falls
+    weakTo: ["Ice"],
+    resists: ["Fire"],
+    color: [200, 40, 40]
+  },
+
   Blockette: {
     length: 16,
     width: 16,
     speed: 0.5,
-    maxHealth: 4,
+    maxHealth: 8,
     detectionRange: 0, // it never notices the player: it just walks its route
     contactDamage: 1,
     move: "patrol",
@@ -358,12 +406,33 @@ const ENEMY_TYPES = Object.freeze({
     color: [60, 150, 60]
   },
 
+  // A Blockette with a tennis racket in place of the shield: it knocks shots back at the player
+  // from any side. A sword still gets through.
+  Rackette: {
+    length: 16,
+    width: 16,
+    speed: 0.5,
+    maxHealth: 8,
+    detectionRange: 0,
+    contactDamage: 1,
+    move: "patrol",
+    patrol: "follow",
+    facing: "travel",
+    deflects: true,
+    swingFrames: 18,
+    attack: null,
+    boss: false,
+    weakTo: ["Mind"],
+    resists: ["Fire"],
+    color: [60, 170, 200]
+  },
+
   // The Shadow Wizard Money Gang. None of them chase: they amble about and attack a player they see.
   ShadowWizardPurple: {
     length: 16,
     width: 16,
     speed: 0.4,
-    maxHealth: 3,
+    maxHealth: 6,
     detectionRange: 200,
     contactDamage: 1,
     move: "wander",
@@ -381,7 +450,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 16,
     width: 16, // the art is 16x32, but the hitbox stays 16x16
     speed: 0.4,
-    maxHealth: 4,
+    maxHealth: 8,
     detectionRange: 56, // only close up
     contactDamage: 1,
     move: "wander",
@@ -402,7 +471,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 32,
     width: 32,
     speed: 0.3,
-    maxHealth: 6,
+    maxHealth: 12,
     detectionRange: 220,
     contactDamage: 1,
     move: "wander",
@@ -668,6 +737,20 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.noKnockback !== undefined && typeof type.noKnockback !== "boolean") {
       bad("noKnockback must be true or false");
     }
+    if (type.deflects !== undefined && typeof type.deflects !== "boolean") {
+      bad("deflects must be true or false");
+    }
+    if (type.deflects === true && !isNumberAtLeast(type.swingFrames, 1)) {
+      bad("deflects needs swingFrames of at least 1");
+    } else if (type.swingFrames !== undefined && !isNumberAtLeast(type.swingFrames, 1)) {
+      bad("swingFrames must be a number of at least 1 or left out");
+    }
+    if (type.explodes !== undefined && typeof type.explodes !== "boolean") {
+      bad("explodes must be true or false");
+    }
+    if (type.damageOnlyFrom !== undefined && type.damageOnlyFrom !== "wallSpikes") {
+      bad('damageOnlyFrom must be "wallSpikes" or left out');
+    }
     if (type.move === "patrol" && !isPatrolPath(type.patrol)) {
       bad('patrol needs "follow" or a patrol list of { dx, dy } tile offsets, not all zero');
     }
@@ -702,6 +785,16 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
       }
       if (!isNumberAtLeast(type.speed, 0.01)) {
         bad("bounce needs speed above 0");
+      }
+    }
+    if (type.move === "fuse") {
+      for (const key of ["chaseFrames", "slowFrames", "stopFrames"]) {
+        if (!isNumberAtLeast(type[key], 1)) {
+          bad("fuse needs " + key + " of at least 1");
+        }
+      }
+      if (type.explodes !== true) {
+        bad("fuse needs explodes true");
       }
     }
     if (type.attack !== null) {

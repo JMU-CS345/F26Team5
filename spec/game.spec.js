@@ -97,6 +97,16 @@ describe("Game state", function () {
     expect(game.selectedClass).toBeNull();
   });
 
+  it("restarts with the same class after dying", function () {
+    game.selectClass("Fire");
+    game.finishCustomization();
+    expect(game.restartAfterDeath()).toBe(false);
+    game.playerDied();
+    expect(game.restartAfterDeath()).toBe(true);
+    expect(game.isPlaying()).toBe(true);
+    expect(game.selectedClass).toBe("Fire");
+  });
+
   it("only starts a new run after dying", function () {
     expect(game.newRun()).toBe(false);
     game.selectClass("Mind");
@@ -196,7 +206,7 @@ describe("game flow", function () {
   it("lets projectiles kill an enemy", function () {
     const { room } = makeRun("Fire");
     const enemy = new Enemy(120, 80);
-    for (let shot = 0; shot < 5; shot++) {
+    for (let shot = 0; shot < 20; shot++) {
       const proj = new Projectile(90, 88, new p5.Vector(1, 0));
       for (let step = 0; step < 20; step++) {
         proj.update(room);

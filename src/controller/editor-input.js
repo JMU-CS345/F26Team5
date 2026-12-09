@@ -18,7 +18,9 @@ const EDITOR_LIBRARY_AREA = Object.freeze({ x: 184, y: 112, w: 856 });
 const EDITOR_PALETTE_CATEGORIES = Object.freeze([
   Object.freeze({ id: "terrain", label: "Terrain", chars: Object.freeze(["#", ".", "o", "x"]) }),
   Object.freeze({ id: "markers", label: "Markers", chars: Object.freeze(["+", "=", ">", "@"]) }),
-  Object.freeze({ id: "objects", label: "Objects", chars: Object.freeze(["C", "k", "$", "b", "q", "^", "!", "F", "W", "N"]) }),
+  Object.freeze({ id: "objects", label: "Objects", chars: Object.freeze([
+    "C", "k", "$", "b", "q", "^", "w", "!", "F", "W", "N"
+  ]) }),
   Object.freeze({ id: "enemies", label: "Enemies", enemyTypes: true })
 ]);
 
@@ -30,6 +32,16 @@ function editorCategoryChars(category) {
 
 function editorCategoryFor(char) {
   return EDITOR_PALETTE_CATEGORIES.find((category) => editorCategoryChars(category).includes(char)) || null;
+}
+
+function editorPaletteDisabledReason(item, editor) {
+  if (item.roles && !item.roles.includes(editor.role)) {
+    return item.label + " is only for " + item.roles.join(" or ") + " rooms.";
+  }
+  if (item.char === WALL_SPIKE_TOOL && !editor.hasBallrog()) {
+    return "Wall spikes need Ballrog in the room.";
+  }
+  return null;
 }
 
 // Every tile on the straight line between two tiles, so a fast drag leaves no gaps.
@@ -194,8 +206,9 @@ class EditorSession {
     if (item === null) {
       return false;
     }
-    if (item.roles && !item.roles.includes(this.editor.role)) {
-      this.say(item.label + " is only for " + item.roles.join(" or ") + " rooms.");
+    const disabledReason = editorPaletteDisabledReason(item, this.editor);
+    if (disabledReason !== null) {
+      this.say(disabledReason);
       return false;
     }
     this.paletteCategory = editorCategoryFor(char).id;
@@ -658,10 +671,11 @@ function editorLayout(session) {
   const categoryChars = editorCategoryChars(category);
   const paletteItems = EDITOR_PALETTE.filter((item) => categoryChars.includes(item.char));
   paletteItems.forEach((item, i) => {
-    const disabled = Boolean(item.roles) && !item.roles.includes(editor.role);
+    const disabledReason = editorPaletteDisabledReason(item, editor);
     add("pal:" + item.char, 12 + (i % 2) * 84,
       EDITOR_PALETTE_TOP + Math.floor(i / 2) * EDITOR_PALETTE_ROW_STEP, 80, EDITOR_PALETTE_ROW_STEP, item.label,
-      { char: item.char, on: !session.eraser && session.selected === item.char, disabled });
+      { char: item.char, on: !session.eraser && session.selected === item.char,
+        disabled: disabledReason !== null, disabledReason });
   });
   const x = 1056;
   add("test", x, 64, 212, 44, "Play Test", { primary: true });

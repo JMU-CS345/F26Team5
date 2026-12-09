@@ -166,7 +166,7 @@ describe("a player wearing armor", function () {
     const player = new Player(0, 0, "Fire");
     const robe = player.inventory.unequip("body");
     expect(player.stats.resolve).toBe(5);
-    expect(player.getDamage(1, "Fire")).toBeCloseTo(2 * CLASS_DAMAGE_BONUS);
+    expect(player.getDamage(1, "Fire")).toBeCloseTo((1 + 4 * DAMAGE_PER_STAT_POINT) * CLASS_DAMAGE_BONUS);
     player.inventory.equip(robe);
     expect(player.stats.resolve).toBe(6);
   });

@@ -201,5 +201,5 @@ function drawDeathScreen(stats, goldKept, goldLost) {
   text("Best item found: " + best, width / 2, height / 2 + 60);
   text("Gold kept: " + goldKept + "   Gold lost: " + goldLost, width / 2, height / 2 + 105);
   textSize(22);
-  text("Press Enter to return to the title", width / 2, height / 2 + 140);
+  text("Press Enter to restart, or Esc for the title", width / 2, height / 2 + 140);
 }

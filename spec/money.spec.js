@@ -65,20 +65,20 @@ describe("what monsters pay", function () {
   const pay = (typeName, rng = middle) => rollGoldDrop(new Enemy(0, 0, typeName), rng);
 
   it("scores an enemy type by health, contact damage, attack and shield", function () {
-    expect(enemyPower(ENEMY_TYPES.Jelly)).toBe(5);
-    expect(enemyPower(ENEMY_TYPES.Bat)).toBe(4);
-    expect(enemyPower(ENEMY_TYPES.Skeleton)).toBe(6);
-    expect(enemyPower(ENEMY_TYPES.PeeperJr)).toBe(9); // three shots at a time
-    expect(enemyPower(ENEMY_TYPES.Blockette)).toBe(8); // the shield counts
-    expect(enemyPower(ENEMY_TYPES.DemonKnight)).toBe(47); // its best phase is a spread of three
+    expect(enemyPower(ENEMY_TYPES.Jelly)).toBe(8);
+    expect(enemyPower(ENEMY_TYPES.Bat)).toBe(6);
+    expect(enemyPower(ENEMY_TYPES.Skeleton)).toBe(9);
+    expect(enemyPower(ENEMY_TYPES.PeeperJr)).toBe(13); // three shots at a time
+    expect(enemyPower(ENEMY_TYPES.Blockette)).toBe(12); // the shield counts
+    expect(enemyPower(ENEMY_TYPES.DemonKnight)).toBe(87); // its best phase is a spread of three
   });
 
   it("pays a weak monster in coins and ingots and a strong one in gems", function () {
-    expect(pay("Bat")).toBe(20);
-    expect(makeChange(pay("Bat"))).toEqual(["coin", "coin"]);
-    expect(pay("Jelly")).toBe(25);
-    expect(makeChange(pay("Jelly"))).toEqual(["ingot"]);
-    expect(makeChange(pay("PeeperJr"))).toEqual(["ingot", "coin", "coin"]); // 45
+    expect(pay("Bat")).toBe(30);
+    expect(makeChange(pay("Bat"))).toEqual(["coin", "coin", "coin"]);
+    expect(pay("Jelly")).toBe(40);
+    expect(makeChange(pay("Jelly"))).toEqual(["coin", "coin", "coin", "coin"]);
+    expect(makeChange(pay("PeeperJr"))).toEqual(["ingot", "coin", "coin", "coin", "coin"]); // 65
   });
 
   it("pays a stronger monster more than a weaker one", function () {
@@ -93,7 +93,7 @@ describe("what monsters pay", function () {
   });
 
   it("pays the boss three times its power, enough for green gems", function () {
-    expect(pay("DemonKnight")).toBe(705);
+    expect(pay("DemonKnight")).toBe(1305);
     expect(makeChange(pay("DemonKnight"))).toContain("greenGem");
   });
 
@@ -128,7 +128,9 @@ describe("what monsters pay", function () {
     });
     expect(withIngot.length).toBeGreaterThan(3);
     expect(withIngot).toContain("Jelly");
-    const pieces = dropMoneyFor(new Enemy(0, 0, "Jelly"), new NormalRoom(0, 0, 160, 160), middle);
+    const jelly = new Enemy(0, 0, "Jelly");
+    jelly.maxHealth = 3; // 25 gold
+    const pieces = dropMoneyFor(jelly, new NormalRoom(0, 0, 160, 160), middle);
     expect(pieces.map((drop) => drop.money.id)).toEqual(["ingot"]);
   });
 
@@ -188,7 +190,8 @@ describe("dropMoneyFor", function () {
   });
 
   it("tosses a single piece straight up, so it lands where the enemy died", function () {
-    const enemy = new Enemy(64, 64, "Jelly"); // 25 gold, one ingot
+    const enemy = new Enemy(64, 64, "Jelly");
+    enemy.maxHealth = 3; // 25 gold, one ingot
     const [piece] = dropMoneyFor(enemy, room, () => 0.5);
     const start = { x: piece.x, y: piece.y };
     expect(piece.money.id).toBe("ingot");

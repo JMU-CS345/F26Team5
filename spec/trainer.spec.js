@@ -51,9 +51,9 @@ describe("stat levels: caps, labels and effects", function () {
   it("describe what one level does", function () {
     expect(describeStatLevel("health")).toBe("+1 max health");
     expect(describeStatLevel("speed")).toBe("+5% walking speed");
-    expect(describeStatLevel("resolve")).toBe("+25% Fire damage");
-    expect(describeStatLevel("constitution")).toBe("+25% Ice damage");
-    expect(describeStatLevel("intelligence")).toBe("+25% Mind damage");
+    expect(describeStatLevel("resolve")).toBe("+15% Fire damage");
+    expect(describeStatLevel("constitution")).toBe("+15% Ice damage");
+    expect(describeStatLevel("intelligence")).toBe("+15% Mind damage");
   });
 });
 
@@ -79,7 +79,7 @@ describe("Trainer", function () {
       expect(resolve.current).toBe(player.stats.resolve); // 3 from the class, 3 from the set
       expect(resolve.next).toBe(resolve.current + STAT_LEVEL_BONUS.resolve);
       expect(resolve.cap).toBe(STAT_LEVEL_CAP.resolve);
-      expect(resolve.effect).toBe("+25% Fire damage");
+      expect(resolve.effect).toBe("+15% Fire damage");
     });
 
     it("charges the same for every stat, and more for every level already bought in any of them", function () {

@@ -2,8 +2,9 @@
 // for room-templates.js, and handed to the dungeons. No p5 drawing calls, so Jasmine can test it.
 // Load after template-room.js, room-templates.js and dungeon-definitions.js.
 //
-// A saved room is its template (name, role, rows and maybe patrols, see room-templates.js) plus
-// stages: one true or false for each dungeon, saying whether that dungeon may use the room.
+// A saved room is its template (name, role, rows and maybe patrols or wall spikes, see
+// room-templates.js) plus stages: one true or false for each dungeon, saying whether that dungeon
+// may use the room.
 
 const CUSTOM_ROOMS_KEY = "mageQuest.customRooms";
 const ROOM_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,29}$/;
@@ -57,6 +58,9 @@ function customRoomTemplate(entry) {
   const template = { name: entry.name, role: entry.role, rows: entry.rows.slice() };
   if (Array.isArray(entry.patrols) && entry.patrols.length > 0) {
     template.patrols = entry.patrols.map((route) => route.map((stop) => ({ col: stop.col, row: stop.row })));
+  }
+  if (Array.isArray(entry.wallSpikes)) {
+    template.wallSpikes = entry.wallSpikes.map((spike) => ({ ...spike }));
   }
   return template;
 }
@@ -158,13 +162,21 @@ function roomExportText(entry) {
     lines.push("      " + JSON.stringify(row) + (i < entry.rows.length - 1 ? "," : ""));
   });
   const patrols = entry.patrols || [];
-  if (patrols.length === 0) {
-    lines.push("    ]");
-  } else {
-    lines.push("    ],");
+  const wallSpikes = entry.wallSpikes;
+  const extraFields = [];
+  if (patrols.length > 0) {
     const routes = patrols.map((route) => "[ " + route.map((s) => "{ col: " + s.col + ", row: " + s.row + " }").join(", ") + " ]");
-    lines.push("    patrols: [ " + routes.join(", ") + " ]");
+    extraFields.push("patrols: [ " + routes.join(", ") + " ]");
   }
+  if (Array.isArray(wallSpikes)) {
+    const ranges = wallSpikes.map((spike) =>
+      '{ side: "' + spike.side + '", from: ' + spike.from + ", to: " + spike.to + " }");
+    extraFields.push("wallSpikes: [" + (ranges.length > 0 ? " " + ranges.join(", ") + " " : "") + "]");
+  }
+  lines.push("    ]" + (extraFields.length > 0 ? "," : ""));
+  extraFields.forEach((field, i) => {
+    lines.push("    " + field + (i < extraFields.length - 1 ? "," : ""));
+  });
   lines.push("  },");
   return lines.join("\n");
 }
