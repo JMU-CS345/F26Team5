@@ -141,7 +141,7 @@ const EDITOR_ENEMY_HELP = Object.freeze({
   },
   V: {
     what: "A flying boss. It weaves over pits and spits a spread of three. Below half health it lunges in straight lines and alternates spreads of three and five. Hits never shove it.",
-    use: "For boss rooms. It flies, so pits do not stop it. Keep a 3x3 tile area around it clear. It drops a weapon."
+    use: "For boss rooms. It flies, so pits do not stop it. Keep a 5x5 tile area around it clear. It drops a weapon."
   },
   L: {
     what: "Patrols, and shrugs off any hit that lands on its front. A hit on its side or back hurts. It has no attack, but touching it does damage.",

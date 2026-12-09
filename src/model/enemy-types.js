@@ -293,10 +293,10 @@ const ENEMY_TYPES = Object.freeze({
   // spore spreads. Below half health it enrages: it lunges in a straight line (hop), stops to spit
   // a spread, and lunges again. The hop keys below are only used by that phase.
   MossWyrm: {
-    length: 32,
-    width: 32,
+    length: 48,
+    width: 48,
     speed: 1.1,
-    maxHealth: 34,
+    maxHealth: 60,
     detectionRange: 360,
     contactDamage: 1,
     move: "erratic",

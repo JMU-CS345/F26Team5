@@ -86,7 +86,7 @@ describe("what monsters pay", function () {
     expect(pay("Skeleton")).toBeLessThan(pay("PeeperJr"));
     expect(pay("ShadowWizardPurple")).toBeLessThan(pay("ShadowWizardGreen"));
     for (const name of ENEMY_TYPE_NAMES) {
-      if (name !== "DemonKnight" && name !== "Archmage") {
+      if (!ENEMY_TYPES[name].boss) { // a boss can pay as much as the Demon Knight, or more
         expect(pay(name)).toBeLessThan(pay("DemonKnight"));
       }
     }

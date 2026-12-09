@@ -315,11 +315,11 @@ const ENEMY_ART = Object.freeze({
     }
   },
   MossWyrm: {
-    // 32x32 on a 32x32 hitbox, drawn at full size. It flaps while it flies and lunges, opens its
+    // 32x32 art drawn at 1.5 times its size, to fill the 48x48 hitbox. It flaps while it flies and lunges, opens its
     // jaws while it winds up a spit, and closes them as it recovers.
     sprite: {
       frameTime: 8,
-      scale: 1,
+      scale: 1.5,
       frames: [0, 1, 2, 3].map((col) => wyrmFrame(col, 0)),
       states: {
         windup: [0, 1, 2].map((col) => wyrmFrame(col, 1)),
