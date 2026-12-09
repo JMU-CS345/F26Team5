@@ -80,7 +80,7 @@ function drawWardenOpenRing(enemy) {
   noFill();
   stroke(...PALETTE.gold, 120 + 120 * pulse);
   strokeWeight(2);
-  ellipse(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width - 2, enemy.length + 8 + 4 * pulse,
-    (enemy.length + 8 + 4 * pulse) / 2);
+  const across = enemy.length + 8 + 4 * pulse;
+  ellipse(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width - 2, across, across / 2);
   pop();
 }

@@ -600,7 +600,10 @@ describe("Every enemy type", function () {
       let player;
       let enemy;
       const type = ENEMY_TYPES[name];
-      const sealed = type.shell ? type.shell.sealed : 1; // a shelled boss takes only this much of a hit
+      let sealed = 1; // a shelled boss takes only this fraction of a hit
+      if (type.shell) {
+        sealed = type.shell.sealed;
+      }
 
       beforeEach(function () {
         room = new NormalRoom(0, 0, 640, 400);
@@ -619,7 +622,10 @@ describe("Every enemy type", function () {
         enemy.takeDamage(1);
         expect(enemy.hurtTimer).toBeGreaterThan(0);
         // a shell takes fractions of a hit, so one more hit covers the rounding
-        const hits = type.shell ? Math.ceil(type.maxHealth / sealed) + 1 : type.maxHealth;
+        let hits = type.maxHealth;
+        if (type.shell) {
+          hits = Math.ceil(type.maxHealth / sealed) + 1;
+        }
         for (let i = 1; i < hits; i++) {
           enemy.takeDamage(1);
         }

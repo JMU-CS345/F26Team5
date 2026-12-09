@@ -71,12 +71,14 @@ describe("Prism Warden", () => {
       expect(validateEnemyTypes(withAttack({ expose: 0 })).length).toBeGreaterThan(0);
       const badShell = { Test: { ...ENEMY_TYPES.PrismWarden, shell: { sealed: 0, exposed: 2 } } };
       expect(validateEnemyTypes(badShell).length).toBeGreaterThan(0);
-      const weakShell = { Test: { ...ENEMY_TYPES.PrismWarden, shell: { sealed: 0.5, exposed: 0.5 } } };
+      const weakShell = { Test: { ...ENEMY_TYPES.PrismWarden,
+        shell: { sealed: 0.5, exposed: 0.5 } } };
       expect(validateEnemyTypes(weakShell).length).toBeGreaterThan(0);
     });
 
     it("rejects beam-only keys on another kind of attack", () => {
-      const types = { Test: { ...ENEMY_TYPES.Archmage, attack: { ...ENEMY_TYPES.Archmage.attack, regrow: 1 } } };
+      const attack = { ...ENEMY_TYPES.Archmage.attack, regrow: 1 };
+      const types = { Test: { ...ENEMY_TYPES.Archmage, attack } };
       expect(validateEnemyTypes(types).some((p) => p.includes("beam"))).toBe(true);
     });
   });
@@ -397,7 +399,8 @@ describe("Prism Warden", () => {
       expect(validateEnemyArt()).toEqual([]);
       const frames = allSpriteFrames(sprite);
       expect(frames.length).toBe(5);
-      expect(frames.every((f) => f.sheet === "assets/enemy/Prism Warden.png" && f.w === 48)).toBe(true);
+      const sheet = "assets/enemy/Prism Warden.png";
+      expect(frames.every((f) => f.sheet === sheet && f.w === 48)).toBe(true);
     });
 
     it("shows the shut crystal, the charging one and the split one", () => {
@@ -483,13 +486,13 @@ describe("Prism Warden", () => {
       const dungeon = generateDungeonFor(2, { seed: 5, screenX: 320, screenY: 160 });
       const room = dungeon.rooms.find((r) => r.role === "miniboss");
       room.onEnter();
-      expect(room.exits.every((e) => e.tiles.every((t) => room.getTile(t.col, t.row) === TILE.DOOR_CLOSED)))
-        .toBe(true);
+      const allAre = (tile) => room.exits.every((e) =>
+        e.tiles.every((t) => room.getTile(t.col, t.row) === tile));
+      expect(allAre(TILE.DOOR_CLOSED)).toBe(true);
       room.enemies[0].health = 0;
       room.enemies = [];
       room.onClear();
-      expect(room.exits.every((e) => e.tiles.every((t) => room.getTile(t.col, t.row) === TILE.DOOR_OPEN)))
-        .toBe(true);
+      expect(allAre(TILE.DOOR_OPEN)).toBe(true);
     });
   });
 

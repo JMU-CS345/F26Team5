@@ -91,7 +91,10 @@ function castBeams(enemy, attack, room, aim) {
 
 // Puts back the fraction of the lost pillars the attack says, spread evenly, on free tiles.
 function regrowPillars(enemy, warden, room, player, attack) {
-  const fraction = attack.regrow === undefined ? 1 : attack.regrow;
+  let fraction = 1;
+  if (attack.regrow !== undefined) {
+    fraction = attack.regrow;
+  }
   const blockers = [player.getBounds(), enemy.getBounds()];
   warden.pillars.forEach((tile, i) => {
     if (Math.floor((i + 1) * fraction) <= Math.floor(i * fraction)) {
@@ -99,7 +102,8 @@ function regrowPillars(enemy, warden, room, player, attack) {
     }
     const box = { x: room.x + tile.col * room.tileSize, y: room.y + tile.row * room.tileSize,
       w: room.tileSize, h: room.tileSize };
-    if (room.getTile(tile.col, tile.row) === TILE.FLOOR && !blockers.some((b) => rectsOverlap(box, b))) {
+    const free = !blockers.some((b) => rectsOverlap(box, b));
+    if (room.getTile(tile.col, tile.row) === TILE.FLOOR && free) {
       room.setTile(tile.col, tile.row, TILE.INTERIOR_WALL);
     }
   });
@@ -138,7 +142,8 @@ const BEAM_ATTACK = {
         warden.fired = true;
         fireBeams(enemy, warden, attack, room);
       }
-      if (!enemy.swingHit && warden.beams.some((b) => beamTouchesRect(b, player.getBounds(), attack.width))) {
+      const reached = warden.beams.some((b) => beamTouchesRect(b, player.getBounds(), attack.width));
+      if (!enemy.swingHit && reached) {
         enemy.swingHit = true; // one hit per beam
         player.takeDamage(attack.damage, enemy.directionTo(player));
       }
