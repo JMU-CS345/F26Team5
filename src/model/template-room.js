@@ -45,7 +45,8 @@ const ENEMY_CHARS = Object.freeze({
   L: "Blockette",
   P: "ShadowWizardPurple",
   Y: "ShadowWizardYellow",
-  G: "ShadowWizardGreen"
+  G: "ShadowWizardGreen",
+  H: "PrismWarden"
 });
 const DOOR_CHAR = "+";
 const OVERWORLD_EXIT_CHAR = "=";
@@ -186,7 +187,8 @@ function parseRoomTemplate(template) {
     chestSpot: null,
     doors: [],
     overworldExit: null,
-    onwardDoor: null
+    onwardDoor: null,
+    miniboss: template.miniboss === true // the generator puts exactly one of these in a dungeon
   };
   const trapCells = [];
   for (let row = 0; row < parsed.rows; row++) {

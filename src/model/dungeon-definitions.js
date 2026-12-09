@@ -44,7 +44,7 @@ const STAGE_2_ROOMS = Object.freeze([
 ]);
 const STAGE_3_ROOMS = Object.freeze([
   ...STAGE_2_ROOMS, "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
-  "boss-court", "chest-moat"
+  "boss-court", "chest-moat", "prism-sanctum"
 ]);
 
 const DUNGEON_DEFINITIONS = Object.freeze([

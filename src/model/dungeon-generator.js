@@ -141,11 +141,13 @@ function generateDungeon(options = {}) {
   const rng = createRng(seed);
   const library = templates.map(parseRoomTemplate);
   const poolFor = (role) => {
-    const pool = library.filter((t) => t.role === role);
-    return pool.length > 0 ? pool : library.filter((t) => t.role === "normal");
+    const pool = library.filter((t) => t.role === role && !t.miniboss);
+    return pool.length > 0 ? pool : library.filter((t) => t.role === "normal" && !t.miniboss);
   };
   // The chest rooms and the key rooms there are to pick from. A kind with none is simply not built.
   const lockPools = { chest: library.filter((t) => t.role === "chest"), key: library.filter((t) => t.role === "key") };
+
+  const minibosses = library.filter((t) => t.miniboss);
 
   // The roles of the rooms between the start and the boss, in the order they are placed: ordinary
   // rooms, and lockedRooms each of chest rooms and key rooms (fewer if the dungeon is too small or
@@ -217,8 +219,16 @@ function generateDungeon(options = {}) {
     const normalCount = Math.max(0, roomCount - 2);
     const normals = poolFor("normal");
     const stuck = new Set(); // rooms where nothing fits any more
-    const roles = slotRoles(normalCount);
     let caves = 0;
+    let roles = slotRoles(normalCount);
+    // One miniboss room, somewhere in the second half of the dungeon.
+    if (minibosses.length > 0 && normalCount > 0) {
+      roles = roles || Array(normalCount).fill("normal");
+      const open = roles.map((r, i) => i).filter((i) => roles[i] === "normal" && i >= normalCount / 2);
+      if (open.length > 0) {
+        roles[open[Math.floor(rng() * open.length)]] = "miniboss";
+      }
+    }
     while (placed.length - 1 < normalCount) {
       const choices = placed.filter((p) => !stuck.has(p.id) && openDoors(p).length > 0);
       if (choices.length === 0) {
@@ -240,7 +250,7 @@ function generateDungeon(options = {}) {
         }
       }
       if (!grown) {
-        grown = attach(a, role === "normal" ? normals : lockPools[role], role);
+        grown = attach(a, role === "normal" ? normals : role === "miniboss" ? minibosses : lockPools[role], role);
       }
       if (!grown) {
         stuck.add(a.id);

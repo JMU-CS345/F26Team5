@@ -13,7 +13,7 @@
 //   F  Shrine of Fury   W  Shrine of Swiftness   N  Shrine of Renewal (one shrine per room)
 //   J  Jelly   M  Big Jelly (32x32; splits into two Jellies)   Z  Ghoul
 //   S  Skeleton   B  Bat   E  Peeper Jr. (an eye turret)
-//   D  Demon Knight (the boss, 64x64, on floor)
+//   D  Demon Knight (the boss, 64x64, on floor)   H  Prism Warden (a mini boss, 48x48; see miniboss)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
 //   P  purple Shadow Wizard   Y  yellow Shadow Wizard   G  green Shadow Wizard (32x32)
@@ -49,6 +49,9 @@
 // of each as it has locked chests (dungeon-definitions.js), so dungeon 1 uses one chest room and one
 // key room, dungeon 2 two of each and dungeon 3 three.
 // Size: 8 to 40 tiles wide and 8 to 25 tall. Every room needs at least one door.
+// miniboss: true marks a room the generator places exactly once per dungeon, in the second half of
+// the rooms between the start and the boss. Its template role stays "normal". Put it in a dungeon's
+// room list and it is used; it is never picked as an ordinary room.
 // Patrols: a room can give its Blockettes a route. Add  patrols: [ [ { col, row }, ... ], ... ]  after
 // rows. Each route is a list of stops (the column and row of a floor tile, counting from 0 at the
 // top left corner of the drawing), starts on the tile of the L that walks it, and goes through the
@@ -1137,6 +1140,34 @@ const ROOM_TEMPLATES = [
       "#..E............................E..#",
       "#..................................#",
       "#################>>#################"
+    ]
+  },
+  {
+    name: "prism-sanctum",
+    role: "normal",
+    miniboss: true,
+    // The Prism Warden (H, 48x48: keep a 5x5 tile area around it clear). The five 2x2 pillars are
+    // the crystals its beam has to be stopped by. Doors on every wall, shut until it is dead.
+    rows: [
+      "##############++###############",
+      "#.............................#",
+      "#.............................#",
+      "#.............................#",
+      "#..............H..............#",
+      "#.....xx...............xx.....#",
+      "#.....xx...............xx.....#",
+      "#.............................#",
+      "+.............................+",
+      "+.............xx..............+",
+      "#.............xx..............#",
+      "#.............................#",
+      "#.....xx...............xx.....#",
+      "#.....xx...............xx.....#",
+      "#.............................#",
+      "#.............................#",
+      "#.............................#",
+      "#.............................#",
+      "##############++###############"
     ]
   }
 ];
