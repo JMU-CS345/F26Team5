@@ -262,13 +262,16 @@ function drawClassMenu(game) {
   drawMenuHints(accentOfHighlighted);
 }
 
-// Shows the chosen class during a run, top right.
+// Shows the chosen class during a run, bottom right, just above the Inventory button
+// (kept out of the top right, where the dungeon minimap goes).
 function drawClassLabel(mageClass) {
+  push();
   noStroke();
   fill(...CLASS_COLORS[mageClass]);
   textSize(24);
-  textAlign(RIGHT, CENTER);
-  text(mageClass + " Mage", width - 20, 34);
+  textAlign(RIGHT, BOTTOM);
+  text(mageClass + " Mage", INVENTORY_HUD_BUTTON.x + INVENTORY_HUD_BUTTON.w, INVENTORY_HUD_BUTTON.y - 8);
+  pop();
 }
 
 // The character creator (the customization screen): a preview card of the player on the left and
