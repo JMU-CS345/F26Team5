@@ -296,8 +296,12 @@ function drawLighting(run) {
   if (!room.area) {
     return;
   }
-  if (lightLayer === null) {
-    lightLayer = createGraphics(SCREEN_COLS * TILE_SIZE, SCREEN_ROWS * TILE_SIZE);
+  // As big as the room: a cave is bigger than the screen, and darkness must cover all of it.
+  if (lightLayer === null || lightLayer.width !== room.width || lightLayer.height !== room.height) {
+    if (lightLayer !== null) {
+      lightLayer.remove();
+    }
+    lightLayer = createGraphics(room.width, room.height);
     lightLayer.pixelDensity(1); // soft anyway, and a quarter of the work on a sharp screen
   }
   const g = lightLayer;

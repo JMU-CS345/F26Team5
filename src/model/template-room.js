@@ -291,8 +291,16 @@ function validateRoomTemplates(templates = ROOM_TEMPLATES) {
       bad("every row must be the same length");
       return;
     }
-    if (cols < 8 || rows < 8 || cols > SCREEN_COLS || rows > SCREEN_ROWS) {
-      bad("size " + cols + "x" + rows + " must be 8 to " + SCREEN_COLS + " wide and 8 to " + SCREEN_ROWS + " tall");
+    // Caves (cave-generator.js) are meant to be bigger than the screen; the camera follows them.
+    let maxCols = SCREEN_COLS;
+    let maxRows = SCREEN_ROWS;
+    if (t.cave === true) {
+      maxCols = CAVE_MAX_COLS;
+      maxRows = CAVE_MAX_ROWS;
+    }
+    if (cols < 8 || rows < 8 || cols > maxCols || rows > maxRows) {
+      bad("size " + cols + "x" + rows + " must be 8 to " + maxCols + " wide and 8 to " + maxRows
+        + " tall");
       return;
     }
 

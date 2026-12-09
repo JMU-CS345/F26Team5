@@ -258,6 +258,16 @@ describe("debug menu player and room entries", function () {
     expect(run.room.cleared).toBe(true);
   });
 
+  it("goes to the cave, or says why it cannot", function () {
+    const entry = entryNamed(menu, "Player & Room", "Go to cave");
+    const caveRun = new Run(generateDungeon({ seed: 5, caveChance: 1 }), "Fire", PLAYER_MODEL_NAMES[0],
+      makeAppearance());
+    expect(entry.run({ run: caveRun, dialogue: ctx.dialogue })).toBe("Went to the cave");
+    expect(caveRun.room.isCave).toBe(true);
+    const plainRun = new Run(generateDungeon({ seed: 5 }), "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    expect(entry.run({ run: plainRun, dialogue: ctx.dialogue })).toBe("This dungeon has no cave");
+  });
+
   it("adds and removes the Elder NPC", function () {
     const entry = entryNamed(menu, "Player & Room", "Toggle Elder NPC");
     expect(entry.run(ctx)).toBe("Elder added");
