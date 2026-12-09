@@ -24,6 +24,7 @@ function drawMinimap(dungeon, currentRoom) {
     else if (room.isCave) fill(140, 110, 80);
     else if (room.role === "key") fill(170, 110, 200);
     else if (room.role === "chest") fill(80, 150, 220);
+    else if (room.isCave) fill(140, 110, 80);
     else fill(110, 110, 140);
     rect(x, y, room.cols * scale - 1, room.rows * scale - 1);
 

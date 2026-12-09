@@ -127,10 +127,10 @@ function generateDungeon(options = {}) {
     healthScale = 1,
     enemyDensity = 1,
     tileTint = null,
+    lockedRooms = 0,
     caveChance = 0,
     maxCaves = 1,
-    caveEnemies = "JZSB",
-    lockedRooms = 0
+    caveEnemies = "JZSB"
   } = options;
 
   const problems = validateRoomTemplates(templates);
@@ -238,7 +238,7 @@ function generateDungeon(options = {}) {
         ? choices[Math.floor(rng() * choices.length)]
         : choices[choices.length - 1];
       const role = roles === null ? "normal" : roles[placed.length - 1];
-      // Only roll for a cave in a normal slot; when caves are off, preserve old random layouts.
+      // Only roll for caves in normal slots when enabled, preserving old layouts otherwise.
       let grown = null;
       if (role === "normal" && caves < maxCaves && caveChance > 0 && rng() < caveChance) {
         const cave = parseRoomTemplate(generateCaveTemplate(rng, "cave-" + caves, caveEnemies));
