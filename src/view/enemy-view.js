@@ -225,13 +225,16 @@ function drawLightningStrike(p) {
   pop();
 }
 
-// A round orb of light in square art pixels. Cold on the way in, gold once it is sent back.
+// A round orb of light in square art pixels. Cold on the way in, gold once sent back, purple if cursed.
 function drawMirrorOrb(p) {
   const px = p.length / 6;
   const c = p.getCenter();
   let rim = [90, 150, 230];
   let core = [200, 235, 255];
-  if (p.reflected) {
+  if (p.kind === "cursed") {
+    rim = [120, 40, 160];
+    core = [255, 90, 140]; // purple and pink whichever way it flies: never one to swing at
+  } else if (p.reflected) {
     rim = [255, 190, 60];
     core = [255, 245, 170];
   }

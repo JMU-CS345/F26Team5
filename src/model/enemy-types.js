@@ -80,9 +80,10 @@
 //                  times as much. resists is the same for elements that hurt it
 //                  ELEMENT_RESIST_MULTIPLIER times as much. Neutral hits (the sword) and other
 //                  elements do normal damage. An element cannot be in both lists.
-//   reflect        (inside a shoot attack) { damage, speed }: its shots are orbs that a sword swing
-//                  sends back. A sent back orb flies home at that speed and hurts the shooter for
-//                  that damage.
+//   reflect        (inside a shoot attack) { damage, speed, heal }: its shots are orbs that a sword
+//                  swing sends back. A blue orb sent back flies home at that speed and hurts the
+//                  shooter for that damage. A cursed one heals it by heal instead. A volley may
+//                  list kinds ("blue" or "cursed") and speeds, one for each orb in turn.
 //   reflectOnly    optional, true for an enemy that nothing hurts except its own orbs sent back
 //   boss           true shows a health bar at the top of the screen
 //   phases         optional list like [{ below: 0.5, speed: 1.6, move: "chase", attack: {...} }].
@@ -421,33 +422,57 @@ const ENEMY_TYPES = Object.freeze({
     color: [0, 160, 0]
   },
 
-  // A mini boss. Nothing hurts it but its own orbs: it lobs a slow one, and a swing of the sword
-  // sends it back for a hit. Past half health it throws pairs.
+  // A mini boss. Nothing hurts it but its own blue orbs sent back with a sword swing. Cursed
+  // (purple) orbs heal it if sent back, so they are for dodging. Later throws mix speeds and kinds.
   MirrorSprite: {
     length: 32,
     width: 32,
     speed: 0.8,
-    maxHealth: 10,
+    maxHealth: 14,
     detectionRange: 300,
     contactDamage: 1,
     move: "keepDistance",
     keepRange: 150,
     noKnockback: true,
     flies: true,
-    attack: { kind: "shoot", cooldown: 180, damage: 1, speed: 1.6, windup: 50, recover: 20,
-      reflect: { damage: 1, speed: 3.4 }, color: [255, 220, 120] },
+    attack: { kind: "shoot", cooldown: 170, damage: 1, speed: 1.6, windup: 50, recover: 20,
+      reflect: { damage: 1, speed: 3.4, heal: 1 }, color: [255, 220, 120] },
     phases: [
       {
-        below: 0.5,
+        // Two orbs at different speeds, so they arrive apart, and now and then a cursed one.
+        below: 0.7,
         attack: {
           kind: "shoot",
           cooldown: 150,
           damage: 1,
+          speed: 1.6,
+          volleys: [
+            { count: 1, spread: 0 },
+            { count: 2, spread: 40, speeds: [1.4, 2.4] },
+            { count: 1, spread: 0, kinds: ["cursed"] }
+          ],
+          windup: 50,
+          recover: 20,
+          reflect: { damage: 1, speed: 3.4, heal: 1 },
+          color: [255, 220, 120]
+        }
+      },
+      {
+        // Blue and cursed mixed in the same throw, and one fast single.
+        below: 0.35,
+        attack: {
+          kind: "shoot",
+          cooldown: 135,
+          damage: 1,
           speed: 1.8,
-          volleys: [{ count: 1, spread: 0 }, { count: 2, spread: 40 }],
+          volleys: [
+            { count: 2, spread: 36, kinds: ["blue", "cursed"], speeds: [2, 1.5] },
+            { count: 3, spread: 30, kinds: ["blue", "cursed", "blue"], speeds: [1.6, 1.6, 2.2] },
+            { count: 1, spread: 0, speeds: [2.6] }
+          ],
           windup: 45,
           recover: 20,
-          reflect: { damage: 1, speed: 3.4 },
+          reflect: { damage: 1, speed: 3.4, heal: 1 },
           color: [255, 220, 120]
         }
       }
@@ -523,8 +548,15 @@ function checkEnemyAttack(attackTable, bad) {
   if (attack.reflect !== undefined) {
     const reflect = attack.reflect;
     if (attack.kind !== "shoot" || !reflect || !isNumberAtLeast(reflect.damage, 0.01)
-        || !isNumberAtLeast(reflect.speed, 0.01)) {
-      bad("attack.reflect must be { damage, speed } above 0, and only a shoot has one");
+        || !isNumberAtLeast(reflect.speed, 0.01) || !isNumberAtLeast(reflect.heal, 0.01)) {
+      bad("attack.reflect must be { damage, speed, heal } above 0, and only a shoot has one");
+    }
+    for (const volley of attack.volleys || []) {
+      const kinds = volley.kinds || [];
+      const speeds = volley.speeds || [];
+      if (!kinds.every((k) => MIRROR_ORB_KINDS.includes(k)) || !speeds.every((v) => v > 0)) {
+        bad("a volley's kinds must be blue or cursed, and its speeds above 0");
+      }
     }
   }
   if (attack.sideRaise !== undefined && (attack.kind !== "zap" || !isNumberAtLeast(attack.sideRaise, 0))) {

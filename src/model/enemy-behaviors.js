@@ -495,6 +495,14 @@ function nextVolley(enemy, attack) {
   return attack.volleys[turn % attack.volleys.length];
 }
 
+// The i-th entry of a volley's list, going round, or the fallback when it has no list.
+function volleyEntry(list, i, fallback) {
+  if (!list) {
+    return fallback;
+  }
+  return list[i % list.length];
+}
+
 // Builds the projectiles for one volley along aim.
 function fireShots(enemy, aim, attack) {
   const center = enemy.getCenter();
@@ -510,8 +518,11 @@ function fireShots(enemy, aim, attack) {
     dir.rotate((i - (count - 1) / 2) * step);
     let shot = null;
     if (attack.reflect) {
-      shot = new MirrorOrb(center.x, center.y, dir, attack.damage, attack.speed, enemy,
-        attack.reflect);
+      // a volley can give each orb its own speed and kind, so they arrive apart and look apart
+      const speed = volleyEntry(volley.speeds, i, attack.speed);
+      const kind = volleyEntry(volley.kinds, i, "blue");
+      shot = new MirrorOrb(center.x, center.y, dir, attack.damage, speed, enemy, attack.reflect,
+        kind);
     } else {
       shot = new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
     }

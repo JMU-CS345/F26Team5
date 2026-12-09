@@ -341,7 +341,8 @@ class Run {
       return;
     }
     for (const orb of this.enemyProjectiles) {
-      if (orb.reflectable && rectsOverlap(swing, orb.getBounds()) && orb.sendBack()) {
+      if (orb.reflectable && orb.isInReach(this.player.getCenter())
+          && rectsOverlap(swing, orb.getBounds()) && orb.sendBack()) {
         this.sounds.push("hit");
       }
     }
