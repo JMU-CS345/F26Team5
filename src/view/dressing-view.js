@@ -293,7 +293,7 @@ function roomLights(run) {
 // around the torches. Rooms without a theme (the overworld, houses) are not darkened.
 function drawLighting(run) {
   const room = run.room;
-  if (!room.area) {
+  if (!room.area || settings.lighting === "off") {
     return;
   }
   // As big as the room: a cave is bigger than the screen, and darkness must cover all of it.
@@ -335,6 +335,9 @@ function drawLighting(run) {
 
 // Ember decals glow through the darkness.
 function drawEmbers(room) {
+  if (!settings.particles) {
+    return;
+  }
   const ts = room.tileSize;
   push();
   noStroke();

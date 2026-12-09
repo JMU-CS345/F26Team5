@@ -726,7 +726,9 @@ function drawRunWorld(run, advanceDeathFades) {
     drawPlayerWithWeapon(player); // in the air they are over everything, enemies they jump over too
   }
   pop();
-  drawEffects(run.effects.list);
+  if (settings.particles) {
+    drawEffects(run.effects.list);
+  }
   drawLighting(run);
   drawShrinePrompt(room, player, interactKey);
   for (const npc of room.npcs) {

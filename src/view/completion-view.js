@@ -43,6 +43,9 @@ function spawnParticle(kind) {
 }
 
 function updateAndDrawParticles(theme, centerX, centerY) {
+  if (!settings.particles) {
+    return;
+  }
   // Runes linger, so fewer of them; snow is a little lighter than embers.
   const everyFrames = { embers: 1, snow: 1, runes: 6 }[theme.particles];
   const perFrame = { embers: 3, snow: 2, runes: 1 }[theme.particles];
