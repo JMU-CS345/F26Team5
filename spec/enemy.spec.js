@@ -390,7 +390,7 @@ describe("Enemy sprite frames", function () {
     "assets/enemy/Ghoul.png": { w: 127, h: 256 },
     "assets/enemy/Peeper.png": { w: 194, h: 40 },
     "assets/enemy/Demon Knight.png": { w: 418, h: 144 },
-    "assets/enemy/moss-wyrm.png": { w: 128, h: 80 },
+    "assets/enemy/moss-wyrm.png": { w: 128, h: 96 },
     "assets/enemy/Blockette.png": { w: 139, h: 64 },
     "assets/enemy/Shadow Wizard Money Gang.png": { w: 194, h: 560 }
   };

@@ -99,6 +99,15 @@
 //                  for DEFAULT_ENEMY_HEIGHT, which no jump clears.
 //   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
 //   bouncePeriod   frames between the bounces of a "bounce" move (default 30).
+//   segments       optional { count, size, tailSize, spacing, health, speedup }: a body of count
+//                  segments that trails the head, like a snake. size and tailSize are the hitbox
+//                  sides in pixels of the segment behind the head and of the tail, spacing the
+//                  pixels between segment centers along the path the head took, health what each
+//                  segment has, and speedup the share of speed gained for each segment lost. A hit
+//                  on a segment hurts that segment, and when it is out of health it pops and the
+//                  rest close up. The head cannot be hurt while any segment is left. maxHealth is
+//                  the whole body: it must be more than count * health, and the rest is the head's.
+//                  Touching any segment hurts the player.
 //   splitOnDeath   optional { minion, count }: spawn that many enemies when this one dies.
 
 const ENEMY_TYPES = Object.freeze({
@@ -290,13 +299,15 @@ const ENEMY_TYPES = Object.freeze({
   },
 
   // Moss Wyrm: second Dungeon 1 mini-boss (#17). A flying serpent that weaves over pits and spits
-  // spore spreads. Below half health it enrages: it lunges in a straight line (hop), stops to spit
+  // spore spreads. Its body is a chain of segments: cut them off one by one (the head is armored
+  // until the body is gone) and it speeds up as it shrinks. Below half health it enrages: it lunges in a straight line (hop), stops to spit
   // a spread, and lunges again. The hop keys below are only used by that phase.
   MossWyrm: {
     length: 48,
     width: 48,
     speed: 1.1,
-    maxHealth: 60,
+    maxHealth: 60, // 7 segments of 5 health, then a head with 25
+    segments: { count: 7, size: 30, tailSize: 18, spacing: 20, health: 5, speedup: 0.05 },
     detectionRange: 360,
     contactDamage: 1,
     move: "erratic",
@@ -728,6 +739,18 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     for (const key of ["height", "hopHeight"]) {
       if (type[key] !== undefined && !isNumberAtLeast(type[key], 0)) {
         bad(key + " must be a number of at least 0 or left out");
+      }
+    }
+    if (type.segments !== undefined) {
+      const seg = type.segments;
+      const good = seg && typeof seg === "object" && Number.isInteger(seg.count) && seg.count >= 1
+        && isNumberAtLeast(seg.size, 1) && isNumberAtLeast(seg.tailSize, 1)
+        && isNumberAtLeast(seg.spacing, 1) && isNumberAtLeast(seg.health, 0.01)
+        && (seg.speedup === undefined || isNumberAtLeast(seg.speedup, 0));
+      if (!good) {
+        bad("segments must be { count (a whole number), size, tailSize, spacing, health, speedup }");
+      } else if (!(type.maxHealth > seg.count * seg.health)) {
+        bad("maxHealth must be more than segments.count * segments.health, so the head has some");
       }
     }
     if (type.bouncePeriod !== undefined && !isNumberAtLeast(type.bouncePeriod, 2)) {

@@ -229,3 +229,181 @@ describe("Moss Wyrm room in the first dungeon", function () {
     expect(roomTips({ name: "t", role: "boss", rows })).toEqual([]);
   });
 });
+
+describe("Moss Wyrm segments", function () {
+  let room;
+  let player;
+  let wyrm;
+
+  // A hitbox sitting on a segment, or on the head, for a sword swing or a shot to land in.
+  function boxOn(box) {
+    return { x: box.x + 1, y: box.y + 1, w: 2, h: 2 };
+  }
+
+  // Lets the wyrm swim about so its body unfurls along the trail.
+  function swim(frames) {
+    for (let i = 0; i < frames; i++) {
+      wyrm.update(player, room);
+    }
+  }
+
+  beforeEach(function () {
+    room = new NormalRoom(0, 0, 640, 400);
+    player = new Player(560, 330);
+    wyrm = createEnemy("MossWyrm", 300, 180);
+    wyrm.rng = makeRng(7);
+    wyrm.startWakeDelay(0);
+  });
+
+  it("is a body of segments whose health, with the head's, makes up the whole", function () {
+    const config = wyrm.type.segments;
+    expect(wyrm.segments.length).toBe(config.count);
+    const body = wyrm.segments.reduce((sum, s) => sum + s.health, 0);
+    expect(body).toBe(config.count * config.health);
+    expect(wyrm.maxHealth - body).toBeGreaterThan(0); // the head has some of its own
+    expect(wyrm.health).toBe(wyrm.maxHealth);
+  });
+
+  it("trails the head, each segment about one spacing behind the one in front", function () {
+    swim(240);
+    const spacing = wyrm.type.segments.spacing;
+    const head = wyrm.getCenter();
+    const first = wyrm.segments[0];
+    expect(Math.hypot(head.x - first.x, head.y - first.y)).toBeLessThan(spacing * 1.6);
+    const tail = wyrm.segments[wyrm.segments.length - 1];
+    expect(Math.hypot(head.x - tail.x, head.y - tail.y)).toBeGreaterThan(spacing); // the body unfurled
+    for (let i = 1; i < wyrm.segments.length; i++) {
+      const a = wyrm.segments[i - 1];
+      const b = wyrm.segments[i];
+      expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThan(spacing * 1.6);
+    }
+  });
+
+  it("tapers from the first segment to the tail", function () {
+    const config = wyrm.type.segments;
+    expect(wyrm.segments[0].size).toBe(config.size);
+    expect(wyrm.segments[wyrm.segments.length - 1].size).toBe(config.tailSize);
+  });
+
+  it("is hit through its segments as well as its head", function () {
+    swim(240);
+    const boxes = wyrm.getHurtboxes();
+    expect(boxes.length).toBe(wyrm.segments.length + 1);
+    expect(wyrm.hitPart(boxOn(boxes[2]))).toBe(2);
+    expect(wyrm.hitPart({ x: 5, y: 5, w: 2, h: 2 })).toBeNull();
+  });
+
+  it("loses a segment's health when a segment is hit, and the head's is untouched", function () {
+    swim(240);
+    const hit = boxOn(wyrm.getHurtboxes()[3]);
+    expect(wyrm.damageFromSlash(hit, 2, null)).toBe(true);
+    expect(wyrm.segments[3].health).toBe(wyrm.type.segments.health - 2);
+    expect(wyrm.health).toBe(wyrm.maxHealth - 2);
+    expect(wyrm.segments.length).toBe(wyrm.type.segments.count);
+  });
+
+  it("pops a segment that runs out of health, and the body closes up behind it", function () {
+    swim(240);
+    const config = wyrm.type.segments;
+    const before = wyrm.segments.map((s) => s);
+    wyrm.damageFromSlash(boxOn(wyrm.getHurtboxes()[2]), config.health + 3, null);
+    expect(wyrm.segments.length).toBe(config.count - 1);
+    expect(wyrm.segments).not.toContain(before[2]);
+    expect(wyrm.segments[2]).toBe(before[3]); // the next one moved up a place
+    expect(wyrm.health).toBe(wyrm.maxHealth - config.health); // overkill is not taken from the rest
+    expect(wyrm.segmentPops.length).toBe(1);
+    swim(40);
+    expect(wyrm.segmentPops.length).toBe(0); // the puff fades
+  });
+
+  it("armors the head while any segment is left", function () {
+    expect(wyrm.takeDamage(5, null, null, { part: "head" })).toBe(false); // nothing got through
+    expect(wyrm.health).toBe(wyrm.maxHealth);
+    expect(wyrm.blockTimer).toBeGreaterThan(0); // and the view shows the hit glancing off
+  });
+
+  it("is open to a head hit once the body is gone", function () {
+    const config = wyrm.type.segments;
+    wyrm.loseHealth(config.count * config.health);
+    expect(wyrm.segments.length).toBe(0);
+    wyrm.damageFromSlash(boxOn({ part: "head", ...wyrm.getBounds() }), 5, null);
+    expect(wyrm.health).toBe(wyrm.maxHealth - config.count * config.health - 5);
+  });
+
+  it("hurts segments, not the head, from a projectile that lands on one", function () {
+    swim(240);
+    const spot = wyrm.getHurtboxes()[1];
+    const shot = new Projectile(spot.x + spot.w / 2, spot.y + spot.h / 2, new p5.Vector(1, 0), 2);
+    const part = wyrm.hitPart(shot.getBounds()); // the first of the segments the shot overlaps
+    expect(typeof part).toBe("number");
+    expect(wyrm.damageFromProjectile(shot)).toBe(true);
+    expect(wyrm.segments[part].health).toBe(wyrm.type.segments.health - 2);
+    expect(wyrm.health).toBe(wyrm.maxHealth - 2);
+  });
+
+  it("is hit by the sword rammed into it, on the segment it touched", function () {
+    swim(240);
+    const hit = boxOn(wyrm.getHurtboxes()[4]);
+    expect(wyrm.damageFromRam(hit, 1, new p5.Vector(1, 0), null, 10)).toBe(true);
+    expect(wyrm.segments[4].health).toBe(wyrm.type.segments.health - 1);
+  });
+
+  it("wears the body down from the tail when the damage is not aimed, like a burn", function () {
+    const config = wyrm.type.segments;
+    wyrm.loseHealth(config.health + 1);
+    expect(wyrm.segments.length).toBe(config.count - 1);
+    expect(wyrm.segments[wyrm.segments.length - 1].health).toBe(config.health - 1);
+    expect(wyrm.health).toBe(wyrm.maxHealth - config.health - 1);
+  });
+
+  it("takes double damage on a segment from Fire, as it is weak to it", function () {
+    swim(240);
+    wyrm.damageFromSlash(boxOn(wyrm.getHurtboxes()[0]), 1, null, "Fire");
+    expect(wyrm.segments[0].health).toBe(wyrm.type.segments.health - 2);
+  });
+
+  it("hurts the player that touches any segment", function () {
+    swim(240);
+    const tail = wyrm.getHurtboxes()[wyrm.segments.length - 1];
+    player.pos.set(tail.x, tail.y);
+    expect(wyrm.isTouching(player)).toBe(true);
+    const health = player.health;
+    expect(wyrm.damagePlayer(player)).toBe(true);
+    expect(player.health).toBeLessThan(health);
+  });
+
+  it("swims faster the more of its body it has lost", function () {
+    const base = wyrm.getSpeed();
+    wyrm.loseHealth(wyrm.type.segments.health * 3);
+    expect(wyrm.getSpeed()).toBeCloseTo(base * (1 + wyrm.type.segments.speedup * 3), 5);
+  });
+
+  it("enrages once the last segment is hurt, as it falls below half health", function () {
+    const config = wyrm.type.segments;
+    wyrm.loseHealth(config.count * config.health - config.health); // one segment left, and half health
+    expect(wyrm.getMoveName()).toBe("erratic");
+    wyrm.loseHealth(1);
+    expect(wyrm.segments.length).toBe(1);
+    expect(wyrm.getMoveName()).toBe("hop");
+  });
+
+  it("dies when the head is out of health, with no segments left", function () {
+    wyrm.loseHealth(wyrm.maxHealth);
+    expect(wyrm.isDead()).toBe(true);
+    expect(wyrm.segments.length).toBe(0);
+  });
+
+  it("is rejected by the type check when its segments leave the head no health", function () {
+    const bad = { ...ENEMY_TYPES.MossWyrm, maxHealth: 35 };
+    expect(validateEnemyTypes({ MossWyrm: bad }).some((m) => /segments/.test(m))).toBe(true);
+    const odd = { ...ENEMY_TYPES.MossWyrm, segments: { count: 0 } };
+    expect(validateEnemyTypes({ MossWyrm: odd }).some((m) => /segments/.test(m))).toBe(true);
+  });
+
+  it("leaves a plain enemy with no body and a head that takes every hit", function () {
+    const jelly = createEnemy("Jelly", 100, 100);
+    expect(jelly.segments).toEqual([]);
+    jelly.damageFromSlash(boxOn({ part: "head", ...jelly.getBounds() }), 1, null);
+    expect(jelly.health).toBe(jelly.maxHealth - 1);
+  });
+});

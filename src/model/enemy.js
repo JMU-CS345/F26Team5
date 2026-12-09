@@ -19,12 +19,30 @@ const ENEMY_WAKE_FRAMES = 60; // after the player walks in, enemies hold still a
 const ENEMY_LINE_ALERT_FRAMES = 360; // a line-of-sight hunter keeps running to the spot this long
 const ENEMY_BLOCK_FRAMES = 8; // how long the shield flash lasts after a blocked hit
 const ENEMY_FRONT_COSINE = Math.SQRT1_2; // a hit counts as head-on inside 45 degrees of the facing
+const SEGMENT_FOLLOW = 0.35; // share of the gap a body segment closes each frame, so the body flows
+const SEGMENT_POP_FRAMES = 20; // how long the puff of a lost segment is shown
+const SEGMENT_TRAIL_STEP = 1.5; // pixels the head must move before the trail remembers a new point
+const SEGMENT_EPSILON = 0.000001; // health this small counts as none
 const ENEMY_FACING_VECTORS = Object.freeze({
   down: [0, 1],
   up: [0, -1],
   left: [-1, 0],
   right: [1, 0]
 });
+
+// The body of a type with `segments`, stacked on the head's center until the head moves off.
+function createSegments(type, center) {
+  const config = type.segments;
+  if (!config) {
+    return [];
+  }
+  const segments = [];
+  for (let i = 0; i < config.count; i++) {
+    segments.push({ x: center.x, y: center.y, size: config.size, health: config.health,
+      maxHealth: config.health, hurtTimer: 0 });
+  }
+  return segments;
+}
 
 class Enemy {
   // typeName is a key of ENEMY_TYPES. With no name it is a Jelly.
@@ -82,6 +100,14 @@ class Enemy {
     this.routeGoal = null; // the goal tile the route was planned for
     this.routeAge = 0; // frames since the route was planned
     this.rng = Math.random; // specs swap this out to control wandering
+    // A type with `segments` has a body that trails the head (see type.segments in enemy-types.js).
+    // Each segment is { x, y, size, health, maxHealth, hurtTimer }, x and y its center. They are
+    // listed from the one behind the head to the tail.
+    this.segments = createSegments(type, this.getCenter());
+    this.segmentsAtStart = this.segments.length;
+    this.sizeSegments();
+    this.trail = []; // where the head's center has been, newest first, for the body to follow
+    this.segmentPops = []; // { x, y, size, age } puffs where segments came off, for the view
   }
 
   isDead() {
@@ -126,7 +152,16 @@ class Enemy {
     if (phase && typeof phase.speed === "number") {
       speed = phase.speed;
     }
-    return speed * this.statuses.getSpeedFactor();
+    return speed * this.getSegmentSpeedFactor() * this.statuses.getSpeedFactor();
+  }
+
+  // A segmented enemy gets faster the more of its body is gone (type.segments.speedup per segment).
+  getSegmentSpeedFactor() {
+    const config = this.type.segments;
+    if (!config || !config.speedup) {
+      return 1;
+    }
+    return 1 + config.speedup * (this.segmentsAtStart - this.segments.length);
   }
 
   justChangedPhase() {
@@ -199,8 +234,15 @@ class Enemy {
   // push is how hard the shove is and duration how long the status effect lasts, 1 is normal.
   // statusElement can differ from element, which still controls elemental damage modifiers.
   // Returns false when a shield blocked the hit, so it did nothing, and true otherwise.
-  takeDamage(amount, fromDir, element = null, { push = 1, duration = 1, statusElement = element } = {}) {
+  // part says which part of a segmented body the hit landed on (see hitPart): a segment's index, or
+  // "head". A head hit does nothing while any segment is left (the body armors it). Leave part out
+  // for damage that is not aimed, like a burn or a keg, which wears the body down from the tail.
+  takeDamage(amount, fromDir, element = null, { push = 1, duration = 1, statusElement = element, part } = {}) {
     if (amount > 0 && this.blocksHit(fromDir)) {
+      this.blockTimer = ENEMY_BLOCK_FRAMES;
+      return false;
+    }
+    if (amount > 0 && part === "head" && this.segments.length > 0) {
       this.blockTimer = ENEMY_BLOCK_FRAMES;
       return false;
     }
@@ -217,15 +259,27 @@ class Enemy {
     if (amount > 0) {
       this.statuses.apply(statusElement, duration);
     }
-    this.loseHealth(amount);
+    if (typeof part === "number") {
+      this.hitSegment(part, amount);
+    } else {
+      this.loseHealth(amount);
+    }
     return true;
   }
 
   // Takes health off and reacts to a phase change. Burn damage comes straight here, so it does not
-  // flash, shove or interrupt.
+  // flash, shove or interrupt. A segmented enemy loses it from the tail first, then the head.
   loseHealth(amount) {
     const phaseBefore = this.getPhase();
-    this.health = Math.max(0, this.health - amount);
+    if (this.segments.length > 0) {
+      this.drainSegments(amount);
+    } else {
+      this.health = Math.max(0, this.health - amount);
+    }
+    this.notePhaseChange(phaseBefore);
+  }
+
+  notePhaseChange(phaseBefore) {
     if (this.getPhase() !== phaseBefore) {
       this.phaseFlashTimer = ENEMY_PHASE_FLASH_FRAMES;
       const attack = this.getAttack();
@@ -234,6 +288,129 @@ class Enemy {
         this.attackTimer = Math.min(this.attackTimer, attack.cooldown);
       }
     }
+  }
+
+  // Hurts one segment. Damage past what it has left is lost, so a big hit takes off one segment.
+  // The segment pops when it is out of health and the ones behind it close up the gap.
+  hitSegment(index, amount) {
+    const segment = this.segments[index];
+    if (!segment) {
+      this.loseHealth(amount);
+      return;
+    }
+    const phaseBefore = this.getPhase();
+    const taken = Math.max(0, Math.min(amount, segment.health));
+    segment.health -= taken;
+    segment.hurtTimer = ENEMY_HURT_FRAMES;
+    this.health = Math.max(0, this.health - taken);
+    if (segment.health <= SEGMENT_EPSILON) {
+      this.popSegment(index);
+    }
+    this.notePhaseChange(phaseBefore);
+  }
+
+  drainSegments(amount) {
+    let left = amount;
+    while (left > 0 && this.segments.length > 0) {
+      const index = this.segments.length - 1;
+      const tail = this.segments[index];
+      const taken = Math.min(left, tail.health);
+      tail.health -= taken;
+      tail.hurtTimer = ENEMY_HURT_FRAMES;
+      this.health = Math.max(0, this.health - taken);
+      left -= taken;
+      if (tail.health <= SEGMENT_EPSILON) {
+        this.popSegment(index);
+      }
+    }
+    if (left > 0) {
+      this.health = Math.max(0, this.health - left);
+    }
+  }
+
+  // Takes a segment off the body. The ones behind it move up a place, so the body closes the gap.
+  popSegment(index) {
+    const [gone] = this.segments.splice(index, 1);
+    this.segmentPops.push({ x: gone.x, y: gone.y, size: gone.size, age: 0 });
+    this.sizeSegments();
+  }
+
+  // Tapers the body from the first segment to the tail, however many are left.
+  sizeSegments() {
+    const config = this.type.segments;
+    if (!config) {
+      return;
+    }
+    const last = this.segments.length - 1;
+    this.segments.forEach((segment, i) => {
+      segment.size = last <= 0 ? config.size : config.size + (config.tailSize - config.size) * (i / last);
+    });
+  }
+
+  // Moves the body after the head: each segment eases toward the spot on the head's trail that is
+  // spacing pixels farther back than the one in front. Call once per frame, after the head moves.
+  updateSegments() {
+    const config = this.type.segments;
+    if (!config) {
+      return;
+    }
+    const center = this.getCenter();
+    const newest = this.trail[0];
+    if (!newest || Math.hypot(center.x - newest.x, center.y - newest.y) >= SEGMENT_TRAIL_STEP) {
+      this.trail.unshift({ x: center.x, y: center.y });
+      const keep = Math.ceil((this.segmentsAtStart + 2) * config.spacing / SEGMENT_TRAIL_STEP) + 4;
+      if (this.trail.length > keep) {
+        this.trail.length = keep;
+      }
+    }
+    this.segments.forEach((segment, i) => {
+      const target = this.getTrailPoint((i + 1) * config.spacing, center);
+      segment.x += (target.x - segment.x) * SEGMENT_FOLLOW;
+      segment.y += (target.y - segment.y) * SEGMENT_FOLLOW;
+      segment.hurtTimer = Math.max(0, segment.hurtTimer - 1);
+    });
+  }
+
+  // The point on the head's trail this many pixels back along it, or its oldest point when the
+  // trail is shorter. The trail starts at the head's present center.
+  getTrailPoint(distance, center = this.getCenter()) {
+    let from = center;
+    let left = distance;
+    for (const point of this.trail) {
+      const step = Math.hypot(point.x - from.x, point.y - from.y);
+      if (step >= left && step > 0) {
+        const t = left / step;
+        return { x: from.x + (point.x - from.x) * t, y: from.y + (point.y - from.y) * t };
+      }
+      left -= step;
+      from = point;
+    }
+    return { x: from.x, y: from.y };
+  }
+
+  // Every box that can be hit or can hurt the player: the head, then each segment as { part, x, y,
+  // w, h }. part is "head" or the segment's index.
+  getHurtboxes() {
+    const boxes = this.segments.map((segment, i) => ({
+      part: i,
+      x: segment.x - segment.size / 2,
+      y: segment.y - segment.size / 2,
+      w: segment.size,
+      h: segment.size
+    }));
+    boxes.push({ part: "head", ...this.getBounds() });
+    return boxes;
+  }
+
+  // Which part of the enemy a rectangle touches: a segment's index (the one nearest the head if it
+  // touches several), "head", or null for a miss. A plain enemy is all head.
+  hitPart(rect) {
+    for (const box of this.getHurtboxes()) {
+      if (rectsOverlap(box, rect)) {
+        return box.part;
+      }
+    }
+    return null;
   }
 
   // Shoves the enemy along dir (any length). Bosses are heavy and move half as far.
@@ -511,6 +688,7 @@ class Enemy {
       return;
     }
     this.age++;
+    this.segmentPops = this.segmentPops.filter((pop) => ++pop.age < SEGMENT_POP_FRAMES);
     const burn = this.statuses.update();
     if (burn > 0) {
       this.loseHealth(burn);
@@ -556,6 +734,7 @@ class Enemy {
       this.separate(room);
     }
     this.walkFrames = this.pos.dist(before) > 0.01 ? this.walkFrames + 1 : 0;
+    this.updateSegments();
     // A shove can carry it over a pit. Fliers and bosses stay up.
     if (!this.type.flies && !this.type.boss && room && typeof room.isPitAt === "function") {
       const center = this.getCenter();
@@ -797,7 +976,8 @@ class Enemy {
     return rectsOverlap(box, player.getBounds());
   }
   isTouching(player) {
-    return rectsOverlap(this.getBounds(), player.getBounds());
+    const bounds = player.getBounds();
+    return this.getHurtboxes().some((box) => rectsOverlap(box, bounds));
   }
 
   damagePlayer(player) {
@@ -824,7 +1004,7 @@ class Enemy {
 
   // Returns whether this enemy overlaps a projectile.
   isTouchingProjectile(projectile) {
-    return rectsOverlap(this.getBounds(), projectile.getBounds());
+    return this.hitPart(projectile.getBounds()) !== null;
   }
 
   damageFromProjectile(projectile) {
@@ -838,7 +1018,7 @@ class Enemy {
       ? projectile.element
       : projectile.statusElement;
     const hurt = this.takeDamage(projectile.damage, projectile.vel, projectile.element,
-      { duration: projectile.statusBonus, statusElement });
+      { duration: projectile.statusBonus, statusElement, part: this.hitPart(projectile.getBounds()) });
     if (hurt && projectile.pierce > 0) {
       projectile.pierce--; // passes through, and will not hurt this enemy again
       projectile.hitEnemies.push(this);
@@ -855,11 +1035,11 @@ class Enemy {
   // it is hurt and shoved along dir, once per cooldown frames. Returns whether it was touched,
   // even when a shield blocked the damage, so the player can be shoved back either way.
   damageFromRam(hitbox, amount, dir, element, cooldown, duration = 1, statusElement = element) {
-    if (this.isDead() || this.isSpawning() || this.ramCooldown > 0
-        || !rectsOverlap(this.getBounds(), hitbox)) {
+    const part = this.hitPart(hitbox);
+    if (this.isDead() || this.isSpawning() || this.ramCooldown > 0 || part === null) {
       return false;
     }
-    this.takeDamage(amount, dir, element, { duration, statusElement });
+    this.takeDamage(amount, dir, element, { duration, statusElement, part });
     this.ramCooldown = cooldown;
     return true;
   }
@@ -868,10 +1048,11 @@ class Enemy {
   // goes, which shoves the enemy. Returns whether it was touched, so the caller can count one hit
   // per swing.
   damageFromSlash(hitbox, amount, dir, element = null, options = {}) {
-    if (this.isDead() || this.isSpawning() || !rectsOverlap(this.getBounds(), hitbox)) {
+    const part = this.hitPart(hitbox);
+    if (this.isDead() || this.isSpawning() || part === null) {
       return false;
     }
-    this.takeDamage(amount, dir, element, options);
+    this.takeDamage(amount, dir, element, { ...options, part });
     return true;
   }
 }

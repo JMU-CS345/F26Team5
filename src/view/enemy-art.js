@@ -326,6 +326,13 @@ const ENEMY_ART = Object.freeze({
         recover: [wyrmFrame(3, 1)]
       }
     },
+    // The body for type.segments: 16x16 cells on row 80, facing right (toward the head). The view
+    // turns each one to look along the body. The last segment is drawn as the tail.
+    body: {
+      frameTime: 14,
+      segment: [0, 1].map((col) => ({ sheet: MOSS_WYRM_SHEET, x: col * 16, y: 80, w: 16, h: 16 })),
+      tail: [2, 3].map((col) => ({ sheet: MOSS_WYRM_SHEET, x: col * 16, y: 80, w: 16, h: 16 }))
+    },
     projectile: {
       frameTime: 8,
       frames: [
@@ -505,6 +512,9 @@ function allArtFrames(art) {
   if (art.zap) {
     list = list.concat(art.zap.frames);
   }
+  if (art.body) {
+    list = list.concat(art.body.segment, art.body.tail);
+  }
   if (art.strike) {
     list = list.concat(art.strike.body, art.strike.impact);
   }
@@ -593,6 +603,16 @@ function validateEnemyArt(art = ENEMY_ART, types = ENEMY_TYPES) {
           checkSpriteFrames(sprite.states[stateName], "sprite.states." + stateName, bad);
         }
       }
+    }
+    if (entry.body !== undefined) {
+      if (!types[name].segments) {
+        bad("body art is only for a type with segments");
+      }
+      if (!isNumberAtLeast(entry.body.frameTime, 1)) {
+        bad("body.frameTime must be a number of at least 1");
+      }
+      checkSpriteFrames(entry.body.segment, "body.segment", bad);
+      checkSpriteFrames(entry.body.tail, "body.tail", bad);
     }
     if (entry.zap !== undefined) {
       if (!isNumberAtLeast(entry.zap.frameTime, 1)) {
