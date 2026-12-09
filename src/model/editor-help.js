@@ -139,10 +139,6 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     what: "The boss. It stomps toward the player and fires bolts. Below half health it speeds up and fires a spread of three, then a spread of two. Hits never shove it.",
     use: "For boss rooms. Keep a 5x5 tile area around it clear. It drops a weapon."
   },
-  H: {
-    what: "The Prism Warden, a mini boss. Its shell takes a twentieth of every hit until its beam is stopped by a pillar, which shatters and opens the shell for a few seconds.",
-    use: "For a miniboss room (miniboss: true). Keep a 5x5 tile area around it clear and draw 2x2 pillars (x) for cover. It drops a weapon."
-  },
   L: {
     what: "Patrols, and shrugs off any hit that lands on its front. A hit on its side or back hurts. It has no attack, but touching it does damage.",
     use: "With no route it walks with the wall on its right hand, round the room and round anything standing in it. Click this enemy in the room, then click walkable tiles in the order it should visit."
@@ -158,6 +154,10 @@ const EDITOR_ENEMY_HELP = Object.freeze({
   G: {
     what: "A big wizard that marks the spot where the player is standing and calls lightning down on it a moment later.",
     use: "Keep a 3x3 tile area around it clear. It drops a weapon."
+  },
+  Q: {
+    what: "A mini boss mirror. Nothing hurts it but its own slow orbs, which a sword swing sends back.",
+    use: "Only for a room with miniboss: true. Keep a 3x3 tile area around it clear and the room open."
   }
 });
 

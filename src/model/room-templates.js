@@ -13,7 +13,7 @@
 //   F  Shrine of Fury   W  Shrine of Swiftness   N  Shrine of Renewal (one shrine per room)
 //   J  Jelly   M  Big Jelly (32x32; splits into two Jellies)   Z  Ghoul
 //   S  Skeleton   B  Bat   E  Peeper Jr. (an eye turret)
-//   D  Demon Knight (the boss, 64x64, on floor)   H  Prism Warden (a mini boss, 48x48; see miniboss)
+//   D  Demon Knight (the boss, 64x64, on floor)   Q  Mirror Sprite (a mini boss, 32x32; see miniboss)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
 //   P  purple Shadow Wizard   Y  yellow Shadow Wizard   G  green Shadow Wizard (32x32)
@@ -1143,26 +1143,26 @@ const ROOM_TEMPLATES = [
     ]
   },
   {
-    name: "prism-sanctum",
+    name: "mirror-hall",
     role: "normal",
     miniboss: true,
-    // The Prism Warden (H, 48x48: keep a 5x5 tile area around it clear). The five 2x2 pillars are
-    // the crystals its beam has to be stopped by. Doors on every wall, shut until it is dead.
+    // The Mirror Sprite (Q, 32x32: keep a 3x3 tile area around it clear). The four pillars stop its
+    // orbs, so they are cover. Doors on every wall, shut until it is dead.
     rows: [
       "##############++###############",
       "#.............................#",
       "#.............................#",
       "#.............................#",
-      "#..............H..............#",
-      "#.....xx...............xx.....#",
-      "#.....xx...............xx.....#",
+      "#..............Q..............#",
       "#.............................#",
+      "#.....xx...............xx.....#",
+      "#.....xx...............xx.....#",
       "+.............................+",
-      "+.............xx..............+",
-      "#.............xx..............#",
+      "+.............................+",
       "#.............................#",
       "#.....xx...............xx.....#",
       "#.....xx...............xx.....#",
+      "#.............................#",
       "#.............................#",
       "#.............................#",
       "#.............................#",

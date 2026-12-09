@@ -68,11 +68,6 @@
 //                  frames are over. The bolt only marks the spot for delay frames, then hurts
 //                  anyone there for active frames. It may have size (pixels, default 16) and
 //                  recover.
-//                  beam is a telegraphed line of light, aimed at the player when windup starts and fired
-//                  for active frames. It needs cooldown, damage, windup, active, expose (frames the
-//                  shell stays open after a pillar stops the beam) and beams (angles in degrees from
-//                  the aim, one beam each). It may have width (pixels), recover and regrow (0 to 1,
-//                  the fraction of lost pillars that grow back at a phase change).
 //                  cooldown is the least time between the starts of two shots or swings.
 //                  Both kinds need a clear line of sight to the player, except for a bouncing
 //                  enemy, which ignores walls.
@@ -85,9 +80,10 @@
 //                  times as much. resists is the same for elements that hurt it
 //                  ELEMENT_RESIST_MULTIPLIER times as much. Neutral hits (the sword) and other
 //                  elements do normal damage. An element cannot be in both lists.
-//   shell          optional { sealed, exposed }: the fraction of every hit that gets through while the
-//                  shell is shut (above 0, up to 1) and while a beam has cracked it open (1 or more).
-//                  See the beam attack below and beam-attack.js.
+//   reflect        (inside a shoot attack) { damage, speed }: its shots are orbs that a sword swing
+//                  sends back. A sent back orb flies home at that speed and hurts the shooter for
+//                  that damage.
+//   reflectOnly    optional, true for an enemy that nothing hurts except its own orbs sent back
 //   boss           true shows a health bar at the top of the screen
 //   phases         optional list like [{ below: 0.5, speed: 1.6, move: "chase", attack: {...} }].
 //                  While health / maxHealth is below `below`, the phase's speed, move and
@@ -346,45 +342,6 @@ const ENEMY_TYPES = Object.freeze({
     color: [60, 40, 140]
   },
 
-  // The mini boss of the last dungeon (room prism-sanctum). A crystal with a sealed shell that only
-  // takes a twentieth of every hit. Its beam is aimed at the player and shown first. If a pillar
-  // stops the beam, the pillar shatters and the shell opens for a while, and hits count double.
-  // So standing behind a pillar is how to hurt it. Each phase fires more beams, sooner, and leaves
-  // the shell open for less time.
-  PrismWarden: {
-    length: 48,
-    width: 48,
-    speed: 0.5,
-    maxHealth: 100,
-    detectionRange: 500,
-    contactDamage: 1,
-    move: "keepDistance",
-    keepRange: 150,
-    noKnockback: true,
-    shell: { sealed: 0.05, exposed: 2 },
-    attack: { kind: "beam", cooldown: 150, damage: 2, windup: 75, active: 14, recover: 20,
-      expose: 160, beams: [0], width: 10 },
-    phases: [
-      {
-        below: 0.66,
-        speed: 0.6,
-        attack: { kind: "beam", cooldown: 135, damage: 2, windup: 65, active: 14, recover: 18,
-          expose: 130, beams: [-14, 0, 14], width: 10, regrow: 1 }
-      },
-      {
-        below: 0.33,
-        speed: 0.75,
-        attack: { kind: "beam", cooldown: 110, damage: 2, windup: 50, active: 14, recover: 16,
-          expose: 100, beams: [-20, 0, 20], width: 10, regrow: 0.5 }
-      }
-    ],
-    lootTable: "miniboss",
-    boss: true,
-    weakTo: ["Ice"], // the slowest class gets the edge, and Mind bolts are the quickest
-    resists: ["Mind"],
-    color: [120, 90, 220]
-  },
-
   Blockette: {
     length: 16,
     width: 16,
@@ -462,6 +419,45 @@ const ENEMY_TYPES = Object.freeze({
     weakTo: ["Mind"],
     resists: ["Ice"],
     color: [0, 160, 0]
+  },
+
+  // A mini boss. Nothing hurts it but its own orbs: it lobs a slow one, and a swing of the sword
+  // sends it back for a hit. Past half health it throws pairs.
+  MirrorSprite: {
+    length: 32,
+    width: 32,
+    speed: 0.8,
+    maxHealth: 10,
+    detectionRange: 300,
+    contactDamage: 1,
+    move: "keepDistance",
+    keepRange: 150,
+    noKnockback: true,
+    flies: true,
+    attack: { kind: "shoot", cooldown: 180, damage: 1, speed: 1.6, windup: 50, recover: 20,
+      reflect: { damage: 1, speed: 3.4 }, color: [255, 220, 120] },
+    phases: [
+      {
+        below: 0.5,
+        attack: {
+          kind: "shoot",
+          cooldown: 150,
+          damage: 1,
+          speed: 1.8,
+          volleys: [{ count: 1, spread: 0 }, { count: 2, spread: 40 }],
+          windup: 45,
+          recover: 20,
+          reflect: { damage: 1, speed: 3.4 },
+          color: [255, 220, 120]
+        }
+      }
+    ],
+    lootTable: "miniboss",
+    boss: true,
+    reflectOnly: true,
+    weakTo: ["Mind"],
+    resists: ["Ice"],
+    color: [190, 220, 255]
   }
 });
 
@@ -493,8 +489,7 @@ const ENEMY_ATTACK_KEYS = Object.freeze({
   shoot: ["cooldown", "damage", "speed"],
   melee: ["cooldown", "damage", "reach", "windup", "recover"],
   zap: ["cooldown", "damage", "reach", "windup", "recover"],
-  strike: ["cooldown", "damage", "windup", "delay", "active"],
-  beam: ["cooldown", "damage", "windup", "active", "expose"]
+  strike: ["cooldown", "damage", "windup", "delay", "active"]
 });
 
 // Checks one attack table, used for the base attack and for each phase attack.
@@ -525,23 +520,12 @@ function checkEnemyAttack(attackTable, bad) {
       bad("attack.recover must be at least 0");
     }
   }
-  if (attack.kind === "beam") {
-    const angles = attack.beams;
-    if (!Array.isArray(angles) || angles.length === 0
-        || angles.some((a) => typeof a !== "number" || Math.abs(a) > 90)) {
-      bad("attack.beams must be a non-empty list of angles from -90 to 90 degrees");
+  if (attack.reflect !== undefined) {
+    const reflect = attack.reflect;
+    if (attack.kind !== "shoot" || !reflect || !isNumberAtLeast(reflect.damage, 0.01)
+        || !isNumberAtLeast(reflect.speed, 0.01)) {
+      bad("attack.reflect must be { damage, speed } above 0, and only a shoot has one");
     }
-    if (attack.width !== undefined && !isNumberAtLeast(attack.width, 1)) {
-      bad("attack.width must be at least 1 or left out");
-    }
-    if (attack.recover !== undefined && !isNumberAtLeast(attack.recover, 0)) {
-      bad("attack.recover must be at least 0");
-    }
-    if (attack.regrow !== undefined && !(isNumberAtLeast(attack.regrow, 0) && attack.regrow <= 1)) {
-      bad("attack.regrow must be between 0 and 1");
-    }
-  } else if (attack.regrow !== undefined || attack.expose !== undefined || attack.beams !== undefined) {
-    bad("regrow, expose and beams are only for a beam attack");
   }
   if (attack.sideRaise !== undefined && (attack.kind !== "zap" || !isNumberAtLeast(attack.sideRaise, 0))) {
     bad("attack.sideRaise must be a number of at least 0, and only a zap has one");
@@ -731,11 +715,9 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.blocksFront && type.facing !== "travel") {
       bad('blocksFront needs facing "travel", or the shield would turn to the player');
     }
-    if (type.shell !== undefined) {
-      const shell = type.shell;
-      if (!shell || !(shell.sealed > 0 && shell.sealed <= 1) || !(shell.exposed >= 1)) {
-        bad("shell must be { sealed: above 0 and at most 1, exposed: at least 1 }");
-      }
+    if (type.reflectOnly !== undefined
+        && (type.reflectOnly !== true || !type.attack || !type.attack.reflect)) {
+      bad("reflectOnly must be true, and needs an attack with reflect or nothing could hurt it");
     }
     if (type.noKnockback !== undefined && typeof type.noKnockback !== "boolean") {
       bad("noKnockback must be true or false");

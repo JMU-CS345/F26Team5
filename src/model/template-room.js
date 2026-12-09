@@ -46,7 +46,7 @@ const ENEMY_CHARS = Object.freeze({
   P: "ShadowWizardPurple",
   Y: "ShadowWizardYellow",
   G: "ShadowWizardGreen",
-  H: "PrismWarden"
+  Q: "MirrorSprite"
 });
 const DOOR_CHAR = "+";
 const OVERWORLD_EXIT_CHAR = "=";

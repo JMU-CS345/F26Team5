@@ -508,7 +508,13 @@ function fireShots(enemy, aim, attack) {
     }
     const dir = aim.copy();
     dir.rotate((i - (count - 1) / 2) * step);
-    const shot = new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
+    let shot = null;
+    if (attack.reflect) {
+      shot = new MirrorOrb(center.x, center.y, dir, attack.damage, attack.speed, enemy,
+        attack.reflect);
+    } else {
+      shot = new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
+    }
     shot.color = attack.color.slice(); // a copy, so the table is never shared
     shot.shooter = enemy.typeName; // the view looks up this type's shot art, and animates it from shot.age
     if (attack.shotHeight !== undefined) {
@@ -754,8 +760,5 @@ const ENEMY_ATTACKS = Object.freeze({
       enemy.setState("idle", 0);
       enemy.attackTimer = Math.max(enemy.attackTimer, Math.ceil(attack.cooldown / 2));
     }
-  },
-
-  // A telegraphed beam that pillars can stop (see beam-attack.js).
-  beam: BEAM_ATTACK
+  }
 });

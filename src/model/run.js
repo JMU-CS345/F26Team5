@@ -333,6 +333,20 @@ class Run {
     }
   }
 
+  // A sword swing that touches a reflectable enemy shot sends it back at its owner. A wand shot
+  // flies through it, so shooting the shooter is no way to win.
+  reflectShots() {
+    const swing = this.player.getSlashHitbox();
+    if (swing === null) {
+      return;
+    }
+    for (const orb of this.enemyProjectiles) {
+      if (orb.reflectable && rectsOverlap(swing, orb.getBounds()) && orb.sendBack()) {
+        this.sounds.push("hit");
+      }
+    }
+  }
+
   // Keeps the shots still flying. A shot that stopped against a barrel or keg breaks it first. A
   // lightning strike just runs out where it landed, so it breaks nothing.
   breakWithShots(shots) {
@@ -458,6 +472,7 @@ class Run {
         }
       }
     }
+    this.reflectShots();
     this.projectiles = this.breakWithShots(this.projectiles);
 
     for (const p of this.enemyProjectiles) {

@@ -383,6 +383,7 @@ describe("Enemy sprite frames", function () {
   const SHEET_SIZES = {
     "assets/enemy/Bouncer.png": { w: 149, h: 288 },
     "assets/enemy/Jelly.png": { w: 157, h: 272 },
+    "assets/enemy/Mirror Sprite.png": { w: 96, h: 32 },
     "assets/enemy/Spark Bark.png": { w: 128, h: 80 },
     "assets/enemy/Skulleton.png": { w: 127, h: 72 },
     "assets/enemy/Bat.png": { w: 55, h: 64 },
@@ -391,7 +392,6 @@ describe("Enemy sprite frames", function () {
     "assets/enemy/Peeper.png": { w: 194, h: 40 },
     "assets/enemy/Demon Knight.png": { w: 418, h: 144 },
     "assets/enemy/Blockette.png": { w: 139, h: 64 },
-    "assets/enemy/Prism Warden.png": { w: 192, h: 48 },
     "assets/enemy/Shadow Wizard Money Gang.png": { w: 194, h: 560 }
   };
 
@@ -600,10 +600,8 @@ describe("Every enemy type", function () {
       let player;
       let enemy;
       const type = ENEMY_TYPES[name];
-      let sealed = 1; // a shelled boss takes only this fraction of a hit
-      if (type.shell) {
-        sealed = type.shell.sealed;
-      }
+      // A reflect only enemy takes damage from nothing else (see spec/mirror-sprite.spec.js).
+      const hit = (e, amount) => e.takeDamage(amount, null, null, { reflected: true });
 
       beforeEach(function () {
         room = new NormalRoom(0, 0, 640, 400);
@@ -619,15 +617,10 @@ describe("Every enemy type", function () {
       });
 
       it("takes damage, flashes, and dies after maxHealth hits of 1", function () {
-        enemy.takeDamage(1);
+        hit(enemy, 1);
         expect(enemy.hurtTimer).toBeGreaterThan(0);
-        // a shell takes fractions of a hit, so one more hit covers the rounding
-        let hits = type.maxHealth;
-        if (type.shell) {
-          hits = Math.ceil(type.maxHealth / sealed) + 1;
-        }
-        for (let i = 1; i < hits; i++) {
-          enemy.takeDamage(1);
+        for (let i = 1; i < type.maxHealth; i++) {
+          hit(enemy, 1);
         }
         expect(enemy.isDead()).toBe(true);
       });
@@ -636,14 +629,18 @@ describe("Every enemy type", function () {
         const center = enemy.getCenter();
         const shot = new Projectile(center.x, center.y, new p5.Vector(1, 0));
         expect(enemy.damageFromProjectile(shot)).toBe(true);
-        expect(enemy.health).toBe(type.maxHealth - shot.damage * sealed);
+        let expected = type.maxHealth - shot.damage;
+        if (type.reflectOnly) {
+          expected = type.maxHealth; // it blocks the shot
+        }
+        expect(enemy.health).toBe(expected);
         expect(shot.alive).toBe(false);
       });
 
       it("is removed from the room when it dies", function () {
         const other = createEnemy("Jelly", 300, 300);
         room.enemies = [enemy, other];
-        enemy.takeDamage(type.maxHealth / sealed);
+        hit(enemy, type.maxHealth);
         const removed = removeDeadEnemies(room);
         expect(removed).toEqual([enemy]);
         expect(room.enemies).toEqual([other]);
@@ -652,7 +649,7 @@ describe("Every enemy type", function () {
       it("does nothing once dead", function () {
         placePlayerRightOf(enemy, player, 10);
         enemy.attackTimer = 0;
-        enemy.takeDamage(type.maxHealth / sealed);
+        hit(enemy, type.maxHealth);
         const before = enemy.pos.copy();
         enemy.update(player, room);
         expect(enemy.pos.x).toBe(before.x);

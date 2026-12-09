@@ -65,7 +65,6 @@ class Enemy {
     this.spawnTimer = 0; // createEnemy can raise this so the enemy fades in harmless
     this.wakeTimer = 0; // frames left of holding still after the player entered the room
     this.stunTimer = 0; // frames left of being stunned: no moving, attacking or hurting (see stun)
-    this.warden = null; // what a beam attack remembers: its lines, its pillars, its open shell
     this.walkFrames = 0; // frames spent walking, like the player's, 0 when standing still
     this.fell = false; // true if it died by falling into a pit
     this.facingLeft = false;
@@ -193,19 +192,6 @@ class Enemy {
     return headOn > ENEMY_FRONT_COSINE + 0.000001;
   }
 
-  // How much of a hit gets through: type.shell.sealed while the shell is shut, type.shell.exposed
-  // while a beam has cracked it open (see beam-attack.js), 1 for an enemy with no shell.
-  getShellFactor() {
-    const shell = this.type.shell;
-    if (!shell) {
-      return 1;
-    }
-    if (this.warden && this.warden.exposeTimer > 0) {
-      return shell.exposed;
-    }
-    return shell.sealed;
-  }
-
   // fromDir is the direction the hit travels. Leave it out for damage with no shove.
   // element is "Fire", "Ice" or "Mind" for an elemental hit: the damage is doubled if this enemy is
   // weak to it and halved if it resists (see weakTo and resists in enemy-types.js). Leave it out
@@ -213,17 +199,17 @@ class Enemy {
   // push is how hard the shove is and duration how long the status effect lasts, 1 is normal.
   // statusElement can differ from element, which still controls elemental damage modifiers.
   // Returns false when a shield blocked the hit, so it did nothing, and true otherwise.
-  takeDamage(amount, fromDir, element = null, { push = 1, duration = 1, statusElement = element } = {}) {
+  takeDamage(amount, fromDir, element = null,
+    { push = 1, duration = 1, statusElement = element, reflected = false } = {}) {
+    if (this.type.reflectOnly && !reflected) {
+      this.blockTimer = ENEMY_BLOCK_FRAMES; // only its own shot, sent back, hurts it
+      return false;
+    }
     if (amount > 0 && this.blocksHit(fromDir)) {
       this.blockTimer = ENEMY_BLOCK_FRAMES;
       return false;
     }
     amount *= getElementMultiplier(this.type, element);
-    const shell = this.getShellFactor();
-    if (amount > 0 && shell < 1) {
-      this.blockTimer = ENEMY_BLOCK_FRAMES; // the shell took most of it
-    }
-    amount *= shell;
     if (amount > 0) {
       this.hurtTimer = ENEMY_HURT_FRAMES;
     }
@@ -285,9 +271,6 @@ class Enemy {
   // Puts the enemy back to idle and makes it forget what its behaviors were remembering. Used
   // when a phase swaps the move behavior mid-state.
   resetMoveState() {
-    if (this.warden) {
-      this.warden.beams = []; // a beam in the middle of firing is dropped
-    }
     this.setState("idle", 0);
     this.swingHit = false;
     this.route = null;

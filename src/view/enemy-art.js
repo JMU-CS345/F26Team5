@@ -10,7 +10,7 @@
 //               and ax (the art x that sits at the hitbox center, default w / 2). The sprite may
 //               add scale (screen pixels per art pixel, default hitbox length / 16) and
 //               states: { windup: [frames], attack: [frames], recover: [frames] } used while in
-//               that state. exposed: [frames] is used while a Prism Warden's shell is open.
+//               that state.
 //               directions: { down, up, left, right } each { hop: [frames], attack: [frames] }
 //               picks art by which side the player is on (no flipping). hop plays in the
 //               "hop" and "bounce" states, and hop[0] is shown while resting.
@@ -46,6 +46,7 @@
 const ENEMY_SPRITE_SIZE = 16; // every sprite cell is 16x16 pixels in its sheet
 
 const JELLY_SHEET = "assets/enemy/Jelly.png";
+const MIRROR_SHEET = "assets/enemy/Mirror Sprite.png";
 const CREATURE_SHEET = "assets/enemy/tiny-creatures.png";
 const JELLY_SPRITE = {
   frameTime: 20,
@@ -80,12 +81,6 @@ function skeletonFrame(col, row) {
 // goes step, standing, step, standing.
 function skeletonWalk(row, cycleColumns) {
   return { still: skeletonFrame(0, row), cycle: cycleColumns.map((col) => skeletonFrame(col, row)) };
-}
-
-const PRISM_WARDEN_SHEET = "assets/enemy/Prism Warden.png";
-
-function prismFrame(index) {
-  return { sheet: PRISM_WARDEN_SHEET, x: index * 48, y: 0, w: 48, h: 48 };
 }
 
 const BAT_SHEET = "assets/enemy/Bat.png";
@@ -335,21 +330,6 @@ const ENEMY_ART = Object.freeze({
       ]
     }
   },
-  PrismWarden: {
-    // 48x48 on a 48x48 hitbox: a floating crystal. Two idle frames, a charging frame while it
-    // winds up and fires, and a split frame with the core showing while its shell is open.
-    sprite: {
-      frameTime: 30,
-      scale: 1,
-      noFlip: true,
-      frames: [prismFrame(0), prismFrame(1)],
-      states: {
-        windup: [prismFrame(2)],
-        attack: [prismFrame(2)],
-        exposed: [prismFrame(3)]
-      }
-    }
-  },
   Blockette: {
     sprite: {
       frameTime: 12,
@@ -388,6 +368,15 @@ const ENEMY_ART = Object.freeze({
     zap: {
       frameTime: 2,
       frames: [0, 1, 2, 3].map((i) => ({ sheet: WIZARD_SHEET, x: i * 16, y: 288, w: 16, h: 32 }))
+    }
+  },
+  MirrorSprite: {
+    sprite: {
+      frameTime: 24,
+      scale: 1,
+      noFlip: true,
+      frames: [0, 1].map((i) => ({ sheet: MIRROR_SHEET, x: i * 32, y: 0, w: 32, h: 32 })),
+      states: { windup: [{ sheet: MIRROR_SHEET, x: 64, y: 0, w: 32, h: 32 }] }
     }
   },
   ShadowWizardGreen: {
@@ -438,15 +427,6 @@ function isAttackingState(state) {
   return state === "windup" || state === "attack" || state === "recover";
 }
 
-// The state the art is picked by. A Prism Warden with its shell open shows the "exposed" art in every
-// state but windup, so the warning is never hidden.
-function artState(enemy) {
-  if (enemy.warden && enemy.warden.exposeTimer > 0 && enemy.state !== "windup") {
-    return "exposed";
-  }
-  return enemy.state;
-}
-
 // The frame to draw for this enemy right now. tick is any counter that grows each frame.
 function enemySpriteFrame(enemy, sprite, tick) {
   if (sprite.aimFrames) {
@@ -486,8 +466,8 @@ function enemySpriteFrame(enemy, sprite, tick) {
     } else if (enemy.state === "attack") {
       frames = set.attack;
     }
-  } else if (sprite.states && sprite.states[artState(enemy)]) {
-    frames = sprite.states[artState(enemy)];
+  } else if (sprite.states && sprite.states[enemy.state]) {
+    frames = sprite.states[enemy.state];
   } else if (sprite.walkCycle) {
     if (enemy.walkFrames === 0) {
       return sprite.frames[0];
