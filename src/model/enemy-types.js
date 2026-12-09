@@ -289,6 +289,52 @@ const ENEMY_TYPES = Object.freeze({
     color: [150, 30, 160]
   },
 
+  // Moss Wyrm: second Dungeon 1 mini-boss (#17). A flying serpent that weaves over pits and spits
+  // spore spreads. Below half health it enrages: it lunges in a straight line (hop), stops to spit
+  // a spread, and lunges again. The hop keys below are only used by that phase.
+  MossWyrm: {
+    length: 32,
+    width: 32,
+    speed: 1.1,
+    maxHealth: 34,
+    detectionRange: 360,
+    contactDamage: 1,
+    move: "erratic",
+    flies: true,
+    noKnockback: true,
+    hopRest: 45,
+    hopFrames: 18,
+    hopSpeed: 4,
+    attack: { kind: "shoot", cooldown: 100, damage: 1, speed: 2.2, count: 3, spread: 22, windup: 18,
+      recover: 8, color: [110, 200, 90] },
+    phases: [
+      {
+        below: 0.5,
+        speed: 1.3,
+        move: "hop",
+        // Alternates a narrow three-way spread and a wide five-way one.
+        attack: {
+          kind: "shoot",
+          cooldown: 70,
+          damage: 1,
+          speed: 2.6,
+          volleys: [
+            { count: 3, spread: 22 },
+            { count: 5, spread: 18 }
+          ],
+          windup: 14,
+          recover: 8,
+          color: [200, 230, 80]
+        }
+      }
+    ],
+    lootTable: "boss",
+    boss: true,
+    weakTo: ["Fire"],
+    resists: ["Ice"],
+    color: [70, 150, 80]
+  },
+
   // The final boss, fought in the final room (final-room.js). It gets faster and meaner each
   // phase: aimed spreads and a lightning strike on the player's spot, then rings with a gap on the
   // line to the player plus bats, then a faster, denser ring, more lightning and skeletons. Its

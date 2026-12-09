@@ -75,3 +75,72 @@ describe("a dash mover that also shoots", function () {
     expect(validateEnemyTypes(types)).toEqual([]);
   });
 });
+
+describe("Moss Wyrm", function () {
+  let room;
+  let player;
+  let wyrm;
+
+  beforeEach(function () {
+    room = new NormalRoom(0, 0, 640, 400);
+    player = new Player(400, 190);
+    wyrm = createEnemy("MossWyrm", 100, 180);
+  });
+
+  it("has valid type and art tables and is a flying, unshovable boss with boss loot", function () {
+    expect(validateEnemyTypes()).toEqual([]);
+    expect(validateEnemyArt()).toEqual([]);
+    expect(wyrm.type.boss).toBe(true);
+    expect(wyrm.type.flies).toBe(true);
+    expect(wyrm.type.noKnockback).toBe(true);
+    expect(wyrm.type.lootTable).toBe("boss");
+  });
+
+  it("weaves above half health and spits a three-way spread", function () {
+    expect(wyrm.getMoveName()).toBe("erratic");
+    wyrm.attackTimer = 0;
+    placePlayerRightOf(wyrm, player, 150);
+    const shots = tryAttackThroughWindup(wyrm, player, room);
+    expect(shots.length).toBe(3);
+  });
+
+  it("lunges below half health and alternates three and five shots", function () {
+    wyrm.health = wyrm.maxHealth * 0.4;
+    expect(wyrm.getMoveName()).toBe("hop");
+    placePlayerRightOf(wyrm, player, 150);
+    const counts = [];
+    for (let i = 0; i < 2; i++) {
+      wyrm.attackTimer = 0;
+      wyrm.setState("idle", 0);
+      counts.push(tryAttackThroughWindup(wyrm, player, room).length);
+    }
+    expect(counts).toEqual([3, 5]);
+  });
+
+  it("enrages into a lunge that really moves it toward the player", function () {
+    wyrm.health = wyrm.maxHealth * 0.4;
+    placePlayerRightOf(wyrm, player, 200);
+    const startX = wyrm.pos.x;
+    wyrm.update(player, room);
+    expect(wyrm.state).toBe("hop");
+    expect(wyrm.pos.x - startX).toBeCloseTo(wyrm.type.hopSpeed, 5);
+  });
+
+  it("fires shots in the enraged phase without losing a windup", function () {
+    wyrm.health = wyrm.maxHealth * 0.4;
+    let shots = 0;
+    for (let frame = 0; frame < 400; frame++) {
+      wyrm.update(player, room);
+      shots += wyrm.tryAttack(player, room).length;
+    }
+    expect(shots).toBeGreaterThanOrEqual(8);
+  });
+
+  it("flies over a pit and does not fall", function () {
+    room.setTile(10, 5, TILE.PIT);
+    const over = createEnemy("MossWyrm", 150, 70);
+    over.update(player, room);
+    expect(over.isDead()).toBe(false);
+    expect(over.fell).toBe(false);
+  });
+});
