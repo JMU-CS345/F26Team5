@@ -304,7 +304,7 @@ const ENEMY_TYPES = Object.freeze({
   // a spread, and lunges again. The hop keys below are only used by that phase.
   MossWyrm: {
     length: 48,
-    width: 48,
+    width: 36, // the head: the body trails behind it
     speed: 1.1,
     maxHealth: 60, // 7 segments of 5 health, then a head with 25
     segments: { count: 7, size: 30, tailSize: 18, spacing: 20, health: 5, speedup: 0.05 },

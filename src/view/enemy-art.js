@@ -139,12 +139,14 @@ function knightFrame(col, row) {
   return { sheet: DEMON_KNIGHT_SHEET, x: col * 64, y: row * 64, w: 64, h: 64 };
 }
 
-// Moss Wyrm art, drawn facing right: 32x32 cells. Row 0 is the four flying frames, row 1 the mouth
-// opening and spitting (three frames) and then closing (one), and row 2 the two 16x16 spores.
+// Moss Wyrm head art, drawn facing right: 32x32 cells. Row 0 is the four flying frames, row 1 the mouth
+// opening and spitting (three frames) and then closing (one), and row 2 the two 16x16 spores. The head
+// sits a little above the middle of its cell, so ay lowers the cell until the head is centered in
+// the 48x36 hitbox (the body is drawn separately, see body below).
 const MOSS_WYRM_SHEET = "assets/enemy/moss-wyrm.png";
 
 function wyrmFrame(col, row) {
-  return { sheet: MOSS_WYRM_SHEET, x: col * 32, y: row * 32, w: 32, h: 32 };
+  return { sheet: MOSS_WYRM_SHEET, x: col * 32, y: row * 32, w: 32, h: 32, ax: 16, ay: 26 };
 }
 
 // Blockette art: 16x16 cells, two frames per row: walking down, up, right, left. The shield is on
@@ -315,8 +317,9 @@ const ENEMY_ART = Object.freeze({
     }
   },
   MossWyrm: {
-    // 32x32 art drawn at 1.5 times its size, to fill the 48x48 hitbox. It flaps while it flies and lunges, opens its
-    // jaws while it winds up a spit, and closes them as it recovers.
+    // The head, 32x32 art drawn at 1.5 times its size to fill the 48x36 hitbox. Its horns bob and it
+    // blinks while it flies and lunges, it opens its jaws while it winds up a spit, and closes them
+    // as it recovers.
     sprite: {
       frameTime: 8,
       scale: 1.5,

@@ -1,9 +1,13 @@
-// Adds the Moss Wyrm's body art to assets/enemy/moss-wyrm.png: the body segments and the tail, drawn
-// on a new row of 16x16 cells under the head art (the head, mouth and spore cells are kept as they
-// are). The game never runs this; it only loads the PNG it writes.
+// Draws the Moss Wyrm's art in assets/enemy/moss-wyrm.png: the head and the body. The spore cells
+// (y = 64) are kept as they are in the sheet. The game never runs this; it only loads the PNG it
+// writes, and running it again gives the same sheet.
 //
-// The cells, all at y = 80 and facing right (toward the head, so the view turns each one to look
-// along the body):
+// The head: eight 32x32 cells facing right, a skull and snout with a hinged jaw, a slit eye, horns
+// swept back. Row 0 (y = 0) is the four flying frames: the horns bob and the eye blinks, mouth shut. Row 1 (y = 32) is the mouth: opening, open wide, open with a spore
+// glowing inside (the spit), and closing again.
+//
+// The body, in 16x16 cells at y = 80, facing right (toward the head, so the view turns each one to
+// look along the body):
 //   x = 0, 16   body segment, two frames that differ in the scale marks
 //   x = 32, 48  tail, two frames: a tapering tip with a moss leaf that sways
 // Light comes from the top left and each material has four tones, as docs/art-style.md asks.
@@ -21,6 +25,10 @@ const CELL = 16;
 // Colors, taken from the head art in the same sheet.
 const COLORS = {
   a: [3, 5, 1, 255], // outline
+  b: [52, 67, 43, 255], // shadow
+  c: [145, 148, 93, 255], // pale
+  f: [134, 117, 87, 255], // jaw shadow
+  j: [217, 236, 4, 255], // eye and spore glow
   d: [40, 54, 25, 255], // deep shadow
   g: [46, 71, 12, 255], // shadow
   e: [87, 103, 46, 255], // scale marks
@@ -232,11 +240,152 @@ const CELLS = [
   tailCell(false)
 ];
 
+
+// --- The head: built from masks (which pixels belong to which part), then shaded and outlined ---
+
+const HEAD = 32;
+
+function mask() {
+  return Array.from({ length: HEAD }, () => Array(HEAD).fill(false));
+}
+
+function fillMask(m, inside) {
+  for (let y = 0; y < HEAD; y++) {
+    for (let x = 0; x < HEAD; x++) {
+      if (inside(x + 0.5, y + 0.5)) m[y][x] = true;
+    }
+  }
+  return m;
+}
+
+const inEllipse = (x, y, cx, cy, rx, ry) => ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 <= 1;
+
+// A line that tapers from width w0 to width w1.
+function inLine(x, y, x0, y0, x1, y1, w0, w1) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)));
+  const width = w0 + (w1 - w0) * t;
+  return Math.hypot(x - (x0 + dx * t), y - (y0 + dy * t)) <= width / 2;
+}
+
+// Skull and snout (the upper head), then the lower jaw swung down by `open` radians about its hinge.
+const HINGE = [11, 20.5];
+const inUpper = (x, y) => inEllipse(x, y, 13, 14, 10, 8) || inEllipse(x, y, 21.5, 13.5, 9, 4);
+
+function inJaw(x, y, open) {
+  const c = Math.cos(-open);
+  const s = Math.sin(-open);
+  const rx = x - HINGE[0];
+  const ry = y - HINGE[1];
+  const lx = HINGE[0] + rx * c - ry * s;
+  const ly = HINGE[1] + rx * s + ry * c;
+  return inEllipse(lx, ly, 19.5, 20.5, 9.5, 3.2);
+}
+
+// Horns swept back off the skull. `bob` lifts or drops their tips a pixel.
+const inHorns = (x, y, bob) => inLine(x, y, 10, 9, 3, 5 + bob, 6, 2.6) || inLine(x, y, 15, 7.5, 9, 2 + bob, 5, 2.4);
+
+function headCell({ open, bob, blink, glow }) {
+  const upper = fillMask(mask(), (x, y) => inUpper(x, y));
+  const jawOpen = fillMask(mask(), (x, y) => inJaw(x, y, open));
+  const jawShut = fillMask(mask(), (x, y) => inJaw(x, y, 0));
+  const horns = fillMask(mask(), (x, y) => inHorns(x, y, bob));
+  // The mouth is what the shut jaw filled and the
+  // open one left empty.
+  const head = mask();
+  const mouth = mask();
+  for (let y = 0; y < HEAD; y++) {
+    for (let x = 0; x < HEAD; x++) {
+      const solid = upper[y][x] || jawOpen[y][x] || horns[y][x];
+      mouth[y][x] = !solid && jawShut[y][x];
+      head[y][x] = solid || mouth[y][x];
+    }
+  }
+  const near = (m, x, y) => x >= 0 && y >= 0 && x < HEAD && y < HEAD && m[y][x];
+  const edge = (m, x, y) => !near(m, x - 1, y) || !near(m, x + 1, y) || !near(m, x, y - 1) || !near(m, x, y + 1);
+  const grid = Array.from({ length: HEAD }, () => Array(HEAD).fill("."));
+  for (let y = 0; y < HEAD; y++) {
+    for (let x = 0; x < HEAD; x++) {
+      if (head[y][x]) {
+        if (edge(head, x, y)) {
+          grid[y][x] = "a";
+        } else if (mouth[y][x]) {
+          grid[y][x] = "d";
+        } else if (upper[y][x] || horns[y][x]) {
+          grid[y][x] = horns[y][x] && !upper[y][x] ? "e" : tone((x - 16) / 14, (y - 15) / 10);
+        } else {
+          // The lower jaw is cream, shaded toward its underside.
+          grid[y][x] = !near(jawOpen, x, y + 1) || !near(jawOpen, x, y + 2) ? "f" : "k";
+        }
+      }
+    }
+  }
+  // Scale marks on the skull, brow, eye and nostril.
+  for (let y = 8; y < 21; y += 3) {
+    for (let x = 6 + ((y / 3) % 2) * 2; x < 17; x += 4) {
+      if (upper[y][x] && grid[y][x] !== "a" && !horns[y][x]) grid[y][x] = "g";
+    }
+  }
+  for (let x = 16; x <= 21; x++) if (grid[10][x] !== "a") grid[10][x] = "g"; // brow
+  if (blink) {
+    for (const x of [17, 18, 19]) grid[12][x] = "a"; // the eye shut
+  } else {
+    for (const [x, y] of [[17, 11], [18, 11], [17, 12], [18, 12]]) grid[y][x] = "j"; // eye
+    grid[11][19] = "a";
+    grid[12][19] = "a"; // slit pupil
+  }
+  grid[12][27] = "a"; // nostril
+  grid[13][27] = "g";
+  // Fangs along the roof of the mouth, and the spore glowing in it when it spits.
+  let lastTooth = -9;
+  for (let x = 17; x < 30; x++) {
+    for (let y = 14; y < 26; y++) {
+      if (mouth[y][x] && upper[y - 1][x] && x - lastTooth >= 4) {
+        grid[y][x] = "k";
+        if (mouth[y + 1][x]) grid[y + 1][x] = "k";
+        lastTooth = x;
+        break;
+      }
+    }
+  }
+  if (glow) {
+    for (let y = 0; y < HEAD; y++) {
+      for (let x = 0; x < HEAD; x++) {
+        const d = Math.hypot(x - 23, y - 19.5);
+        if (mouth[y][x] && grid[y][x] === "d" && d < 4.5) grid[y][x] = d < 2.2 ? "j" : "i";
+      }
+    }
+  }
+  return grid;
+}
+
+// The four flying frames bob the horns and blink once; the mouth frames open, spit and close.
+const HEAD_CELLS = [
+  headCell({ open: 0, bob: 0 }),
+  headCell({ open: 0, bob: 1 }),
+  headCell({ open: 0, bob: 2 }),
+  headCell({ open: 0, bob: 1, blink: true }),
+  headCell({ open: 0.45, bob: 0 }),
+  headCell({ open: 0.9, bob: 1 }),
+  headCell({ open: 1.0, bob: 2, glow: true }),
+  headCell({ open: 0.4, bob: 0 })
+];
+
 const sheet = readPng(SHEET);
 const width = sheet.w;
 const height = BODY_Y + CELL;
 const pixels = new Uint8Array(width * height * 4);
-pixels.set(sheet.pixels.subarray(0, width * Math.min(sheet.h, BODY_Y) * 4)); // keep the head art
+pixels.set(sheet.pixels.subarray(0, width * Math.min(sheet.h, BODY_Y) * 4));
+pixels.fill(0, 0, width * 64 * 4); // clear the head rows, and keep the spores under them
+HEAD_CELLS.forEach((grid, n) => {
+  for (let y = 0; y < HEAD; y++) {
+    for (let x = 0; x < HEAD; x++) {
+      const color = COLORS[grid[y][x]];
+      if (color) pixels.set(color, ((Math.floor(n / 4) * HEAD + y) * width + (n % 4) * HEAD + x) * 4);
+    }
+  }
+});
 CELLS.forEach((grid, n) => {
   for (let y = 0; y < CELL; y++) {
     for (let x = 0; x < CELL; x++) {

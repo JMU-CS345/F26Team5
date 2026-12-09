@@ -1114,7 +1114,7 @@ const ROOM_TEMPLATES = [
     name: "boss-wyrm",
     role: "boss",
     // The Moss Wyrm alone. It flies, so the moss pits do not slow it, but the player has to walk
-    // round them. Keep a 5x5 tile area around V clear: its hitbox is 48x48.
+    // round them. Keep a 5x5 tile area around V clear: its head is 48x36 and the body trails behind.
     rows: [
       "##############++################",
       "#..............................#",
