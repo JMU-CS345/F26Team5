@@ -77,6 +77,110 @@ describe("Riley", function () {
     });
   });
 
+
+  describe("his calculator and symbols", function () {
+    const names = ENEMY_TYPES.Riley.attack.symbols;
+    const volleys = (seed, n) => {
+      const professor = createEnemy("Riley", 100, 100);
+      professor.rng = makeRng(seed);
+      const player = new Player(0, 0);
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        placePlayerRightOf(professor, player, 100);
+        professor.attackTimer = 0;
+        professor.state = "idle";
+        out.push(tryAttackThroughWindup(professor, player).map((shot) => shot.symbol));
+      }
+      return out;
+    };
+
+    it("has twenty different symbols, each with a picture in the same order", function () {
+      expect(names.length).toBe(20);
+      expect(new Set(names).size).toBe(20);
+      for (const wanted of ["integral", "sigma", "zeta", "epsilon", "pi", "delta", "infinity", "sqrt",
+        "partial", "braces", "angles", "arrow", "bigO", "lambda", "xor", "null", "binary", "hash",
+        "andand", "oror"]) {
+        expect(names).toContain(wanted);
+      }
+      expect(ENEMY_ART.Riley.projectile.symbolNames).toEqual(names);
+      expect(ENEMY_ART.Riley.projectile.frames.length).toBe(names.length);
+      const cells = ENEMY_ART.Riley.projectile.frames.map((f) => f.x + "," + f.y);
+      expect(new Set(cells).size).toBe(names.length);
+    });
+
+    it("gives every shot a valid symbol, and no two in a row the same", function () {
+      const all = volleys(7, 300);
+      let previous = null;
+      for (const volley of all) {
+        expect(volley.length).toBe(2);
+        for (const symbol of volley) {
+          expect(names).toContain(symbol);
+          expect(symbol).not.toBe(previous);
+          previous = symbol;
+        }
+      }
+      expect(new Set(all.flat()).size).toBe(names.length); // every one turns up
+    });
+
+    it("picks the same symbols for the same rng, and other ones for another", function () {
+      expect(volleys(5, 20)).toEqual(volleys(5, 20));
+      expect(volleys(5, 20)).not.toEqual(volleys(6, 20));
+    });
+
+    it("keeps his damage, speed and shot count", function () {
+      const shot = volleys(1, 1)[0];
+      expect(shot.length).toBe(2);
+      expect(ENEMY_TYPES.Riley.attack.damage).toBe(1);
+      expect(ENEMY_TYPES.Riley.attack.count).toBe(2);
+      expect(ENEMY_TYPES.Riley.attack.cooldown).toBe(130);
+    });
+
+    it("is refused when the symbols are not a list of names", function () {
+      for (const symbols of [[], "pi", [1], [""]]) {
+        const types = { ...ENEMY_TYPES, Riley: { ...ENEMY_TYPES.Riley,
+          attack: { ...ENEMY_TYPES.Riley.attack, symbols } } };
+        expect(validateEnemyTypes(types).join()).withContext(JSON.stringify(symbols)).toContain("symbols");
+      }
+      const art = { ...ENEMY_ART, Riley: { ...ENEMY_ART.Riley,
+        projectile: { ...ENEMY_ART.Riley.projectile, symbolNames: ["pi"] } } };
+      expect(validateEnemyArt(art).join()).toContain("symbolNames");
+    });
+
+    it("draws every symbol, and a shot with no or an unknown symbol, without error", function () {
+      const calls = [];
+      const saved = {};
+      const fakes = { push() {}, pop() {}, translate() {}, rotate() {}, noTint() {},
+        image(...args) { calls.push(args); } };
+      for (const key of Object.keys(fakes)) {
+        saved[key] = window[key];
+        window[key] = fakes[key];
+      }
+      const hadSheet = enemySheets[RILEY_SHEET];
+      enemySheets[RILEY_SHEET] = {};
+      try {
+        const shots = [...names, undefined, "not-a-symbol"].map((symbol) => {
+          const shot = new Projectile(50, 50, new p5.Vector(1, 0), 1, 2);
+          shot.shooter = "Riley";
+          shot.symbol = symbol;
+          return shot;
+        });
+        for (const shot of shots) {
+          expect(() => drawEnemyProjectile(shot)).not.toThrow();
+        }
+        expect(calls.length).toBe(shots.length);
+        names.forEach((name, i) => {
+          const frame = ENEMY_ART.Riley.projectile.frames[i];
+          expect(calls[i].slice(5)).withContext(name).toEqual([frame.x, frame.y, frame.w, frame.h]);
+        });
+      } finally {
+        for (const key of Object.keys(fakes)) {
+          window[key] = saved[key];
+        }
+        enemySheets[RILEY_SHEET] = hadSheet;
+      }
+    });
+  });
+
   describe("never appears on his own", function () {
     it("is left out of naturalEnemyTypeNames and NATURAL_ENEMY_CHARS, and nothing else is", function () {
       expect(naturalEnemyTypeNames()).not.toContain("Riley");

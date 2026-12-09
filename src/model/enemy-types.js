@@ -49,6 +49,9 @@
 //                  by shooting along a side while the player is off at an angle) and stare
 //                  (frames the player must stay in sight before the enemy shoots; losing sight
 //                  starts the count again).
+//                  A shoot may have symbols: a list of names, one of which each shot is given (shot.symbol,
+//                  picked with enemy.rng, never the same twice in a row), so the art can draw a
+//                  different picture for each shot (see projectile.symbolNames in enemy-art.js).
 //                  Every shoot may also have recover (frames standing still after the shot, for
 //                  the art) and volleys: a list of { count, spread } that it fires in turn, over
 //                  and over, instead of count and spread.
@@ -401,8 +404,8 @@ const ENEMY_TYPES = Object.freeze({
     resists: ["Fire"],
     color: [250, 160, 60]
   },
-  // Easter egg: our CS professor, for the room editor only (editorOnly). He paces about and hands out
-  // pop quizzes, two sheets of paper at a time.
+  // Easter egg: our CS professor, for the room editor only (editorOnly). He paces about with his
+  // calculator and fires two math and computer science symbols at a time (attack.symbols).
   Riley: {
     length: 16,
     width: 16, // the art is 16x32, tall rather than wide, like the Ghoul
@@ -413,7 +416,10 @@ const ENEMY_TYPES = Object.freeze({
     move: "keepDistance",
     keepRange: 100,
     attack: { kind: "shoot", cooldown: 130, damage: 1, speed: 2.2, count: 2, spread: 14, windup: 20,
-      lead: 0.3, color: [250, 250, 240] },
+      lead: 0.3, color: [250, 250, 240],
+      symbols: ["integral", "sigma", "zeta", "epsilon", "pi", "delta", "infinity", "sqrt", "partial",
+        "braces", "angles", "arrow", "bigO", "lambda", "xor", "null", "binary", "hash", "andand",
+        "oror"] },
     editorOnly: true,
     boss: false,
     weakTo: ["Fire"], // paper burns
@@ -565,6 +571,11 @@ function checkEnemyAttack(attackTable, bad) {
       if (!good) {
         bad("attack.summon must be { minion (an enemy type), count, max, every }");
       }
+    }
+    if (attack.symbols !== undefined
+        && !(Array.isArray(attack.symbols) && attack.symbols.length > 0
+          && attack.symbols.every((s) => typeof s === "string" && s !== ""))) {
+      bad("attack.symbols must be a list of names, at least one");
     }
     if (attack.stare !== undefined && !isNumberAtLeast(attack.stare, 1)) {
       bad("attack.stare must be a number of at least 1");

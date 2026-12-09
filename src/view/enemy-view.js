@@ -168,7 +168,10 @@ function drawShotSprite(p, sprite) {
     frames = diagonal ? sprite.diagonalFrames : sprite.frames;
     turn = eighths * (Math.PI / 4) - (diagonal ? (3 * Math.PI) / 4 : Math.PI / 2);
   }
-  const frame = frames[Math.floor(p.age / sprite.frameTime) % frames.length];
+  let frame = frames[Math.floor(p.age / sprite.frameTime) % frames.length];
+  if (sprite.symbolNames && p.symbol !== undefined && sprite.symbolNames.includes(p.symbol)) {
+    frame = frames[sprite.symbolNames.indexOf(p.symbol)]; // one picture for each symbol
+  }
   const w = frame.w || ENEMY_SPRITE_SIZE;
   const h = frame.h || ENEMY_SPRITE_SIZE;
   push();
