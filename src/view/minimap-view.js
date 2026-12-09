@@ -13,6 +13,7 @@ function minimapRoomColor(room, currentRoom) {
   if (room.role === "start") return [80, 180, 90];
   if (room.role === "key") return [170, 110, 200];
   if (room.role === "chest") return [80, 150, 220];
+  if (room.isCave) return [140, 110, 80];
   return [110, 110, 140];
 }
 

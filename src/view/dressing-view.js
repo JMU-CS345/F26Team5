@@ -296,8 +296,12 @@ function drawLighting(run) {
   if (!room.area) {
     return;
   }
-  if (lightLayer === null) {
-    lightLayer = createGraphics(SCREEN_COLS * TILE_SIZE, SCREEN_ROWS * TILE_SIZE);
+  // As big as the room: a cave is bigger than the screen, and darkness must cover all of it.
+  if (lightLayer === null || lightLayer.width !== room.width || lightLayer.height !== room.height) {
+    if (lightLayer !== null) {
+      lightLayer.remove();
+    }
+    lightLayer = createGraphics(room.width, room.height);
     lightLayer.pixelDensity(1); // soft anyway, and a quarter of the work on a sharp screen
   }
   const g = lightLayer;
@@ -349,7 +353,8 @@ function drawEmbers(room) {
   pop();
 }
 
-// While a shrine's boost lasts: its name and the seconds left, under the health bar.
+// While a shrine's boost lasts: its name and the seconds left, under the class label (which is
+// under the health bar).
 function drawShrineBuff(player) {
   if (player.shrineBuff === null) {
     return;
@@ -360,6 +365,6 @@ function drawShrineBuff(player) {
   fill(...SHRINE_COLORS[player.shrineBuff.kind]);
   textSize(20);
   textAlign(LEFT, CENTER);
-  text(kind.buff + " " + Math.ceil(player.shrineBuff.frames / 60) + "s", 20, 66);
+  text(kind.buff + " " + Math.ceil(player.shrineBuff.frames / 60) + "s", 20, 96);
   pop();
 }
