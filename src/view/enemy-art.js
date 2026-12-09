@@ -139,6 +139,14 @@ function knightFrame(col, row) {
   return { sheet: DEMON_KNIGHT_SHEET, x: col * 64, y: row * 64, w: 64, h: 64 };
 }
 
+// Moss Wyrm art, drawn facing right: 32x32 cells. Row 0 is the four flying frames, row 1 the mouth
+// opening and spitting (three frames) and then closing (one), and row 2 the two 16x16 spores.
+const MOSS_WYRM_SHEET = "assets/enemy/moss-wyrm.png";
+
+function wyrmFrame(col, row) {
+  return { sheet: MOSS_WYRM_SHEET, x: col * 32, y: row * 32, w: 32, h: 32 };
+}
+
 // Blockette art: 16x16 cells, two frames per row: walking down, up, right, left. The shield is on
 // the side it faces.
 const BLOCKETTE_SHEET = "assets/enemy/Blockette.png";
@@ -304,6 +312,26 @@ const ENEMY_ART = Object.freeze({
     projectile: {
       frameTime: 8,
       frames: [{ sheet: DEMON_KNIGHT_SHEET, x: 0, y: 128, w: 16, h: 16 }]
+    }
+  },
+  MossWyrm: {
+    // 32x32 on a 32x32 hitbox, drawn at full size. It flaps while it flies and lunges, opens its
+    // jaws while it winds up a spit, and closes them as it recovers.
+    sprite: {
+      frameTime: 8,
+      scale: 1,
+      frames: [0, 1, 2, 3].map((col) => wyrmFrame(col, 0)),
+      states: {
+        windup: [0, 1, 2].map((col) => wyrmFrame(col, 1)),
+        recover: [wyrmFrame(3, 1)]
+      }
+    },
+    projectile: {
+      frameTime: 8,
+      frames: [
+        { sheet: MOSS_WYRM_SHEET, x: 0, y: 64, w: 16, h: 16 },
+        { sheet: MOSS_WYRM_SHEET, x: 16, y: 64, w: 16, h: 16 }
+      ]
     }
   },
   Archmage: {
