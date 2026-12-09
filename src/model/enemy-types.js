@@ -100,6 +100,9 @@
 //   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
 //   bouncePeriod   frames between the bounces of a "bounce" move (default 30).
 //   splitOnDeath   optional { minion, count }: spawn that many enemies when this one dies.
+//   editorOnly     optional, true for an enemy that only a person can place in the room editor. It
+//                  is never in a dungeon's rooms, caves, minibosses or summons. Every random pool
+//                  must take its types from naturalEnemyTypeNames(), never from ENEMY_TYPE_NAMES.
 
 const ENEMY_TYPES = Object.freeze({
   Jelly: {
@@ -398,6 +401,25 @@ const ENEMY_TYPES = Object.freeze({
     resists: ["Fire"],
     color: [250, 160, 60]
   },
+  // Easter egg: our CS professor, for the room editor only (editorOnly). He paces about and hands out
+  // pop quizzes, two sheets of paper at a time.
+  Riley: {
+    length: 16,
+    width: 16, // the art is 16x32, tall rather than wide, like the Ghoul
+    speed: 0.5,
+    maxHealth: 6,
+    detectionRange: 240,
+    contactDamage: 1,
+    move: "keepDistance",
+    keepRange: 100,
+    attack: { kind: "shoot", cooldown: 130, damage: 1, speed: 2.2, count: 2, spread: 14, windup: 20,
+      lead: 0.3, color: [250, 250, 240] },
+    editorOnly: true,
+    boss: false,
+    weakTo: ["Fire"], // paper burns
+    resists: ["Mind"],
+    color: [60, 130, 110]
+  },
   ShadowWizardGreen: {
     length: 32,
     width: 32,
@@ -419,6 +441,11 @@ const ENEMY_TYPES = Object.freeze({
 });
 
 const ENEMY_TYPE_NAMES = Object.freeze(Object.keys(ENEMY_TYPES));
+
+// The enemy types that may turn up on their own: every random pool uses this, not ENEMY_TYPE_NAMES.
+function naturalEnemyTypeNames(types = ENEMY_TYPES) {
+  return Object.keys(types).filter((name) => types[name].editorOnly !== true);
+}
 
 // Makes an enemy of the named type. Throws on an unknown name so a typo is loud.
 // Pass spawnIn as true in the game so the enemy is harmless for a moment while it appears.
@@ -532,7 +559,7 @@ function checkEnemyAttack(attackTable, bad) {
     }
     const summon = attack.summon;
     if (summon !== undefined) {
-      const good = summon && Object.keys(ENEMY_TYPES).includes(summon.minion)
+      const good = summon && naturalEnemyTypeNames().includes(summon.minion)
         && isNumberAtLeast(summon.count, 1) && isNumberAtLeast(summon.max, 1)
         && isNumberAtLeast(summon.every, 1);
       if (!good) {
@@ -665,6 +692,9 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.blocksFront && type.facing !== "travel") {
       bad('blocksFront needs facing "travel", or the shield would turn to the player');
     }
+    if (type.editorOnly !== undefined && typeof type.editorOnly !== "boolean") {
+      bad("editorOnly must be true or false");
+    }
     if (type.noKnockback !== undefined && typeof type.noKnockback !== "boolean") {
       bad("noKnockback must be true or false");
     }
@@ -710,7 +740,7 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.splitOnDeath !== undefined) {
       const split = type.splitOnDeath;
       if (!split || typeof split !== "object" || Array.isArray(split)
-          || !Object.keys(types).includes(split.minion)
+          || !naturalEnemyTypeNames(types).includes(split.minion)
           || !Number.isInteger(split.count) || split.count < 1) {
         bad("splitOnDeath must be { minion (an enemy type), count }");
       }

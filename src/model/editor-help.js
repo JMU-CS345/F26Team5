@@ -131,6 +131,10 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     what: "A big armored knight that bounces toward the player through walls and stabs when close. Hits never shove it.",
     use: "Keep a 3x3 tile area around it clear. It drops a weapon."
   },
+  R: {
+    what: "Riley, our CS professor, an easter egg. He paces slowly, keeps his distance and hands out pop quizzes: two sheets of paper at a time. Paper burns.",
+    use: "Only here: he never turns up in a dungeon on his own. Give him a little room to back away. A fair fight for a normal room."
+  },
   T: {
     what: "A stationary tree. It fires lightning in 8 directions once the player has stayed in its sight for a moment. Hits never shove it.",
     use: "Guards a spot. The delay before it fires gives the player time to step out of its sight."

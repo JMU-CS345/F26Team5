@@ -45,8 +45,13 @@ const ENEMY_CHARS = Object.freeze({
   L: "Blockette",
   P: "ShadowWizardPurple",
   Y: "ShadowWizardYellow",
-  G: "ShadowWizardGreen"
+  G: "ShadowWizardGreen",
+  R: "Riley"
 });
+// The enemy letters that may turn up on their own (not the editor-only ones). Random pools use these.
+const NATURAL_ENEMY_CHARS = Object.freeze(
+  Object.keys(ENEMY_CHARS).filter((ch) => naturalEnemyTypeNames().includes(ENEMY_CHARS[ch])).join("")
+);
 const DOOR_CHAR = "+";
 const OVERWORLD_EXIT_CHAR = "=";
 const ONWARD_DOOR_CHAR = ">";
