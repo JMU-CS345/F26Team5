@@ -174,6 +174,7 @@ function parseRoomTemplate(template) {
   const parsed = {
     name: template.name,
     role: template.role || "normal",
+    mapColor: template.mapColor || null, // the room's color on the dungeon map, or null for its role's
     text,
     cols: text[0].length,
     rows: text.length,

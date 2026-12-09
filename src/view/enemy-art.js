@@ -139,8 +139,8 @@ function knightFrame(col, row) {
   return { sheet: DEMON_KNIGHT_SHEET, x: col * 64, y: row * 64, w: 64, h: 64 };
 }
 
-// Moss Wyrm head art, drawn facing right: 32x32 cells. Row 0 is the four flying frames, row 1 the mouth
-// opening and spitting (three frames) and then closing (one), and row 2 the two 16x16 spores. The head
+// Moss Wyrm head art, drawn facing right: 32x32 cells. Row 0 is the four flying frames and row 1 the
+// mouth opening, wide open, open with a glow in the throat, and closing. The head
 // sits a little above the middle of its cell, so ay lowers the cell until the head is centered in
 // the 48x36 hitbox (the body is drawn separately, see body below).
 const MOSS_WYRM_SHEET = "assets/enemy/moss-wyrm.png";
@@ -318,15 +318,13 @@ const ENEMY_ART = Object.freeze({
   },
   MossWyrm: {
     // The head, 32x32 art drawn at 1.5 times its size to fill the 48x36 hitbox. Its horns bob and it
-    // blinks while it flies and lunges, it opens its jaws while it winds up a spit, and closes them
-    // as it recovers.
+    // blinks while it flies, and it opens its jaws wide for a lunge.
     sprite: {
       frameTime: 8,
       scale: 1.5,
       frames: [0, 1, 2, 3].map((col) => wyrmFrame(col, 0)),
       states: {
-        windup: [0, 1, 2].map((col) => wyrmFrame(col, 1)),
-        recover: [wyrmFrame(3, 1)]
+        hop: [wyrmFrame(1, 1)]
       }
     },
     // The body for type.segments: 16x16 cells on row 80, facing right (toward the head). The view
@@ -336,36 +334,6 @@ const ENEMY_ART = Object.freeze({
       segment: [0, 1].map((col) => ({ sheet: MOSS_WYRM_SHEET, x: col * 16, y: 80, w: 16, h: 16 })),
       tail: [2, 3].map((col) => ({ sheet: MOSS_WYRM_SHEET, x: col * 16, y: 80, w: 16, h: 16 }))
     },
-    projectile: {
-      frameTime: 8,
-      frames: [
-        { sheet: MOSS_WYRM_SHEET, x: 0, y: 64, w: 16, h: 16 },
-        { sheet: MOSS_WYRM_SHEET, x: 16, y: 64, w: 16, h: 16 }
-      ]
-    }
-  },
-  Archmage: {
-    // The green shadow wizard drawn twice as big, to fill the 64x64 hitbox.
-    sprite: {
-      frameTime: 16,
-      scale: 2,
-      frames: [{ sheet: WIZARD_SHEET, x: 0, y: 336, w: 32, h: 32 }],
-      walk: wizardWalk(32, 32, 336, 464)
-    },
-    projectile: {
-      frameTime: 6,
-      rotate: true,
-      frames: [{ sheet: WIZARD_SHEET, x: 0, y: 96, w: 16, h: 16 }],
-      diagonalFrames: [{ sheet: WIZARD_SHEET, x: 0, y: 96, w: 16, h: 16 }]
-    },
-    strike: {
-      frameTime: 3,
-      body: [0, 1].map((i) => ({ sheet: WIZARD_SHEET, x: i * 16, y: 496, w: 16, h: 32 })),
-      impact: [
-        { sheet: WIZARD_SHEET, x: 0, y: 532, w: 32, h: 28, ax: 16, ay: 12 },
-        { sheet: WIZARD_SHEET, x: 32, y: 532, w: 32, h: 28, ax: 16, ay: 14 }
-      ]
-    }
   },
   Blockette: {
     sprite: {

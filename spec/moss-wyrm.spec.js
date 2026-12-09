@@ -1,5 +1,5 @@
 // The Moss Wyrm, the second mini-boss of the first dungeon (issue #17), and the movers that dash
-// and shoot, which it is built from. Shared helpers live in helpers.js.
+// and shoot, which it was first built from. Shared helpers live in helpers.js.
 
 describe("a dash mover that also shoots", function () {
   let room;
@@ -96,25 +96,40 @@ describe("Moss Wyrm", function () {
     expect(wyrm.type.lootTable).toBe("boss");
   });
 
-  it("weaves above half health and spits a three-way spread", function () {
+  it("weaves above half health, lunges below it, and never shoots", function () {
     expect(wyrm.getMoveName()).toBe("erratic");
-    wyrm.attackTimer = 0;
-    placePlayerRightOf(wyrm, player, 150);
-    const shots = tryAttackThroughWindup(wyrm, player, room);
-    expect(shots.length).toBe(3);
-  });
-
-  it("lunges below half health and alternates three and five shots", function () {
+    expect(wyrm.getAttack()).toBeNull();
     wyrm.health = wyrm.maxHealth * 0.4;
     expect(wyrm.getMoveName()).toBe("hop");
-    placePlayerRightOf(wyrm, player, 150);
-    const counts = [];
-    for (let i = 0; i < 2; i++) {
-      wyrm.attackTimer = 0;
-      wyrm.setState("idle", 0);
-      counts.push(tryAttackThroughWindup(wyrm, player, room).length);
+    expect(wyrm.getAttack()).toBeNull();
+    let shots = 0;
+    for (let frame = 0; frame < 600; frame++) {
+      wyrm.update(player, room);
+      shots += wyrm.tryAttack(player, room).length;
     }
-    expect(counts).toEqual([3, 5]);
+    expect(shots).toBe(0);
+  });
+
+  it("is faster than the first Moss Wyrm was, and faster still once enraged", function () {
+    expect(wyrm.type.speed).toBeGreaterThanOrEqual(2);
+    expect(wyrm.type.phases[0].speed).toBeGreaterThan(wyrm.type.speed);
+    expect(wyrm.type.hopSpeed).toBeGreaterThanOrEqual(6);
+  });
+
+  it("lunges again and again once enraged, resting between", function () {
+    wyrm.health = wyrm.maxHealth * 0.4;
+    placePlayerRightOf(wyrm, player, 200);
+    let lunges = 0;
+    let wasLunging = false;
+    for (let frame = 0; frame < 300; frame++) {
+      wyrm.update(player, room);
+      const lunging = wyrm.state === "hop";
+      if (lunging && !wasLunging) {
+        lunges++;
+      }
+      wasLunging = lunging;
+    }
+    expect(lunges).toBeGreaterThanOrEqual(4);
   });
 
   it("enrages into a lunge that really moves it toward the player", function () {
@@ -124,16 +139,6 @@ describe("Moss Wyrm", function () {
     wyrm.update(player, room);
     expect(wyrm.state).toBe("hop");
     expect(wyrm.pos.x - startX).toBeCloseTo(wyrm.type.hopSpeed, 5);
-  });
-
-  it("fires shots in the enraged phase without losing a windup", function () {
-    wyrm.health = wyrm.maxHealth * 0.4;
-    let shots = 0;
-    for (let frame = 0; frame < 400; frame++) {
-      wyrm.update(player, room);
-      shots += wyrm.tryAttack(player, room).length;
-    }
-    expect(shots).toBeGreaterThanOrEqual(8);
   });
 
   it("flies over a pit and does not fall", function () {
@@ -222,6 +227,22 @@ describe("Moss Wyrm room in the first dungeon", function () {
     expect(bossRoom.items.length).toBeGreaterThan(0); // the boss loot roll
   });
 
+  it("shows green on the dungeon map, where other boss rooms are red", function () {
+    const dungeon = dungeonWithWyrm();
+    const wyrmRoom = wyrmRooms(dungeon)[0];
+    const elsewhere = dungeon.rooms.find((r) => r !== wyrmRoom);
+    expect(minimapRoomColor(wyrmRoom, elsewhere)).toEqual(ROOM_TEMPLATES.find((t) => t.name === "boss-wyrm").mapColor);
+    const [r, g, b] = minimapRoomColor(wyrmRoom, elsewhere);
+    expect(g).toBeGreaterThan(r);
+    expect(g).toBeGreaterThan(b);
+    expect(minimapRoomColor(wyrmRoom, wyrmRoom)).toEqual([255, 255, 255]); // the room you are in
+  });
+
+  it("leaves the Demon Knight's boss room red on the map", function () {
+    const knight = ROOM_TEMPLATES.find((t) => t.role === "boss" && t.name !== "boss-wyrm");
+    expect(minimapRoomColor({ role: "boss", template: knight }, null)).toEqual([200, 60, 60]);
+  });
+
   it("is not called a boss room with no boss by the editor", function () {
     const rows = Array.from({ length: 12 }, (_, r) =>
       r === 0 || r === 11 ? "#".repeat(12) : "#" + ".".repeat(10) + "#");
@@ -245,6 +266,16 @@ describe("Moss Wyrm segments", function () {
     for (let i = 0; i < frames; i++) {
       wyrm.update(player, room);
     }
+  }
+
+  // Lays the body out in a straight line behind the head with a gap between segments, so a hit on
+  // one segment cannot also overlap its neighbor and land on that instead.
+  function stretch() {
+    const center = wyrm.getCenter();
+    wyrm.segments.forEach((segment, i) => {
+      segment.x = center.x - (i + 1) * 40;
+      segment.y = center.y;
+    });
   }
 
   beforeEach(function () {
@@ -286,7 +317,7 @@ describe("Moss Wyrm segments", function () {
   });
 
   it("is hit through its segments as well as its head", function () {
-    swim(240);
+    stretch();
     const boxes = wyrm.getHurtboxes();
     expect(boxes.length).toBe(wyrm.segments.length + 1);
     expect(wyrm.hitPart(boxOn(boxes[2]))).toBe(2);
@@ -294,7 +325,7 @@ describe("Moss Wyrm segments", function () {
   });
 
   it("loses a segment's health when a segment is hit, and the head's is untouched", function () {
-    swim(240);
+    stretch();
     const hit = boxOn(wyrm.getHurtboxes()[3]);
     expect(wyrm.damageFromSlash(hit, 2, null)).toBe(true);
     expect(wyrm.segments[3].health).toBe(wyrm.type.segments.health - 2);
@@ -303,7 +334,7 @@ describe("Moss Wyrm segments", function () {
   });
 
   it("pops a segment that runs out of health, and the body closes up behind it", function () {
-    swim(240);
+    stretch();
     const config = wyrm.type.segments;
     const before = wyrm.segments.map((s) => s);
     wyrm.damageFromSlash(boxOn(wyrm.getHurtboxes()[2]), config.health + 3, null);
@@ -331,7 +362,7 @@ describe("Moss Wyrm segments", function () {
   });
 
   it("hurts segments, not the head, from a projectile that lands on one", function () {
-    swim(240);
+    stretch();
     const spot = wyrm.getHurtboxes()[1];
     const shot = new Projectile(spot.x + spot.w / 2, spot.y + spot.h / 2, new p5.Vector(1, 0), 2);
     const part = wyrm.hitPart(shot.getBounds()); // the first of the segments the shot overlaps
@@ -342,7 +373,7 @@ describe("Moss Wyrm segments", function () {
   });
 
   it("is hit by the sword rammed into it, on the segment it touched", function () {
-    swim(240);
+    stretch();
     const hit = boxOn(wyrm.getHurtboxes()[4]);
     expect(wyrm.damageFromRam(hit, 1, new p5.Vector(1, 0), null, 10)).toBe(true);
     expect(wyrm.segments[4].health).toBe(wyrm.type.segments.health - 1);
@@ -357,13 +388,13 @@ describe("Moss Wyrm segments", function () {
   });
 
   it("takes double damage on a segment from Fire, as it is weak to it", function () {
-    swim(240);
+    stretch();
     wyrm.damageFromSlash(boxOn(wyrm.getHurtboxes()[0]), 1, null, "Fire");
     expect(wyrm.segments[0].health).toBe(wyrm.type.segments.health - 2);
   });
 
   it("hurts the player that touches any segment", function () {
-    swim(240);
+    stretch();
     const tail = wyrm.getHurtboxes()[wyrm.segments.length - 1];
     player.pos.set(tail.x, tail.y);
     expect(wyrm.isTouching(player)).toBe(true);

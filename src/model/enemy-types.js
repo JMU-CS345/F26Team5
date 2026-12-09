@@ -298,45 +298,31 @@ const ENEMY_TYPES = Object.freeze({
     color: [150, 30, 160]
   },
 
-  // Moss Wyrm: second Dungeon 1 mini-boss (#17). A flying serpent that weaves over pits and spits
-  // spore spreads. Its body is a chain of segments: cut them off one by one (the head is armored
-  // until the body is gone) and it speeds up as it shrinks. Below half health it enrages: it lunges in a straight line (hop), stops to spit
-  // a spread, and lunges again. The hop keys below are only used by that phase.
+  // Moss Wyrm: second Dungeon 1 mini-boss (#17). A fast flying serpent that weaves over pits and
+  // rams you: it has no shots, so touching it is what hurts. Its body is a chain of segments: cut
+  // them off one by one (the head is armored until the body is gone) and it speeds up as it
+  // shrinks. Below half health it enrages: it stops weaving and lunges in a straight line (hop),
+  // rests a moment, and lunges again. The hop keys below are only used by that phase.
   MossWyrm: {
     length: 48,
     width: 36, // the head: the body trails behind it
-    speed: 1.1,
+    speed: 2,
     maxHealth: 60, // 7 segments of 5 health, then a head with 25
     segments: { count: 7, size: 30, tailSize: 18, spacing: 20, health: 5, speedup: 0.05 },
-    detectionRange: 360,
+    detectionRange: 420,
     contactDamage: 1,
     move: "erratic",
     flies: true,
     noKnockback: true,
-    hopRest: 45,
-    hopFrames: 18,
-    hopSpeed: 4,
-    attack: { kind: "shoot", cooldown: 100, damage: 1, speed: 2.2, count: 3, spread: 22, windup: 18,
-      recover: 8, color: [110, 200, 90] },
+    hopRest: 28,
+    hopFrames: 20,
+    hopSpeed: 6.5,
+    attack: null,
     phases: [
       {
         below: 0.5,
-        speed: 1.3,
-        move: "hop",
-        // Alternates a narrow three-way spread and a wide five-way one.
-        attack: {
-          kind: "shoot",
-          cooldown: 70,
-          damage: 1,
-          speed: 2.6,
-          volleys: [
-            { count: 3, spread: 22 },
-            { count: 5, spread: 18 }
-          ],
-          windup: 14,
-          recover: 8,
-          color: [200, 230, 80]
-        }
+        speed: 2.6,
+        move: "hop"
       }
     ],
     lootTable: "boss",

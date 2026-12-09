@@ -48,6 +48,9 @@
 // in every other way: draw enemies, walls and pits in them as in any other. Each dungeon uses as many
 // of each as it has locked chests (dungeon-definitions.js), so dungeon 1 uses one chest room and one
 // key room, dungeon 2 two of each and dungeon 3 three.
+//
+// mapColor: optional [r, g, b], the room's color on the dungeon map in place of the one its role gets
+// (boss rooms are red). The Moss Wyrm's room is green.
 // Size: 8 to 40 tiles wide and 8 to 25 tall. Every room needs at least one door.
 // Patrols: a room can give its Blockettes a route. Add  patrols: [ [ { col, row }, ... ], ... ]  after
 // rows. Each route is a list of stops (the column and row of a floor tile, counting from 0 at the
@@ -1113,6 +1116,7 @@ const ROOM_TEMPLATES = [
   {
     name: "boss-wyrm",
     role: "boss",
+    mapColor: [140, 225, 60], // the Moss Wyrm's room is green on the dungeon map, not the usual red
     // The Moss Wyrm alone. It flies, so the moss pits do not slow it, but the player has to walk
     // round them. Keep a 5x5 tile area around V clear: its head is 48x36 and the body trails behind.
     rows: [

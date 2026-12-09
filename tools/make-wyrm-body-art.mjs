@@ -1,6 +1,6 @@
-// Draws the Moss Wyrm's art in assets/enemy/moss-wyrm.png: the head and the body. The spore cells
-// (y = 64) are kept as they are in the sheet. The game never runs this; it only loads the PNG it
-// writes, and running it again gives the same sheet.
+// Draws all of the Moss Wyrm's art in assets/enemy/moss-wyrm.png: the head and the body. (The wyrm
+// has no shots, so there are no spores.) The game never runs this; it only loads the PNG it writes,
+// and running it again gives the same sheet.
 //
 // The head: eight 32x32 cells facing right, a skull and snout with a hinged jaw, a slit eye, horns
 // swept back. Row 0 (y = 0) is the four flying frames: the horns bob and the eye blinks, mouth shut. Row 1 (y = 32) is the mouth: opening, open wide, open with a spore
@@ -377,7 +377,7 @@ const width = sheet.w;
 const height = BODY_Y + CELL;
 const pixels = new Uint8Array(width * height * 4);
 pixels.set(sheet.pixels.subarray(0, width * Math.min(sheet.h, BODY_Y) * 4));
-pixels.fill(0, 0, width * 64 * 4); // clear the head rows, and keep the spores under them
+pixels.fill(0, 0, width * BODY_Y * 4); // clear everything above the body row
 HEAD_CELLS.forEach((grid, n) => {
   for (let y = 0; y < HEAD; y++) {
     for (let x = 0; x < HEAD; x++) {
