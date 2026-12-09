@@ -599,6 +599,7 @@ describe("Every enemy type", function () {
       let player;
       let enemy;
       const type = ENEMY_TYPES[name];
+      const sealed = type.shell ? type.shell.sealed : 1; // a shelled boss takes only this much of a hit
 
       beforeEach(function () {
         room = new NormalRoom(0, 0, 640, 400);
@@ -616,7 +617,9 @@ describe("Every enemy type", function () {
       it("takes damage, flashes, and dies after maxHealth hits of 1", function () {
         enemy.takeDamage(1);
         expect(enemy.hurtTimer).toBeGreaterThan(0);
-        for (let i = 1; i < type.maxHealth; i++) {
+        // a shell takes fractions of a hit, so one more hit covers the rounding
+        const hits = type.shell ? Math.ceil(type.maxHealth / sealed) + 1 : type.maxHealth;
+        for (let i = 1; i < hits; i++) {
           enemy.takeDamage(1);
         }
         expect(enemy.isDead()).toBe(true);
@@ -626,14 +629,14 @@ describe("Every enemy type", function () {
         const center = enemy.getCenter();
         const shot = new Projectile(center.x, center.y, new p5.Vector(1, 0));
         expect(enemy.damageFromProjectile(shot)).toBe(true);
-        expect(enemy.health).toBe(type.maxHealth - shot.damage);
+        expect(enemy.health).toBe(type.maxHealth - shot.damage * sealed);
         expect(shot.alive).toBe(false);
       });
 
       it("is removed from the room when it dies", function () {
         const other = createEnemy("Jelly", 300, 300);
         room.enemies = [enemy, other];
-        enemy.takeDamage(type.maxHealth);
+        enemy.takeDamage(type.maxHealth / sealed);
         const removed = removeDeadEnemies(room);
         expect(removed).toEqual([enemy]);
         expect(room.enemies).toEqual([other]);
@@ -642,7 +645,7 @@ describe("Every enemy type", function () {
       it("does nothing once dead", function () {
         placePlayerRightOf(enemy, player, 10);
         enemy.attackTimer = 0;
-        enemy.takeDamage(type.maxHealth);
+        enemy.takeDamage(type.maxHealth / sealed);
         const before = enemy.pos.copy();
         enemy.update(player, room);
         expect(enemy.pos.x).toBe(before.x);

@@ -42,7 +42,9 @@ const MONEY_TOSS_SPEED_MAX = 1.2;
 // xpMultiplier scales experience, and source (a key of LOOT_SOURCES in weapon-gen.js) sets weapon quality.
 const LOOT_TABLES = Object.freeze({
   elite: Object.freeze({ goldMultiplier: 1, xpMultiplier: 1, source: "elite" }),
-  boss: Object.freeze({ goldMultiplier: 3, xpMultiplier: 3, source: "boss" })
+  boss: Object.freeze({ goldMultiplier: 3, xpMultiplier: 3, source: "boss" }),
+  // A mini boss: boss quality weapon, but less gold and xp than the dungeon's real boss.
+  miniboss: Object.freeze({ goldMultiplier: 1, xpMultiplier: 2, source: "boss" })
 });
 
 // A drop in the world. It is an ordinary gold ItemDrop worth `value` gold, with its own size

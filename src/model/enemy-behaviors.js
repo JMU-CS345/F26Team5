@@ -754,5 +754,8 @@ const ENEMY_ATTACKS = Object.freeze({
       enemy.setState("idle", 0);
       enemy.attackTimer = Math.max(enemy.attackTimer, Math.ceil(attack.cooldown / 2));
     }
-  }
+  },
+
+  // A telegraphed beam that pillars can stop (see beam-attack.js).
+  beam: BEAM_ATTACK
 });
