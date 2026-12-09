@@ -410,6 +410,10 @@ function hopStep(enemy, player, room, dashState) {
     }
     return;
   }
+  // A dash mover that also shoots stands still for its attack, or the dash would overwrite the windup.
+  if (enemy.state === "windup" || enemy.state === "attack" || enemy.state === "recover") {
+    return;
+  }
   const target = enemy.stateTimer > 0 ? null : enemy.getTarget(player, room);
   if (!target) {
     return;
@@ -626,6 +630,11 @@ const ENEMY_ATTACKS = Object.freeze({
           volley.push(...callStrikes(enemy, player, attack.strikes, attack));
         }
         return volley;
+      }
+      // A dash mover that also shoots never starts a shot in the middle of a dash.
+      const dash = ENEMY_MOVES[enemy.getMoveName()].dashState;
+      if (dash && enemy.state === dash) {
+        return [];
       }
       const sees = enemy.canSee(player, room);
       if (attack.stare) {

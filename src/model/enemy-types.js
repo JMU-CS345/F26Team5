@@ -610,6 +610,11 @@ function getElementMultiplier(type, element) {
   return 1;
 }
 
+// True when the type's base move, or the move of any of its phases, is the named one.
+function typeUsesMove(type, name) {
+  return type.move === name || Array.isArray(type.phases) && type.phases.some((phase) => phase && phase.move === name);
+}
+
 function validateEnemyTypes(types = ENEMY_TYPES) {
   const problems = [];
   for (const name of Object.keys(types)) {
@@ -682,14 +687,14 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.bouncePeriod !== undefined && !isNumberAtLeast(type.bouncePeriod, 2)) {
       bad("bouncePeriod must be a number of at least 2 or left out");
     }
-    if (type.move === "hop") {
+    if (typeUsesMove(type, "hop")) {
       for (const key of ["hopRest", "hopFrames", "hopSpeed"]) {
         if (!isNumberAtLeast(type[key], 0.01)) {
           bad(type.move + " needs " + key + " above 0");
         }
       }
     }
-    if (type.move === "stomp") {
+    if (typeUsesMove(type, "stomp")) {
       for (const key of ["stompFrames", "stompRest"]) {
         if (!isNumberAtLeast(type[key], 1)) {
           bad(type.move + " needs " + key + " of at least 1");
