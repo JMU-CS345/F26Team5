@@ -212,6 +212,56 @@ class BasketballProjectile extends Projectile {
   }
 }
 
+// A boulder shoveled by a Digger. It hops along the floor, breaks on a wall, and falls and breaks if it
+// lands over a pit (it flies over a pit while it is in the air). It breaks on the player too.
+const BOULDER_SIZE = 14;
+const BOULDER_HOP_SPEED = 1.8; // upward speed each bounce starts with: about 18 frames in the air
+
+class BoulderProjectile extends Projectile {
+  constructor(x, y, dir, damage, speed) {
+    super(x, y, dir, damage, speed);
+    this.length = BOULDER_SIZE;
+    this.width = BOULDER_SIZE;
+    this.pos.set(x - BOULDER_SIZE / 2, y - BOULDER_SIZE / 2);
+    this.height = BOULDER_SIZE;
+    this.isBoulder = true; // the view draws it with a shadow and its hop, and the run shows it breaking
+    this.vz = BOULDER_HOP_SPEED;
+    this.fallingIntoPit = false;
+  }
+
+  update(room) {
+    this.age++;
+    if (this.fallingIntoPit) {
+      this.z += this.vz;
+      this.vz -= GRAVITY;
+      if (this.z <= -this.height) {
+        this.alive = false;
+      }
+      return;
+    }
+    this.pos.add(this.vel);
+    if (room.collidesWithWall(this.getBounds())) {
+      this.alive = false;
+      return;
+    }
+    if (stepHeight(this)) {
+      const centerX = this.pos.x + this.length / 2;
+      const centerY = this.pos.y + this.width / 2;
+      if (typeof room.isPitAt === "function" && room.isPitAt(centerX, centerY)) {
+        this.fallingIntoPit = true;
+        this.vel.set(0, 0);
+      } else {
+        this.vz = BOULDER_HOP_SPEED;
+      }
+    }
+  }
+
+  // Once it has gone over the edge it is gone.
+  canHurt() {
+    return !this.fallingIntoPit;
+  }
+}
+
 // A bolt of lightning called down from the sky onto one spot. It does not fly. For `warn` frames
 // it only marks the spot, then for `active` frames it can hurt the player (once), then it is gone.
 // The view draws it from age: the marker while warning, the bolt and the impact while active.

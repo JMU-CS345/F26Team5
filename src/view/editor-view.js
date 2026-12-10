@@ -408,6 +408,40 @@ function drawEditorWidgets(layout, pointer) {
   }
 }
 
+function drawEditorTestLoadout(session, layout, pointer) {
+  push();
+  fill(...PALETTE.black, 220);
+  noStroke();
+  rect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  const x = 300;
+  const y = 170;
+  const w = 680;
+  const h = 392;
+  fill(PALETTE.panel);
+  stroke(PALETTE.slate);
+  strokeWeight(2);
+  rect(x, y, w, h, 8);
+  noStroke();
+  fill(PALETTE.white);
+  textAlign(LEFT, CENTER);
+  textStyle(BOLD);
+  textSize(24);
+  text("PLAY TEST LOADOUT", x + 24, y + 28);
+  textStyle(NORMAL);
+  textSize(15);
+  fill(PALETTE.hint);
+  text("Class", x + 24, y + 62);
+  text("Weapon", x + 24, y + 130);
+  drawEditorWidgets({
+    widgets: layout.widgets.filter((widget) =>
+      widget.id === "test-loadout-close"
+      || widget.id.startsWith("test-class:")
+      || widget.id.startsWith("test-weapon:")
+      || widget.id === "test-all-skills")
+  }, pointer);
+  pop();
+}
+
 // ---- the room
 
 // The room, as the game draws it when it can, otherwise as flat colors with letters.
@@ -633,6 +667,11 @@ function drawEditorScreen(session, pointer) {
   const { editor } = session;
   push();
   background(...PALETTE.panel);
+  if (session.testLoadoutOpen) {
+    drawEditorTestLoadout(session, layout, pointer);
+    pop();
+    return;
+  }
   noStroke();
   fill(PALETTE.white);
   textAlign(LEFT, CENTER);
@@ -676,7 +715,7 @@ function drawEditorScreen(session, pointer) {
 
   drawEditorGrid(session, layout.grid, pointer);
   drawEditorWidgets(layout, pointer);
-  drawEditorProblems(session, 1056, 438, 212);
+  drawEditorProblems(session, 1056, 470, 212);
 
   noStroke();
   textAlign(CENTER, CENTER);

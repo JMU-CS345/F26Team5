@@ -5,6 +5,9 @@ const ENEMY_DAMAGE_COOLDOWN = 30; // frames at 60 fps
 const ENEMY_HURT_FRAMES = 6; // how long the hit flash lasts
 const ENEMY_PHASE_FLASH_FRAMES = 30; // how long the boss bar flashes after a phase change
 const ENEMY_SWING_FRAMES = 10; // how long a melee swing can hit
+const FROZEN_FRAMES = 300; // how long an Ice hit keeps a freezing enemy frozen
+const FROZEN_SLIDE_SPEED = 2.6; // pixels per frame a frozen enemy slides once pushed
+const ICICLE_RANGE = 160; // pixels an icicle flies before it melts
 const ENEMY_KNOCKBACK_SPEED = 3; // pixels per frame at the start of a shove
 const ENEMY_KNOCKBACK_FRAMES = 8;
 const STUN_BOSS_FRACTION = 0.4; // a boss stays stunned this fraction as long as anything else
@@ -44,6 +47,9 @@ class Enemy {
     this.health = type.maxHealth;
     this.detectionRange = type.detectionRange;
     this.contactDamage = type.contactDamage;
+    this.frozenTimer = 0; // frames left frozen (only a type with freezes can be)
+    this.slide = null; // the way a frozen enemy slides after a push, or null
+    this.shattered = false; // true once it broke into icicles: the run throws them
     this.height = type.height === undefined ? DEFAULT_ENEMY_HEIGHT : type.height; // for the player's jump
     this.z = 0; // pixels off the ground while hopping or bouncing, set each update (see getAirHeight)
     // Starts at zero so the enemy can damage the player on its first contact.
@@ -269,6 +275,10 @@ class Enemy {
     if (this.type.damageOnlyFrom && source !== this.type.damageOnlyFrom) {
       return false;
     }
+    if (this.isFrozen() && amount > 0) {
+      this.shatter(); // any hit breaks a frozen enemy, whatever health it has left
+      return true;
+    }
     if (amount > 0 && this.blocksHit(fromDir)) {
       this.blockTimer = ENEMY_BLOCK_FRAMES;
       return false;
@@ -290,7 +300,53 @@ class Enemy {
       this.spinLevel = Math.min(this.type.maxSpinLevel, this.spinLevel + 1);
     }
     this.loseHealth(amount);
+    if (amount > 0 && this.type.freezes && statusElement === "Ice" && !this.isDead()) {
+      this.freeze();
+    }
     return true;
+  }
+
+  isFrozen() {
+    return this.frozenTimer > 0;
+  }
+
+  // Freezes it solid where it stands. It forgets what it was doing.
+  freeze() {
+    this.frozenTimer = FROZEN_FRAMES;
+    this.slide = null;
+    this.knockbackTimer = 0;
+    this.resetMoveState();
+  }
+
+  // A push sends a frozen enemy sliding along dir until it hits something and shatters.
+  pushFrozen(dir) {
+    if (!this.isFrozen() || this.slide || dir.magSq() === 0) {
+      return;
+    }
+    this.slide = dir.copy().setMag(FROZEN_SLIDE_SPEED);
+  }
+
+  // Breaks into icicles: it dies, and the run throws them (see icicleShots).
+  shatter() {
+    this.shattered = true;
+    this.frozenTimer = 0;
+    this.slide = null;
+    this.health = 0;
+  }
+
+  // The icicles of a shattered enemy, one along each of the eight directions.
+  icicleShots() {
+    const center = this.getCenter();
+    const { damage, speed } = this.type.shatter;
+    const shots = [];
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4;
+      const shot = new Projectile(center.x, center.y, p5.Vector.fromAngle(angle), damage, speed);
+      shot.shooter = this.typeName;
+      shot.range = ICICLE_RANGE;
+      shots.push(shot);
+    }
+    return shots;
   }
 
   // Takes health off and reacts to a phase change. Burn damage comes straight here, so it does not
@@ -619,6 +675,22 @@ class Enemy {
       this.facingDir = this.facingBeforeSwing;
     }
     this.z = this.getAirHeight();
+    if (this.isFrozen()) {
+      this.frozenTimer--;
+      if (this.slide) {
+        const before = this.pos.copy();
+        moveWithCollision(this, this.slide.x, this.slide.y, room);
+        if (Math.abs(this.pos.x - before.x - this.slide.x) >= 0.01
+            || Math.abs(this.pos.y - before.y - this.slide.y) >= 0.01) {
+          this.shatter(); // it hit something
+        }
+      }
+      if (this.frozenTimer === 0) {
+        this.slide = null; // thawed
+      }
+      this.walkFrames = 0;
+      return;
+    }
     const moveName = this.getMoveName();
     if (this.lastMoveName !== null && moveName !== this.lastMoveName) {
       this.resetMoveState(); // a phase swapped the move, so the old state means nothing now
@@ -885,7 +957,7 @@ class Enemy {
 
   damagePlayer(player) {
     if (this.isDead() || player.isFalling() || this.isSpawning() || this.isWaking() || this.isStunned()
-        || player.isUntouchable() || this.damageCooldown > 0) {
+        || this.isFrozen() || player.isUntouchable() || this.damageCooldown > 0) {
       return false;
     }
     if (!this.isTouching(player)) {

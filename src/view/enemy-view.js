@@ -173,7 +173,11 @@ function drawShotSprite(p, sprite) {
     const eighths = Math.round(Math.atan2(p.vel.y, p.vel.x) / (Math.PI / 4));
     const diagonal = Math.abs(eighths) % 2 === 1;
     frames = diagonal ? sprite.diagonalFrames : sprite.frames;
-    turn = eighths * (Math.PI / 4) - (diagonal ? (3 * Math.PI) / 4 : Math.PI / 2);
+    // The straight picture points down and the diagonal one down and left, unless the sprite says.
+    const base = diagonal
+      ? (sprite.diagonalBase === undefined ? (3 * Math.PI) / 4 : sprite.diagonalBase)
+      : (sprite.straightBase === undefined ? Math.PI / 2 : sprite.straightBase);
+    turn = eighths * (Math.PI / 4) - base;
   }
   const frame = frames[Math.floor(p.age / sprite.frameTime) % frames.length];
   const w = frame.w || ENEMY_SPRITE_SIZE;
@@ -242,6 +246,16 @@ function drawEnemyProjectile(p) {
     return;
   }
   const art = p.shooter ? ENEMY_ART[p.shooter] : null;
+  if (art && art.projectile && p.isBoulder) {
+    if (!p.fallingIntoPit) {
+      drawShadow(p.pos.x + p.length / 2, p.pos.y + p.width / 2, p.width, p.z);
+    }
+    push();
+    translate(0, -p.z); // hopping along the floor
+    drawShotSprite(p, art.projectile);
+    pop();
+    return;
+  }
   if (art && art.projectile) {
     drawShotSprite(p, art.projectile);
     return;

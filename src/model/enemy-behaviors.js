@@ -666,7 +666,9 @@ function fireShots(enemy, aim, attack) {
     }
     const dir = aim.copy();
     dir.rotate((i - (count - 1) / 2) * step);
-    const shot = new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
+    const shot = attack.projectile === "boulder"
+      ? new BoulderProjectile(center.x, center.y, dir, attack.damage, attack.speed)
+      : new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
     shot.color = attack.color.slice(); // a copy, so the table is never shared
     shot.shooter = enemy.typeName; // the view looks up this type's shot art, and animates it from shot.age
     if (attack.shotHeight !== undefined) {

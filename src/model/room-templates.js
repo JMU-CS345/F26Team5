@@ -16,6 +16,8 @@
 //   D  Demon Knight (the boss, 64x64, on floor)
 //   A  Rackette (a patrolling Blockette variant with a racket)
 //   O  Bomb Bat (flies in, stops and explodes)
+//   Q  Splash Jelly (freezes when hit with Ice; hit it frozen, or push it into a wall, and it shatters)
+//   H  Digger (wanders, then shovels a boulder at you; the boulder breaks on walls and in pits)
 //   R  Ballrog (a miniboss, 60x60; see wallSpikes and miniboss on his room)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
@@ -258,6 +260,66 @@ const ROOM_TEMPLATES = [
     patrols: [
       [{ col: 3, row: 2 }, { col: 9, row: 2 }, { col: 9, row: 10 }, { col: 3, row: 10 }],
       [{ col: 19, row: 2 }, { col: 13, row: 2 }, { col: 13, row: 10 }, { col: 19, row: 10 }]
+    ]
+  },
+  {
+    name: "dig-site",
+    role: "normal",
+    // Diggers around the pits and barrels: their boulders hop over a pit and break where they land in one.
+    rows: [
+      "###############++################",
+      "#...............................#",
+      "#...H.......bb.........bb....H..#",
+      "#...............................#",
+      "#.........ooo.........ooo.......#",
+      "+.........ooo.........ooo.......+",
+      "+...............................+",
+      "#.......bb.............bb.......#",
+      "#...............................#",
+      "#...H..........ooo...........H..#",
+      "#..............ooo..............#",
+      "#...............................#",
+      "###############++################"
+    ]
+  },
+  {
+    name: "dig-crew",
+    role: "normal",
+    // Two Diggers, a Skeleton and a purple Shadow Wizard behind pillars.
+    rows: [
+      "###############++################",
+      "#...............................#",
+      "#.....H.........................#",
+      "#.......................S.......#",
+      "#.........xx.........xx.........#",
+      "+.........xx.........xx.........+",
+      "+...............................+",
+      "#.........xx.........xx.........#",
+      "#.........xx.........xx.........#",
+      "#.......P.......................#",
+      "#...............................#",
+      "#.......................H.......#",
+      "###############++################"
+    ]
+  },
+  {
+    name: "splash-pool",
+    role: "normal",
+    // Three Splash Jellies among pillars: an Ice hit freezes one, and sliding it into a pillar shatters it.
+    rows: [
+      "###############++################",
+      "#...............................#",
+      "#...............................#",
+      "#.....Q.................Q.......#",
+      "#...............................#",
+      "+.........xx.........xx.........+",
+      "+.........xx....Q....xx.........+",
+      "#...............................#",
+      "#.....xx.................xx.....#",
+      "#.....xx.................xx.....#",
+      "#...............................#",
+      "#...............................#",
+      "###############++################"
     ]
   },
   {

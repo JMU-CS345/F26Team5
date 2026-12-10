@@ -416,6 +416,9 @@ class Run {
     if (!player.isDead()) {
       for (const e of room.enemies) {
         e.update(player, room);
+        if (e.isFrozen() && e.isTouching(player) && player.vel.magSq() > 0.01) {
+          e.pushFrozen(player.vel); // the player shoves a frozen enemy along
+        }
         if (e.burnTick > 0) {
           const center = e.getCenter();
           this.feel.addNumber(center.x, center.y, e.burnTick, "Fire");
@@ -472,6 +475,12 @@ class Run {
       p.update(room);
       projectileHitsPlayer(p, player);
     }
+    for (const p of this.enemyProjectiles) {
+      if (p.isBoulder && !p.alive) {
+        this.effects.add("poof", p.pos.x + p.length / 2, p.pos.y + p.width / 2 - Math.max(0, p.z));
+        this.sounds.push("hit");
+      }
+    }
     this.enemyProjectiles = this.breakWithShots(this.enemyProjectiles);
     updateHazards(this); // traps, and kegs set off by other kegs
 
@@ -485,6 +494,10 @@ class Run {
         this.stats.kills++;
       }
       spawnSplitEnemies(enemy, room);
+      if (enemy.shattered) {
+        this.enemyProjectiles.push(...enemy.icicleShots());
+        this.sounds.push("hit");
+      }
       if (!enemy.fell) {
         const center = enemy.getCenter();
         if (enemy.type.explodes) {

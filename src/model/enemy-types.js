@@ -104,6 +104,10 @@
 //   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
 //   bouncePeriod   frames between the bounces of a "bounce" move (default 30).
 //   splitOnDeath   optional { minion, count }: spawn that many enemies when this one dies.
+//   freezes        true: an Ice hit freezes it for a while. A frozen enemy does nothing and cannot hurt
+//                  the player, the player can push it to slide, and any hit (or hitting a wall while
+//                  sliding) shatters it. Needs shatter.
+//   shatter        { damage, speed }: the eight icicles (cardinals and diagonals) a shattering throws.
 
 const ENEMY_TYPES = Object.freeze({
   Jelly: {
@@ -124,6 +128,29 @@ const ENEMY_TYPES = Object.freeze({
     weakTo: ["Ice"],
     resists: ["Fire"],
     color: [220, 80, 80]
+  },
+  // The Splash Jelly: an Ice hit freezes it solid. Hit it frozen, or push it into a wall, and it
+  // shatters into eight icicles.
+  SplashJelly: {
+    length: 16,
+    width: 16,
+    speed: 1,
+    maxHealth: 8,
+    detectionRange: 200,
+    contactDamage: 1,
+    move: "hop",
+    hopRest: 40,
+    hopFrames: 14,
+    hopSpeed: 2.2,
+    hopHeight: 10,
+    height: 12,
+    attack: null,
+    freezes: true,
+    shatter: { damage: 1, speed: 2.4 },
+    boss: false,
+    weakTo: ["Fire"],
+    resists: [],
+    color: [60, 110, 230]
   },
   BigJelly: {
     length: 32,
@@ -445,6 +472,24 @@ const ENEMY_TYPES = Object.freeze({
     weakTo: ["Fire"],
     resists: ["Mind"],
     color: [90, 60, 200]
+  },
+  // The Digger: wanders like a Shadow Wizard, and when it sees the player it winds up and shovels a
+  // boulder at them. The boulder hops along the floor and breaks on a wall or in a pit.
+  Digger: {
+    length: 16,
+    width: 16,
+    speed: 0.4,
+    maxHealth: 16,
+    detectionRange: 200,
+    contactDamage: 1,
+    move: "wander",
+    facing: "travel",
+    attack: { kind: "shoot", cooldown: 170, damage: 1, speed: 1.6, windup: 54, recover: 24,
+      projectile: "boulder", color: [150, 100, 50] },
+    boss: false,
+    weakTo: ["Mind"],
+    resists: ["Fire"],
+    color: [150, 100, 50]
   },
   ShadowWizardYellow: {
     length: 16,
@@ -799,6 +844,16 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     }
     if (type.attack !== null) {
       checkEnemyAttack(type.attack, bad);
+    }
+    if (type.freezes !== undefined && type.freezes !== true) {
+      bad("freezes must be true when given");
+    }
+    if (type.freezes === true) {
+      const shatter = type.shatter;
+      if (!shatter || typeof shatter.damage !== "number" || shatter.damage < 0
+          || typeof shatter.speed !== "number" || shatter.speed <= 0) {
+        bad("freezes needs shatter { damage, speed }");
+      }
     }
     if (type.splitOnDeath !== undefined) {
       const split = type.splitOnDeath;

@@ -164,6 +164,14 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     what: "Wanders, and fires a bolt along one of four straight lines, but only when the player is standing on that line.",
     use: "The player is safe standing off its lines, on a diagonal."
   },
+  Q: {
+    what: "A Jelly that an Ice hit freezes solid. Hit it frozen, or push it into a wall, and it shatters into eight icicles.",
+    use: "Put walls and pillars near it: a frozen one slid into them breaks, and the icicles fly out along the room."
+  },
+  H: {
+    what: "Wanders, and when it sees the player winds up and shovels a boulder at them.",
+    use: "The boulder hops along the floor and breaks on a wall or where it lands in a pit, so cover and pits stop it. Keep it a tile off the wall."
+  },
   Y: {
     what: "Wanders, and zaps a short bolt of lightning in front of it, but only when the player is close and standing in the bolt's line.",
     use: "A close-range ambusher: it suits corridors and corners."
@@ -273,6 +281,9 @@ function editorWidgetHelp(id) {
     clear: ["Clear", "Empty the room down to bare floor. The doors and the pieces its kind needs stay. You can undo it."],
     library: ["Library", "Open a room you saved, or copy one of the game's rooms to change. The game's own rooms are never changed."],
     new: ["New", "Start a new empty room. If this one has unsaved changes it asks you to press again first."],
+    "test-loadout": ["Test Loadout", "Choose the class, starting weapon and skills used for this room's throwaway Play Test. These choices do not change your saved profile or run."],
+    "test-loadout-close": ["Close", "Close the test loadout panel and return to the room editor."],
+    "test-all-skills": ["All skills", "Give every skill to the throwaway Play Test player. Turn this off for a plain player with only the dash skill."],
     back: ["Back to title", "Leave the editor. If this room has unsaved changes it asks you to press again first."]
   };
   if (fixed[id]) {
@@ -292,6 +303,21 @@ function editorWidgetHelp(id) {
     return {
       title: "Use in " + definition.name,
       text: "Let " + definition.name + " pick this room when it builds a run. A room with problems is never used, whatever is ticked."
+    };
+  }
+  if (id.startsWith("test-class:")) {
+    const mageClass = id.slice(11);
+    return {
+      title: mageClass + " mage",
+      text: "Use " + mageClass + " stats and armor in the throwaway Play Test."
+    };
+  }
+  if (id.startsWith("test-weapon:")) {
+    const weaponName = id.slice(12);
+    const weapon = WEAPON_DEFS[weaponName];
+    return {
+      title: weapon.options.name,
+      text: "Equip " + weapon.options.name + " in the throwaway Play Test."
     };
   }
   return { title: id, text: "" };
