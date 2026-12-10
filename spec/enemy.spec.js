@@ -614,8 +614,13 @@ describe("Every enemy type", function () {
         expect(enemy.isDead()).toBe(false);
       });
 
-      it("takes damage, flashes, and dies after maxHealth hits of 1", function () {
+      it(type.multipart ? "protects unlocated damage behind multipart armor" : "takes damage, flashes, and dies after maxHealth hits of 1", function () {
         enemy.takeDamage(1);
+        if (type.multipart) {
+          expect(enemy.health).toBe(type.maxHealth);
+          expect(enemy.lastHitFeedback.blocked).toBe(true);
+          return; // Component damage and defeat are covered in brass-widow.spec.js.
+        }
         expect(enemy.hurtTimer).toBeGreaterThan(0);
         for (let i = 1; i < type.maxHealth; i++) {
           enemy.takeDamage(1);
@@ -623,18 +628,19 @@ describe("Every enemy type", function () {
         expect(enemy.isDead()).toBe(true);
       });
 
-      it("is hurt and consumes a projectile that hits it", function () {
+      it(type.multipart ? "consumes a projectile at its armored core without losing health" : "is hurt and consumes a projectile that hits it", function () {
         const center = enemy.getCenter();
         const shot = new Projectile(center.x, center.y, new p5.Vector(1, 0));
         expect(enemy.damageFromProjectile(shot)).toBe(true);
-        expect(enemy.health).toBe(type.maxHealth - shot.damage);
+        expect(enemy.health).toBe(type.multipart ? type.maxHealth : type.maxHealth - shot.damage);
         expect(shot.alive).toBe(false);
       });
 
       it("is removed from the room when it dies", function () {
         const other = createEnemy("Jelly", 300, 300);
         room.enemies = [enemy, other];
-        enemy.takeDamage(type.maxHealth);
+        if (type.multipart) enemy.health = 0; // explicit debug kill; normal multipart death is tested separately
+        else enemy.takeDamage(type.maxHealth);
         const removed = removeDeadEnemies(room);
         expect(removed).toEqual([enemy]);
         expect(room.enemies).toEqual([other]);
@@ -643,7 +649,8 @@ describe("Every enemy type", function () {
       it("does nothing once dead", function () {
         placePlayerRightOf(enemy, player, 10);
         enemy.attackTimer = 0;
-        enemy.takeDamage(type.maxHealth);
+        if (type.multipart) enemy.health = 0;
+        else enemy.takeDamage(type.maxHealth);
         const before = enemy.pos.copy();
         enemy.update(player, room);
         expect(enemy.pos.x).toBe(before.x);
@@ -691,7 +698,7 @@ describe("Every enemy type", function () {
       it("hurts the player on contact by its contact damage, then waits", function () {
         player.pos.set(enemy.pos.x, enemy.pos.y);
         const before = player.health;
-        expect(enemy.damagePlayer(player)).toBe(true);
+        expect(enemy.damagePlayer(player)).toBe(type.contactDamage > 0);
         expect(player.health).toBe(before - type.contactDamage);
         expect(enemy.damagePlayer(player)).toBe(false);
       });
@@ -708,7 +715,7 @@ describe("Every enemy type", function () {
       });
 
       if (type.attack === null) {
-        it("has no attack and never shoots", function () {
+        it(type.multipart ? "does not spawn generic attack projectiles" : "has no attack and never shoots", function () {
           placePlayerRightOf(enemy, player, 50);
           expect(enemy.tryAttack(player)).toEqual([]);
         });

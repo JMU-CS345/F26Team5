@@ -186,6 +186,7 @@ function wizardWalk(w, h, firstRow, poseRow) {
 }
 
 const ENEMY_ART = Object.freeze({
+  BrassWidow: { procedural: true }, // loaded by loadBrassWidowArt
   Jelly: {
     sprite: JELLY_SPRITE
   },

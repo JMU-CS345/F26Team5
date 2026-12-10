@@ -44,7 +44,7 @@ const STAGE_2_ROOMS = Object.freeze([
 ]);
 const STAGE_3_ROOMS = Object.freeze([
   ...STAGE_2_ROOMS, "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
-  "boss-court", "chest-moat"
+  "boss-court", "boss-brass-widow", "chest-moat"
 ]);
 
 const DUNGEON_DEFINITIONS = Object.freeze([
@@ -78,6 +78,10 @@ const DUNGEON_DEFINITIONS = Object.freeze([
   },
   {
     name: "Ember Vault",
+    bossPool: [
+      { type: "DemonKnight", rooms: ["boss-demon", "boss-pits", "boss-court"] },
+      { type: "BrassWidow", rooms: ["boss-brass-widow"] }
+    ],
     roomCount: 16,
     healthScale: 1.5,
     enemyDensity: 0.9,
@@ -112,6 +116,7 @@ function generateDungeonFor(stage, options = {}) {
     roomCount: definition.roomCount,
     lockedRooms: (definition.lockedChests || []).length,
     templates: [...templatesForDungeon(definition), ...(options.extraTemplates || [])],
+    bossPool: options.bossPool || definition.bossPool,
     healthScale: definition.healthScale,
     enemyDensity: definition.enemyDensity,
     tileTint: definition.tileTint,
@@ -192,6 +197,32 @@ function validateDungeonDefinitions(definitions = DUNGEON_DEFINITIONS, templates
         bad("the room " + name + " does not exist in room-templates.js");
       } else {
         pool.push(known.get(name));
+      }
+    }
+    if (d.bossPool !== undefined) {
+      if (!Array.isArray(d.bossPool) || d.bossPool.length === 0) {
+        bad("bossPool must be a non-empty list");
+      } else {
+        const bossTypes = new Set();
+        for (const entry of d.bossPool) {
+          if (!entry || !ENEMY_TYPES[entry.type]?.boss || bossTypes.has(entry.type)
+              || !Array.isArray(entry.rooms) || entry.rooms.length === 0) {
+            bad("bossPool needs distinct boss types with rooms");
+            continue;
+          }
+          bossTypes.add(entry.type);
+          for (const name of entry.rooms) {
+            const t = pool.find((r) => r.name === name);
+            if (!t || t.role !== "boss") {
+              bad("bossPool room " + name + " must be in this dungeon's boss rooms");
+              continue;
+            }
+            const bosses = parseRoomTemplate(t).spawns.filter((spawn) => ENEMY_TYPES[spawn.type]?.boss);
+            if (bosses.length !== 1 || bosses[0].type !== entry.type) {
+              bad("bossPool room " + name + " must contain exactly one " + entry.type);
+            }
+          }
+        }
       }
     }
     const roleCount = (role) => pool.filter((t) => (t.role || "normal") === role).length;
