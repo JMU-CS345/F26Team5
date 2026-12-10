@@ -76,6 +76,8 @@ class Player {
     this.comboTimer = 0; // frames left to chain the next swing onto it
     this.swingBuffer = 0; // frames a swing pressed during a swing is still remembered
     this.swingDir = null; // and the way it was aimed
+    this.stunFrames = 0;
+    this.stunSource = null;
     this.invulnFrames = 0; // frames left in which hits do nothing
     this.shrineBuff = null; // { kind, frames } while a shrine's boost lasts (dungeon-hazards.js)
     this.dashFrames = 0; // frames of dash left
@@ -266,6 +268,26 @@ class Player {
     return 1;
   }
 
+  isStunned() { return this.stunFrames > 0; }
+  applyStun(frames, source) {
+    if (this.isDead() || this.isFalling() || this.isUntouchable()) return false;
+    this.stunFrames = Math.max(this.stunFrames, frames);
+    this.stunSource = source;
+    this.invulnFrames = Math.max(this.invulnFrames, frames + 15);
+    this.knockbackTimer = this.dashFrames = this.slashFrames = this.swingBuffer = this.swordCharge = 0;
+    this.slashBox = null;
+    this.cancelCharge();
+    this.holding = false;
+    this.vel.set(0, 0);
+    this.moveIntent.set(0, 0);
+    return true;
+  }
+  clearStun(source) {
+    if (source !== undefined && source !== this.stunSource) return;
+    this.stunFrames = 0;
+    this.stunSource = null;
+  }
+
   isDashing() {
     return this.dashFrames > 0;
   }
@@ -274,7 +296,7 @@ class Player {
   // touch. It breaks off a swing or a charge. Returns false while it is cooling down, or the player
   // is shoved, dead or falling. (The dash skill in skills.js calls this.)
   dash(dir) {
-    if (this.dashCooldown > 0 || this.isDead() || this.isFalling() || this.isKnockedBack()) {
+    if (this.isStunned() || this.dashCooldown > 0 || this.isDead() || this.isFalling() || this.isKnockedBack()) {
       return false;
     }
     if (this.isSpinning()) {
@@ -324,7 +346,7 @@ class Player {
     if (!aiming) {
       this.shotLatch = false;
     }
-    if (this.isDead() || this.isFalling() || this.isDashing()) {
+    if (this.isStunned() || this.isDead() || this.isFalling() || this.isDashing()) {
       this.holding = false;
       this.cancelCharge();
       this.swordCharge = 0;
@@ -606,6 +628,16 @@ class Player {
     this.shove(fromDir);
   }
 
+  // An already-landed grab can apply scheduled damage during its own stun.
+  // Only the stun owner may do this; do not bypass ordinary hit i-frames or shove.
+  takeHeldDamage(amount, source) {
+    if (amount <= 0 || !source || this.stunSource !== source || !this.isStunned()
+        || this.isDead() || this.isFalling() || this.isUntouchable()) return false;
+    const before = this.health;
+    this.health = Math.max(0, this.health - Math.max(MIN_HIT_DAMAGE, amount - this.getDefense()));
+    return this.health < before;
+  }
+
   // Pushes the player along fromDir (any length) with no damage, and takes the steering away until
   // the shove fades. Nothing happens for a zero direction or a dead player.
   shove(fromDir) {
@@ -725,6 +757,7 @@ class Player {
   // A skill needs one equipped and ready, and the player free to act: not dead, falling, shoved,
   // swinging the sword or already using a skill, and whatever the skill itself asks for.
   canUseSkill() {
+    if (this.isStunned()) return false;
     const id = this.getEquippedSkill();
     if (id === null || this.getSkillCooldown(id) > 0 || this.activeSkill !== null) {
       return false;
@@ -743,6 +776,7 @@ class Player {
   // Pressing it again while a skill is going on does what that skill does on a second press (the
   // drill digs the player back up), or nothing.
   useSkill(room) {
+    if (this.isStunned()) return false;
     if (this.activeSkill !== null) {
       const active = SKILL_DEFS[this.activeSkill];
       return active.reuse !== undefined && active.reuse(this, room) === true;
@@ -832,7 +866,7 @@ class Player {
   // A jump needs the player standing on the ground, free to move: not dead, falling, shoved or
   // in the middle of a sword swing.
   canJump() {
-    return !this.isDead() && !this.isFalling() && !this.isKnockedBack()
+    return !this.isStunned() && !this.isDead() && !this.isFalling() && !this.isKnockedBack()
       && !this.isSlashing() && !this.isAirborne() && !this.isDrilling();
   }
 
@@ -885,6 +919,8 @@ class Player {
   // Call once per frame. Counts the death animation and the fire cooldown, and slides the
   // player along a shove. Pass the room so the shove stops at walls.
   update(room) {
+    if (this.isDead() || this.isFalling()) this.clearStun();
+    if (this.stunFrames > 0 && --this.stunFrames === 0) this.clearStun();
     this.updateSkill(room);
     if (this.isDead()) {
       this.deathFrames = Math.min(this.deathFrames + 1, DEATH_FRAMES);
@@ -968,7 +1004,7 @@ class Player {
   move(dir, room, strafe = false) {
     this.forgetRemovedWeapons();
     this.vel.set(0, 0);
-    if (this.isDead() || this.isFalling() || this.isKnockedBack() || this.isDashing()
+    if (this.isStunned() || this.isDead() || this.isFalling() || this.isKnockedBack() || this.isDashing()
         || dir.magSq() === 0) {
       this.walkFrames = 0; // a shove takes the steering away until it fades
       return;

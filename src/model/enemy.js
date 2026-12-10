@@ -1066,6 +1066,7 @@ function rectMiddle(rect) {
 // Drops dead enemies from the room and returns them, so loot or a boss exit can react once.
 function removeDeadEnemies(room) {
   const dead = room.enemies.filter((enemy) => enemy.isDead());
+  for (const enemy of dead) if (enemy.onRemoved) enemy.onRemoved();
   room.enemies = room.enemies.filter((enemy) => !enemy.isDead());
   return dead;
 }

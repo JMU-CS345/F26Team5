@@ -42,6 +42,7 @@ const ENEMY_CHARS = Object.freeze({
   K: "Bouncer",
   T: "SparkBark",
   D: "DemonKnight",
+  U: "BrassWidow",
   L: "Blockette",
   P: "ShadowWizardPurple",
   Y: "ShadowWizardYellow",
@@ -671,10 +672,16 @@ class TemplateRoom extends Room {
       if (spawn.patrol) {
         enemy.patrolPath = spawn.patrol.map((stop) => ({ ...stop })); // its own route, from the drawing
       }
-      // Not for one only spikes can hurt (Ballrog): its health is the number of spike hits.
       const scale = type.damageOnlyFrom ? 1 : this.healthScale;
-      enemy.maxHealth = Math.max(1, Math.round(type.maxHealth * scale));
-      enemy.health = enemy.maxHealth;
+      if (enemy.initializeHealth) enemy.initializeHealth(scale);
+      else {
+        enemy.maxHealth = Math.max(1, Math.round(type.maxHealth * scale));
+        enemy.health = enemy.maxHealth;
+      }
+      if (enemy.rig) {
+        enemy.rig.bind(this);
+        enemy.rig.startStartup();
+      }
       this.enemies.push(enemy);
     });
   }

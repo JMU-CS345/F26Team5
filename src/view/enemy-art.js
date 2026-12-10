@@ -270,6 +270,7 @@ const ENEMY_ART = Object.freeze({
   Ballrog: {
     sprite: { frameTime: 1, scale: 1, noFlip: true, frames: [BALLROG_FRAMES[0]], spinFrames: BALLROG_FRAMES }
   },
+  BrassWidow: { procedural: true }, // loaded by loadBrassWidowArt
   Jelly: {
     sprite: JELLY_SPRITE
   },

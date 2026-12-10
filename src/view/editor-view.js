@@ -37,6 +37,7 @@ const EDITOR_CHAR_COLORS = Object.freeze({
   Y: PALETTE.highlight,
   G: PALETTE.green,
   D: PALETTE.red,
+  U: PALETTE.gold,
   R: PALETTE.hurtRed,
   A: PALETTE.frost,
   O: PALETTE.red

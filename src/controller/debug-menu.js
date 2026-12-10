@@ -304,6 +304,22 @@ function buildDebugCategories() {
       }
     },
     {
+      label: "Test Brass Widow (Ember Vault)",
+      run: (ctx) => {
+        const run = ctx.run;
+        const dungeon = generateDungeonFor(2, { bossPool: [
+          { type: "BrassWidow", rooms: ["boss-brass-widow"] }
+        ] });
+        run.stage = 2;
+        if (run.overworlds[2]) run.overworld = run.overworlds[2];
+        run.dungeon = dungeon;
+        run.enterRoom(dungeon.boss);
+        const room = dungeon.boss;
+        run.placePlayer({ x: room.x + room.width / 2, y: room.y + room.height - 44 });
+        return "Entered Brass Widow test arena";
+      }
+    },
+    {
       label: "Go to cave",
       run: (ctx) => {
         const dungeon = ctx.run.dungeon;

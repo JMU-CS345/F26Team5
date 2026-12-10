@@ -151,6 +151,7 @@ class Run {
 
   // Moves the run into a room. Shots in flight don't follow the player through a door.
   enterRoom(room) {
+    if (this.player && this.player.isStunned()) this.player.clearStun();
     this.room = room;
     this.projectiles = [];
     this.enemyProjectiles = [];
@@ -270,13 +271,18 @@ class Run {
   // lifeSteal fraction.
   // shortcut: burn ticks do not heal, they are not tied to a weapon.
   recordHit(enemy, dealt, melee, lifeSteal = 0) {
+    const feedback = enemy.lastHitFeedback;
+    if (feedback) enemy.lastHitFeedback = null;
     if (dealt <= 0) {
+      if (feedback && feedback.blocked) {
+        this.feel.addHit(feedback.x, feedback.y, 0, false, true);
+      }
       return;
     }
     this.sounds.push("hit");
-    const center = enemy.getCenter();
+    const center = feedback || enemy.getCenter();
     this.feel.addHit(center.x, center.y, dealt, melee);
-    this.effects.add("spark", center.x, center.y);
+    if (!enemy.rig) this.effects.add("spark", center.x, center.y);
     this.player.heal(dealt * lifeSteal);
   }
 
@@ -457,9 +463,11 @@ class Run {
       if (p.homing > 0) {
         const target = nearestEnemy(room.enemies, p);
         if (target !== null) {
-          p.steerToward(target.getCenter());
+          p.steerToward(target.getHomingTarget ? target.getHomingTarget() : target.getCenter());
         }
       }
+      const beforeBounds = p.getBounds();
+      p.previousCenter = { x: beforeBounds.x + beforeBounds.w / 2, y: beforeBounds.y + beforeBounds.h / 2 };
       p.update(room);
       for (const e of room.enemies) {
         const before = e.health;
@@ -488,6 +496,11 @@ class Run {
       this.sounds.push("hurt");
     }
 
+    // Consume multipart boss cues after combat so claw breaks and the final death
+    // are heard before the enemy is removed, and each cue is played exactly once.
+    for (const e of room.enemies) {
+      if (e.rig?.drainSounds) this.sounds.push(...e.rig.drainSounds());
+    }
     const dead = removeDeadEnemies(room);
     for (const enemy of dead) {
       if (!enemy.summoned && !enemy.selfDestructed) {

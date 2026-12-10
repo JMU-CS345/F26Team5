@@ -13,7 +13,7 @@
 //   F  Shrine of Fury   W  Shrine of Swiftness   N  Shrine of Renewal (one shrine per room)
 //   J  Jelly   M  Big Jelly (32x32; splits into two Jellies)   Z  Ghoul
 //   S  Skeleton   B  Bat   E  Peeper Jr. (an eye turret)
-//   D  Demon Knight (the boss, 64x64, on floor)
+//   D  Demon Knight (boss, 64x64)   U  Brass Widow (boss, 32x32 chassis)
 //   A  Rackette (a patrolling Blockette variant with a racket)
 //   O  Bomb Bat (flies in, stops and explodes)
 //   Q  Splash Jelly (freezes when hit with Ice; hit it frozen, or push it into a wall, and it shatters)
@@ -1193,6 +1193,30 @@ const ROOM_TEMPLATES = [
       "#............................#",
       "#............................#",
       "##############++##############"
+    ]
+  },
+  {
+    name: "boss-brass-widow",
+    role: "boss",
+    // Open, unobstructed arena for the long cable and moving stomp.
+    rows: [
+      "############++############",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "+........................+",
+      "+............U...........+",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "############>>############",
     ]
   },
   {

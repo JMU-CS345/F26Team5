@@ -20,14 +20,14 @@ class GameFeel {
   }
 
   // A hit that took amount health at (x, y). Only a melee hit freezes the game.
-  addHit(x, y, amount, melee) {
+  addHit(x, y, amount, melee, blocked = false) {
     if (melee) {
       this.hitstop = HITSTOP_FRAMES;
       this.shake = Math.max(this.shake, MELEE_SHAKE);
     } else {
       this.shake = Math.max(this.shake, SHOT_SHAKE);
     }
-    this.numbers.push({ x, y, amount, age: 0 });
+    this.numbers.push({ x, y, amount, age: 0, ...(blocked ? { blocked: true } : {}) });
   }
 
   // Damage that did not come from a blow, like a burn tick: a number, with no freeze or shake.

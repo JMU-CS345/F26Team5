@@ -130,7 +130,8 @@ function generateDungeon(options = {}) {
     lockedRooms = 0,
     caveChance = 0,
     maxCaves = 1,
-    caveEnemies = "JZSB"
+    caveEnemies = "JZSB",
+    bossPool = null
   } = options;
 
   const problems = validateRoomTemplates(templates);
@@ -140,8 +141,12 @@ function generateDungeon(options = {}) {
 
   const rng = createRng(seed);
   const library = templates.map(parseRoomTemplate);
+  // Pick a boss type once, independently of the number of compatible room templates and retries.
+  const selectedBoss = bossPool && bossPool.length ? bossPool[Math.floor(createRng(seed ^ 0x9e3779b9)() * bossPool.length)] : null;
   const poolFor = (role) => {
-    const pool = library.filter((t) => t.role === role && !t.miniboss);
+    const pool = library.filter((t) => t.role === role && !t.miniboss
+      && (role !== "boss" || !selectedBoss || selectedBoss.rooms.includes(t.name)));
+    if (role === "boss" && selectedBoss && pool.length === 0) throw new Error("No room for boss " + selectedBoss.type);
     return pool.length > 0 ? pool : library.filter((t) => t.role === "normal" && !t.miniboss);
   };
   // The chest rooms and the key rooms there are to pick from. A kind with none is simply not built.

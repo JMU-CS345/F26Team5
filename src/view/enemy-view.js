@@ -6,6 +6,7 @@ const dyingEnemies = []; // { enemy, age } ghosts that keep fading after the mod
 
 // Call once in setup(), with await.
 async function loadEnemySheets() {
+  await loadBrassWidowArt();
   for (const name of Object.keys(ENEMY_ART)) {
     for (const frame of allArtFrames(ENEMY_ART[name])) {
       if (!enemySheets[frame.sheet]) {
@@ -67,7 +68,7 @@ function drawBossBar(enemy) {
   textSize(14);
   noStroke();
   fill(255);
-  text(enemy.typeName, CANVAS_WIDTH / 2, y - 4);
+  text(enemy.typeName === "BrassWidow" ? "Brass Widow" : enemy.typeName, CANVAS_WIDTH / 2, y - 4);
   fill(40);
   rect(x, y, barWidth, barHeight);
   fill(220, 50, 50);
@@ -92,8 +93,19 @@ function drawBossBar(enemy) {
   pop();
 }
 
+function drawBrassWidowTransition(enemy) {
+  const s=enemy.rig.viewState();
+  if(!(s.ai.armorBreakFlash>0)||enemy.isDead())return;
+  const c=enemy.getCenter();
+  push();textAlign(CENTER,BOTTOM);textSize(13);stroke(20,12,8);strokeWeight(3);
+  fill(255,180,74,Math.min(255,s.ai.armorBreakFlash*400));
+  text("ARMOR BROKEN",c.x,c.y-43);
+  pop();
+}
+
 // Sprite or colored square, whichever the type has.
 function drawEnemyBody(enemy, alpha = 255) {
+  if (enemy.rig) { drawBrassWidow(enemy, alpha); return; }
   const art = ENEMY_ART[enemy.typeName];
   if (art && art.sprite) {
     drawEnemySprite(enemy, art.sprite, alpha);
@@ -137,6 +149,7 @@ function drawEnemy(enemy) {
     drawEnemyBody(enemy, map(enemy.spawnTimer, ENEMY_SPAWN_FRAMES, 0, 40, 255));
     return;
   }
+  if (enemy.rig) { drawBrassWidow(enemy); return; }
   // The shadow stays on the ground; the enemy is drawn higher while it hops or bounces.
   if (enemy.type.hopHeight) {
     drawShadow(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width, enemy.length, enemy.z);
@@ -338,8 +351,8 @@ function drawDamageNumbers(numbers) {
   stroke(0);
   strokeWeight(2);
   for (const number of numbers) {
-    fill(...(number.element ? getElementColor(number.element) : [255, 255, 255]));
-    text(Math.round(number.amount * 10) / 10, number.x, number.y - 8 - number.age * 0.5);
+    fill(...(number.blocked ? [172, 210, 255] : number.element ? getElementColor(number.element) : [255, 255, 255]));
+    text(number.blocked ? "BLOCKED" : Math.round(number.amount * 10) / 10, number.x, number.y - 8 - number.age * 0.5);
   }
   pop();
 }

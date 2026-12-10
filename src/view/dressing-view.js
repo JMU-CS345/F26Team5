@@ -112,7 +112,7 @@ function drawDecal(g, kind) {
     g.rect(3, -1, 1, 1);
     g.rect(-1, -4, 1, 1);
   }
-  // an ember is drawn every frame instead, over the darkness, so it glows (drawEmbers)
+  // Animated embers are drawn each frame in the floor pass (drawEmbers).
 }
 
 // A wooden barrel, or a red powder keg with a black band, filling one tile at (dx, dy).
@@ -273,6 +273,13 @@ function roomLights(run) {
     const b = p.getBounds();
     lights.push({ x: b.x + b.w / 2, y: b.y + b.h / 2, r: SHOT_LIGHT * p.scale });
   }
+  for (const enemy of room.enemies) {
+    if (!enemy.isDead() && enemy.rig?.furnaceLight) {
+      lights.push(enemy.rig.furnaceLight());
+      if (enemy.rig.hazardLights) lights.push(...enemy.rig.hazardLights());
+      if (enemy.rig.weakPointLights) lights.push(...enemy.rig.weakPointLights());
+    }
+  }
   for (const trap of room.traps) {
     trap.tiles.forEach(({ col, row }, i) => {
       if (trap.kind === "fire" && trapPhase(trap, i, room.hazardFrame || 0) === "active") {
@@ -310,13 +317,15 @@ function drawLighting(run) {
   g.noStroke();
   g.fill(...room.area.shade, room.area.darkness);
   g.rect(0, 0, room.width, room.height);
-  g.erase(255 / LIGHT_STEPS + 12, 0);
   for (const light of lights) {
+    // Pair erase/noErase so p5 restores the previous drawing state between lights.
+    // Fading hazards dim the darkness cutout as well as the additive glow.
+    g.erase((255 / LIGHT_STEPS + 12) * (light.strength ?? 1), 0);
     for (let i = 0; i < LIGHT_STEPS; i++) {
       g.circle(light.x - room.x, light.y - room.y, 2 * light.r * (1 - i / LIGHT_STEPS));
     }
+    g.noErase();
   }
-  g.noErase();
   image(g, room.x, room.y);
 
   push();
@@ -325,15 +334,14 @@ function drawLighting(run) {
   endClip();
   blendMode(ADD);
   noStroke();
-  fill(...room.area.light, 18);
   for (const light of lights.slice(1)) {
-    circle(light.x, light.y, light.r * 1.4);
+    fill(...(light.color || room.area.light), light.glowAlpha ?? 18);
+    circle(light.x, light.y, light.glowRadius === undefined ? light.r * 1.4 : 2 * light.glowRadius);
   }
   pop();
-  drawEmbers(room);
 }
 
-// Ember decals glow through the darkness.
+// Animated floor embers: draw before actors so they cannot cover their sprites.
 function drawEmbers(room) {
   const ts = room.tileSize;
   push();
