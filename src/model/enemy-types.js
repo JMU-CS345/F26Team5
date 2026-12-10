@@ -247,6 +247,12 @@ const ENEMY_TYPES = Object.freeze({
     resists: ["Ice"],
     color: [120, 220, 90]
   },
+  BrassWidow: {
+    length: 32, width: 32, speed: 98 / 60, maxHealth: 64,
+    detectionRange: 400, contactDamage: 0, move: "chase", attack: null,
+    boss: true, multipart: true, noKnockback: true, lootTable: "boss", weakTo: ["Ice"], resists: ["Fire"], immuneToFireTraps: true,
+    color: [162, 128, 41]
+  },
   DemonKnight: {
     length: 64,
     width: 64,
@@ -426,7 +432,7 @@ function createEnemy(typeName, x, y, spawnIn = false) {
   if (!ENEMY_TYPE_NAMES.includes(typeName)) {
     throw new Error("Unknown enemy type: " + typeName);
   }
-  const enemy = new Enemy(x, y, typeName);
+  const enemy = typeName === "BrassWidow" ? new BrassWidow(x, y) : new Enemy(x, y, typeName);
   if (spawnIn) {
     enemy.spawnTimer = ENEMY_SPAWN_FRAMES;
   }

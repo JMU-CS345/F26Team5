@@ -201,14 +201,15 @@ function updateHazards(run) {
       for (const e of room.enemies) {
         const c = e.getCenter();
         const box = { x: c.x - 2, y: c.y - 2, w: 4, h: 4 }; // its feet, more or less
-        if (e.isDead() || e.isSpawning() || e.type.flies || !onTile(box, col, row)
+        if (e.isDead() || e.isSpawning() || e.type.flies
+            || (trap.kind === "fire" && e.type.immuneToFireTraps) || !onTile(box, col, row)
             || (e.trapRounds && e.trapRounds[trapIndex] === round)) {
           continue;
         }
         e.trapRounds = e.trapRounds || {}; // the round each strip last hurt it in
         e.trapRounds[trapIndex] = round;
         const before = e.health;
-        e.takeDamage(TRAP_ENEMY_DAMAGE, null);
+        e.takeDamage(TRAP_ENEMY_DAMAGE, null, null, {hazard: trap.kind});
         run.feel.numbers.push({ x: c.x, y: c.y, amount: before - e.health, age: 0 });
       }
     });

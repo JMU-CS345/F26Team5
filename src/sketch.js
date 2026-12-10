@@ -664,6 +664,7 @@ function drawRunWorld(run, advanceDeathFades) {
   translate(shake.x - camera.x, shake.y - camera.y);
   drawRoom(room, getRoomGraphic(room));
   drawRoomFeatures(room); // traps, the shrine and torches
+  if (room.area) drawEmbers(room); // animated floor decals, beneath all actors
   if (run.isVictoryPortalActive()) {
     const { x, y, w, h } = room.getVictoryPortalBounds();
     push();
@@ -733,6 +734,7 @@ function drawRunWorld(run, advanceDeathFades) {
     const verb = isMerchant(npc) ? "Shop" : "Talk";
     drawNpcLabel(npc, player, activeDialogue.isActive(), "[" + interactKey + "] " + verb);
   }
+  for (const e of room.enemies) if (e.typeName === "BrassWidow") drawBrassWidowTransition(e);
   drawDamageNumbers(run.feel.getNumbers(settings));
   pop();
 }
