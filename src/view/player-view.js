@@ -83,7 +83,7 @@ function drawPlayer(player) {
     return;
   }
   // Flickers while a hit cannot land: every other 4 frames it is not drawn.
-  if (!player.isDead() && Math.floor(player.invulnFrames / 4) % 2 === 1) {
+  if (!player.isDead() && !player.isStunned() && Math.floor(player.invulnFrames / 4) % 2 === 1) {
     return;
   }
   const fallT = player.isFalling() ? Math.min(player.fallFrames / PLAYER_FALL_FRAMES, 1) : 0;
@@ -105,7 +105,21 @@ function drawPlayer(player) {
   const top = player.pos.y - (sh - player.width) + (sh - h) / 2;
 
   if (depth === 0) {
-    drawPlayerSprite(player.modelName, player.appearance, f.col, f.row, left, top, w, h, lerp(255, 0, deathT));
+    const caught = player.isStunned();
+    drawPlayerSprite(player.modelName, player.appearance, f.col, f.row,
+      left + (caught ? Math.round(Math.sin(player.stunFrames * .77)) : 0),
+      top + (caught ? Math.round(Math.cos(player.stunFrames * .65)) : 0),
+      w, h, lerp(255, 0, deathT));
+    if (caught) {
+      push();noStroke();fill("#fff096");
+      const center=player.getCenter();
+      for(let i=0;i<3;i++){
+        const a=player.stunFrames*.15+i*Math.PI*2/3;
+        const x=Math.round(center.x+Math.cos(a)*7),y=Math.round(top-3+Math.sin(a)*2);
+        rect(x-1,y,3,1);rect(x,y-1,1,3);
+      }
+      pop();
+    }
     return;
   }
   // Drilling: the player sinks into the ground, and only what is above their feet shows.

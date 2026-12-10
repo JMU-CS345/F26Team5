@@ -42,6 +42,7 @@ const ENEMY_CHARS = Object.freeze({
   K: "Bouncer",
   T: "SparkBark",
   D: "DemonKnight",
+  W: "BrassWidow",
   L: "Blockette",
   P: "ShadowWizardPurple",
   Y: "ShadowWizardYellow",
@@ -602,8 +603,15 @@ class TemplateRoom extends Room {
       if (spawn.patrol) {
         enemy.patrolPath = spawn.patrol.map((stop) => ({ ...stop })); // its own route, from the drawing
       }
-      enemy.maxHealth = Math.max(1, Math.round(type.maxHealth * this.healthScale));
-      enemy.health = enemy.maxHealth;
+      if (enemy.initializeHealth) enemy.initializeHealth(this.healthScale);
+      else {
+        enemy.maxHealth = Math.max(1, Math.round(type.maxHealth * this.healthScale));
+        enemy.health = enemy.maxHealth;
+      }
+      if (enemy.rig) {
+        enemy.rig.bind(this);
+        enemy.rig.startStartup();
+      }
       this.enemies.push(enemy);
     });
   }
