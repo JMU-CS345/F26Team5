@@ -19,6 +19,20 @@ describe("Editor help", function () {
       }
     });
 
+    it("keeps Brass Widow separate from the Swiftness shrine in the editor", function () {
+      expect(ENEMY_CHARS.U).toBe("BrassWidow");
+      expect(ENEMY_CHARS.W).toBeUndefined();
+      expect(SHRINE_CHARS.W).toBe("swiftness");
+      expect(editorItemHelp("U").title).toBe("Brass Widow");
+      expect(editorItemHelp("W").title).toBe("Shrine of Swiftness");
+      expect(editorCategoryFor("U").id).toBe("enemies");
+      expect(editorCategoryFor("W").id).toBe("objects");
+      expect(EDITOR_PALETTE.filter(item=>item.char==="U").length).toBe(1);
+      expect(EDITOR_PALETTE.filter(item=>item.char==="W").length).toBe(1);
+      expect(Object.keys(ENEMY_CHARS).filter(char => SHRINE_CHARS[char] !== undefined)).toEqual([]);
+      expect(roomTips(ROOM_TEMPLATES.find(t => t.name === "boss-brass-widow")).some(tip => tip.includes("no boss"))).toBeFalse();
+    });
+
     it("describes only things that are in the palette", function () {
       const chars = EDITOR_PALETTE.map((item) => item.char);
       for (const char of Object.keys(EDITOR_ITEM_HELP)) {

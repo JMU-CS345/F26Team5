@@ -13,7 +13,7 @@
 //   F  Shrine of Fury   W  Shrine of Swiftness   N  Shrine of Renewal (one shrine per room)
 //   J  Jelly   M  Big Jelly (32x32; splits into two Jellies)   Z  Ghoul
 //   S  Skeleton   B  Bat   E  Peeper Jr. (an eye turret)
-//   D  Demon Knight (the boss, 64x64, on floor)
+//   D  Demon Knight (boss, 64x64)   U  Brass Widow (boss, 32x32 chassis)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
 //   P  purple Shadow Wizard   Y  yellow Shadow Wizard   G  green Shadow Wizard (32x32)
@@ -1069,7 +1069,7 @@ const ROOM_TEMPLATES = [
       "#........................#",
       "#........................#",
       "+........................+",
-      "+............W...........+",
+      "+............U...........+",
       "#........................#",
       "#........................#",
       "#........................#",

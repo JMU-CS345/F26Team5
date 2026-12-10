@@ -139,6 +139,10 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     what: "The boss. It stomps toward the player and fires bolts. Below half health it speeds up and fires a spread of three, then a spread of two. Hits never shove it.",
     use: "For boss rooms. Keep a 5x5 tile area around it clear. It drops a weapon."
   },
+  U: {
+    what: "An armored mechanical spider that grapples, charges and bursts into flame. Break its two exposed arms to unlock the core.",
+    use: "For boss rooms. Leave plenty of open floor for its extending arms, swings and fire trails."
+  },
   L: {
     what: "Patrols, and shrugs off any hit that lands on its front. A hit on its side or back hurts. It has no attack, but touching it does damage.",
     use: "With no route it walks with the wall on its right hand, round the room and round anything standing in it. Click this enemy in the room, then click walkable tiles in the order it should visit."
@@ -305,8 +309,8 @@ function roomTips(template) {
       }
     });
   });
-  if (template.role === "boss" && !template.rows.join("").includes("D")) {
-    tips.push("This boss room has no boss yet. Draw a Demon Knight (D) in it.");
+  if (template.role === "boss" && ![...template.rows.join("")].some(char => ENEMY_TYPES[ENEMY_CHARS[char]]?.boss)) {
+    tips.push("This boss room has no boss yet. Draw a boss enemy in it.");
   }
   if ((template.role === "key" || template.role === "chest") && !template.rows.join("").split("").some((ch) => ENEMY_CHARS[ch] !== undefined)) {
     tips.push("This " + template.role + " room has no enemies. Put some around the "
