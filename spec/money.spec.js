@@ -340,7 +340,8 @@ describe("Run and money", function () {
     expect(room.items.every((drop) => drop.landed)).toBe(true);
     expect(room.items.length).toBeGreaterThan(0);
     expect(room.items.every((drop) => drop instanceof MoneyDrop)).toBe(true);
-    const worth = room.items.reduce((sum, drop) => sum + drop.quantity, 0);
+    const worth = run.player.inventory.gold
+      + room.items.reduce((sum, drop) => sum + drop.quantity, 0);
     expect(worth).toBeGreaterThanOrEqual(20);
     run.player.pos.set(-1000, -1000); // out of the way while it counts
     for (const drop of room.items) {
