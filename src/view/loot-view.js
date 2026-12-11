@@ -89,31 +89,32 @@ function drawChest(chest, player, keyName) {
   }
 }
 
-// The card for a weapon the player stands on: its stats, each with an arrow against the equipped
-// weapon (up and green is better, down and red is worse). The damage is what each would do in the
+// The card for an item the player stands on: its stats, each with an arrow against the equipped
+// item (up and green is better, down and red is worse). The damage is what each would do in the
 // player's hands, not the weapon's own number.
-function drawCompareCard(weapon, equipped, keyName, player) {
+function drawCompareCard(item, equipped, keyName, player) {
   const x = 980;
   const y = 200;
   const w = 280;
-  const rows = compareWeapons(weapon, equipped, player);
+  const isGear = item instanceof Armor;
+  const rows = isGear ? compareArmor(item, equipped) : compareWeapons(item, equipped, player);
   let equippedName = "nothing";
   if (equipped !== null) {
     equippedName = equipped.name;
   }
   push();
-  stroke(...getRarityColor(weapon.rarity || "common"));
+  stroke(...getRarityColor(item.rarity || "common"));
   strokeWeight(2);
   fill(...PALETTE.panel, 235);
   rect(x, y, w, 362, 6);
   noStroke();
-  fill(...getRarityColor(weapon.rarity || "common"));
+  fill(...getRarityColor(item.rarity || "common"));
   textAlign(LEFT, TOP);
   textSize(18);
-  text(weapon.name, x + 14, y + 12, w - 28, 48);
+  text(item.name, x + 14, y + 12, w - 28, 48);
   fill(PALETTE.lightGrey);
   textSize(13);
-  text((weapon.rarity || "common") + ", " + (weapon.element || "no") + " element", x + 14, y + 62);
+  text((item.rarity || "common") + (isGear ? " gear" : ", " + (item.element || "no") + " element"), x + 14, y + 62);
   text("vs " + equippedName, x + 14, y + 80, w - 28, 18);
   textSize(15);
   rows.forEach((row, i) => {
@@ -132,7 +133,7 @@ function drawCompareCard(weapon, equipped, keyName, player) {
   });
   fill(PALETTE.peach);
   textSize(13);
-  text(weapon.description, x + 14, y + 284, w - 28, 40);
+  text(item.description, x + 14, y + 284, w - 28, 40);
   fill(PALETTE.prompt);
   text("[" + keyName + "] Swap", x + 14, y + 334);
   pop();

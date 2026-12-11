@@ -64,9 +64,48 @@ describe("RoomEditor", function () {
           name: template.name,
           role: template.role || "normal",
           rows: template.rows,
+          ...(template.wallSpikes ? { wallSpikes: template.wallSpikes } : {}),
           ...(template.patrols ? { patrols: template.patrols } : {})
         });
       }
+    });
+
+    it("keeps Ballrog's built-in wall spikes in the preview template", function () {
+      const template = ROOM_TEMPLATES.find((room) => room.name === "ballrog-den");
+      const opened = new RoomEditor(template);
+      expect(opened.toTemplate().wallSpikes).toEqual(template.wallSpikes);
+    });
+
+    it("places and erases wall spikes on any clear wall tile, with undo support", function () {
+      const template = ROOM_TEMPLATES.find((room) => room.name === "ballrog-den");
+      editor = new RoomEditor(template);
+      expect(editor.cellAt(10, 0)).toBe("#");
+      expect(editor.edit(() => editor.paint(10, 0, WALL_SPIKE_TOOL))).toBe(true);
+      expect(editor.cellAt(10, 0)).toBe("#");
+      expect(parseRoomTemplate(editor.toTemplate()).wallSpikes)
+        .toContain({ side: "N", col: 10, row: 0 });
+      expect(editor.undo()).toBe(true);
+      expect(parseRoomTemplate(editor.toTemplate()).wallSpikes)
+        .not.toContain({ side: "N", col: 10, row: 0 });
+      expect(editor.redo()).toBe(true);
+      expect(editor.erase(10, 0)).toBe(true);
+      expect(parseRoomTemplate(editor.toTemplate()).wallSpikes)
+        .not.toContain({ side: "N", col: 10, row: 0 });
+    });
+
+    it("does not allow wall spikes in rooms without Ballrog or on doorways", function () {
+      expect(editor.paint(5, 0, WALL_SPIKE_TOOL)).toBe(false);
+      expect(editor.message).toContain("Ballrog");
+      const template = ROOM_TEMPLATES.find((room) => room.name === "ballrog-den");
+      editor = new RoomEditor(template);
+      expect(editor.paint(14, 0, WALL_SPIKE_TOOL)).toBe(false);
+      expect(editor.message).toContain("doorways");
+      const noBallrog = {
+        ...template,
+        rows: template.rows.map((row) => row.replace("R", "."))
+      };
+      expect(parseRoomTemplate(noBallrog).wallSpikes).toEqual([]);
+      expect(validateRoomTemplates([noBallrog])).toContain("ballrog-den: wall spikes need Ballrog in the room");
     });
   });
 

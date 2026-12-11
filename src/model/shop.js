@@ -11,6 +11,7 @@
 //   price     the gold each one costs (default: the price in ITEM_CATALOG)
 //   chance    0 to 1, the chance it is on the shelf this run (default 1, always). The stock is
 //             rolled once, when the run makes the shopkeeper, so every run's shop can differ.
+//   affixed   true rolls a generated version of a special melee weapon, with its native element.
 
 // A shopkeeper pays this fraction of an item's price when the player sells it, rounded down.
 const SELL_FRACTION = 0.5;
@@ -33,6 +34,15 @@ function validateShopDefinition(shop, bad) {
       bad(entry.item + " is in the stock list twice");
     }
     seen.add(entry.item);
+    if (entry.affixed !== undefined && typeof entry.affixed !== "boolean") {
+      bad(label + " needs affixed to be true or false");
+    }
+    if (entry.affixed === true && !WEAPON_BASES.some((base) => base.specialWeapon === entry.item)) {
+      bad(label + " can only roll affixes for a special melee weapon");
+    }
+    if (entry.affixed === true && entry.quantity !== undefined && entry.quantity !== 1) {
+      bad(label + " can only stock one generated weapon variant");
+    }
     if (entry.quantity !== undefined && (!Number.isInteger(entry.quantity) || entry.quantity < 1)) {
       bad(label + " needs a quantity that is a whole number, 1 or more");
     }
@@ -54,6 +64,15 @@ function visibleBagSlots() {
   return Infinity;
 }
 
+function makeShopStockItem(entry, rng) {
+  if (entry.affixed !== true) {
+    return createCatalogItem(entry.item);
+  }
+  const base = WEAPON_BASES.find((candidate) => candidate.specialWeapon === entry.item);
+  const rarity = rollRarity(rng, { depth: 1, source: "chest" });
+  return makeGeneratedWeapon(rng, base, rarity);
+}
+
 class Shopkeeper extends Npc {
   // shop is { stock: [...] } as described at the top of this file. rng is a function giving a
   // number from 0 up to 1, so specs can roll the same stock every time.
@@ -72,7 +91,7 @@ class Shopkeeper extends Npc {
       return;
     }
     const quantity = entry.quantity === undefined ? 1 : entry.quantity;
-    const first = createCatalogItem(entry.item);
+    const first = makeShopStockItem(entry, rng);
     this.prices.set(first.id, entry.price === undefined ? ITEM_CATALOG[entry.item].price : entry.price);
     if (first.stackable) {
       this.inventory.add(first, quantity);
@@ -81,7 +100,7 @@ class Shopkeeper extends Npc {
     // Things that do not stack (weapons, armor) are one object each, so make one per copy.
     this.inventory.add(first);
     for (let i = 1; i < quantity; i++) {
-      this.inventory.add(createCatalogItem(entry.item));
+      this.inventory.add(makeShopStockItem(entry, rng));
     }
   }
 

@@ -1,10 +1,10 @@
 // The saved game: one slot, kept in localStorage under SAVE_KEY as JSON. Model code: no p5 drawing
-// calls. Load after items.js, weapons.js, weapon-gen.js, legendaries.js, overworld.js and run.js.
+// calls. Load after items.js, locks.js, weapons.js, weapon-gen.js, legendaries.js, overworld.js and run.js.
 //
 // Save Game on the pause menu saves, but only out in the overworld or inside a house (canSaveRun):
 // dungeons are random and made new, so a save never holds one. Continue on the title screen loads
-// it into a new run (runFromSave). Saving again writes over it; dying, a new run and quitting leave
-// it alone.
+// it into a new run (runFromSave). Saving again writes over it, and so does restarting from the death
+// screen; dying and quitting leave it alone. New Run and winning the game erase it (deleteSave).
 //
 // What a save holds
 //   version         SAVE_VERSION. Version 1 is also read for compatibility; change this comment
@@ -18,6 +18,8 @@
 //   bag             one entry per bag slot, in order: null, or { item, quantity }
 //   equipment       { melee, projectile, head, body, legs }: an item each, or null
 //   gold            all the gold carried. It is all banked, as it always is out of a dungeon.
+//   dungeonSeeds    one seed per overworld, so its dungeon is laid out the same. Older saves have
+//                   none, and get new ones.
 //   chestsSinceRare bad-luck protection (chest.js)
 //   stats           { roomsCleared, kills, bestItem } for the death screen
 //   talked          the NPCs the player has heard out, as "overworld-1:Wanderer" or
@@ -34,8 +36,9 @@
 //   { kind: "generated", base, rarity, stats, affixes }
 //                                            a rolled weapon: its base id, rarity id, the stats it
 //                                            rolled and its affix names, built with no rolling
-//   { kind: "armor", slot, id, name, value, defense, description, statBonuses }
+//   { kind: "armor", slot, id, name, value, defense, description, statBonuses, rarity }
 //   { kind: "consumable", id, name, value, maxStackSize, healthRestore, description }
+//   { kind: "key", color }                    a key for a locked chest, made by createKey (locks.js)
 // Armor and potions are plain data, so their fields are kept as they are.
 
 const SAVE_ARMOR_TYPES = Object.freeze({ head: Helmet, body: ChestArmor, legs: LegArmor });
@@ -43,6 +46,9 @@ const SAVE_ARMOR_TYPES = Object.freeze({ head: Helmet, body: ChestArmor, legs: L
 // The plain object a save keeps for an item, or null for an item a save cannot hold (gold is kept
 // as a number instead, see runToSave).
 function itemToSave(item) {
+  if (item instanceof Key) {
+    return { kind: "key", color: item.color };
+  }
   if (item instanceof Weapon) {
     return weaponToSave(item);
   }
@@ -52,7 +58,8 @@ function itemToSave(item) {
       return null;
     }
     const { id, name, value, defense, description, statBonuses } = item;
-    return { kind: "armor", slot, id, name, value, defense, description, statBonuses: { ...statBonuses } };
+    return { kind: "armor", slot, id, name, value, defense, description, statBonuses: { ...statBonuses },
+      rarity: item.rarity };
   }
   if (item instanceof Consumable && Number.isFinite(item.maxStackSize)) {
     const { id, name, value, maxStackSize, healthRestore, description } = item;
@@ -86,6 +93,8 @@ function itemFromSave(entry) {
   }
   try {
     switch (entry.kind) {
+      case "key":
+        return createKey(entry.color); // throws for an unknown color
       case "weapon":
         return Object.hasOwn(WEAPON_DEFS, entry.name) ? createWeapon(entry.name) : null;
       case "legendary":
@@ -98,7 +107,11 @@ function itemFromSave(entry) {
           return null;
         }
         const { id, name, value, defense, description, statBonuses } = entry;
-        return new type({ id, name, value, defense, description, statBonuses });
+        const piece = new type({ id, name, value, defense, description, statBonuses });
+        if (RARITIES.some((r) => r.id === entry.rarity)) {
+          piece.rarity = entry.rarity; // gear from a chest
+        }
+        return piece;
       }
       case "consumable": {
         const { id, name, value, maxStackSize, healthRestore, description } = entry;
@@ -208,6 +221,7 @@ function runToSave(run) {
     bag,
     equipment,
     gold: inventory.gold,
+    dungeonSeeds: run.dungeonSeeds.slice(),
     chestsSinceRare: run.chestsSinceRare,
     stats: {
       roomsCleared: run.stats.roomsCleared,
@@ -297,6 +311,10 @@ function validateSave(data) {
       || !isWholeNumber(data.chestsSinceRare)) {
     return false;
   }
+  if (data.dungeonSeeds !== undefined
+      && !(Array.isArray(data.dungeonSeeds) && data.dungeonSeeds.every(isWholeNumber))) {
+    return false;
+  }
   if (!Array.isArray(data.talked) || !data.talked.every((key) => typeof key === "string")) {
     return false;
   }
@@ -304,9 +322,9 @@ function validateSave(data) {
 }
 
 // A new run, put back where the save left it, or null when the save is not one that can be loaded.
-// overworlds, dungeonFactory and finalRoom are what a new run gets (see startRun in sketch.js). The
+// overworlds, dungeonFactory, finalRoom and profile are what a new run gets (see startRun in sketch.js). The
 // bank is not passed on: the save's gold is the gold.
-function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null) {
+function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null, profile = null) {
   if (!validateSave(data) || overworlds[data.stage] === undefined) {
     return null;
   }
@@ -320,7 +338,7 @@ function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null) 
   }
   const saved = data.player;
   const run = new Run(null, saved.mageClass, saved.modelName, saved.appearance, overworlds,
-    dungeonFactory, finalRoom);
+    dungeonFactory, finalRoom, profile);
   const player = run.player;
   run.stage = data.stage;
   run.overworld = overworld;
@@ -344,6 +362,9 @@ function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null) 
     bestItem: itemFromSave(data.stats.bestItem)
   };
   run.chestsSinceRare = data.chestsSinceRare;
+  if (data.dungeonSeeds !== undefined) {
+    run.dungeonSeeds = run.dungeonSeeds.map((seed, stage) => data.dungeonSeeds[stage] ?? seed);
+  }
   run.bankedGold = player.inventory.gold; // in the overworld, everything carried is safe
   const talked = new Set(data.talked);
   forEachSavedNpc(overworlds, (key, npc) => {
@@ -370,6 +391,17 @@ function saveGame(storage, run) {
     return false;
   }
   return true;
+}
+
+// Erases the saved game. Does nothing when there is no storage or it refuses.
+function deleteSave(storage) {
+  try {
+    if (storage) {
+      storage.removeItem(SAVE_KEY);
+    }
+  } catch (error) {
+    // blocked storage: nothing could have been saved there
+  }
 }
 
 // The saved game, checked, or null when there is none or it cannot be loaded. Never throws.

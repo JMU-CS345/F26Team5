@@ -9,7 +9,7 @@ const ELEMENT_STAT = Object.freeze({
 });
 
 // A damage stat of 1 means no bonus. Each extra point adds this fraction of base damage.
-const DAMAGE_PER_STAT_POINT = 0.25;
+const DAMAGE_PER_STAT_POINT = 0.15;
 
 // Starting values shared by every class.
 const BASE_STATS = Object.freeze({

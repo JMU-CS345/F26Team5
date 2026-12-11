@@ -35,6 +35,21 @@ function findBlockingNpc(entity, room, oldBounds) {
   return null;
 }
 
+function keepEnemyInsideRoom(entity, room) {
+  if (!entity.typeName) {
+    return;
+  }
+  const inset = room.tileSize;
+  const maxX = room.x + room.width - inset - entity.length;
+  const maxY = room.y + room.height - inset - entity.width;
+  if (maxX >= room.x + inset) {
+    entity.pos.x = Math.max(room.x + inset, Math.min(maxX, entity.pos.x));
+  }
+  if (maxY >= room.y + inset) {
+    entity.pos.y = Math.max(room.y + inset, Math.min(maxY, entity.pos.y));
+  }
+}
+
 function moveWithCollision(entity, dx, dy, room) {
   const ts = room.tileSize;
   const drilling = isDrillingThroughWalls(entity);
@@ -90,4 +105,6 @@ function moveWithCollision(entity, dx, dy, room) {
     const n = npcY.getBounds();
     entity.pos.y = dy > 0 ? n.y - entity.getBounds().h : n.y + n.h;
   }
+
+  keepEnemyInsideRoom(entity, room);
 }

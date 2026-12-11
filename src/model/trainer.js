@@ -27,7 +27,7 @@ const STAT_LABELS = Object.freeze({
   intelligence: "Intelligence"
 });
 
-// What one level in a stat does, in words: "+1 max health", "+25% Fire damage".
+// What one level in a stat does, in words: "+1 max health", "+15% Fire damage".
 function describeStatLevel(statName) {
   const bonus = STAT_LEVEL_BONUS[statName];
   if (statName === "health") {

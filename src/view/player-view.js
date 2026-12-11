@@ -14,6 +14,25 @@ const playerSheets = {}; // model name -> loaded image
 // player's chosen colors (#23).
 const appearanceLayers = {};
 
+function getHeldAttackWeapon(player) {
+  if (player.isSlashing() || player.swordLatch || player.swordCharge > 0) {
+    return player.getMeleeWeapon();
+  }
+  if (player.holding || player.chargeFrames > 0) {
+    return player.getActiveWeapon();
+  }
+  return null;
+}
+
+function hasHeldAttack(weapon) {
+  return weapon !== null && (
+    weapon.repeatWhileHeld === true
+    || weapon.charge !== null && weapon.charge !== undefined
+    || weapon.chargeAttack !== null && weapon.chargeAttack !== undefined
+    || weapon.spin !== null && weapon.spin !== undefined
+  );
+}
+
 // Call once in setup(), with await.
 async function loadPlayerSheets() {
   for (const name of PLAYER_MODEL_NAMES) {
@@ -60,6 +79,12 @@ function getPlayerFrame(player) {
     // The turning frame: before a swing, and for every quarter turn of a spin.
     return { row: TURN_ROW, col: TURN_COLUMN[player.facing] };
   }
+  const heldAttackWeapon = getHeldAttackWeapon(player);
+  if (player.walkFrames > 0 && hasHeldAttack(heldAttackWeapon)) {
+    const cycle = model.walkCycles[player.facing];
+    const col = cycle[Math.floor(player.walkFrames / STEP_TIME) % cycle.length];
+    return { row: FACING_ROW[player.facing] + WEAPON_ROW_OFFSET, col };
+  }
   if (phase !== null) {
     return { row: FACING_ROW[player.facing] + WEAPON_ROW_OFFSET, col: 0 }; // arm out while swinging
   }
@@ -75,7 +100,24 @@ function getPlayerFrame(player) {
   return { row, col };
 }
 
+function drawHypnoMark(player) {
+  if (!player.isHypnotized()) {
+    return;
+  }
+  const flashing = Math.floor(player.hypnoTimer / HYPNO_FLASH_FRAMES) % 2;
+  const sheet = enemySheets[JELLY_SHEET];
+  if (!sheet) {
+    return;
+  }
+  noTint();
+  image(sheet, player.pos.x + player.length / 2 - 8, player.pos.y - 22,
+    16, 32, flashing * 48, 192, 16, 32);
+}
+
 function drawPlayer(player) {
+  if (player.burnBallAttack && player.dashFrames > 0) {
+    return;
+  }
   // Alive: t is 0, so full size and fully opaque. Dying: fade out and shrink. Falling into a
   // pit: shrink only, then the respawn brings the player back at full size.
   const deathT = player.deathFrames / DEATH_FRAMES;
@@ -215,5 +257,5 @@ function drawDeathScreen(stats, goldKept, goldLost) {
   text("Best item found: " + best, width / 2, height / 2 + 60);
   text("Gold kept: " + goldKept + "   Gold lost: " + goldLost, width / 2, height / 2 + 105);
   textSize(22);
-  text("Press Enter to return to the title", width / 2, height / 2 + 140);
+  text("Press Enter to restart, or Esc for the title", width / 2, height / 2 + 140);
 }

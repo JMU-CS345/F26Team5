@@ -246,7 +246,7 @@ describe("Moss Wyrm room in the first dungeon", function () {
   it("is not called a boss room with no boss by the editor", function () {
     const rows = Array.from({ length: 12 }, (_, r) =>
       r === 0 || r === 11 ? "#".repeat(12) : "#" + ".".repeat(10) + "#");
-    rows[6] = "#" + ".".repeat(5) + "V" + ".".repeat(4) + "#";
+    rows[6] = "#" + ".".repeat(5) + "g" + ".".repeat(4) + "#";
     expect(roomTips({ name: "t", role: "boss", rows })).toEqual([]);
   });
 });

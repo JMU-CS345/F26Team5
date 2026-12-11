@@ -21,7 +21,7 @@ let walkAxis=null,frameAxis=null;
    retract:'retract',chargeWindup:'dash_windup',charge:'dash',
    fireWindup:'fire_windup',fireRepeat:'fire_windup',fireBurst:'furnace_explosion',dead:'death'};
 const LEG_HP=16,CORE_HP=32;
-const ATTACK_DAMAGE=Object.freeze({grapple:4,sweep:5,charge:5,fire:5,meltdownFire:6,trail:4});
+const ATTACK_DAMAGE=Object.freeze({grapple:4,grappleImpact:1,sweep:2,charge:2,fire:2,meltdownFire:3,trail:1});
 let particles=[],pressureClock=0,steam=[],lastVent=-1,fireTrail=[];
 const PRESSURE_PERIOD=1.38,PRESSURE_TRAVEL=.56,PRESSURE_START=.12;
 const overheated=()=>phase()===3;
@@ -198,7 +198,7 @@ function hurt(attack){
  if(!nativePlayer||nativePlayer.isDead()||nativePlayer.isFalling()||nativePlayer.isUntouchable()||nativePlayer.z>=8)return false;
  const before=nativePlayer.health;
  const dir=unit(body,player);
- nativePlayer.takeDamage(ATTACK_DAMAGE[attack],new p5.Vector(dir.x,dir.y));
+ nativePlayer.takeDamage(ATTACK_DAMAGE[attack],new p5.Vector(dir.x,dir.y),{bypassArmor:true});
  return nativePlayer.health<before;
 }
 function setState(state){ai.state=state;ai.time=0;if(stateSounds[state])emitSound(stateSounds[state]);}
@@ -399,7 +399,7 @@ function updateAI(dt){ai.time+=dt;ai.elapsed+=dt;switch(ai.state){
  }
  if(ai.time<.04||ai.elapsed>=.12){target=preferred();ai.elapsed=0;}break;}
  case 'aim': {target=pt(body.x,body.y);const h=hip(ai.leg),ready=pt(h.x+ai.dir.x*30,h.y+ai.dir.y*30),t=clamp(ai.time/.15,0,1);ai.tip=pt(mix(ai.startTip.x,ready.x,t),mix(ai.startTip.y,ready.y,t));if(ai.time>=(phase()===2?.30:.38)){setState('launch');}break;}
- case 'launch': {const prev={...ai.tip},d=dist(ai.tip,ai.anchor),v=unit(ai.tip,ai.anchor),advance=Math.min(d,500*dt);ai.tip=pt(ai.tip.x+v.x*advance,ai.tip.y+v.y*advance);if(segmentDistance(player,prev,ai.tip)<PLAYER_R+5&&hurt("grapple")){ai.tip=pt(player.x,player.y);if(!nativePlayer.isDead())nativePlayer.applyStun(Math.round(GRAB_HOLD*60)+1,enemy);player.vx=player.vy=0;ai.grabTick=0;burst(ai.tip,'#fff096',14);setState('grabbed');break;}if(d<=advance+.01){ai.tip={...ai.anchor};burst(ai.anchor,'#ffbe50',22);makeCurve();}break;}
+ case 'launch': {const prev={...ai.tip},d=dist(ai.tip,ai.anchor),v=unit(ai.tip,ai.anchor),advance=Math.min(d,500*dt);ai.tip=pt(ai.tip.x+v.x*advance,ai.tip.y+v.y*advance);if(segmentDistance(player,prev,ai.tip)<PLAYER_R+5&&hurt("grappleImpact")){ai.tip=pt(player.x,player.y);if(!nativePlayer.isDead())nativePlayer.applyStun(Math.round(GRAB_HOLD*60)+1,enemy);player.vx=player.vy=0;ai.grabTick=0;burst(ai.tip,'#fff096',14);setState('grabbed');break;}if(d<=advance+.01){ai.tip={...ai.anchor};burst(ai.anchor,'#ffbe50',22);makeCurve();}break;}
  case 'warning': if(ai.time>=.38){ai.sweepDuration=clamp(dist(ai.curve.start,ai.curve.end)/(phase()===2?320:270),.32,1.05);setState('sweep')}break;
  case 'sweep': break;
  case 'grabbed': {

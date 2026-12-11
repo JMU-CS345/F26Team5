@@ -21,6 +21,7 @@ const EDITOR_CHAR_COLORS = Object.freeze({
   b: PALETTE.peach,
   q: PALETTE.hurtRed,
   "^": PALETTE.silver,
+  [WALL_SPIKE_TOOL]: PALETTE.silver,
   "!": PALETTE.orange,
   F: PALETTE.hurtRed,
   W: PALETTE.sky,
@@ -35,8 +36,11 @@ const EDITOR_CHAR_COLORS = Object.freeze({
   P: PALETTE.violet,
   Y: PALETTE.highlight,
   G: PALETTE.green,
+  D: PALETTE.red,
   U: PALETTE.gold,
-  D: PALETTE.red
+  R: PALETTE.hurtRed,
+  A: PALETTE.frost,
+  O: PALETTE.red
 });
 
 // Tiles that are just the ground or a wall, drawn without a letter when there is no art.
@@ -149,6 +153,13 @@ function drawEditorIcon(char, x, y, size) {
     scale(size / TILE_SIZE);
     drawTrapTile(char === "^" ? "spikes" : "fire", "active", 0, 0, frameCount);
     pop();
+  } else if (char === WALL_SPIKE_TOOL) {
+    push();
+    translate(x, y);
+    scale(size / TILE_SIZE);
+    image(tileImages.ceiling, 0, 0);
+    drawWallSpikes({ x: 0, y: 0, tileSize: TILE_SIZE, wallSpikes: [{ side: "N", col: 0, row: 0 }] });
+    pop();
   } else if (SHRINE_CHARS[char] !== undefined) {
     push();
     translate(x + size / 2, y + size / 2);
@@ -201,7 +212,7 @@ function drawEditorIcon(char, x, y, size) {
   }
 }
 
-// A wall, floor, pit, pillar, door or exit tile, cut from the game's tile pictures.
+// A wall, floor, pit, interior wall, door or exit tile, cut from the game's tile pictures.
 function drawEditorTileIcon(char, x, y, size) {
   const ts = TILE_SIZE;
   if (char === "#") {
@@ -300,6 +311,7 @@ function drawEditorPreview(preview, grid) {
   translate(grid.x, grid.y);
   scale(grid.cell / TILE_SIZE);
   image(preview.graphic, 0, 0);
+  drawWallSpikes(preview.room);
   drawRoomFeatures(preview.room);
   for (const chest of preview.room.chests) {
     drawChestSprite(chest);
@@ -395,6 +407,40 @@ function drawEditorWidgets(layout, pointer) {
       drawEditorButton(widget, pointer);
     }
   }
+}
+
+function drawEditorTestLoadout(session, layout, pointer) {
+  push();
+  fill(...PALETTE.black, 220);
+  noStroke();
+  rect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+  const x = 300;
+  const y = 170;
+  const w = 680;
+  const h = 392;
+  fill(PALETTE.panel);
+  stroke(PALETTE.slate);
+  strokeWeight(2);
+  rect(x, y, w, h, 8);
+  noStroke();
+  fill(PALETTE.white);
+  textAlign(LEFT, CENTER);
+  textStyle(BOLD);
+  textSize(24);
+  text("PLAY TEST LOADOUT", x + 24, y + 28);
+  textStyle(NORMAL);
+  textSize(15);
+  fill(PALETTE.hint);
+  text("Class", x + 24, y + 62);
+  text("Weapon", x + 24, y + 130);
+  drawEditorWidgets({
+    widgets: layout.widgets.filter((widget) =>
+      widget.id === "test-loadout-close"
+      || widget.id.startsWith("test-class:")
+      || widget.id.startsWith("test-weapon:")
+      || widget.id === "test-all-skills")
+  }, pointer);
+  pop();
 }
 
 // ---- the room
@@ -563,8 +609,7 @@ function drawEditorTooltip(session, layout, pointer) {
     title = help.title;
     paragraphs = [[help.what, PALETTE.white], ["How to use it: " + help.use, PALETTE.silver], ...help.facts.map((f) => [f, PALETTE.prompt])];
     if (widget.disabled) {
-      const roles = editorPaletteItem(widget.char).roles;
-      paragraphs.unshift(["Not for this kind of room: only for " + roles.join(" or ") + " rooms.", PALETTE.hurtRed]);
+      paragraphs.unshift([widget.disabledReason, PALETTE.hurtRed]);
     }
   } else {
     const help = editorWidgetHelp(id);
@@ -623,6 +668,11 @@ function drawEditorScreen(session, pointer) {
   const { editor } = session;
   push();
   background(...PALETTE.panel);
+  if (session.testLoadoutOpen) {
+    drawEditorTestLoadout(session, layout, pointer);
+    pop();
+    return;
+  }
   noStroke();
   fill(PALETTE.white);
   textAlign(LEFT, CENTER);
@@ -666,7 +716,7 @@ function drawEditorScreen(session, pointer) {
 
   drawEditorGrid(session, layout.grid, pointer);
   drawEditorWidgets(layout, pointer);
-  drawEditorProblems(session, 1056, 438, 212);
+  drawEditorProblems(session, 1056, 470, 212);
 
   noStroke();
   textAlign(CENTER, CENTER);

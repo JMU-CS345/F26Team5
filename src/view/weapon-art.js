@@ -1,7 +1,11 @@
 // What each weapon looks like, keyed by a weapon's `art` (see WEAPON_DEFS in model/weapons.js).
 // This file draws nothing, so Jasmine can load it. Put the pictures in assets/weapon/.
 //
-//   icon         the 16x16 picture in the inventory and on the ground
+//   icon         the picture in the inventory and on the ground; iconFrame can select a frame
+//   held         optional picture and grip used while the weapon is held
+//   slashEffect  optional offset/size override for the default sword slash effect
+//   attackEffect optional animated picture used during a melee attack
+//   trailEffect  optional animated picture drawn behind a special attack
 //   projectile   a ranged weapon's shot: a sheet of `frames` pictures side by side, each
 //                frameW x frameH, changing every frameTime game frames. It is drawn centered on
 //                the shot's hitbox, so it can be bigger than the hitbox. directional: true means
@@ -12,6 +16,62 @@
 //                uses the projectile picture, drawn as much bigger as the shot is.
 const WEAPON_ART = Object.freeze({
   defaultSword: { icon: "assets/weapon/Default Sword.png" },
+  iceSpike: {
+    icon: "assets/weapon/Ice Spike.png",
+    held: {
+      sheet: "assets/weapon/Ice Spike.png",
+      frameW: 16,
+      frameH: 32,
+      grip: Object.freeze({ x: 8, y: 27 })
+    },
+    slashEffect: {
+      offset: Object.freeze({ x: 3, y: -32 })
+    },
+    attackEffect: {
+      sheet: "assets/weapon/Ice Stab.png",
+      frameW: 16,
+      frameH: 32,
+      frames: 1,
+      frameTime: 1,
+      phase: "iceStab",
+      direction: "up",
+      offset: 24,
+      advance: 20,
+      fade: true
+    }
+  },
+  burnBall: {
+    icon: "assets/weapon/Burn Ball.png",
+    iconFrame: Object.freeze({ frameW: 32, frameH: 32 }),
+    attackEffect: {
+      sheet: "assets/weapon/Burn Ball Burning.png",
+      frameW: 32,
+      frameH: 16,
+      frames: 2,
+      frameTime: 4,
+      drawW: 32,
+      drawH: 16
+    }
+  },
+  brainstormFist: {
+    icon: "assets/weapon/Brainstorm Fist.png",
+    held: {
+      sheet: "assets/weapon/Brainstorm Fist.png",
+      frameW: 16,
+      frameH: 16,
+      grip: Object.freeze({ x: 8, y: 13 })
+    },
+    attackEffect: {
+      sheet: "assets/weapon/Rapid Punch.png",
+      frameW: 32,
+      frameH: 32,
+      frames: 3,
+      frameTime: 2,
+      phase: "active",
+      direction: "right",
+      offset: 16
+    }
+  },
   fireballer: {
     icon: "assets/weapon/Fireballer.png",
     projectile: { sheet: "assets/weapon/Fireballer Fireball.png", frameW: 16, frameH: 16, frames: 1, frameTime: 1, directional: true },
@@ -31,9 +91,37 @@ const WEAPON_ART = Object.freeze({
   }
 });
 
-// How a weapon is held while it is used: the weapon's 16x16 picture points up, and it is turned
-// around its grip, which is drawn at the player's hand (PLAYER_ART[model].hand), so it points
-// straight out in front of the player. The same grip is used for every weapon.
+function getWeaponEffectFrame(effect, age) {
+  return Math.floor(age / effect.frameTime) % effect.frames;
+}
+
+function getBurnBallAngle(direction) {
+  return Math.atan2(direction.y, direction.x);
+}
+
+function getIceStabProgress(slashFrame, activeFrames) {
+  if (activeFrames <= 1) {
+    return 1;
+  }
+  return Math.max(0, Math.min(1, (slashFrame - 1) / (activeFrames - 1)));
+}
+
+function getIceStabNudge(progress) {
+  return Math.sin(Math.PI * progress) * 4;
+}
+
+function getIceStabVisual(effect, slashFrame, activeFrames) {
+  const progress = getIceStabProgress(slashFrame, activeFrames);
+  return {
+    progress,
+    offset: (effect.offset || 0) + (effect.advance || 0) * progress,
+    alpha: effect.fade ? 255 * (1 - progress) : 255,
+    nudge: getIceStabNudge(progress)
+  };
+}
+
+// The default held weapon picture points up and is turned around this grip, drawn at the player's
+// hand (PLAYER_ART[model].hand). Art may give a different grip or picture size.
 const HELD_WEAPON = Object.freeze({
   grip: Object.freeze({ x: 8, y: 13 })
 });

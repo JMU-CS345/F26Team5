@@ -468,12 +468,85 @@ describe("Telegraphed shots", function () {
     expect(demon.state).toBe("idle");
   });
 
+  it("alternates its existing shot with a targeted slam from above", function () {
+    const demon = createEnemy("DemonKnight", 96, 96);
+    const player = new Player(144, 120);
+    demon.attackTimer = 0;
+    demon.memory.nextAttack = "slam";
+
+    expect(demon.tryAttack(player, room)).toEqual([]);
+    expect(demon.state).toBe("windup");
+    expect(demon.memory.activeAttack).toBe("slam");
+
+    const slam = demon.getAttack().slam;
+    let highest = 0;
+    let stompZone;
+    for (let frame = 0; frame < slam.windup + slam.air + 2 && demon.state !== "recover"; frame++) {
+      demon.update(player, room);
+      highest = Math.max(highest, demon.z);
+      const attacks = demon.tryAttack(player, room);
+      if (attacks.length > 0) {
+        expect(attacks[0]).toEqual(jasmine.any(StompZone));
+        stompZone = attacks[0];
+      }
+    }
+
+    expect(demon.state).toBe("recover");
+    expect(demon.memory.activeAttack).toBe("slam");
+    expect(highest).toBeGreaterThan(slam.peak / 2);
+    expect(demon.z).toBe(0);
+    expect(projectileHitsPlayer(stompZone, player)).toBeTrue();
+  });
+
+  it("locks onto the slam spot early enough for the player to dodge", function () {
+    const demon = createEnemy("DemonKnight", 96, 96);
+    const player = new Player(144, 120);
+    demon.attackTimer = 0;
+    demon.memory.nextAttack = "slam";
+    demon.tryAttack(player, room);
+
+    const slam = demon.getAttack().slam;
+    let stompZone;
+    for (let frame = 0; frame < slam.windup + slam.air + 2 && !stompZone; frame++) {
+      demon.update(player, room);
+      const attacks = demon.tryAttack(player, room);
+      if (demon.state === "attack" && demon.stateTimer === slam.lock + 1) {
+        player.pos.x += 120;
+      }
+      if (attacks.length > 0) {
+        stompZone = attacks[0];
+      }
+    }
+
+    expect(stompZone).toEqual(jasmine.any(StompZone));
+    expect(projectileHitsPlayer(stompZone, player)).toBeFalse();
+  });
+
+  it("keeps its normal shot as the first attack in the sequence", function () {
+    const demon = createEnemy("DemonKnight", 96, 96);
+    const player = new Player(144, 120);
+    demon.attackTimer = 0;
+
+    expect(tryAttackThroughWindup(demon, player, room).length).toBe(1);
+    expect(demon.memory.nextAttack).toBe("slam");
+  });
+
   it("is checked by the table validator", function () {
     const bad = {
       ...ENEMY_TYPES.Skeleton,
       attack: { ...ENEMY_TYPES.Skeleton.attack, windup: -1, lead: 2 }
     };
     expect(validateEnemyTypes({ Bad: bad }).length).toBeGreaterThan(0);
+  });
+
+  it("validates the nested slam attack", function () {
+    const type = {
+      ...ENEMY_TYPES.DemonKnight,
+      attack: { ...ENEMY_TYPES.DemonKnight.attack, slam: { ...ENEMY_TYPES.DemonKnight.attack.slam, range: 0 } }
+    };
+    expect(validateEnemyTypes({ DemonKnight: type })).toContain(
+      "DemonKnight: attack.slam attack.range must be a number above 0"
+    );
   });
 });
 

@@ -440,6 +440,15 @@ class Game {
     return true;
   }
 
+  // Enter on the death screen: the same model, class and look. The sketch makes the new run.
+  restartAfterDeath() {
+    if (!this.isDead()) {
+      return false;
+    }
+    this.state = GAME_STATES.PLAYING;
+    return true;
+  }
+
   // Leaving the death screen goes back to the title, ready for a new run.
   newRun() {
     if (!this.isDead()) {

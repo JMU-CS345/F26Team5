@@ -11,21 +11,31 @@
 // shop's stock entry can set its own); it must be a whole number above 0.
 const ITEM_CATALOG = Object.freeze({
   HealthPotion: {
-    price: 30,
+    price: 150,
     make: () => new Consumable({
       id: "health-potion",
-      name: "Health Potion",
+      name: "Small Health Potion",
       maxStackSize: 5,
       healthRestore: 2,
       description: "A small restorative potion."
     })
   },
+  NormalPotion: {
+    price: 250,
+    make: () => new Consumable({
+      id: "normal-potion",
+      name: "Health Potion",
+      maxStackSize: 5,
+      healthRestore: 4,
+      description: "A restorative potion."
+    })
+  },
   ApprenticeHood: {
-    price: 40,
+    price: 200,
     make: () => new Helmet({ id: "apprentice-hood", name: "Apprentice Hood", defense: 1 })
   },
   ApprenticeRobe: {
-    price: 60,
+    price: 300,
     make: () => new ChestArmor({
       id: "apprentice-robe",
       name: "Apprentice Robe",
@@ -34,23 +44,23 @@ const ITEM_CATALOG = Object.freeze({
     })
   },
   ApprenticeTrousers: {
-    price: 50,
+    price: 250,
     make: () => new LegArmor({ id: "apprentice-trousers", name: "Apprentice Trousers", defense: 1 })
   },
   IronHelm: {
-    price: 120,
+    price: 600,
     make: () => new Helmet({ id: "iron-helm", name: "Iron Helm", defense: 3 })
   },
   IronChestplate: {
-    price: 200,
+    price: 1000,
     make: () => new ChestArmor({ id: "iron-chestplate", name: "Iron Chestplate", defense: 5 })
   },
   IronGreaves: {
-    price: 150,
+    price: 750,
     make: () => new LegArmor({ id: "iron-greaves", name: "Iron Greaves", defense: 3 })
   },
   EmberHat: {
-    price: 50,
+    price: 250,
     make: () => new Helmet({
       id: "ember-hat",
       name: "Ember Hat",
@@ -60,7 +70,7 @@ const ITEM_CATALOG = Object.freeze({
     })
   },
   EmberRobe: {
-    price: 70,
+    price: 350,
     make: () => new ChestArmor({
       id: "ember-robe",
       name: "Ember Robe",
@@ -70,7 +80,7 @@ const ITEM_CATALOG = Object.freeze({
     })
   },
   EmberLeggings: {
-    price: 60,
+    price: 300,
     make: () => new LegArmor({
       id: "ember-leggings",
       name: "Ember Leggings",
@@ -80,7 +90,7 @@ const ITEM_CATALOG = Object.freeze({
     })
   },
   FrostHat: {
-    price: 50,
+    price: 250,
     make: () => new Helmet({
       id: "frost-hat",
       name: "Frost Hat",
@@ -90,7 +100,7 @@ const ITEM_CATALOG = Object.freeze({
     })
   },
   FrostRobe: {
-    price: 70,
+    price: 350,
     make: () => new ChestArmor({
       id: "frost-robe",
       name: "Frost Robe",
@@ -100,7 +110,7 @@ const ITEM_CATALOG = Object.freeze({
     })
   },
   FrostLeggings: {
-    price: 60,
+    price: 300,
     make: () => new LegArmor({
       id: "frost-leggings",
       name: "Frost Leggings",
@@ -110,7 +120,7 @@ const ITEM_CATALOG = Object.freeze({
     })
   },
   DreamHat: {
-    price: 50,
+    price: 250,
     make: () => new Helmet({
       id: "dream-hat",
       name: "Dream Hat",
@@ -120,7 +130,7 @@ const ITEM_CATALOG = Object.freeze({
     })
   },
   DreamRobe: {
-    price: 70,
+    price: 350,
     make: () => new ChestArmor({
       id: "dream-robe",
       name: "Dream Robe",
@@ -130,7 +140,7 @@ const ITEM_CATALOG = Object.freeze({
     })
   },
   DreamLeggings: {
-    price: 60,
+    price: 300,
     make: () => new LegArmor({
       id: "dream-leggings",
       name: "Dream Leggings",
@@ -139,10 +149,13 @@ const ITEM_CATALOG = Object.freeze({
       description: "The Mind mage's starting leggings."
     })
   },
-  DefaultSword: { price: 60, make: () => createWeapon("DefaultSword") },
-  Fireballer: { price: 150, make: () => createWeapon("Fireballer") },
-  Freezer: { price: 150, make: () => createWeapon("Freezer") },
-  Dreamcatcher: { price: 150, make: () => createWeapon("Dreamcatcher") }
+  DefaultSword: { price: 300, make: () => createWeapon("DefaultSword") },
+  IceSpike: { price: 900, make: () => createWeapon("IceSpike") },
+  BurnBall: { price: 900, make: () => createWeapon("BurnBall") },
+  BrainstormFist: { price: 900, make: () => createWeapon("BrainstormFist") },
+  Fireballer: { price: 750, make: () => createWeapon("Fireballer") },
+  Freezer: { price: 750, make: () => createWeapon("Freezer") },
+  Dreamcatcher: { price: 750, make: () => createWeapon("Dreamcatcher") }
 });
 
 // A new copy of a catalog item, by its name in ITEM_CATALOG.

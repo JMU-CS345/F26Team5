@@ -1,23 +1,26 @@
-// Weapons lying on the floor that the player picks up by choice: standing on one shows how it
-// compares with the equipped weapon, and interact swaps them. No p5 drawing calls.
+// Weapons and gear lying on the floor that the player picks up by choice: standing on one shows how it
+// compares with the equipped weapon, and interact stores it in the bag. No p5 drawing calls.
 // Load after item-drop.js and player-inventory.js.
 
 // A weapon on the floor that is never picked up by walking over it.
-function makeWeaponDrop(x, y, weapon) {
-  const drop = new ItemDrop(x, y, weapon);
+function makeChoiceDrop(x, y, item) {
+  const drop = new ItemDrop(x, y, item);
   drop.collectible = false; // pickupItemDrops leaves it alone
   return drop;
 }
 
 // The weapon drop the player is standing on, or null.
 function findChoiceDrop(player, room) {
-  const drop = room.items.find((d) => d.item instanceof Weapon && d.collectible === false
+  const drop = room.items.find((d) => (d.item instanceof Weapon || d.item instanceof Armor) && d.collectible === false
     && rectsOverlap(player.getBounds(), d.getBounds()));
   return drop || null;
 }
 
-function weaponSlotName(weapon) {
-  if (weapon instanceof MeleeWeapon) {
+function equipSlotName(item) {
+  if (item instanceof Armor) {
+    return equipmentNameForItem(item); // head, body or legs
+  }
+  if (item instanceof MeleeWeapon) {
     return "melee";
   }
   return "projectile";
@@ -45,6 +48,16 @@ function weaponDamageFor(player, weapon) {
 // frames it takes (60 frames to the second).
 function weaponDamagePerSecond(weapon, damage) {
   if (weapon instanceof MeleeWeapon) {
+    if (weapon.swing === null) {
+      const attack = weapon.chargeAttack;
+      if (attack === null) {
+        return 0;
+      }
+      const interval = attack.kind === "fireDash"
+        ? attack.chargeFrames + attack.cooldown
+        : attack.chargeFrames + attack.activeFrames + attack.recover;
+      return damage / interval * 60;
+    }
     const swing = weapon.swing;
     return damage / ((swing.windup || 0) + swing.reaches.length + swing.recover) * 60;
   }
@@ -73,6 +86,15 @@ function weaponStatList(weapon, player = null) {
   const damage = weaponDamageFor(player, weapon);
   const perSecond = ["Damage/sec", weaponDamagePerSecond(weapon, damage), false];
   if (weapon instanceof MeleeWeapon) {
+    if (weapon.swing === null) {
+      const attack = weapon.chargeAttack;
+      return [
+        ["Damage", damage, false],
+        ["Recovery", attack.chargeFrames + attack.cooldown, true],
+        ["Reach", attack.reach, false],
+        perSecond
+      ];
+    }
     return [
       ["Damage", damage, false],
       ["Recovery", weapon.swing.recover, true],
@@ -116,12 +138,23 @@ function compareWeapons(candidate, equipped, player = null) {
   });
 }
 
-// Equips the drop's weapon and leaves the old one, if any, lying where it was.
-function swapWeapon(player, room, drop) {
-  const old = player.inventory.replaceEquipped(drop.item);
-  room.items = room.items.filter((d) => d !== drop);
-  if (old !== null) {
-    room.items.push(makeWeaponDrop(drop.x, drop.y, old));
+// Like compareWeapons, for a piece of gear against the one worn in its slot.
+function compareArmor(candidate, equipped) {
+  const list = (piece) => piece === null ? [0, 0, 0, 0, 0] : [piece.defense,
+    ...["resolve", "constitution", "intelligence", "speed"].map((s) => piece.statBonuses[s] || 0)];
+  const old = list(equipped);
+  const labels = ["Defense", "Resolve", "Constitution", "Intelligence", "Speed"];
+  return list(candidate).map((value, i) => (
+    { label: labels[i], value, change: Math.sign(value - old[i]) }
+  ));
+}
+
+// Stores a choice drop in the bag without changing equipped gear.
+function storeChoiceDrop(player, room, drop) {
+  if (!room.items.includes(drop) || !player.inventory.canAdd(drop.item, drop.quantity)) {
+    return false;
   }
-  player.cancelCharge(); // a charge built with the old weapon does not carry over
+  player.inventory.add(drop.item, drop.quantity);
+  room.items = room.items.filter((d) => d !== drop);
+  return true;
 }
