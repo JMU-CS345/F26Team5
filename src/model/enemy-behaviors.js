@@ -16,6 +16,7 @@
 // Anything a behavior must remember from one frame to the next goes in enemy.memory, which is
 // emptied whenever the enemy's move state is reset. Do not add fields to Enemy for it.
 const ENEMY_SPIN_DECELERATION_FRAMES = 60;
+const ENEMY_STOMP_STEP_SPEED_MULTIPLIER = 3;
 
 const ENEMY_MOVES = Object.freeze({
   // Ballrog: stalks, winds up, charges off the walls and then stands dizzy (see ballrogStep). A hit
@@ -49,12 +50,13 @@ const ENEMY_MOVES = Object.freeze({
     }
   },
 
-  // Advances toward the player in short stomping bursts with a pause between them.
+  // Takes one short step on each planted-foot frame, then rests between stomps.
   stomp: {
     run: function (enemy, player, room) {
       const period = enemy.type.stompFrames + enemy.type.stompRest;
-      if ((enemy.age - 1) % period < enemy.type.stompFrames) {
-        enemy.moveAlongTiles(player, room);
+      const phase = (enemy.age - 1) % period;
+      if (phase >= enemy.type.stompFrames * 3 / 4 && phase < enemy.type.stompFrames) {
+        enemy.moveAlongTiles(player, room, enemy.getSpeed() * ENEMY_STOMP_STEP_SPEED_MULTIPLIER);
       }
     }
   },
@@ -841,8 +843,8 @@ function faceAttackDirection(enemy, dx, dy) {
 //   interrupt(enemy, attack)  what a hit does to the enemy while it is winding the attack up
 const ENEMY_ATTACKS = Object.freeze({
   pound: {
-    run: function (enemy, player, room) {
-      const attack = enemy.getAttack();
+    run: function (enemy, player, room, attackOverride) {
+      const attack = attackOverride || enemy.getAttack();
       const memory = enemy.memory;
       if (stillRecovering(enemy)) {
         return [];
@@ -1010,6 +1012,20 @@ const ENEMY_ATTACKS = Object.freeze({
     run: function (enemy, player, room) {
       const attack = enemy.getAttack();
       const memory = enemy.memory;
+      if (attack.slam && memory.activeAttack === "slam") {
+        const zones = ENEMY_ATTACKS.pound.run(enemy, player, room, attack.slam);
+        if (enemy.state === "idle" && enemy.attackTimer > 0) {
+          memory.activeAttack = null;
+        }
+        return zones;
+      }
+      if (attack.slam && enemy.state === "idle" && enemy.attackTimer === 0
+          && memory.nextAttack === "slam" && enemy.canSee(player, room)
+          && enemy.getCenter().dist(player.getCenter()) <= attack.slam.range) {
+        memory.activeAttack = "slam";
+        memory.nextAttack = "shoot";
+        return ENEMY_ATTACKS.pound.run(enemy, player, room, attack.slam);
+      }
       if (enemy.state === "windup" && !(attack.windup > 0)) {
         enemy.setState("idle", 0); // a phase swapped to an attack with no windup
       }
@@ -1053,6 +1069,9 @@ const ENEMY_ATTACKS = Object.freeze({
         return []; // not lined up yet: wait, and shoot the moment the player steps into the line
       }
       enemy.attackTimer = attack.cooldown;
+      if (attack.slam) {
+        memory.nextAttack = "slam";
+      }
       memory.stareFrames = 0;
       faceAttackDirection(enemy, aim.x, aim.y);
       if (attack.windup > 0) {
@@ -1070,6 +1089,10 @@ const ENEMY_ATTACKS = Object.freeze({
 
     // A hit breaks the telegraphed shot, and the shooter waits a while before the next.
     interrupt: function (enemy, attack) {
+      if (enemy.memory.activeAttack === "slam" && attack.slam) {
+        ENEMY_ATTACKS.pound.interrupt(enemy, attack.slam);
+        return;
+      }
       enemy.setState("idle", 0);
       enemy.memory.aimDir = null;
       enemy.attackTimer = Math.max(enemy.attackTimer, Math.ceil(attack.cooldown / 2));

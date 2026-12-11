@@ -103,7 +103,7 @@
 //   hopRest, hopFrames, hopSpeed  only for the move "hop": frames resting,
 //                  frames dashing, and pixels per frame while dashing
 //   bounce         the move "bounce" needs a melee attack and a speed above 0. It never rests.
-//   stompFrames, stompRest  only for the move "stomp": frames moving toward the player, then resting
+//   stompFrames, stompRest  only for the move "stomp": frames in each footstep animation, then resting
 //   height         pixels tall, for the jump: a player higher than this does not touch it. Leave it out
 //                  for DEFAULT_ENEMY_HEIGHT, which no jump clears.
 //   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
@@ -398,11 +398,13 @@ const ENEMY_TYPES = Object.freeze({
     detectionRange: 400,
     contactDamage: 2,
     move: "stomp",
-    stompFrames: 12,
-    stompRest: 12,
+    stompFrames: 24,
+    stompRest: 8,
     noKnockback: true,
     // Now and then it stops, charges up, and fires one shot at the player.
     attack: { kind: "shoot", cooldown: 120, damage: 1, speed: 3, windup: 20, recover: 10, lead: 0.5,
+      slam: { kind: "pound", cooldown: 120, damage: 2, windup: 36, air: 48, lock: 20, peak: 56,
+        recover: 24, range: 260, size: 40 },
       color: [200, 60, 220] },
     phases: [
       {
@@ -421,7 +423,9 @@ const ENEMY_TYPES = Object.freeze({
           windup: 14,
           recover: 10,
           lead: 0.5,
-          color: [255, 120, 60]
+          color: [255, 120, 60],
+          slam: { kind: "pound", cooldown: 75, damage: 2, windup: 28, air: 40, lock: 18, peak: 56,
+            recover: 18, range: 260, size: 40 }
         }
       }
     ],
@@ -790,6 +794,15 @@ function checkEnemyAttack(attackTable, bad) {
     }
     if (!isColor(attack.color)) {
       bad("attack.color must be [r, g, b]");
+    }
+  }
+  if (attack.slam !== undefined) {
+    if (attack.kind !== "shoot" || !attack.slam || typeof attack.slam !== "object") {
+      bad("attack.slam must be a pound attack attached to a shoot attack");
+    } else if (attack.slam.kind !== "pound") {
+      bad("attack.slam.kind must be pound");
+    } else {
+      checkEnemyAttack(attack.slam, (message) => bad("attack.slam " + message));
     }
   }
 }

@@ -493,7 +493,16 @@ class Run {
 
     for (const p of this.enemyProjectiles) {
       p.update(room);
-      projectileHitsPlayer(p, player);
+      if (p.targetsEnemies) {
+        for (const e of room.enemies) {
+          const before = e.health;
+          if (e.damageFromProjectile(p)) {
+            this.recordHit(e, before - e.health, false);
+          }
+        }
+      } else {
+        projectileHitsPlayer(p, player);
+      }
     }
     for (const p of this.enemyProjectiles) {
       if (p.isBoulder && !p.alive) {

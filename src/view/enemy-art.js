@@ -458,17 +458,22 @@ const ENEMY_ART = Object.freeze({
     }
   },
   DemonKnight: {
-    // 64x64 on a 64x64 hitbox, drawn at full size. He stomps (the five walking frames) and only
-    // faces front. While he charges a shot the glowing frames play, and the firing pose follows.
+    // 64x64 on a 64x64 hitbox, drawn at full size. The planted walking poses move him forward;
+    // the glowing frames charge his shots and also show his windup and slam from above.
     sprite: {
       frameTime: 8,
       scale: 1,
       noFlip: true,
       frames: [knightFrame(0, 0)],
-      walkCycle: [0, 1, 2, 3, 4].map((col) => knightFrame(col, 0)),
+      walkCycle: [0, 1, 2, 0, 0, 3, 4, 0].map((col) => knightFrame(col, 0)),
       states: {
         windup: [knightFrame(2, 1), knightFrame(3, 1), knightFrame(4, 1)],
         recover: [knightFrame(5, 1)]
+      },
+      poundFrames: {
+        hunch: knightFrame(5, 1),
+        air: knightFrame(0, 0),
+        slam: knightFrame(5, 1)
       }
     },
     projectile: {
@@ -602,7 +607,10 @@ function isAttackingState(state) {
 
 // The frame to draw for this enemy right now. tick is any counter that grows each frame.
 function enemySpriteFrame(enemy, sprite, tick) {
-  if (sprite.poundFrames) {
+  const attack = enemy.getAttack() || {};
+  const usesPoundPose = attack.kind === "pound"
+    || (attack.slam && enemy.memory.activeAttack === "slam");
+  if (sprite.poundFrames && usesPoundPose) {
     const pose = { windup: "hunch", attack: "air", recover: "slam" }[enemy.state];
     if (pose) {
       return sprite.poundFrames[pose];

@@ -72,7 +72,32 @@ describe("Splash Jelly", () => {
     expect(shots.length).toBe(8);
     const directions = shots.map((s) => [Math.round(s.vel.x / s.vel.mag()), Math.round(s.vel.y / s.vel.mag())].join());
     expect(new Set(directions).size).toBe(8);
-    expect(shots.every((s) => s.shooter === "SplashJelly" && s.damage === ENEMY_TYPES.SplashJelly.shatter.damage)).toBeTrue();
+    expect(shots.every((s) => s.shooter === "SplashJelly"
+      && s.damage === ENEMY_TYPES.SplashJelly.shatter.damage && s.targetsEnemies)).toBeTrue();
+  });
+
+  it("icicles damage enemies without hurting the player", () => {
+    const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
+    const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[1], makeAppearance());
+    run.room = open();
+    run.player.pos.set(60, 72);
+    run.player.vel.set(0, 0);
+    const target = jelly(110, 72);
+    target.startWakeDelay(100);
+    target.contactDamage = 0;
+    run.room.enemies = [target];
+    const health = target.health;
+    const playerHealth = run.player.health;
+    const shot = jelly().icicleShots()[0];
+    shot.pos.set(64, 76);
+    run.enemyProjectiles = [shot];
+
+    for (let i = 0; i < 30 && target.health === health; i++) {
+      run.update({ move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) });
+    }
+
+    expect(target.health).toBeLessThan(health);
+    expect(run.player.health).toBe(playerHealth);
   });
 
   it("slides when pushed and shatters on a wall", () => {

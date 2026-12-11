@@ -23,6 +23,7 @@ const ENEMY_LINE_ALERT_FRAMES = 360; // a line-of-sight hunter keeps running to 
 const ENEMY_BLOCK_FRAMES = 8; // how long the shield flash lasts after a blocked hit
 const ENEMY_BACK_COSINE = 0.5; // a weak spot on the back can be hit from within 60 degrees of straight behind
 const ENEMY_FRONT_COSINE = Math.SQRT1_2; // a hit counts as head-on inside 45 degrees of the facing
+const ENEMY_STOMP_ANIMATION_FRAME_TIME = 8; // Demon Knight's walk animation timing
 const ENEMY_FACING_VECTORS = Object.freeze({
   down: [0, 1],
   up: [0, -1],
@@ -346,6 +347,7 @@ class Enemy {
       const angle = (i * Math.PI) / 4;
       const shot = new Projectile(center.x, center.y, p5.Vector.fromAngle(angle), damage, speed);
       shot.shooter = this.typeName;
+      shot.targetsEnemies = true;
       shot.range = ICICLE_RANGE;
       shots.push(shot);
     }
@@ -430,11 +432,14 @@ class Enemy {
     return { x: this.pos.x, y: this.pos.y, w: this.length, h: this.width };
   }
 
-  // How far off the ground it is right now: ordinary hops and bounces, or a Metal Jelly's pound.
+  // How far off the ground it is right now: ordinary hops and bounces, or a pound attack.
   getAirHeight() {
-    const attack = this.type.attack;
-    if (attack && attack.kind === "pound" && this.state === "attack") {
-      return hopArc((attack.air - this.stateTimer) / attack.air, attack.peak);
+    const attack = this.getAttack();
+    const pound = attack && (attack.kind === "pound"
+      ? attack
+      : attack.slam && this.memory.activeAttack === "slam" ? attack.slam : null);
+    if (pound && this.state === "attack") {
+      return hopArc((pound.air - this.stateTimer) / pound.air, pound.peak);
     }
     const peak = this.type.hopHeight || 0;
     if (peak === 0) {
@@ -722,7 +727,19 @@ class Enemy {
       ENEMY_MOVES[moveName].run(this, player, room);
       this.separate(room);
     }
-    this.walkFrames = this.pos.dist(before) > 0.01 ? this.walkFrames + 1 : 0;
+    if (moveName === "stomp") {
+      const period = this.type.stompFrames + this.type.stompRest;
+      const phase = (this.age - 1) % period;
+      if (phase < this.type.stompFrames) {
+        const cycle = Math.floor((this.age - 1) / period) % 2;
+        const sequenceFrame = Math.floor(phase * 4 / this.type.stompFrames);
+        this.walkFrames = (sequenceFrame + cycle * 4) * ENEMY_STOMP_ANIMATION_FRAME_TIME;
+      } else {
+        this.walkFrames = 0;
+      }
+    } else {
+      this.walkFrames = this.pos.dist(before) > 0.01 ? this.walkFrames + 1 : 0;
+    }
     // A shove can carry it over a pit. Fliers and bosses stay up.
     if (!this.type.flies && !this.type.boss && room && typeof room.isPitAt === "function") {
       const center = this.getCenter();

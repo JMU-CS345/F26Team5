@@ -295,8 +295,12 @@ describe("DemonKnight", function () {
     const demon = new Enemy(48, 96, "DemonKnight"); // on the tile grid, so it runs straight along its row
     const player = new Player(0, 0);
     placePlayerRightOf(demon, player, 150);
-    demon.update(player, room);
-    expect(demon.pos.x).toBeCloseTo(48 + demon.speed, 5);
+    for (let frame = 0; frame < demon.type.stompFrames; frame++) {
+      demon.update(player, room);
+    }
+    expect(demon.pos.x).toBeCloseTo(
+      48 + demon.speed * (demon.type.stompFrames / 4) * ENEMY_STOMP_STEP_SPEED_MULTIPLIER, 5
+    );
     expect(demon.pos.y).toBe(96);
   });
 
@@ -318,6 +322,10 @@ describe("DemonKnight", function () {
     expect(demon.isDead()).toBe(true);
     expect(removeDeadEnemies(room)[0].type.boss).toBe(true);
     expect(room.enemies.length).toBe(0);
+  });
+
+  it("uses a spaced name in its boss health bar", function () {
+    expect(bossBarTitle(createEnemy("DemonKnight", 0, 0))).toBe("Demon Knight");
   });
 });
 
@@ -710,7 +718,10 @@ describe("Every enemy type", function () {
         placePlayerRightOf(enemy, player, type.detectionRange * 0.9);
         const before = enemy.pos.copy();
         const distanceBefore = p5.Vector.dist(enemy.getCenter(), player.getCenter());
-        enemy.update(player, room);
+        const frames = type.move === "stomp" ? type.stompFrames : 1;
+        for (let frame = 0; frame < frames; frame++) {
+          enemy.update(player, room);
+        }
         if (type.move === "none") {
           expect(p5.Vector.dist(before, enemy.pos)).toBe(0);
         } else if (ENEMY_MOVES[type.move].roams) {
@@ -874,6 +885,7 @@ describe("New enemies", function () {
       const counts = [];
       for (let i = 0; i < 4; i++) {
         knight.attackTimer = 0;
+        knight.memory.nextAttack = "shoot";
         knight.setState("idle", 0);
         counts.push(tryAttackThroughWindup(knight, player, room).length);
       }
@@ -891,34 +903,64 @@ describe("New enemies", function () {
       expect(enemySpriteFrame(knight, sprite, 0)).toBe(sprite.states.recover[0]);
     });
 
-    it("walks with the five frame stomp", function () {
+    it("uses the last shooting pose to telegraph its slam", function () {
       const knight = make("DemonKnight", 100, 100);
       const sprite = ENEMY_ART.DemonKnight.sprite;
-      expect(sprite.walkCycle.length).toBe(5);
-      knight.walkFrames = 0;
-      expect(enemySpriteFrame(knight, sprite, 0)).toBe(sprite.frames[0]);
-      knight.walkFrames = sprite.frameTime * 2;
-      expect(enemySpriteFrame(knight, sprite, 0)).toBe(sprite.walkCycle[2]);
+      knight.memory.activeAttack = "slam";
+      knight.setState("windup", knight.getAttack().slam.windup);
+
+      expect(enemySpriteFrame(knight, sprite, 0)).toEqual(sprite.states.recover[0]);
+      knight.setState("attack", knight.getAttack().slam.air);
+      expect(enemySpriteFrame(knight, sprite, 0)).toEqual(sprite.frames[0]);
     });
 
-    it("moves toward the player in stomps with a pause between them", function () {
+    it("alternates the two four-frame stomp sequences", function () {
+      const knight = make("DemonKnight", 100, 100);
+      const sprite = ENEMY_ART.DemonKnight.sprite;
+      const frames = [];
+      for (let frame = 0; frame < 8; frame++) {
+        knight.walkFrames = frame * sprite.frameTime;
+        frames.push(enemySpriteFrame(knight, sprite, 0).x);
+      }
+      expect(frames).toEqual([0, 64, 128, 0, 0, 192, 256, 0]);
+    });
+
+    it("moves toward the player only on the last frame of each alternating stomp", function () {
       const knight = make("DemonKnight", 96, 96);
-      knight.type = { ...knight.type, stompFrames: 2, stompRest: 2 };
       knight.detectionRange = 1000;
       player.pos.set(400, 96);
       const start = knight.pos.copy();
+      const stepFrames = knight.type.stompFrames / 4;
 
-      knight.update(player, room);
-      knight.update(player, room);
-      expect(knight.pos.x).toBeGreaterThan(start.x);
+      for (let frame = 0; frame < knight.type.stompFrames - stepFrames; frame++) {
+        knight.update(player, room);
+        expect(knight.pos.x).toBe(start.x);
+      }
+      for (let frame = 0; frame < stepFrames; frame++) {
+        const before = knight.pos.x;
+        knight.update(player, room);
+        expect(knight.pos.x - before).toBeLessThanOrEqual(
+          knight.getSpeed() * ENEMY_STOMP_STEP_SPEED_MULTIPLIER
+        );
+        expect(knight.walkFrames).toBe(3 * ENEMY_ART.DemonKnight.sprite.frameTime);
+      }
+      expect(knight.pos.x - start.x).toBeCloseTo(
+        knight.getSpeed() * stepFrames * ENEMY_STOMP_STEP_SPEED_MULTIPLIER, 5
+      );
       const afterStomp = knight.pos.copy();
 
-      knight.update(player, room);
-      knight.update(player, room);
-      expect(knight.pos.x).toBe(afterStomp.x);
-      expect(knight.pos.y).toBe(afterStomp.y);
-
-      knight.update(player, room);
+      for (let frame = 0; frame < knight.type.stompRest + knight.type.stompFrames - stepFrames; frame++) {
+        knight.update(player, room);
+        expect(knight.pos.x).toBe(afterStomp.x);
+      }
+      for (let frame = 0; frame < stepFrames; frame++) {
+        const before = knight.pos.x;
+        knight.update(player, room);
+        expect(knight.pos.x - before).toBeLessThanOrEqual(
+          knight.getSpeed() * ENEMY_STOMP_STEP_SPEED_MULTIPLIER
+        );
+        expect(knight.walkFrames).toBe(7 * ENEMY_ART.DemonKnight.sprite.frameTime);
+      }
       expect(knight.pos.x).toBeGreaterThan(afterStomp.x);
     });
   });
@@ -1184,8 +1226,12 @@ describe("Enemy phases", function () {
       placePlayerRightOf(demon, player, 200);
       demon.health = 20;
       const startX = demon.pos.x;
-      demon.update(player, room);
-      expect(demon.pos.x - startX).toBeCloseTo(1.6, 3);
+      for (let frame = 0; frame < demon.type.stompFrames; frame++) {
+        demon.update(player, room);
+      }
+      expect(demon.pos.x - startX).toBeCloseTo(
+        1.6 * (demon.type.stompFrames / 4) * ENEMY_STOMP_STEP_SPEED_MULTIPLIER, 3
+      );
     });
 
     it("fires the phase attack with its count", function () {

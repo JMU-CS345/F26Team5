@@ -58,6 +58,11 @@ function drawEnemySquare(enemy, alpha = 255) {
 }
 
 // Boss health bar for the top of the screen, with a tick at each phase threshold.
+function bossBarTitle(enemy) {
+  const names = { BrassWidow: "Brass Widow", DemonKnight: "Demon Knight" };
+  return names[enemy.typeName] || enemy.typeName;
+}
+
 function drawBossBar(enemy) {
   const barWidth = 480;
   const barHeight = 16;
@@ -68,7 +73,7 @@ function drawBossBar(enemy) {
   textSize(14);
   noStroke();
   fill(255);
-  text(enemy.typeName === "BrassWidow" ? "Brass Widow" : enemy.typeName, CANVAS_WIDTH / 2, y - 4);
+  text(bossBarTitle(enemy), CANVAS_WIDTH / 2, y - 4);
   fill(40);
   rect(x, y, barWidth, barHeight);
   fill(220, 50, 50);
@@ -150,8 +155,8 @@ function drawEnemy(enemy) {
     return;
   }
   if (enemy.rig) { drawBrassWidow(enemy); return; }
-  // The shadow stays on the ground; the enemy is drawn higher while it hops or bounces.
-  if (enemy.type.hopHeight || enemy.type.move === "radish") {
+  // The shadow stays on the ground while the enemy hops, bounces or slams from above.
+  if (enemy.type.hopHeight || enemy.type.move === "radish" || enemy.z > 0) {
     drawShadow(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width, enemy.length, enemy.z);
   }
   push();

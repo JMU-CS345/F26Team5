@@ -141,7 +141,7 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     use: "Guards a spot. The delay before it fires gives the player time to step out of its sight."
   },
   D: {
-    what: "The boss. It stomps toward the player and fires bolts. Below half health it speeds up and fires a spread of three, then a spread of two. Hits never shove it.",
+    what: "The boss. It stomps toward the player, fires bolts, and sometimes flies above the player to slam down. Below half health it speeds up and fires a spread of three, then a spread of two. Hits never shove it.",
     use: "For boss rooms. Keep a 5x5 tile area around it clear. It drops a weapon."
   },
   U: {

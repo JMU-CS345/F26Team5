@@ -24,6 +24,7 @@ class Projectile {
     this.alive = true;
     this.age = 0; // frames flown, for animated pictures
     this.shooter = null; // name of the enemy type that fired it, so the view can pick its picture
+    this.targetsEnemies = false; // true for a hostile projectile that can hurt other enemies
     this.element = null; // "Fire", "Ice" or "Mind" for a weapon's shot. Enemies can be weak or strong against it.
     this.statusElement = undefined; // override for the effect applied on hit; undefined uses element
     this.art = null; // key into WEAPON_ART for a weapon's shot. Null draws a plain square.

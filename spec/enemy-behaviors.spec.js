@@ -979,6 +979,24 @@ describe("Hoppers ignore walls", function () {
     player = new Player(352, 192); // right behind it
   });
 
+  describe("Jumping enemies stay inside room boundaries", function () {
+    it("keeps oversized enemies in the room when a jump carries them through an open exit", function () {
+      const room = new NormalRoom(0, 0, 320, 240);
+      for (let row = 4; row <= 8; row++) {
+        room.setTile(room.cols - 1, row, TILE.FLOOR);
+      }
+
+      for (const name of ["MetalJelly", "DemonKnight"]) {
+        const enemy = createEnemy(name, 0, 80);
+        enemy.pos.x = room.x + room.width - room.tileSize - enemy.length;
+        enemy.z = 20;
+        moveWithCollision(enemy, 80, 0, room);
+        expect(enemy.pos.x + enemy.length).withContext(name)
+          .toBeLessThanOrEqual(room.x + room.width - room.tileSize);
+      }
+    });
+  });
+
   for (const name of ["Jelly", "Bouncer"]) {
     it(`lets the ${name} see and hop at a player behind a wall, with no way round`, function () {
       const enemy = createEnemy(name, 272, 192);
