@@ -12,6 +12,9 @@ const TRAIL_STYLES = Object.freeze({
 // A fading, shrinking tail behind a shot, and a pulsing glow around it. Everything follows the
 // shot's age, so it holds still while the game does.
 function drawTrail(p) {
+  if (!settings.particles) {
+    return;
+  }
   const [r, g, b] = getElementColor(p.element) || [255, 220, 80];
   const style = TRAIL_STYLES[p.element] || { sway: 1, rise: 0, spin: 0 };
   push();

@@ -69,7 +69,40 @@ function toggleRow(settings, name, title, onChange) {
   );
 }
 
-// Changes settings in place, then calls onChange so the sketch can save and apply them.
+// A row that steps through a list of values, wrapping at both ends.
+function choiceRow(settings, name, title, values, labels, onChange) {
+  return settingsRow(
+    () => title + ": " + labels[values.indexOf(settings[name])],
+    (step) => {
+      const at = values.indexOf(settings[name]);
+      settings[name] = values[(at + step + values.length) % values.length];
+    },
+    onChange
+  );
+}
+
+// Low, Medium and High set the three graphics rows together. From Custom, right goes to Low and
+// left to High.
+function graphicsPresetRow(settings, onChange) {
+  return settingsRow(
+    () => "Graphics preset: " + getGraphicsPreset(settings),
+    (step) => {
+      const at = GRAPHICS_PRESET_NAMES.indexOf(getGraphicsPreset(settings));
+      const count = GRAPHICS_PRESET_NAMES.length;
+      let next = (at + step + count) % count;
+      if (at === -1 && step < 0) {
+        next = count - 1;
+      } else if (at === -1) {
+        next = 0;
+      }
+      applyGraphicsPreset(settings, GRAPHICS_PRESET_NAMES[next]);
+    },
+    onChange
+  );
+}
+
+// Changes settings in place, then calls onChange so the sketch can save and apply them. A new menu
+// opens on the General tab. Q, E or Tab switch tabs.
 function buildSettingsMenu(settings, onChange, onBack) {
   const names = { classic: "Classic", twinStick: "Twin-stick" };
   const controls = settingsRow(
@@ -84,14 +117,26 @@ function buildSettingsMenu(settings, onChange, onBack) {
     },
     onChange
   );
-  return new Menu([
+  const back = { label: "Back", action: onBack };
+  const general = new Menu([
     controls,
     volumeRow(settings, "musicVolume", "Music volume", onChange),
     volumeRow(settings, "sfxVolume", "Sound volume", onChange),
     toggleRow(settings, "shake", "Screen shake", onChange),
     toggleRow(settings, "damageNumbers", "Damage numbers", onChange),
-    { label: "Back", action: onBack }
+    back
   ], onBack);
+  const graphics = new Menu([
+    graphicsPresetRow(settings, onChange),
+    choiceRow(settings, "lighting", "Lighting", LIGHTING_MODES, ["Off", "Simple", "Full"], onChange),
+    toggleRow(settings, "glow", "Glow & bloom", onChange),
+    toggleRow(settings, "particles", "Particles", onChange),
+    back
+  ], onBack);
+  return new TabbedMenu([
+    { name: "General", menu: general },
+    { name: "Graphics", menu: graphics }
+  ]);
 }
 
 // localStorage, or null when the browser blocks it (it can for a file:// page). loadSettings and
@@ -117,6 +162,13 @@ function handleWidgetMenuKey(menu, keyCode) {
     menu.adjust(1);
   } else if (keyCode === 13 || keyCode === 32) {
     menu.confirm();
+  } else if (menu.switchTab && (keyCode === 81 || keyCode === 69 || keyCode === 9)) {
+    // Q goes to the previous tab, E and Tab to the next
+    if (keyCode === 81) {
+      menu.switchTab(-1);
+    } else {
+      menu.switchTab(1);
+    }
   } else if (keyCode === 27 || keyCode === 8) {
     menu.back();
   } else {

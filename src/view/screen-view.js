@@ -47,10 +47,27 @@ function drawPauseScreen(menu, message = "") {
   drawScreenHint("Up/Down: choose   Enter: confirm   Esc: resume");
 }
 
+// The tab names across the top, the shown one in the highlight color.
+function drawSettingsTabs(menu) {
+  push();
+  noStroke();
+  textAlign(CENTER, CENTER);
+  textSize(26);
+  menu.tabs.forEach((tab, i) => {
+    fill(PALETTE.grey);
+    if (i === menu.tab) {
+      fill(PALETTE.highlight);
+    }
+    text(tab.name, width / 2 + (i - (menu.tabs.length - 1) / 2) * 180, 225);
+  });
+  pop();
+}
+
 function drawSettingsScreen(menu) {
   drawScreenHeading("Settings");
-  drawMenu(menu, width / 2, 280);
-  drawScreenHint("Up/Down: choose   Left/Right: change   Esc: back");
+  drawSettingsTabs(menu);
+  drawMenu(menu, width / 2, 290);
+  drawScreenHint("Up/Down: choose   Left/Right: change   Q/E: tab   Esc: back");
 }
 
 // firstLine is the first line of the credits to show.

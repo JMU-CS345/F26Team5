@@ -247,6 +247,9 @@ function drawShrinePrompt(room, player, keyName) {
 
 // Ember decals glow through the darkness.
 function drawEmbers(room) {
+  if (!settings.particles) {
+    return;
+  }
   const ts = room.tileSize;
   push();
   noStroke();
