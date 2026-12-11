@@ -200,7 +200,10 @@ function drawShotSprite(p, sprite) {
   const index = typeof p.frameIndex === "function"
     ? p.frameIndex()
     : Math.floor(p.age / sprite.frameTime) % frames.length;
-  const frame = frames[index];
+  let frame = frames[index];
+  if (sprite.symbolNames && p.symbol !== undefined && sprite.symbolNames.includes(p.symbol)) {
+    frame = frames[sprite.symbolNames.indexOf(p.symbol)]; // one picture for each symbol
+  }
   const w = frame.w || ENEMY_SPRITE_SIZE;
   const h = frame.h || ENEMY_SPRITE_SIZE;
   push();

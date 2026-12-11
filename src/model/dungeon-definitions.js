@@ -227,6 +227,10 @@ function validateDungeonDefinitions(definitions = DUNGEON_DEFINITIONS, templates
     if (roleCount("start") === 0) bad("needs at least one start room");
     if (roleCount("boss") === 0) bad("needs at least one boss room");
     if (roleCount("normal") === 0) bad("needs at least one normal room");
+    const editorOnlyChars = Object.keys(ENEMY_CHARS).filter((ch) => !NATURAL_ENEMY_CHARS.includes(ch));
+    if (pool.some((t) => editorOnlyChars.some((ch) => t.rows.join("").includes(ch)))) {
+      bad("a room uses an editor-only enemy, which may not appear in a dungeon");
+    }
     if (pool.some((t) => t.role === "start" && !t.rows.join("").includes(OVERWORLD_EXIT_CHAR))) {
       bad("every start room needs a = way out to the overworld");
     }

@@ -21,7 +21,7 @@ const EDITOR_ENEMY_LABELS = Object.freeze({
   J: "Jelly", M: "Big Jelly", Z: "Ghoul", S: "Skulleton", B: "Bat", E: "Peeper Jr.", K: "Bouncer", T: "Spark Bark",
   L: "Blockette", P: "Shadow Wizard P", Y: "Shadow Wizard Y", G: "Shadow Wizard G", D: "Demon Knight", U: "Brass Widow",
   R: "Ballrog", A: "Rackette", O: "Bomb Bat", H: "Digger", Q: "Splash Jelly",
-  V: "Guardener", I: "Radish", X: "Hypno Jelly", m: "Metal Jelly"
+  V: "Guardener", I: "Radish", X: "Hypno Jelly", m: "Metal Jelly", r: "Riley"
 });
 
 // What can be painted, in the order of the palette. roles says which rooms may have it (all when it

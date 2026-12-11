@@ -702,6 +702,7 @@ function fireShots(enemy, aim, attack) {
   const count = volley.count;
   const step = (volley.spread * Math.PI) / 180;
   const shots = [];
+  let symbol = enemy.lastSymbol;
   for (let i = 0; i < count; i++) {
     if (volley.gap && Math.abs(i - (count - 1) / 2) < volley.gap / 2) {
       continue; // the opening in a ring, on the line to the player so there is always a way through
@@ -716,8 +717,19 @@ function fireShots(enemy, aim, attack) {
     if (attack.shotHeight !== undefined) {
       shot.height = attack.shotHeight; // taller than the player can jump, or lower
     }
+    if (attack.symbols) {
+      // never the one before, so a volley and the next volley are all different
+      const n = attack.symbols.length;
+      let index = Math.floor(enemy.rng() * n);
+      if (n > 1 && attack.symbols[index] === symbol) {
+        index = (index + 1) % n;
+      }
+      symbol = attack.symbols[index];
+      shot.symbol = symbol;
+    }
     shots.push(shot);
   }
+  enemy.lastSymbol = symbol;
   return shots;
 }
 

@@ -10,5 +10,6 @@ One line per asset we did not make ourselves: creator, source, license.
 | `assets/audio/shoot.ogg` (`pluck_001.ogg`), `assets/audio/menu.ogg` (`select_001.ogg`) | Kenney (www.kenney.nl), Interface Sounds | https://kenney.nl/assets/interface-sounds | CC0 1.0 |
 | `assets/audio/music.wav` (background loop) | The Mage Quest team | Synthesized by a script for this game | CC0 1.0 |
 | `assets/npc/*.png` (the 20 townsfolk and the Mentor) | The Mage Quest team, built on Vincent Barr's player sprite | Recolored from the 16x32 player's standing frame, with hats, hair and tools added pixel by pixel by `tools/make-npc-art.mjs` | Same as the player sprite |
+| `assets/enemy/Riley.png` | The Mage Quest team | Drawn pixel by pixel for the room editor's Riley easter egg | Same as the player sprite |
 
 Everything else in `assets/` (Jelly and other enemy sheets, weapons, player sprites, tiles, money) was drawn by Vincent Barr, per the team.

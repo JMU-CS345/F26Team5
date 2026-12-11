@@ -403,7 +403,8 @@ describe("Enemy sprite frames", function () {
     "assets/enemy/Blockette.png": { w: 139, h: 64 },
     "assets/enemy/Shadow Wizard Money Gang.png": { w: 194, h: 560 },
     "assets/enemy/Digger.png": { w: 150, h: 208 },
-    "assets/enemy/Guardener.png": { w: 249, h: 208 }
+    "assets/enemy/Guardener.png": { w: 249, h: 208 },
+    "assets/enemy/Riley.png": { w: 72, h: 92 }
   };
 
   for (const name of ENEMY_TYPE_NAMES) {

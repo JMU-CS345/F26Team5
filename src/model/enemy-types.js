@@ -53,6 +53,9 @@
 //                  by shooting along a side while the player is off at an angle) and stare
 //                  (frames the player must stay in sight before the enemy shoots; losing sight
 //                  starts the count again).
+//                  A shoot may have symbols: a list of names, one of which each shot is given (shot.symbol,
+//                  picked with enemy.rng, never the same twice in a row), so the art can draw a
+//                  different picture for each shot (see projectile.symbolNames in enemy-art.js).
 //                  Every shoot may also have recover (frames standing still after the shot, for
 //                  the art) and volleys: a list of { count, spread } that it fires in turn, over
 //                  and over, instead of count and spread.
@@ -115,6 +118,9 @@
 //                  the player, the player can push it to slide, and any hit (or hitting a wall while
 //                  sliding) shatters it. Needs shatter.
 //   shatter        { damage, speed }: the eight icicles (cardinals and diagonals) a shattering throws.
+//   editorOnly     optional, true for an enemy that only a person can place in the room editor. It
+//                  is never in a dungeon's rooms, caves, minibosses or summons. Every random pool
+//                  must take its types from naturalEnemyTypeNames(), never from ENEMY_TYPE_NAMES.
 
 const ENEMY_TYPES = Object.freeze({
   Jelly: {
@@ -645,6 +651,28 @@ const ENEMY_TYPES = Object.freeze({
     resists: ["Fire"],
     color: [250, 160, 60]
   },
+  // Easter egg: our CS professor, for the room editor only (editorOnly). He paces about with his
+  // calculator and fires two math and computer science symbols at a time (attack.symbols).
+  Riley: {
+    length: 16,
+    width: 16, // the art is 16x32, tall rather than wide, like the Ghoul
+    speed: 0.5,
+    maxHealth: 6,
+    detectionRange: 240,
+    contactDamage: 1,
+    move: "keepDistance",
+    keepRange: 100,
+    attack: { kind: "shoot", cooldown: 130, damage: 1, speed: 2.2, count: 2, spread: 14, windup: 20,
+      lead: 0.3, color: [250, 250, 240],
+      symbols: ["integral", "sigma", "zeta", "epsilon", "pi", "delta", "infinity", "sqrt", "partial",
+        "braces", "angles", "arrow", "bigO", "lambda", "xor", "null", "binary", "hash", "andand",
+        "oror"] },
+    editorOnly: true,
+    boss: false,
+    weakTo: ["Fire"], // paper burns
+    resists: ["Mind"],
+    color: [60, 130, 110]
+  },
   ShadowWizardGreen: {
     length: 32,
     width: 32,
@@ -666,6 +694,11 @@ const ENEMY_TYPES = Object.freeze({
 });
 
 const ENEMY_TYPE_NAMES = Object.freeze(Object.keys(ENEMY_TYPES));
+
+// The enemy types that may turn up on their own: every random pool uses this, not ENEMY_TYPE_NAMES.
+function naturalEnemyTypeNames(types = ENEMY_TYPES) {
+  return Object.keys(types).filter((name) => types[name].editorOnly !== true);
+}
 
 // Makes an enemy of the named type. Throws on an unknown name so a typo is loud.
 // Pass spawnIn as true in the game so the enemy is harmless for a moment while it appears.
@@ -782,12 +815,17 @@ function checkEnemyAttack(attackTable, bad) {
     }
     const summon = attack.summon;
     if (summon !== undefined) {
-      const good = summon && Object.keys(ENEMY_TYPES).includes(summon.minion)
+      const good = summon && naturalEnemyTypeNames().includes(summon.minion)
         && isNumberAtLeast(summon.count, 1) && isNumberAtLeast(summon.max, 1)
         && isNumberAtLeast(summon.every, 1);
       if (!good) {
         bad("attack.summon must be { minion (an enemy type), count, max, every }");
       }
+    }
+    if (attack.symbols !== undefined
+        && !(Array.isArray(attack.symbols) && attack.symbols.length > 0
+          && attack.symbols.every((s) => typeof s === "string" && s !== ""))) {
+      bad("attack.symbols must be a list of names, at least one");
     }
     if (attack.stare !== undefined && !isNumberAtLeast(attack.stare, 1)) {
       bad("attack.stare must be a number of at least 1");
@@ -924,6 +962,9 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.blocksFront && type.facing !== "travel") {
       bad('blocksFront needs facing "travel", or the shield would turn to the player');
     }
+    if (type.editorOnly !== undefined && typeof type.editorOnly !== "boolean") {
+      bad("editorOnly must be true or false");
+    }
     if (type.noKnockback !== undefined && typeof type.noKnockback !== "boolean") {
       bad("noKnockback must be true or false");
     }
@@ -1014,7 +1055,7 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.splitOnDeath !== undefined) {
       const split = type.splitOnDeath;
       if (!split || typeof split !== "object" || Array.isArray(split)
-          || !Object.keys(types).includes(split.minion)
+          || !naturalEnemyTypeNames(types).includes(split.minion)
           || !Number.isInteger(split.count) || split.count < 1) {
         bad("splitOnDeath must be { minion (an enemy type), count }");
       }

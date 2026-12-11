@@ -28,7 +28,7 @@
 //               noFlip: true keeps a plain sprite from being mirrored when the enemy faces left.
 //               aimFrames: a ring of frames chosen by the angle to the player.
 //               A frame's ay is the art y that sits at the hitbox bottom (default h).
-//   projectile  { frameTime, frames: [{ sheet, x, y, w, h }] }, an animated picture for the
+//   projectile  { frameTime, frames: [{ sheet, x, y, w, h }], symbolNames }, an animated picture for the
 //               shots this type fires. Without it a shot is a square in the attack's color.
 //               It may add rotate: true. Then frames face down and are turned to the direction
 //               of flight, and diagonalFrames (also facing down and to the left) are used for
@@ -126,6 +126,19 @@ function ghoulWalk(walkRow, runRow) {
     cycle: cycle.map((col) => ghoulFrame(col, walkRow)),
     run: cycle.map((col) => ghoulFrame(col, runRow))
   };
+}
+
+// Riley art: 16x32 cells in a row at y = 0, all holding his calculator: standing, standing with his
+// head one pixel lower (so he breathes), and the calculator raised and lit while he winds up and fires.
+// Below, from y = 32, the symbols he fires: 18x12 cells, four to a row, in the order of his
+// attack.symbols. Each was drawn pixel by pixel, with a dark outline so it reads on any floor.
+const RILEY_SHEET = "assets/enemy/Riley.png";
+const RILEY_SYMBOL_FRAMES = ENEMY_TYPES.Riley.attack.symbols.map((name, i) => ({
+  sheet: RILEY_SHEET, x: (i % 4) * 18, y: 32 + Math.floor(i / 4) * 12, w: 18, h: 12
+}));
+
+function rileyFrame(index) {
+  return { sheet: RILEY_SHEET, x: index * 16, y: 0, w: 16, h: 32 };
 }
 
 // Peeper Jr. art: eight 16x16 eye frames at y = 16, in the same order as the Spark Bark's. The
@@ -363,6 +376,20 @@ const ENEMY_ART = Object.freeze({
         right: ghoulWalk(2, 6),
         left: ghoulWalk(3, 7)
       }
+    }
+  },
+  Riley: {
+    // 16x32 art on a 16x16 hitbox, like the Ghoul. He raises his calculator while he winds up.
+    sprite: {
+      frameTime: 30,
+      scale: 1,
+      frames: [rileyFrame(0), rileyFrame(1)],
+      states: { windup: [rileyFrame(2)], attack: [rileyFrame(2)] }
+    },
+    projectile: {
+      frameTime: 8,
+      frames: RILEY_SYMBOL_FRAMES,
+      symbolNames: ENEMY_TYPES.Riley.attack.symbols
     }
   },
   Skeleton: {
@@ -814,6 +841,11 @@ function validateEnemyArt(art = ENEMY_ART, types = ENEMY_TYPES) {
         bad("projectile.frameTime must be a number of at least 1");
       }
       checkSpriteFrames(projectile.frames, "projectile.frames", bad);
+      if (projectile.symbolNames !== undefined
+          && !(Array.isArray(projectile.symbolNames)
+            && projectile.symbolNames.length === projectile.frames.length)) {
+        bad("projectile.symbolNames needs one name for each frame");
+      }
       if (projectile.rotate) {
         checkSpriteFrames(projectile.diagonalFrames, "projectile.diagonalFrames", bad);
       }
