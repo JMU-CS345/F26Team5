@@ -1108,7 +1108,7 @@ describe("the three dungeons", function () {
 
   describe("health scaling in a room", function () {
     it("leaves enemies as they are at the default scale", function () {
-      const room = generateDungeon({ seed: 6, screenX: 320, screenY: 160 }).boss;
+      const room = generateDungeonFor(0, { seed: 6, screenX: 320, screenY: 160 }).boss; // stage 0 always has the Demon Knight
       room.spawnEnemies();
       expect(room.enemies.find((e) => e.typeName === "DemonKnight").maxHealth).toBe(ENEMY_TYPES.DemonKnight.maxHealth);
     });

@@ -6,8 +6,45 @@ const DEFAULT_SETTINGS = Object.freeze({
   musicVolume: 0.5, // 0 to 1
   sfxVolume: 0.7, // 0 to 1
   shake: true,
-  damageNumbers: true
+  damageNumbers: true,
+  lighting: "full", // "off", "simple" or "full"
+  glow: true, // bloom and glows
+  particles: true // embers, hit sparks, shot trails
 });
+
+const LIGHTING_MODES = Object.freeze(["off", "simple", "full"]);
+
+// The graphics preset rows set these together. Custom is not stored, it is what shows when the rows
+// match none of them.
+const GRAPHICS_PRESETS = Object.freeze({
+  Low: Object.freeze({ lighting: "off", glow: false, particles: false }),
+  Medium: Object.freeze({ lighting: "simple", glow: true, particles: false }),
+  High: Object.freeze({ lighting: "full", glow: true, particles: true })
+});
+const GRAPHICS_PRESET_NAMES = Object.freeze(["Low", "Medium", "High"]);
+
+function getGraphicsPreset(settings) {
+  for (const name of GRAPHICS_PRESET_NAMES) {
+    const preset = GRAPHICS_PRESETS[name];
+    if (
+      settings.lighting === preset.lighting &&
+      settings.glow === preset.glow &&
+      settings.particles === preset.particles
+    ) {
+      return name;
+    }
+  }
+  return "Custom";
+}
+
+function applyGraphicsPreset(settings, name) {
+  const preset = GRAPHICS_PRESETS[name];
+  if (!preset) {
+    return false;
+  }
+  Object.assign(settings, preset);
+  return true;
+}
 
 // Always returns a full set of settings. Anything missing, broken or out of range is the default.
 function loadSettings(storage) {
@@ -29,7 +66,10 @@ function loadSettings(storage) {
       settings[name] = saved[name];
     }
   }
-  for (const name of ["shake", "damageNumbers"]) {
+  if (LIGHTING_MODES.includes(saved.lighting)) {
+    settings.lighting = saved.lighting;
+  }
+  for (const name of ["shake", "damageNumbers", "glow", "particles"]) {
     if (typeof saved[name] === "boolean") {
       settings[name] = saved[name];
     }

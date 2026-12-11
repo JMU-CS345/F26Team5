@@ -4,7 +4,7 @@
 // No p5 drawing calls, so Jasmine can test it without a canvas.
 //
 // Fields:
-//   darkness     0 (lit) to 255 (black): how dark the room is outside the lights (lighting-view.js)
+//   darkness     0 (lit) to 255 (black): how dark the room is outside the lights (light-view.js)
 //   shade        [r, g, b] the color of that darkness
 //   light        [r, g, b] the color torches give off
 //   decals       the kinds of floor decoration the area has (drawn by dressing-view.js)
@@ -17,7 +17,7 @@
 //   shrines      how many shrines the dungeon has
 const AREA_THEMES = Object.freeze({
   mossy: Object.freeze({
-    darkness: 90,
+    darkness: 35,
     shade: [6, 12, 8],
     light: [255, 200, 120],
     decals: ["moss", "moss", "roots", "crack", "pebbles"],
@@ -30,7 +30,7 @@ const AREA_THEMES = Object.freeze({
     shrines: 2
   }),
   crypt: Object.freeze({
-    darkness: 175,
+    darkness: 65,
     shade: [4, 6, 18],
     light: [150, 190, 255],
     decals: ["puddle", "bones", "crack", "cobweb", "bones"],
@@ -43,7 +43,7 @@ const AREA_THEMES = Object.freeze({
     shrines: 2
   }),
   ember: Object.freeze({
-    darkness: 140,
+    darkness: 55,
     shade: [20, 4, 2],
     light: [255, 130, 60],
     decals: ["scorch", "ember", "crack", "ash", "ember"],

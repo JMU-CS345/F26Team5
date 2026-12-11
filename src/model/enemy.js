@@ -301,9 +301,14 @@ class Enemy {
     duration = 1,
     statusElement = element,
     source = "player",
+    reflected = false,
     at = null, // { x, y }: the middle of what struck, for aiming a spinner
     part
   } = {}) {
+    if (this.type.reflectOnly && !reflected) {
+      this.blockTimer = ENEMY_BLOCK_FRAMES; // only its own shot, sent back, hurts it
+      return false;
+    }
     if (this.type.damageOnlyFrom === "wallSpikes" && source === "player") {
       if (amount <= 0 || !this.hitsBack(fromDir)) {
         return false;

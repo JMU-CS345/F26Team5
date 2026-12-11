@@ -822,7 +822,7 @@ describe("a dungeon's locked chests and keys", function () {
     const templates = templatesForDungeon(DUNGEON_DEFINITIONS[0]);
     const without = generateDungeon({ seed: 5, roomCount: 8, templates });
     expect(roomsOfRole(without, "chest").length + roomsOfRole(without, "key").length).toBe(0);
-    expect(without.rooms.every((r) => ["start", "normal", "boss"].includes(r.role))).toBe(true);
+    expect(without.rooms.every((r) => ["start", "normal", "miniboss", "boss"].includes(r.role))).toBe(true);
   });
 
   it("adds a chest for each extra color asked for, in a vault where there is no chest room left", function () {

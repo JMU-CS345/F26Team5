@@ -204,6 +204,11 @@ function placeCaveEnemies(grid, rows, cols, doors, rng, enemyLetters, enemyCount
     const byFloor = Math.round(spots.length / CAVE_TILES_PER_ENEMY);
     count = Math.min(CAVE_MAX_ENEMIES, Math.max(3, byFloor));
   }
+  // never an editor-only enemy, whatever letters the dungeon asks for
+  const letters = enemyLetters.split("").filter((ch) => NATURAL_ENEMY_CHARS.includes(ch));
+  if (letters.length === 0) {
+    return;
+  }
   const far = (a, b, gap) => Math.hypot(a.row - b.row, a.col - b.col) >= gap;
   const doorTilesFlat = doors.flat();
   const placed = [];
@@ -212,6 +217,6 @@ function placeCaveEnemies(grid, rows, cols, doors, rng, enemyLetters, enemyCount
     if (!doorTilesFlat.every((d) => far(spot, d, CAVE_DOOR_CLEARANCE))) continue;
     if (!placed.every((p) => far(spot, p, CAVE_ENEMY_SPACING))) continue;
     placed.push(spot);
-    grid[spot.row][spot.col] = pick(enemyLetters.split(""), rng);
+    grid[spot.row][spot.col] = pick(letters, rng);
   }
 }
