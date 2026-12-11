@@ -136,7 +136,7 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     what: "A big armored knight that bounces toward the player through walls and stabs when close. Hits never shove it.",
     use: "Keep a 3x3 tile area around it clear. It drops a weapon."
   },
-  R: {
+  r: {
     what: "Riley, our CS professor, an easter egg. He paces slowly with his calculator, keeps his distance and fires two math and computer science symbols at a time: integrals, sigmas, curly braces, O(n) and more.",
     use: "Only here: he never turns up in a dungeon on his own. Give him a little room to back away. A fair fight for a normal room."
   },

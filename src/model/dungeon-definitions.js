@@ -36,7 +36,8 @@ const STAGE_1_ROOMS = Object.freeze([
       "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
       "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
       "boss-demon", "boss-pits",
-  "key-hall", "key-pillars", "key-pit-ledge", "chest-vault", "splash-pool"
+  "key-hall", "key-pillars", "key-pit-ledge", "chest-vault", "splash-pool",
+  "ballrog-den", "mirror-hall" // the miniboss pool: a dungeon rolls one of these
 ]);
 const STAGE_2_ROOMS = Object.freeze([
   ...STAGE_1_ROOMS, "guardener-garden", "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
@@ -44,7 +45,7 @@ const STAGE_2_ROOMS = Object.freeze([
 ]);
 const STAGE_3_ROOMS = Object.freeze([
   ...STAGE_2_ROOMS, "metal-yard", "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
-  "boss-court", "boss-brass-widow", "chest-moat", "mirror-hall"
+  "boss-court", "boss-brass-widow", "chest-moat"
 ]);
 
 const DUNGEON_DEFINITIONS = Object.freeze([
@@ -72,7 +73,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     caveChance: 0.2,
     maxCaves: 1,
     caveEnemies: "JBSZTPYH",
-    rooms: [...STAGE_2_ROOMS, "racket-court", "bomb-roost", "ballrog-den", "dig-site", "dig-crew"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, turrets
+    rooms: [...STAGE_2_ROOMS, "racket-court", "bomb-roost", "dig-site", "dig-crew"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, turrets
   },
   {
     name: "Ember Vault",

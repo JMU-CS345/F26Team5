@@ -125,11 +125,11 @@ describe("Ballrog", () => {
     expect(validateRoomTemplates([editor.toTemplate()])).toEqual([]);
   });
 
-  it("has one room in the second dungeon and none in the others", () => {
+  it("is one of the minibosses any dungeon can roll, never more than one room", () => {
     for (let seed = 1; seed <= 20; seed++) {
       [0, 1, 2].forEach((stage) => {
         const rooms = generateDungeonFor(stage, { seed }).rooms;
-        expect(rooms.filter((r) => r.template.name === "ballrog-den").length).toBe(stage === 1 ? 1 : 0);
+        expect(rooms.filter((r) => r.template.name === "ballrog-den").length).toBeLessThanOrEqual(1);
       });
     }
   });
