@@ -12,7 +12,9 @@ const itemSprites = {};
 const keyIcons = {}; // color -> picture of that key, cut from the chest sheet by loadChestSprite (loot-view.js)
 
 async function loadItemSprites() {
-  itemSprites.consumable = await loadImageFile("assets/item/potion.png");
+  const potionSheet = await loadImageFile("assets/item/Potions.png");
+  itemSprites.consumable = potionSheet.get(0, 0, 16, 16);
+  itemSprites.normalPotion = potionSheet.get(16, 0, 16, 16);
   itemSprites.weapon = await loadImageFile("assets/item/weapon.png");
   itemSprites.armor = await loadImageFile("assets/item/armor.png");
 }
@@ -34,6 +36,9 @@ function itemSpriteImage(item) {
     return goldIconImage(); // the coin from the money sheet (money-art.js)
   }
   if (item instanceof Consumable) {
+    if (item.id === "normal-potion") {
+      return itemSprites.normalPotion;
+    }
     return itemSprites.consumable;
   }
   return null;
