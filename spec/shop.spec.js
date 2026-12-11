@@ -49,6 +49,17 @@ describe("Shopkeeper", function () {
       expect(keeper.inventory.size).toBe(3); // three separate weapons on the shelf
     });
 
+    it("rolls a special weapon with its native attack, element and affixes", function () {
+      const keeper = makeShopkeeper([{ item: "IceSpike", affixed: true }], () => 0.75);
+      const row = keeper.getForSale()[0];
+      expect(row.item.baseId).toBe("ice-spike");
+      expect(row.item.rarity).toBe("uncommon");
+      expect(row.item.affixes.length).toBe(1);
+      expect(row.item.element).toBe("Ice");
+      expect(row.item.chargeAttack.kind).toBe("iceStab");
+      expect(row.price).toBe(ITEM_CATALOG.IceSpike.price);
+    });
+
     it("keeps one row even when a stack is bigger than one slot holds", function () {
       const keeper = makeShopkeeper([{ item: "HealthPotion", quantity: 8 }]);
       expect(keeper.getForSale().length).toBe(1);
@@ -81,7 +92,7 @@ describe("Shopkeeper", function () {
 
     it("can sell out of everything", function () {
       const keeper = makeShopkeeper([{ item: "Freezer" }]);
-      const buyer = bagWithGold(500);
+      const buyer = bagWithGold(750);
       expect(keeper.isSoldOut()).toBe(false);
       keeper.buy(buyer, "freezer");
       expect(keeper.isSoldOut()).toBe(true);
@@ -100,7 +111,7 @@ describe("Shopkeeper", function () {
       expect(result.success).toBe(true);
       expect(result.reason).toBe("ok");
       expect(result.price).toBe(20);
-      expect(result.item.name).toBe("Health Potion");
+      expect(result.item.name).toBe("Small Health Potion");
       expect(buyer.gold).toBe(80);
       expect(buyer.quantityOf("health-potion")).toBe(1);
       expect(keeper.getForSale()[0].quantity).toBe(2);
@@ -118,7 +129,7 @@ describe("Shopkeeper", function () {
 
     it("gives a buyer the actual armor or weapon, ready to equip", function () {
       const keeper = makeShopkeeper([{ item: "ApprenticeRobe" }, { item: "Freezer" }]);
-      const buyer = bagWithGold(1000);
+      const buyer = bagWithGold(2000);
       keeper.buy(buyer, "apprentice-robe");
       keeper.buy(buyer, "freezer");
       expect(buyer.findById("apprentice-robe")[0].item instanceof ChestArmor).toBe(true);
@@ -127,7 +138,7 @@ describe("Shopkeeper", function () {
 
     it("sells every copy of something that does not stack, each one a different object", function () {
       const keeper = makeShopkeeper([{ item: "Freezer", quantity: 2 }]);
-      const buyer = bagWithGold(1000);
+      const buyer = bagWithGold(1500);
       keeper.buy(buyer, "freezer");
       keeper.buy(buyer, "freezer");
       const bought = buyer.findById("freezer");
@@ -157,14 +168,14 @@ describe("Shopkeeper", function () {
 
     it("says \"bagFull\" and changes nothing when the bag has no slot to show the item in", function () {
       const keeper = makeShopkeeper([{ item: "Freezer" }]);
-      const buyer = bagWithGold(500);
+      const buyer = bagWithGold(750);
       for (let i = 0; i < visibleBagSlots(); i++) {
         buyer.add(createWeapon("DefaultSword"));
       }
       const result = keeper.buy(buyer, "freezer");
       expect(result.success).toBe(false);
       expect(result.reason).toBe("bagFull");
-      expect(buyer.gold).toBe(500);
+      expect(buyer.gold).toBe(750);
       expect(buyer.quantityOf("freezer")).toBe(0);
       expect(keeper.getForSale().length).toBe(1);
     });
@@ -217,6 +228,7 @@ describe("validateShopDefinition", function () {
 
   it("accepts a good shop", function () {
     expect(problemsFor({ stock: [{ item: "HealthPotion", quantity: 2, price: 10, chance: 0.5 }] })).toEqual([]);
+    expect(problemsFor({ stock: [{ item: "IceSpike", affixed: true }] })).toEqual([]);
   });
 
   it("needs a stock list with something in it", function () {
@@ -235,6 +247,12 @@ describe("validateShopDefinition", function () {
     expect(problemsFor({ stock: [{ item: "HealthPotion", price: 0 }] }).length).toBe(1);
     expect(problemsFor({ stock: [{ item: "HealthPotion", chance: 0 }] }).length).toBe(1);
     expect(problemsFor({ stock: [{ item: "HealthPotion", chance: 1.5 }] }).length).toBe(1);
+  });
+
+  it("only rolls affixed special melee weapons one at a time", function () {
+    expect(problemsFor({ stock: [{ item: "HealthPotion", affixed: true }] }).length).toBe(1);
+    expect(problemsFor({ stock: [{ item: "IceSpike", affixed: "yes" }] }).length).toBe(1);
+    expect(problemsFor({ stock: [{ item: "BurnBall", affixed: true, quantity: 2 }] }).length).toBe(1);
   });
 
   it("rejects the same item listed twice", function () {
@@ -548,7 +566,7 @@ describe("ShopMenu selling", function () {
     const result = menu.confirmHighlighted(seller);
     expect(result.success).toBe(true);
     expect(seller.gold).toBe(10);
-    expect(menu.message).toBe("Sold Health Potion for 10 gold.");
+    expect(menu.message).toBe("Sold Small Health Potion for 10 gold.");
   });
 
   it("keeps the highlight on a real row when the last of something is sold", function () {

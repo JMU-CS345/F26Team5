@@ -4,6 +4,7 @@
 const HITSTOP_FRAMES = 3; // the world stands still this long after a melee hit
 const MELEE_SHAKE = 3; // pixels the screen can move either way
 const SHOT_SHAKE = 1.5;
+const STOMP_SHAKE = 5; // screen shake from a Metal Jelly landing
 const SHAKE_DECAY = 0.8; // the shake keeps this much of its size each frame
 const DAMAGE_NUMBER_FRAMES = 40;
 
@@ -28,6 +29,11 @@ class GameFeel {
       this.shake = Math.max(this.shake, SHOT_SHAKE);
     }
     this.numbers.push({ x, y, amount, age: 0, ...(blocked ? { blocked: true } : {}) });
+  }
+
+  // Damage that did not come from a blow, like a burn tick: a number, with no freeze or shake.
+  addNumber(x, y, amount, element = null) {
+    this.numbers.push({ x, y, amount, age: 0, element });
   }
 
   // Uses up one frame of freeze. True while the world should stand still.

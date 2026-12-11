@@ -1,8 +1,8 @@
 // A treasure chest standing in a room (a C in its template). It opens once, throwing out gold and
-// a weapon. A locked chest (a red, blue or green one: 1, 2 or 3 in a template) opens only for a key
+// a weapon and a piece of gear. A locked chest (a red, blue or green one: 1, 2 or 3 in a template) opens only for a key
 // of its color from the player's bag, uses the key up, and offers a choice of skills to learn
 // instead of a weapon. No p5 drawing calls.
-// Load after money.js, weapon-gen.js, compare.js and locks.js. (It also uses skills.js, but only
+// Load after money.js, weapon-gen.js, armor-gen.js, compare.js and locks.js. (It also uses skills.js, but only
 // when a chest is opened, so that can load later.)
 
 const CHEST_SIZE = 14; // pixels, the size of its art
@@ -121,7 +121,21 @@ class Chest {
     if (!moneyFitsAt(run.room, x, y, ITEM_DROP_SIZE, ITEM_DROP_SIZE)) {
       y = this.y;
     }
-    run.room.items.push(makeWeaponDrop(x, y, weapon));
+    run.room.items.push(makeChoiceDrop(x, y, weapon));
+    // Gear is rolled with the same odds and lands beside the weapon, or on it if there is no room.
+    const gear = generateArmor(rng, { depth, source: "chest" });
+    let gearX = x + ITEM_DROP_SIZE + 4;
+    if (!moneyFitsAt(run.room, gearX, y, ITEM_DROP_SIZE, ITEM_DROP_SIZE)) {
+      gearX = x - ITEM_DROP_SIZE - 4;
+      if (!moneyFitsAt(run.room, gearX, y, ITEM_DROP_SIZE, ITEM_DROP_SIZE)) {
+        gearX = x;
+      }
+    }
+    run.room.items.push(makeChoiceDrop(gearX, y, gear));
+    const rank = (id) => RARITIES.findIndex((r) => r.id === id);
+    if (rank(gear.rarity) > rank(this.rarity)) {
+      this.rarity = gear.rarity; // the beam shows the best thing inside
+    }
   }
 }
 

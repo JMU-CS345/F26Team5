@@ -152,7 +152,7 @@ function attackPower(attack) {
   if (attack.kind === "shoot") {
     shots = attack.volleys ? Math.max(...attack.volleys.map((volley) => volley.count)) : attack.count || 1;
   }
-  return attack.damage * shots;
+  return (typeof attack.damage === "number" ? attack.damage : 0) * shots;
 }
 
 // A number for how dangerous an enemy type is: its health, twice its contact damage, its best
@@ -210,7 +210,7 @@ function dropGearFor(enemy, depth, rng = Math.random) {
   const center = enemy.getCenter();
   const weapon = generateWeapon(rng, { depth, source: table.source });
   const half = ITEM_DROP_SIZE / 2;
-  return [makeWeaponDrop(center.x - half, center.y - half, weapon)];
+  return [makeChoiceDrop(center.x - half, center.y - half, weapon)];
 }
 
 // Makes drops for the given money ids (a list from makeChange), all starting in the air on the point

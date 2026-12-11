@@ -4,6 +4,16 @@
 describe("ITEM_CATALOG", function () {
   const names = Object.keys(ITEM_CATALOG);
 
+  it("defines a normal potion distinct from the small health potion", function () {
+    const small = createCatalogItem("HealthPotion");
+    const normal = createCatalogItem("NormalPotion");
+    expect(normal.id).toBe("normal-potion");
+    expect(normal.name).toBe("Health Potion");
+    expect(small.name).toBe("Small Health Potion");
+    expect(normal.healthRestore).toBeGreaterThan(small.healthRestore);
+    expect(ITEM_CATALOG.NormalPotion.price).toBeGreaterThan(ITEM_CATALOG.HealthPotion.price);
+  });
+
   it("gives every item a whole-number price above 0", function () {
     for (const name of names) {
       expect(Number.isInteger(ITEM_CATALOG[name].price)).toBe(true);
@@ -166,7 +176,7 @@ describe("a player wearing armor", function () {
     const player = new Player(0, 0, "Fire");
     const robe = player.inventory.unequip("body");
     expect(player.stats.resolve).toBe(5);
-    expect(player.getDamage(1, "Fire")).toBeCloseTo(2 * CLASS_DAMAGE_BONUS);
+    expect(player.getDamage(1, "Fire")).toBeCloseTo((1 + 4 * DAMAGE_PER_STAT_POINT) * CLASS_DAMAGE_BONUS);
     player.inventory.equip(robe);
     expect(player.stats.resolve).toBe(6);
   });

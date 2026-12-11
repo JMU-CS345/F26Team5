@@ -36,14 +36,14 @@ const STAGE_1_ROOMS = Object.freeze([
       "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
       "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
       "boss-demon", "boss-pits",
-  "key-hall", "key-pillars", "key-pit-ledge", "chest-vault"
+  "key-hall", "key-pillars", "key-pit-ledge", "chest-vault", "splash-pool"
 ]);
 const STAGE_2_ROOMS = Object.freeze([
-  ...STAGE_1_ROOMS, "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
-  "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars"
+  ...STAGE_1_ROOMS, "guardener-garden", "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
+  "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars", "hypno-hall"
 ]);
 const STAGE_3_ROOMS = Object.freeze([
-  ...STAGE_2_ROOMS, "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
+  ...STAGE_2_ROOMS, "metal-yard", "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
   "boss-court", "boss-brass-widow", "chest-moat"
 ]);
 
@@ -58,7 +58,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     lockedChests: ["red"],
     caveChance: 0.15,
     maxCaves: 1,
-    caveEnemies: "JBSZ",
+    caveEnemies: "JBSZQ",
     rooms: [...STAGE_1_ROOMS], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
   },
   {
@@ -71,8 +71,8 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     lockedChests: ["red", "blue"],
     caveChance: 0.2,
     maxCaves: 1,
-    caveEnemies: "JBSZTPY",
-    rooms: [...STAGE_2_ROOMS], // Enemies: adds Spark Bark, Blockette, SWMG Members, turrets
+    caveEnemies: "JBSZTPYH",
+    rooms: [...STAGE_2_ROOMS, "racket-court", "bomb-roost", "ballrog-den", "dig-site", "dig-crew"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, turrets
   },
   {
     name: "Ember Vault",

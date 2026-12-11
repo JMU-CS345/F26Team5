@@ -375,6 +375,7 @@ const OVERWORLD_TEMPLATES = Object.freeze([
             shop: {
               stock: [
                 { item: "HealthPotion", quantity: 5 },
+                { item: "NormalPotion", quantity: 5 },
                 { item: "ApprenticeHood" },
                 { item: "ApprenticeRobe" },
                 { item: "ApprenticeTrousers" }
@@ -637,10 +638,14 @@ const OVERWORLD_TEMPLATES = Object.freeze([
             shop: {
               stock: [
                 { item: "DefaultSword", chance: 0.5 },
+                { item: "IceSpike", chance: 0.6, affixed: true },
+                { item: "BurnBall", chance: 0.6, affixed: true },
+                { item: "BrainstormFist", chance: 0.6, affixed: true },
                 { item: "Fireballer", chance: 0.6 },
                 { item: "Freezer", chance: 0.6 },
                 { item: "Dreamcatcher", chance: 0.6 },
-                { item: "HealthPotion", quantity: 3 }
+                { item: "HealthPotion", quantity: 3 },
+                { item: "NormalPotion", quantity: 3 }
               ]
             } },
           { name: "Apprentice", col: 12, row: 7,
@@ -897,13 +902,17 @@ const OVERWORLD_TEMPLATES = Object.freeze([
             },
             shop: {
               stock: [
-                { item: "HealthPotion", quantity: 8, price: 35 },
-                { item: "ApprenticeHood", price: 50 },
-                { item: "ApprenticeRobe", price: 75 },
-                { item: "ApprenticeTrousers", price: 60 },
-                { item: "Fireballer", price: 180, chance: 0.5 },
-                { item: "Freezer", price: 180, chance: 0.5 },
-                { item: "Dreamcatcher", price: 180, chance: 0.5 }
+                { item: "HealthPotion", quantity: 8, price: 175 },
+                { item: "NormalPotion", quantity: 8, price: 275 },
+                { item: "ApprenticeHood", price: 250 },
+                { item: "ApprenticeRobe", price: 375 },
+                { item: "ApprenticeTrousers", price: 300 },
+                { item: "Fireballer", price: 900, chance: 0.5 },
+                { item: "Freezer", price: 900, chance: 0.5 },
+                { item: "Dreamcatcher", price: 900, chance: 0.5 },
+                { item: "IceSpike", price: 900, chance: 0.5, affixed: true },
+                { item: "BurnBall", price: 900, chance: 0.5, affixed: true },
+                { item: "BrainstormFist", price: 900, chance: 0.5, affixed: true }
               ]
             } }
         ]

@@ -131,7 +131,7 @@ function runEditorEffect(effect) {
   } else if (effect.type === "copy") {
     copyEditorText(effect);
   } else if (effect.type === "test") {
-    startEditorTest(effect.template);
+    startEditorTest(effect.template, effect.loadout);
   }
 }
 
@@ -177,22 +177,33 @@ async function copyEditorText(effect) {
 
 // Plays the room as drawn: a real run in a room with no neighbors, with a throwaway profile, so
 // nothing done here touches the saved experience, gold or game.
-function startEditorTest(template) {
+function startEditorTest(template, loadout = null) {
   // Trying again keeps the run that was there before the first test, to put back at the end.
   const previousRun = editorTest !== null ? editorTest.previousRun : run;
   if (editorTest !== null) {
     freeEditorTestPicture(editorTest.room);
   }
   const room = buildEditorTestRoom(template, ROOM_X, ROOM_Y);
+  const mageClass = loadout && EDITOR_TEST_CLASSES.includes(loadout.mageClass) ? loadout.mageClass : "Fire";
   const testRun = new Run(
     { start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn(), name: "Play Test" },
-    game.selectedClass || "Fire", game.selectedModel || PLAYER_MODEL_NAMES[0], game.appearance || makeAppearance(),
+    mageClass, game.selectedModel || PLAYER_MODEL_NAMES[0], game.appearance || makeAppearance(),
     null, null, null, new Profile(), 0
   );
+  if (loadout && Object.hasOwn(WEAPON_DEFS, loadout.weapon)) {
+    const weapon = createWeapon(loadout.weapon);
+    testRun.player.inventory.replaceEquipped(weapon);
+    testRun.player.activeSlot = weapon instanceof MeleeWeapon ? "melee" : "projectile";
+  }
+  if (loadout && loadout.allSkills) {
+    for (const skillId of SKILL_IDS) {
+      learnSkill(testRun.player.profile, skillId);
+    }
+  }
   if (template.role === "chest") {
     testRun.player.inventory.add(createKey("red")); // so the chest can be opened
   }
-  editorTest = { run: testRun, room, template, previousRun, cleared: false };
+  editorTest = { run: testRun, room, template, previousRun, loadout, cleared: false };
   run = testRun; // the HUD and the draw code read the current run
   clearDyingEnemies();
   worldFrame = 0;
@@ -228,7 +239,7 @@ function editorTestKey(key, keyCode) {
   }
   if (testRun.player.showDeathScreen()) {
     if (keyCode === ENTER) {
-      startEditorTest(editorTest.template);
+      startEditorTest(editorTest.template, editorTest.loadout);
       return true;
     }
     return false;

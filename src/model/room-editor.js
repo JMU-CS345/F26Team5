@@ -15,10 +15,13 @@ const EDITOR_DEFAULT_COLS = 24;
 const EDITOR_DEFAULT_ROWS = 15;
 const EDITOR_UNDO_LIMIT = 100;
 const EDITOR_DOOR_CHARS = Object.freeze([DOOR_CHAR, OVERWORLD_EXIT_CHAR, ONWARD_DOOR_CHAR]);
+const WALL_SPIKE_TOOL = "w";
 
 const EDITOR_ENEMY_LABELS = Object.freeze({
   J: "Jelly", M: "Big Jelly", Z: "Ghoul", S: "Skulleton", B: "Bat", E: "Peeper Jr.", K: "Bouncer", T: "Spark Bark",
-  L: "Blockette", P: "Shadow Wizard P", Y: "Shadow Wizard Y", G: "Shadow Wizard G", D: "Demon Knight", U: "Brass Widow"
+  L: "Blockette", P: "Shadow Wizard P", Y: "Shadow Wizard Y", G: "Shadow Wizard G", D: "Demon Knight", U: "Brass Widow",
+  R: "Ballrog", A: "Rackette", O: "Bomb Bat", H: "Digger", Q: "Splash Jelly",
+  V: "Guardener", I: "Radish", X: "Hypno Jelly", m: "Metal Jelly"
 });
 
 // What can be painted, in the order of the palette. roles says which rooms may have it (all when it
@@ -38,12 +41,41 @@ const EDITOR_PALETTE = Object.freeze([
   { char: "b", label: "Barrel" },
   { char: "q", label: "Powder keg" },
   { char: "^", label: "Spikes" },
+  { char: WALL_SPIKE_TOOL, label: "Wall spike" },
   { char: "!", label: "Fire trap" },
   { char: "F", label: SHRINES.fury.label },
   { char: "W", label: SHRINES.swiftness.label },
   { char: "N", label: SHRINES.renewal.label },
   ...Object.keys(ENEMY_CHARS).map((char) => ({ char, label: EDITOR_ENEMY_LABELS[char] || ENEMY_CHARS[char] }))
 ].map((item) => Object.freeze(item)));
+
+function groupWallSpikeTiles(tiles) {
+  const ranges = [];
+  for (const side of ["N", "E", "S", "W"]) {
+    const along = side === "N" || side === "S"
+      ? tiles.filter((tile) => tile.side === side).map((tile) => tile.col)
+      : tiles.filter((tile) => tile.side === side).map((tile) => tile.row);
+    const positions = [...new Set(along)].sort((a, b) => a - b);
+    let from = null;
+    let to = null;
+    for (const position of positions) {
+      if (from === null) {
+        from = position;
+        to = position;
+      } else if (position === to + 1) {
+        to = position;
+      } else {
+        ranges.push({ side, from, to });
+        from = position;
+        to = position;
+      }
+    }
+    if (from !== null) {
+      ranges.push({ side, from, to });
+    }
+  }
+  return ranges;
+}
 
 function editorPaletteItem(char) {
   return EDITOR_PALETTE.find((item) => item.char === char) || null;
@@ -92,6 +124,9 @@ class RoomEditor {
     this.role = template.role || "normal";
     this.grid = template.rows.map((row) => [...row]);
     this.patrols = (template.patrols || []).map((route) => route.map((stop) => ({ col: stop.col, row: stop.row })));
+    this.wallSpikes = Array.isArray(template.wallSpikes)
+      ? template.wallSpikes.map((spike) => ({ ...spike }))
+      : undefined;
     this.undoStack = [];
     this.redoStack = [];
     this.pending = null;
@@ -103,6 +138,7 @@ class RoomEditor {
     this.name = "new-room";
     this.role = role;
     this.patrols = [];
+    this.wallSpikes = undefined;
     this.grid = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) =>
       r === 0 || c === 0 || r === rows - 1 || c === cols - 1 ? "#" : "."));
     const middle = Math.floor(rows / 2) - 1;
@@ -129,6 +165,49 @@ class RoomEditor {
     return col === 0 || row === 0 || col === this.cols - 1 || row === this.rows - 1;
   }
 
+  hasBallrog() {
+    return this.grid.some((row) => row.includes("R"));
+  }
+
+  wallSpikeTiles() {
+    const template = { rows: this.rowsText() };
+    if (this.wallSpikes !== undefined) {
+      template.wallSpikes = this.wallSpikes;
+    }
+    return parseWallSpikes(template);
+  }
+
+  setWallSpike(col, row, placed) {
+    if (!this.hasBallrog()) {
+      return this.refuse("Wall spikes need Ballrog in the room.");
+    }
+    let side;
+    if (row === 0) side = "N";
+    else if (row === this.rows - 1) side = "S";
+    else if (col === 0) side = "W";
+    else if (col === this.cols - 1) side = "E";
+    else return this.refuse("Wall spikes go on the outer wall.");
+    if (this.grid[row][col] !== "#") {
+      return this.refuse("Wall spikes go on wall tiles, not doorways.");
+    }
+
+    const index = side === "N" || side === "S" ? col : row;
+    const tiles = this.wallSpikeTiles();
+    const exists = tiles.some((tile) => tile.side === side
+      && (side === "N" || side === "S" ? tile.col : tile.row) === index);
+    if (exists === placed) {
+      return false;
+    }
+    const cell = this.wallCell(side, index);
+    const updated = placed
+      ? [...tiles, { side, ...cell }]
+      : tiles.filter((tile) => tile.side !== side
+        || (side === "N" || side === "S" ? tile.col : tile.row) !== index);
+    this.wallSpikes = groupWallSpikeTiles(updated);
+    this.version++;
+    return true;
+  }
+
   cellAt(col, row) {
     return this.inBounds(col, row) ? this.grid[row][col] : null;
   }
@@ -146,7 +225,12 @@ class RoomEditor {
   // ---- history. A stroke (a click or a drag) is one step to undo.
 
   snapshot() {
-    return JSON.stringify({ role: this.role, rows: this.rowsText(), patrols: this.patrols });
+    return JSON.stringify({
+      role: this.role,
+      rows: this.rowsText(),
+      patrols: this.patrols,
+      wallSpikes: this.wallSpikes
+    });
   }
 
   restore(text) {
@@ -154,6 +238,9 @@ class RoomEditor {
     this.role = saved.role;
     this.grid = saved.rows.map((row) => [...row]);
     this.patrols = saved.patrols;
+    this.wallSpikes = Array.isArray(saved.wallSpikes)
+      ? saved.wallSpikes.map((spike) => ({ ...spike }))
+      : undefined;
   }
 
   beginEdit() {
@@ -312,8 +399,18 @@ class RoomEditor {
     for (const cell of inside) {
       this.grid[cell.row][cell.col] = ".";
     }
+    this.fixWallSpikes();
     this.version++;
     return true;
+  }
+
+  fixWallSpikes() {
+    if (this.wallSpikes === undefined || !this.hasBallrog()) {
+      return;
+    }
+    const tiles = this.wallSpikeTiles().filter((tile) =>
+      this.grid[tile.row] && this.grid[tile.row][tile.col] === "#");
+    this.wallSpikes = groupWallSpikeTiles(tiles);
   }
 
   // Doors that are not two tiles wide (a resize can cut one) go back to wall.
@@ -343,6 +440,9 @@ class RoomEditor {
     }
     if (item.roles && !item.roles.includes(this.role)) {
       return this.refuse(item.label + " is only for " + item.roles.join(" or ") + " rooms.");
+    }
+    if (char === WALL_SPIKE_TOOL) {
+      return this.setWallSpike(col, row, true);
     }
     const border = this.isBorder(col, row);
     if (isDoorChar(char)) {
@@ -380,6 +480,9 @@ class RoomEditor {
       return false;
     }
     if (this.isBorder(col, row)) {
+      if (this.grid[row][col] === "#" && this.hasBallrog() && this.setWallSpike(col, row, false)) {
+        return true;
+      }
       return this.clearDoorAt(col, row);
     }
     if (this.grid[row][col] === ".") {
@@ -557,6 +660,7 @@ class RoomEditor {
       }
       this.grid = next;
       this.fixDoors();
+      this.fixWallSpikes();
       this.ensureRolePieces();
       this.version++;
       return true;
@@ -572,6 +676,7 @@ class RoomEditor {
         }
       }
       this.patrols = [];
+      this.wallSpikes = undefined;
       this.ensureRolePieces();
       this.version++;
       return true;
@@ -596,6 +701,9 @@ class RoomEditor {
   // The room as a template, in the shape of room-templates.js.
   toTemplate() {
     const template = { name: this.name, role: this.role, rows: this.rowsText() };
+    if (this.hasBallrog() && this.wallSpikes !== undefined) {
+      template.wallSpikes = this.wallSpikes.map((spike) => ({ ...spike }));
+    }
     const patrols = this.validPatrols();
     if (patrols.length > 0) {
       template.patrols = patrols.map((route) => route.map((stop) => ({ col: stop.col, row: stop.row })));

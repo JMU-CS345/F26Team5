@@ -1,6 +1,6 @@
 // Weapons picked up by choice: the compare card's numbers and the swap.
 
-describe("Compare and swap", function () {
+describe("Compare and collect", function () {
   let player;
   let room;
   let spear;
@@ -9,7 +9,7 @@ describe("Compare and swap", function () {
     player = new Player(100, 100, "Fire");
     room = new NormalRoom(0, 0, 640, 400);
     spear = makeGeneratedWeapon(createRng(1), WEAPON_BASES[2], RARITIES[0]);
-    room.items = [makeWeaponDrop(100, 100, spear)];
+    room.items = [makeChoiceDrop(100, 100, spear)];
   });
 
   it("is not picked up by walking over it", function () {
@@ -34,6 +34,16 @@ describe("Compare and swap", function () {
     const short = createWeapon("Fireballer");
     short.range = 100;
     expect(compareWeapons(short, wand)[3].change).toBe(-1);
+  });
+
+  it("shows meaningful comparison stats for a special weapon without a normal swing", function () {
+    const base = WEAPON_BASES.find((candidate) => candidate.specialWeapon === "BurnBall");
+    const weapon = makeGeneratedWeapon(createRng(1), base, RARITIES[0]);
+    expect(weaponStatList(weapon).map((row) => row[0]))
+      .toEqual(["Damage", "Recovery", "Reach", "Damage/sec"]);
+    const damage = weaponDamageFor(player, weapon);
+    expect(inventoryItemInformation(weapon, player)).toContain("Damage/sec: "
+      + formatStat(weaponDamagePerSecond(weapon, damage)));
   });
 
   describe("damage as the player would deal it", function () {
@@ -105,25 +115,30 @@ describe("Compare and swap", function () {
     });
   });
 
-  it("equips the new weapon and leaves the old one on the floor", function () {
+  it("stores the weapon in the bag without changing equipped gear", function () {
     const old = player.getMeleeWeapon();
-    swapWeapon(player, room, room.items[0]);
-    expect(player.getMeleeWeapon()).toBe(spear);
+    const drop = room.items[0];
+    expect(storeChoiceDrop(player, room, drop)).toBe(true);
+    expect(player.getMeleeWeapon()).toBe(old);
+    expect(player.inventory.quantityOf(spear)).toBe(1);
     expect(player.inventory.quantityOf(old)).toBe(0);
-    expect(room.items.length).toBe(1);
-    expect(room.items[0].item).toBe(old);
-    expect(room.items[0].collectible).toBe(false);
-  });
-
-  it("leaves nothing when the slot was empty", function () {
-    player.inventory.removeEquipped("melee");
-    swapWeapon(player, room, room.items[0]);
     expect(room.items).toEqual([]);
   });
 
+  it("leaves the drop in the room when the bag is full", function () {
+    for (let i = 0; i < PLAYER_BAG_SIZE; i++) {
+      player.inventory.add(createWeapon("DefaultSword"));
+    }
+    const drop = room.items[0];
+    expect(storeChoiceDrop(player, room, drop)).toBe(false);
+    expect(room.items).toEqual([drop]);
+    expect(player.getMeleeWeapon()).not.toBe(spear);
+  });
+
   it("drops a generated weapon from the inventory as a choice drop", function () {
-    swapWeapon(player, room, room.items[0]);
-    const slot = { kind: "equipment", equipmentName: "melee", item: spear, quantity: 1 };
+    player.inventory.add(spear);
+    room.items = [];
+    const slot = { kind: "bag", item: spear, quantity: 1 };
     expect(dropInventorySlot(player.inventory, player, room, slot).collectible).toBe(false);
   });
 });

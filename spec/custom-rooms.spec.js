@@ -85,6 +85,20 @@ describe("Custom rooms", function () {
       expect(back[0].stages).toEqual([true, false, false]);
     });
 
+    it("keeps Ballrog wall spike placements when saving a room", function () {
+      const storage = fakeStorage();
+      const den = ROOM_TEMPLATES.find((room) => room.name === "ballrog-den");
+      const room = {
+        name: "my-ballrog",
+        role: "normal",
+        rows: den.rows.slice(),
+        wallSpikes: den.wallSpikes.map((spike) => ({ ...spike })),
+        stages: [true, false, false]
+      };
+      expect(saveCustomRooms(storage, [room])).toBe(true);
+      expect(loadCustomRooms(storage)[0].wallSpikes).toEqual(den.wallSpikes);
+    });
+
     it("gives an empty list for no storage, nothing saved or rubbish", function () {
       expect(loadCustomRooms(null)).toEqual([]);
       expect(loadCustomRooms(fakeStorage())).toEqual([]);
@@ -205,6 +219,12 @@ describe("Custom rooms", function () {
       const withRoute = ROOM_TEMPLATES.find((t) => t.patrols && t.patrols.length > 0);
       const [back] = read(roomExportText({ ...withRoute, name: "routed", stages: [] }));
       expect(back.patrols).toEqual(withRoute.patrols);
+    });
+
+    it("exports Ballrog wall spike placements", function () {
+      const den = ROOM_TEMPLATES.find((room) => room.name === "ballrog-den");
+      const [back] = read(roomExportText({ ...den, name: "my-ballrog", stages: [] }));
+      expect(back.wallSpikes).toEqual(den.wallSpikes);
     });
 
     it("exports a key room and a chest room with their kind", function () {

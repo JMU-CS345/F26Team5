@@ -12,7 +12,7 @@ const EDITOR_ITEM_HELP = Object.freeze({
   "#": {
     title: "Wall",
     what: "A solid wall. Nothing walks through it.",
-    use: "The outer ring of every room is wall, except where doors go. A wall you draw sticking into the room must be at least 2 tiles thick: use a Pillar for anything thinner. Click a door on the outer wall with this to turn it back into wall."
+    use: "The outer ring of every room is wall, except where doors go. A wall you draw sticking into the room must be at least 2 tiles thick: use an interior wall for anything thinner. Click a door on the outer wall with this to turn it back into wall."
   },
   ".": {
     title: "Floor",
@@ -25,9 +25,9 @@ const EDITOR_ITEM_HELP = Object.freeze({
     use: "Use pits for hazards and to steer fights. Leave a way round or across, so the floor stays in one piece."
   },
   x: {
-    title: "Pillar",
-    what: "A single block that nothing walks through.",
-    use: "For cover and to steer enemies. Draw anything thinner than 2 tiles with pillars, since walls must be at least 2 thick."
+    title: "Interior wall",
+    what: "A solid interior wall inside the room. Nothing walks through it.",
+    use: "Use for cover and to steer enemies. Interior walls can be one tile thick; walls around the room must be at least 2 tiles thick."
   },
   [DOOR_CHAR]: {
     title: "Door",
@@ -79,6 +79,11 @@ const EDITOR_ITEM_HELP = Object.freeze({
     what: "A floor trap that warns before its spikes fire, then rests before the next cycle.",
     use: "Place adjacent tiles to make a trap strip. The spikes travel along connected tiles; jumping avoids their damage."
   },
+  [WALL_SPIKE_TOOL]: {
+    title: "Wall spike",
+    what: "A spike fixed to an outer wall. Ballrog is the only enemy it can hurt.",
+    use: "Only available when Ballrog is in the room. Click a wall tile to place spikes; use the eraser or right-click to remove them."
+  },
   "!": {
     title: "Fire trap",
     what: "A floor trap that warns before flames erupt, then rests before the next cycle.",
@@ -105,7 +110,7 @@ const EDITOR_ITEM_HELP = Object.freeze({
 const EDITOR_ENEMY_HELP = Object.freeze({
   J: {
     what: "Hops straight at the player, over walls and obstacles alike.",
-    use: "Works anywhere, even behind pillars, because its hops ignore walls."
+    use: "Works anywhere, even behind interior walls, because its hops ignore walls."
   },
   M: {
     what: "A slower, tougher Jelly that splits into two regular Jellies when defeated.",
@@ -113,7 +118,7 @@ const EDITOR_ENEMY_HELP = Object.freeze({
   },
   Z: {
     what: "Shambles about slowly and only sees along the row or column it faces. When it spots the player it charges to that spot, even if they have moved off the line.",
-    use: "Pillars and corners hide the player from it; long straight halls make it dangerous."
+    use: "Interior walls and corners hide the player from it; long straight halls make it dangerous."
   },
   S: {
     what: "Keeps its distance and shoots single bolts, aiming a little ahead of a moving player.",
@@ -136,12 +141,40 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     use: "Guards a spot. The delay before it fires gives the player time to step out of its sight."
   },
   D: {
-    what: "The boss. It stomps toward the player and fires bolts. Below half health it speeds up and fires a spread of three, then a spread of two. Hits never shove it.",
+    what: "The boss. It stomps toward the player, fires bolts, and sometimes flies above the player to slam down. Below half health it speeds up and fires a spread of three, then a spread of two. Hits never shove it.",
     use: "For boss rooms. Keep a 5x5 tile area around it clear. It drops a weapon."
   },
   U: {
     what: "An armored mechanical spider that grapples, charges and bursts into flame. Break its two exposed arms to unlock the core.",
     use: "For boss rooms. Leave plenty of open floor for its extending arms, swings and fire trails."
+  },
+  R: {
+    what: "A miniboss who spins in place until a hit to his back launches him in the hit's direction. He slows to a stop after hitting a wall spike; only wall spikes can hurt him.",
+    use: "Add wall spikes manually along the walls. A room with Ballrog needs at least one wall spike."
+  },
+  V: {
+    what: "A miniboss that walks in steps, slams the ground and sends out radial jumpable shockwaves. The slam also rains down fast radishes.",
+    use: "For an open miniboss arena. Leave enough floor to jump over the shockwaves and fight the summoned radishes."
+  },
+  X: {
+    what: "Hops like a Jelly, then sends out slow rings that reverse the player's movement and aim controls.",
+    use: "The rings are low enough to jump over, but a hit reverses controls for a while. It attacks when the player is close and beside it."
+  },
+  m: {
+    what: "A slow, armored Jelly that hunches, jumps high, and pounds the ground near the player.",
+    use: "It follows the player in the air until just before landing. Jump over the damaging ground zone, or step away when it locks its target."
+  },
+  I: {
+    what: "A fast flying radish summoned by Guardener. It zigzags toward the player like a Bat.",
+    use: "Summoned enemies do not drop rewards. They add pressure after Guardener slams the ground."
+  },
+  A: {
+    what: "Patrols like a Blockette, but swings its racket to knock shots back from any side. A sword still hurts it.",
+    use: "Put it on a route where players will want to shoot from far off."
+  },
+  O: {
+    what: "A slow flier that chases the player, comes to a stop and explodes. It also explodes when killed.",
+    use: "Give the player room to back away. Its blast sets off powder kegs."
   },
   L: {
     what: "Patrols, and shrugs off any hit that lands on its front. A hit on its side or back hurts. It has no attack, but touching it does damage.",
@@ -150,6 +183,14 @@ const EDITOR_ENEMY_HELP = Object.freeze({
   P: {
     what: "Wanders, and fires a bolt along one of four straight lines, but only when the player is standing on that line.",
     use: "The player is safe standing off its lines, on a diagonal."
+  },
+  Q: {
+    what: "A Jelly that an Ice hit freezes solid. Hit it frozen, or push it into a wall, and it shatters into eight icicles.",
+    use: "Put walls and pillars near it: a frozen one slid into them breaks, and the icicles fly out along the room."
+  },
+  H: {
+    what: "Wanders, and when it sees the player winds up and shovels a boulder at them.",
+    use: "The boulder hops along the floor and breaks on a wall or where it lands in a pit, so cover and pits stop it. Keep it a tile off the wall."
   },
   Y: {
     what: "Wanders, and zaps a short bolt of lightning in front of it, but only when the player is close and standing in the bolt's line.",
@@ -192,6 +233,11 @@ function editorEnemyFacts(typeName) {
       facts.push("Attack: lightning for " + attack.damage + " damage, " + every + ".");
     } else if (attack.kind === "strike") {
       facts.push("Attack: lightning strike for " + attack.damage + " damage, " + every + ".");
+    } else if (attack.kind === "hypnosis") {
+      facts.push("Attack: rings every " + editorSeconds(attack.interval) + " that reverse controls for " +
+        editorSeconds(attack.duration) + " seconds, " + every + ".");
+    } else if (attack.kind === "pound") {
+      facts.push("Attack: jumps and pounds the ground for " + attack.damage + " damage, " + every + ".");
     }
   }
   if (type.blocksFront) {
@@ -260,6 +306,9 @@ function editorWidgetHelp(id) {
     clear: ["Clear", "Empty the room down to bare floor. The doors and the pieces its kind needs stay. You can undo it."],
     library: ["Library", "Open a room you saved, or copy one of the game's rooms to change. The game's own rooms are never changed."],
     new: ["New", "Start a new empty room. If this one has unsaved changes it asks you to press again first."],
+    "test-loadout": ["Test Loadout", "Choose the class, starting weapon and skills used for this room's throwaway Play Test. These choices do not change your saved profile or run."],
+    "test-loadout-close": ["Close", "Close the test loadout panel and return to the room editor."],
+    "test-all-skills": ["All skills", "Give every skill to the throwaway Play Test player. Turn this off for a plain player with only the dash skill."],
     back: ["Back to title", "Leave the editor. If this room has unsaved changes it asks you to press again first."]
   };
   if (fixed[id]) {
@@ -281,6 +330,21 @@ function editorWidgetHelp(id) {
       text: "Let " + definition.name + " pick this room when it builds a run. A room with problems is never used, whatever is ticked."
     };
   }
+  if (id.startsWith("test-class:")) {
+    const mageClass = id.slice(11);
+    return {
+      title: mageClass + " mage",
+      text: "Use " + mageClass + " stats and armor in the throwaway Play Test."
+    };
+  }
+  if (id.startsWith("test-weapon:")) {
+    const weaponName = id.slice(12);
+    const weapon = WEAPON_DEFS[weaponName];
+    return {
+      title: weapon.options.name,
+      text: "Equip " + weapon.options.name + " in the throwaway Play Test."
+    };
+  }
   return { title: id, text: "" };
 }
 
@@ -289,7 +353,7 @@ function editorWidgetHelp(id) {
 // room wants a boss. Nothing here stops a room being saved, tested or used.
 function roomTips(template) {
   const tips = [];
-  const around = { D: 2, K: 1, G: 1, M: 1 }; // tiles needed on every side of the tile it is drawn on
+  const around = { R: 2, D: 2, K: 1, G: 1, M: 1 }; // tiles needed on every side of the tile it is drawn on
   template.rows.forEach((row, r) => {
     [...row].forEach((char, c) => {
       const reach = around[char];
@@ -302,7 +366,7 @@ function roomTips(template) {
           if (cell === undefined || !isWalkableChar(cell)) {
             const side = 2 * reach + 1;
             tips.push("The " + editorPaletteItem(char).label + " at column " + c + ", row " + r + " is big. Keep a "
-              + side + "x" + side + " tile area around it clear, but a wall, pit or pillar is in the way.");
+              + side + "x" + side + " tile area around it clear, but a wall, pit or interior wall is in the way.");
             return;
           }
         }

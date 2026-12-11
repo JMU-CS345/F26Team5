@@ -183,7 +183,7 @@ describe("debug menu spawning", function () {
   });
 
   it("gives potions as a stack", function () {
-    entryNamed(menu, "Items", "Health Potion x5").run(ctx);
+    entryNamed(menu, "Items", "Small Health Potion x5").run(ctx);
     expect(run.player.inventory.quantityOf("health-potion")).toBe(5);
   });
 

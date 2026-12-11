@@ -43,7 +43,12 @@ class Hitbox {
       }
       const before = target.health;
       if (target.damageFromSlash(this.rect, this.damage, this.dir, this.element,
-        { push: this.knockback, duration: this.duration, statusElement: this.statusElement })) {
+        {
+          push: this.knockback,
+          duration: this.duration,
+          statusElement: this.statusElement,
+          attacker: this.owner
+        })) {
         this.hit.add(target);
         hits.push({ target, dealt: before - target.health });
       }

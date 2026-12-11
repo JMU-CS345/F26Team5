@@ -81,4 +81,26 @@ function buildRoomGraphic(room) {
 // Draws the room, doesn't modify the room's state.
 function drawRoom(room, graphic) {
   image(graphic, room.x, room.y);
+  drawWallSpikes(room);
+}
+
+// Three points per spiked wall tile, standing on its inner face and pointing into the room.
+function drawWallSpikes(room) {
+  const ts = room.tileSize;
+  push();
+  stroke(40);
+  strokeWeight(1);
+  fill(210, 215, 225);
+  for (const { side, col, row } of room.wallSpikes || []) {
+    const cx = room.x + (col + 0.5) * ts;
+    const cy = room.y + (row + 0.5) * ts;
+    // (x, y) is measured as on the north wall, then turned to the side the tile is on
+    const turn = (x, y) => ({ N: [x, y], E: [-y, x], S: [-x, -y], W: [y, -x] })[side];
+    for (let i = 0; i < 3; i++) {
+      const x = -ts / 2 + (i * ts) / 3;
+      const points = [turn(x, ts / 2 - 3), turn(x + ts / 3, ts / 2 - 3), turn(x + ts / 6, ts / 2 + 5)];
+      triangle(...points.flatMap(([dx, dy]) => [cx + dx, cy + dy]));
+    }
+  }
+  pop();
 }

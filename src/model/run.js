@@ -70,7 +70,7 @@ function spawnSplitEnemies(enemy, room) {
 
 class Run {
   // With just a dungeon, the run starts in the dungeon's start room. With an overworld it starts
-  // there instead, and dungeon may be null: dungeonFactory(entrance, overworld) makes the dungeon
+  // there instead, and dungeon may be null: dungeonFactory(entrance, overworld, seed) makes the dungeon
   // when the player walks onto an entrance (see enterDungeon). overworld can also be a list of
   // overworlds, in the order the player reaches them; the run starts in the first. finalRoom is
   // where the boss room of the last overworld's dungeon leads (see advance).
@@ -87,6 +87,9 @@ class Run {
     this.room = null;
     this.projectiles = []; // the player's shots
     this.enemyProjectiles = [];
+    // One dungeon seed per overworld, picked up front and kept in the save, so Continue gives the
+    // same dungeons.
+    this.dungeonSeeds = this.overworlds.map(() => Math.floor(Math.random() * 4294967296));
     this.stats = makeRunStats();
     this.chestsSinceRare = 0; // bad-luck protection (chest.js)
     this.feel = new GameFeel(); // hitstop, shake and damage numbers
@@ -185,7 +188,7 @@ class Run {
       if (typeof this.dungeonFactory !== "function") {
         return false;
       }
-      dungeon = this.dungeonFactory(entrance, this.overworld);
+      dungeon = this.dungeonFactory(entrance, this.overworld, this.dungeonSeeds[this.stage]);
       this.dungeons.set(key, dungeon);
     }
     this.overworldReturn = this.overworld.getEntranceLanding(entrance);
@@ -329,12 +332,12 @@ class Run {
       const before = e.health;
       if (e.damageFromRam(hitbox, player.getRamDamage(), dir, sword.element, sword.ram.cooldown,
         player.getStatusBonus(sword.element),
-        player.matchesClass(sword.element) ? sword.element : null)) {
+        player.matchesClass(sword.element) ? sword.element : null, player)) {
         bounced = true;
         this.recordHit(e, before - e.health, true, sword.lifeSteal);
       }
     }
-    if (bounced) {
+    if (bounced && !(player.burnBallAttack && player.dashFrames > 0)) {
       player.shove(dir.copy().mult(-1));
     }
   }
@@ -367,6 +370,11 @@ class Run {
     if (halted) {
       player.walkFrames = 0;
       return [];
+    }
+    if (player.hypnoTimer > 0) {
+      move = move.copy().mult(-1);
+      fire = fire.copy().mult(-1);
+      player.hypnoTimer--;
     }
 
     // Standing in a door tile means the player is leaving the room (or, in a house, going back
@@ -419,10 +427,24 @@ class Run {
     if (!player.isDead()) {
       for (const e of room.enemies) {
         e.update(player, room);
+        if (e.isFrozen() && e.isTouching(player) && player.vel.magSq() > 0.01) {
+          e.pushFrozen(player.vel); // the player shoves a frozen enemy along
+        }
+        if (e.burnTick > 0) {
+          const center = e.getCenter();
+          this.feel.addNumber(center.x, center.y, e.burnTick, "Fire");
+        }
         e.damagePlayer(player);
         e.meleeHit(player);
         for (const shot of e.tryAttack(player, room)) {
           this.enemyProjectiles.push(shot);
+          if (shot.isStomp) {
+            const centerX = shot.pos.x + shot.length / 2;
+            const centerY = shot.pos.y + shot.width / 2;
+            this.effects.add("poof", centerX, centerY);
+            this.feel.shake = Math.max(this.feel.shake, STOMP_SHAKE);
+            this.sounds.push("hit");
+          }
         }
       }
     }
@@ -466,11 +488,27 @@ class Run {
         }
       }
     }
-    this.projectiles = this.breakWithShots(this.projectiles);
+    this.enemyProjectiles.push(...this.projectiles.filter((p) => p.reflected));
+    this.projectiles = this.breakWithShots(this.projectiles.filter((p) => !p.reflected));
 
     for (const p of this.enemyProjectiles) {
       p.update(room);
-      projectileHitsPlayer(p, player);
+      if (p.targetsEnemies) {
+        for (const e of room.enemies) {
+          const before = e.health;
+          if (e.damageFromProjectile(p)) {
+            this.recordHit(e, before - e.health, false);
+          }
+        }
+      } else {
+        projectileHitsPlayer(p, player);
+      }
+    }
+    for (const p of this.enemyProjectiles) {
+      if (p.isBoulder && !p.alive) {
+        this.effects.add("poof", p.pos.x + p.length / 2, p.pos.y + p.width / 2 - Math.max(0, p.z));
+        this.sounds.push("hit");
+      }
     }
     this.enemyProjectiles = this.breakWithShots(this.enemyProjectiles);
     updateHazards(this); // traps, and kegs set off by other kegs
@@ -486,16 +524,24 @@ class Run {
     }
     const dead = removeDeadEnemies(room);
     for (const enemy of dead) {
-      if (!enemy.summoned) {
+      if (!enemy.summoned && !enemy.selfDestructed) {
         this.stats.kills++;
       }
       spawnSplitEnemies(enemy, room);
+      if (enemy.shattered) {
+        this.enemyProjectiles.push(...enemy.icicleShots());
+        this.sounds.push("hit");
+      }
       if (!enemy.fell) {
         const center = enemy.getCenter();
-        this.effects.add("poof", center.x, center.y);
+        if (enemy.type.explodes) {
+          explode(this, center.x, center.y);
+        } else {
+          this.effects.add("poof", center.x, center.y);
+        }
       }
-      if (enemy.summoned) {
-        continue; // called in by a boss: no loot, or it could be farmed
+      if (enemy.summoned || enemy.selfDestructed) {
+        continue; // summoned enemies and enemies that blew themselves up do not give rewards
       }
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
       player.gainXp(xpForEnemy(enemy)); // experience goes straight to the player

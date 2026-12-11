@@ -12,9 +12,13 @@
 //   move           a key of ENEMY_MOVES (enemy-behaviors.js). Hopping and bouncing moves go
 //                  straight at the player through anything. The others follow the tiles around
 //                  walls. Every other enemy needs a clear line of sight to shoot or to use
-//                  sightSpeed.
+//                  sightSpeed. "fuse" needs chaseFrames, slowFrames, stopFrames and explodes: true.
 //   noKnockback    optional, true for an enemy that is never shoved by a hit or by contact. Bosses
 //                  and the Spark Bark have it.
+//   deflects       optional, true for an enemy that knocks projectiles back instead of taking damage.
+//   swingFrames    how long a deflecting enemy stays still after turning to a projectile.
+//   damageOnlyFrom optional, the only source allowed to damage this enemy ("wallSpikes").
+//   explodes       optional, true if it explodes when it dies.
 //   facing         optional. "travel" means the enemy faces the way it walks instead of turning to
 //                  the player, and only turns to the player to attack. Needed by anything whose
 //                  front matters (a shield) or that walks about without chasing.
@@ -68,6 +72,11 @@
 //                  frames are over. The bolt only marks the spot for delay frames, then hurts
 //                  anyone there for active frames. It may have size (pixels, default 16) and
 //                  recover.
+//                  hypnosis needs range and reach, ring speed, duration (control reversal frames),
+//                  and interval (frames between rings during recovery). It does no damage.
+//                  pound is a jumping ground slam: windup is the hunch, air is the jump duration,
+//                  lock is how long before landing it stops following the player, peak is jump
+//                  height, range is when it starts, and size is the landing square.
 //                  cooldown is the least time between the starts of two shots or swings.
 //                  Both kinds need a clear line of sight to the player, except for a bouncing
 //                  enemy, which ignores walls.
@@ -94,19 +103,25 @@
 //   hopRest, hopFrames, hopSpeed  only for the move "hop": frames resting,
 //                  frames dashing, and pixels per frame while dashing
 //   bounce         the move "bounce" needs a melee attack and a speed above 0. It never rests.
-//   stompFrames, stompRest  only for the move "stomp": frames moving toward the player, then resting
+//   stompFrames, stompRest  only for the move "stomp": frames in each footstep animation, then resting
 //   height         pixels tall, for the jump: a player higher than this does not touch it. Leave it out
 //                  for DEFAULT_ENEMY_HEIGHT, which no jump clears.
 //   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
 //   bouncePeriod   frames between the bounces of a "bounce" move (default 30).
 //   splitOnDeath   optional { minion, count }: spawn that many enemies when this one dies.
+//   damageResist   optional 0 to 0.9: the share of damage from every hit it shrugs off after
+//                  elemental multipliers. Burning damage ignores it.
+//   freezes        true: an Ice hit freezes it for a while. A frozen enemy does nothing and cannot hurt
+//                  the player, the player can push it to slide, and any hit (or hitting a wall while
+//                  sliding) shatters it. Needs shatter.
+//   shatter        { damage, speed }: the eight icicles (cardinals and diagonals) a shattering throws.
 
 const ENEMY_TYPES = Object.freeze({
   Jelly: {
     length: 16,
     width: 16,
     speed: 1,
-    maxHealth: 3,
+    maxHealth: 6,
     detectionRange: 200,
     contactDamage: 1,
     move: "hop",
@@ -121,11 +136,97 @@ const ENEMY_TYPES = Object.freeze({
     resists: ["Fire"],
     color: [220, 80, 80]
   },
+  // Hops like a Jelly, then repeatedly sends slow rings that reverse controls for a while.
+  HypnoJelly: {
+    length: 16,
+    width: 16,
+    speed: 1,
+    maxHealth: 6,
+    detectionRange: 200,
+    contactDamage: 1,
+    move: "hop",
+    hopRest: 40,
+    hopFrames: 14,
+    hopSpeed: 2.2,
+    hopHeight: 10,
+    height: 12,
+    attack: {
+      kind: "hypnosis",
+      cooldown: 240,
+      speed: 0.7,
+      windup: 32,
+      recover: 136,
+      range: 84,
+      reach: 22,
+      duration: 240,
+      interval: 40
+    },
+    boss: false,
+    weakTo: ["Ice"],
+    resists: ["Mind"],
+    color: [230, 150, 200]
+  },
+  // A slow, armored Jelly that jumps high and pounds the ground near the player.
+  MetalJelly: {
+    length: 16,
+    width: 16,
+    speed: 0.6,
+    maxHealth: 10,
+    detectionRange: 200,
+    contactDamage: 1,
+    move: "hop",
+    hopRest: 70,
+    hopFrames: 20,
+    hopSpeed: 1.1,
+    hopHeight: 6,
+    height: 12,
+    damageResist: 0.4,
+    noKnockback: true,
+    attack: {
+      kind: "pound",
+      cooldown: 200,
+      damage: 2,
+      windup: 40,
+      air: 46,
+      lock: 12,
+      peak: 60,
+      recover: 44,
+      range: 100,
+      size: 36
+    },
+    boss: false,
+    weakTo: [],
+    resists: [],
+    color: [160, 160, 170]
+  },
+  // The Splash Jelly: an Ice hit freezes it solid. Hit it frozen, or push it into a wall, and it
+  // shatters into eight icicles.
+  SplashJelly: {
+    length: 16,
+    width: 16,
+    speed: 1,
+    maxHealth: 8,
+    detectionRange: 200,
+    contactDamage: 1,
+    move: "hop",
+    hopRest: 40,
+    hopFrames: 14,
+    hopSpeed: 2.2,
+    hopHeight: 10,
+    height: 12,
+    attack: null,
+    freezes: true,
+    shatter: { damage: 1, speed: 2.4 },
+    boss: false,
+    weakTo: ["Fire"],
+    resists: [],
+    color: [60, 110, 230]
+  },
   BigJelly: {
     length: 32,
     width: 32,
     speed: 0.7,
-    maxHealth: 9,
+    maxHealth: 18,
     detectionRange: 200,
     contactDamage: 1,
     move: "hop",
@@ -144,7 +245,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 16,
     width: 16, // the art is 16x32, but he is tall rather than wide, so the hitbox stays 16x16
     speed: 0.75,
-    maxHealth: 5,
+    maxHealth: 10,
     detectionRange: 160,
     contactDamage: 1,
     move: "wanderChase",
@@ -162,7 +263,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 16,
     width: 16,
     speed: 0.6,
-    maxHealth: 3,
+    maxHealth: 6,
     detectionRange: 260,
     contactDamage: 1,
     move: "keepDistance",
@@ -178,7 +279,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 16,
     width: 16,
     speed: 1.4,
-    maxHealth: 2,
+    maxHealth: 4,
     detectionRange: 220,
     contactDamage: 1,
     move: "erratic",
@@ -188,11 +289,47 @@ const ENEMY_TYPES = Object.freeze({
     weakTo: ["Fire"],
     color: [140, 90, 60]
   },
+  // Guardener's summoned radishes scurry aimlessly, without chasing the player.
+  Radish: {
+    length: 16,
+    width: 16,
+    speed: 1.7,
+    maxHealth: 4,
+    detectionRange: 240,
+    contactDamage: 1,
+    move: "radish",
+    flies: true,
+    attack: null,
+    boss: false,
+    weakTo: ["Mind"],
+    resists: ["Ice"],
+    color: [240, 170, 70]
+  },
+  // A slower Bat with a fuse. Once it spots the player it flies in, slows to a stop and explodes.
+  // It also explodes if killed.
+  BombBat: {
+    length: 16,
+    width: 16,
+    speed: 1,
+    maxHealth: 4,
+    detectionRange: 220,
+    contactDamage: 1,
+    move: "fuse",
+    flies: true,
+    explodes: true,
+    chaseFrames: 150,
+    slowFrames: 90,
+    stopFrames: 45,
+    attack: null,
+    boss: false,
+    weakTo: ["Fire"],
+    color: [220, 60, 20]
+  },
   PeeperJr: {
     length: 16,
     width: 16,
     speed: 0,
-    maxHealth: 4,
+    maxHealth: 8,
     detectionRange: 280,
     contactDamage: 1,
     move: "none", // a turret that turns to track the player. It can be knocked back.
@@ -215,7 +352,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 32,
     width: 32,
     speed: 0.9, // it bounces after the player the whole time, along one axis at a time
-    maxHealth: 5,
+    maxHealth: 10,
     detectionRange: 220,
     contactDamage: 1,
     move: "bounce",
@@ -233,7 +370,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 16,
     width: 16,
     speed: 0,
-    maxHealth: 4,
+    maxHealth: 8,
     detectionRange: 240,
     contactDamage: 1,
     move: "none", // a turret
@@ -257,15 +394,17 @@ const ENEMY_TYPES = Object.freeze({
     length: 64,
     width: 64,
     speed: 1,
-    maxHealth: 40,
+    maxHealth: 80,
     detectionRange: 400,
     contactDamage: 2,
     move: "stomp",
-    stompFrames: 12,
-    stompRest: 12,
+    stompFrames: 24,
+    stompRest: 8,
     noKnockback: true,
     // Now and then it stops, charges up, and fires one shot at the player.
     attack: { kind: "shoot", cooldown: 120, damage: 1, speed: 3, windup: 20, recover: 10, lead: 0.5,
+      slam: { kind: "pound", cooldown: 120, damage: 2, windup: 36, air: 48, lock: 20, peak: 56,
+        recover: 24, range: 260, size: 40 },
       color: [200, 60, 220] },
     phases: [
       {
@@ -284,7 +423,9 @@ const ENEMY_TYPES = Object.freeze({
           windup: 14,
           recover: 10,
           lead: 0.5,
-          color: [255, 120, 60]
+          color: [255, 120, 60],
+          slam: { kind: "pound", cooldown: 75, damage: 2, windup: 28, air: 40, lock: 18, peak: 56,
+            recover: 18, range: 260, size: 40 }
         }
       }
     ],
@@ -303,7 +444,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 64,
     width: 64,
     speed: 0.8,
-    maxHealth: 130,
+    maxHealth: 260,
     detectionRange: 500,
     contactDamage: 1,
     move: "chase",
@@ -344,11 +485,72 @@ const ENEMY_TYPES = Object.freeze({
     color: [60, 40, 140]
   },
 
+  // Guardener walks in short steps, sends out a jumpable expanding wave, and summons radishes.
+  // It is a heavy miniboss and cannot be knocked back.
+  Guardener: {
+    length: 64,
+    width: 64,
+    speed: 0.8,
+    maxHealth: 48,
+    detectionRange: 500,
+    contactDamage: 1,
+    move: "guardener",
+    guardenerStepFrames: 18,
+    guardenerRestFrames: 24,
+    noKnockback: true,
+    attack: {
+      kind: "guardenerSlam",
+      cooldown: 180,
+      damage: 1,
+      windup: 54,
+      recover: 28,
+      summon: {
+        minion: "Radish",
+        count: 3,
+        max: 6,
+        every: 1,
+        spawnAnywhere: true,
+        spawnEffect: false,
+        dropHeight: 480
+      },
+      color: [248, 184, 0]
+    },
+    lootTable: "elite",
+    boss: true,
+    weakTo: ["Fire"],
+    resists: ["Ice"],
+    color: [248, 184, 0]
+  },
+
+  // The miniboss of the second dungeon. He spins in place until the player launches him; only wall
+  // spikes can hurt him.
+  Ballrog: {
+    length: 60,
+    width: 60,
+    speed: 1.1,
+    maxHealth: 8,
+    detectionRange: 600,
+    contactDamage: 1,
+    move: "spin",
+    spinRate: 0.035, // radians per frame at normal speed (about 3 seconds a turn)
+    spinBoost: 0.4,
+    maxSpinLevel: 4,
+    damageOnlyFrom: "wallSpikes",
+    noKnockback: true,
+    attack: { kind: "ballrogBurst", cooldown: 1, damage: 1, speed: 2.2, count: 10, spread: 36,
+      color: [255, 120, 40] },
+    lootTable: "elite",
+    boss: true, // health bar, always spawns, never falls
+    weakTo: ["Ice"],
+    resists: ["Fire"],
+    color: [200, 40, 40]
+  },
+
   Blockette: {
     length: 16,
     width: 16,
     speed: 0.5,
-    maxHealth: 4,
+    maxHealth: 8,
     detectionRange: 0, // it never notices the player: it just walks its route
     contactDamage: 1,
     move: "patrol",
@@ -364,12 +566,33 @@ const ENEMY_TYPES = Object.freeze({
     color: [60, 150, 60]
   },
 
+  // A Blockette with a tennis racket in place of the shield: it knocks shots back at the player
+  // from any side. A sword still gets through.
+  Rackette: {
+    length: 16,
+    width: 16,
+    speed: 0.5,
+    maxHealth: 8,
+    detectionRange: 0,
+    contactDamage: 1,
+    move: "patrol",
+    patrol: "follow",
+    facing: "travel",
+    deflects: true,
+    swingFrames: 18,
+    attack: null,
+    boss: false,
+    weakTo: ["Mind"],
+    resists: ["Fire"],
+    color: [60, 170, 200]
+  },
+
   // The Shadow Wizard Money Gang. None of them chase: they amble about and attack a player they see.
   ShadowWizardPurple: {
     length: 16,
     width: 16,
     speed: 0.4,
-    maxHealth: 3,
+    maxHealth: 6,
     detectionRange: 200,
     contactDamage: 1,
     move: "wander",
@@ -383,11 +606,29 @@ const ENEMY_TYPES = Object.freeze({
     resists: ["Mind"],
     color: [90, 60, 200]
   },
+  // The Digger: wanders like a Shadow Wizard, and when it sees the player it winds up and shovels a
+  // boulder at them. The boulder hops along the floor and breaks on a wall or in a pit.
+  Digger: {
+    length: 16,
+    width: 16,
+    speed: 0.4,
+    maxHealth: 16,
+    detectionRange: 200,
+    contactDamage: 1,
+    move: "wander",
+    facing: "travel",
+    attack: { kind: "shoot", cooldown: 170, damage: 1, speed: 1.6, windup: 54, recover: 24,
+      projectile: "boulder", color: [150, 100, 50] },
+    boss: false,
+    weakTo: ["Mind"],
+    resists: ["Fire"],
+    color: [150, 100, 50]
+  },
   ShadowWizardYellow: {
     length: 16,
     width: 16, // the art is 16x32, but the hitbox stays 16x16
     speed: 0.4,
-    maxHealth: 4,
+    maxHealth: 8,
     detectionRange: 56, // only close up
     contactDamage: 1,
     move: "wander",
@@ -408,7 +649,7 @@ const ENEMY_TYPES = Object.freeze({
     length: 32,
     width: 32,
     speed: 0.3,
-    maxHealth: 6,
+    maxHealth: 12,
     detectionRange: 220,
     contactDamage: 1,
     move: "wander",
@@ -452,7 +693,10 @@ const ENEMY_ATTACK_KEYS = Object.freeze({
   shoot: ["cooldown", "damage", "speed"],
   melee: ["cooldown", "damage", "reach", "windup", "recover"],
   zap: ["cooldown", "damage", "reach", "windup", "recover"],
-  strike: ["cooldown", "damage", "windup", "delay", "active"]
+  strike: ["cooldown", "damage", "windup", "delay", "active"],
+  guardenerSlam: ["cooldown", "damage", "windup", "recover"],
+  hypnosis: ["cooldown", "speed", "windup", "recover", "range", "reach", "duration", "interval"],
+  pound: ["cooldown", "damage", "windup", "air", "lock", "peak", "recover", "range", "size"]
 });
 
 // Checks one attack table, used for the base attack and for each phase attack.
@@ -495,7 +739,7 @@ function checkEnemyAttack(attackTable, bad) {
   if (attack.inLine !== undefined && attack.kind !== "shoot" && attack.kind !== "zap") {
     bad("attack.inLine is only for a shoot or a zap");
   }
-  if (attack.kind === "shoot") {
+  if (attack.kind === "shoot" || attack.kind === "guardenerSlam") {
     if (attack.shotHeight !== undefined && !isNumberAtLeast(attack.shotHeight, 0)) {
       bad("attack.shotHeight must be at least 0 or left out");
     }
@@ -550,6 +794,15 @@ function checkEnemyAttack(attackTable, bad) {
     }
     if (!isColor(attack.color)) {
       bad("attack.color must be [r, g, b]");
+    }
+  }
+  if (attack.slam !== undefined) {
+    if (attack.kind !== "shoot" || !attack.slam || typeof attack.slam !== "object") {
+      bad("attack.slam must be a pound attack attached to a shoot attack");
+    } else if (attack.slam.kind !== "pound") {
+      bad("attack.slam.kind must be pound");
+    } else {
+      checkEnemyAttack(attack.slam, (message) => bad("attack.slam " + message));
     }
   }
 }
@@ -674,6 +927,24 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.noKnockback !== undefined && typeof type.noKnockback !== "boolean") {
       bad("noKnockback must be true or false");
     }
+    if (type.damageResist !== undefined
+        && !(typeof type.damageResist === "number" && type.damageResist >= 0 && type.damageResist <= 0.9)) {
+      bad("damageResist must be a number from 0 to 0.9");
+    }
+    if (type.deflects !== undefined && typeof type.deflects !== "boolean") {
+      bad("deflects must be true or false");
+    }
+    if (type.deflects === true && !isNumberAtLeast(type.swingFrames, 1)) {
+      bad("deflects needs swingFrames of at least 1");
+    } else if (type.swingFrames !== undefined && !isNumberAtLeast(type.swingFrames, 1)) {
+      bad("swingFrames must be a number of at least 1 or left out");
+    }
+    if (type.explodes !== undefined && typeof type.explodes !== "boolean") {
+      bad("explodes must be true or false");
+    }
+    if (type.damageOnlyFrom !== undefined && type.damageOnlyFrom !== "wallSpikes") {
+      bad('damageOnlyFrom must be "wallSpikes" or left out');
+    }
     if (type.move === "patrol" && !isPatrolPath(type.patrol)) {
       bad('patrol needs "follow" or a patrol list of { dx, dy } tile offsets, not all zero');
     }
@@ -702,6 +973,13 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
         }
       }
     }
+    if (type.move === "guardener") {
+      for (const key of ["guardenerStepFrames", "guardenerRestFrames"]) {
+        if (!isNumberAtLeast(type[key], 1)) {
+          bad(type.move + " needs " + key + " of at least 1");
+        }
+      }
+    }
     if (type.move === "bounce") {
       if (!(type.attack && type.attack.kind === "melee")) {
         bad("bounce needs a melee attack");
@@ -710,8 +988,28 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
         bad("bounce needs speed above 0");
       }
     }
+    if (type.move === "fuse") {
+      for (const key of ["chaseFrames", "slowFrames", "stopFrames"]) {
+        if (!isNumberAtLeast(type[key], 1)) {
+          bad("fuse needs " + key + " of at least 1");
+        }
+      }
+      if (type.explodes !== true) {
+        bad("fuse needs explodes true");
+      }
+    }
     if (type.attack !== null) {
       checkEnemyAttack(type.attack, bad);
+    }
+    if (type.freezes !== undefined && type.freezes !== true) {
+      bad("freezes must be true when given");
+    }
+    if (type.freezes === true) {
+      const shatter = type.shatter;
+      if (!shatter || typeof shatter.damage !== "number" || shatter.damage < 0
+          || typeof shatter.speed !== "number" || shatter.speed <= 0) {
+        bad("freezes needs shatter { damage, speed }");
+      }
     }
     if (type.splitOnDeath !== undefined) {
       const split = type.splitOnDeath;

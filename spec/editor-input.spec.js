@@ -60,6 +60,18 @@ describe("EditorSession", function () {
       expect(session.selected).toBe("#");
     });
 
+    it("only offers wall spikes in rooms with Ballrog", function () {
+      session.selectCategory("objects");
+      const spikeButton = () => editorLayout(session).widgets.find((item) => item.id === "pal:" + WALL_SPIKE_TOOL);
+      expect(spikeButton().disabled).toBe(true);
+      expect(spikeButton().disabledReason).toBe("Wall spikes need Ballrog in the room.");
+      expect(session.selectItem(WALL_SPIKE_TOOL)).toBe(false);
+      session.editor.paint(12, 7, "R");
+      expect(spikeButton().disabled).toBe(false);
+      expect(spikeButton().disabledReason).toBeNull();
+      expect(session.selectItem(WALL_SPIKE_TOOL)).toBe(true);
+    });
+
     it("switches categories and keeps the selected tool in the visible palette", function () {
       expect(session.paletteCategory).toBe("terrain");
       expect(session.handleWidget("category:enemies")).toBeNull();
@@ -269,6 +281,26 @@ describe("EditorSession", function () {
   });
 
   describe("buttons", function () {
+    it("configures a throwaway Play Test loadout", function () {
+      session.handleWidget("test-loadout");
+      expect(session.testLoadoutOpen).toBe(true);
+      session.handleWidget("test-class:Ice");
+      session.handleWidget("test-weapon:Freezer");
+      session.handleWidget("test-all-skills");
+      session.handleWidget("test-all-skills");
+      expect(session.testClass).toBe("Ice");
+      expect(session.testWeapon).toBe("Freezer");
+      expect(session.testAllSkills).toBe(true);
+      session.handleWidget("test-loadout-close");
+      expect(session.testLoadoutOpen).toBe(false);
+      const effect = session.handleWidget("test");
+      expect(effect.loadout).toEqual({
+        mageClass: "Ice",
+        weapon: "Freezer",
+        allSkills: true
+      });
+    });
+
     it("changes the kind of room and the size", function () {
       session.handleWidget("role:boss");
       expect(session.editor.role).toBe("boss");
@@ -303,7 +335,15 @@ describe("EditorSession", function () {
     });
 
     it("starts a Play Test only for a room with no problems", function () {
-      expect(session.handleWidget("test")).toEqual({ type: "test", template: session.editor.toTemplate() });
+      expect(session.handleWidget("test")).toEqual(jasmine.objectContaining({
+        type: "test",
+        template: session.editor.toTemplate(),
+        loadout: jasmine.objectContaining({
+          mageClass: "Fire",
+          weapon: "Fireballer",
+          allSkills: true
+        })
+      }));
       session.editor.paint(23, 6, "#");
       session.editor.paint(0, 6, "#");
       expect(session.handleWidget("test")).toBeNull();
@@ -425,7 +465,7 @@ describe("The room editor's screen layout", function () {
       expect(categoryIds).not.toContain("path");
     }
     for (const id of ["name", "test", "save", "export", "export-all", "undo", "redo", "eraser", "clear",
-      "library", "new", "back", "role:start", "role:normal", "role:boss", "role:key", "role:chest",
+      "library", "new", "test-loadout", "back", "role:start", "role:normal", "role:boss", "role:key", "role:chest",
       "cols-", "cols+", "rows-", "rows+",
       "stage:0", "stage:1", "stage:2"]) {
       expect(ids).toContain(id);

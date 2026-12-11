@@ -58,6 +58,11 @@ function drawEnemySquare(enemy, alpha = 255) {
 }
 
 // Boss health bar for the top of the screen, with a tick at each phase threshold.
+function bossBarTitle(enemy) {
+  const names = { BrassWidow: "Brass Widow", DemonKnight: "Demon Knight" };
+  return names[enemy.typeName] || enemy.typeName;
+}
+
 function drawBossBar(enemy) {
   const barWidth = 480;
   const barHeight = 16;
@@ -68,7 +73,7 @@ function drawBossBar(enemy) {
   textSize(14);
   noStroke();
   fill(255);
-  text(enemy.typeName === "BrassWidow" ? "Brass Widow" : enemy.typeName, CANVAS_WIDTH / 2, y - 4);
+  text(bossBarTitle(enemy), CANVAS_WIDTH / 2, y - 4);
   fill(40);
   rect(x, y, barWidth, barHeight);
   fill(220, 50, 50);
@@ -150,12 +155,19 @@ function drawEnemy(enemy) {
     return;
   }
   if (enemy.rig) { drawBrassWidow(enemy); return; }
-  // The shadow stays on the ground; the enemy is drawn higher while it hops or bounces.
-  if (enemy.type.hopHeight) {
+  // The shadow stays on the ground while the enemy hops, bounces or slams from above.
+  if (enemy.type.hopHeight || enemy.type.move === "radish" || enemy.z > 0) {
     drawShadow(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width, enemy.length, enemy.z);
   }
   push();
   translate(0, -enemy.z);
+  const slowing = enemy.type.explodes && enemy.fuse > enemy.type.chaseFrames;
+  const blink = slowing && enemy.fuse > enemy.type.chaseFrames + enemy.type.slowFrames ? 4 : 9;
+  if (slowing && Math.floor(enemy.fuse / blink) % 2 === 0) {
+    noStroke();
+    fill(255, 220, 80, 170);
+    circle(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width / 2, enemy.length * 1.5);
+  }
   // Facing up we see his back, so the bolt goes under the sprite. Every other side, it is on top.
   if (enemy.facingDir === "up") {
     drawEnemyZap(enemy);
@@ -179,9 +191,16 @@ function drawShotSprite(p, sprite) {
     const eighths = Math.round(Math.atan2(p.vel.y, p.vel.x) / (Math.PI / 4));
     const diagonal = Math.abs(eighths) % 2 === 1;
     frames = diagonal ? sprite.diagonalFrames : sprite.frames;
-    turn = eighths * (Math.PI / 4) - (diagonal ? (3 * Math.PI) / 4 : Math.PI / 2);
+    // The straight picture points down and the diagonal one down and left, unless the sprite says.
+    const base = diagonal
+      ? (sprite.diagonalBase === undefined ? (3 * Math.PI) / 4 : sprite.diagonalBase)
+      : (sprite.straightBase === undefined ? Math.PI / 2 : sprite.straightBase);
+    turn = eighths * (Math.PI / 4) - base;
   }
-  const frame = frames[Math.floor(p.age / sprite.frameTime) % frames.length];
+  const index = typeof p.frameIndex === "function"
+    ? p.frameIndex()
+    : Math.floor(p.age / sprite.frameTime) % frames.length;
+  const frame = frames[index];
   const w = frame.w || ENEMY_SPRITE_SIZE;
   const h = frame.h || ENEMY_SPRITE_SIZE;
   push();
@@ -239,11 +258,40 @@ function drawLightningStrike(p) {
 }
 
 function drawEnemyProjectile(p) {
+  if (p.isStomp) {
+    return; // the landing is shown by the dust the run adds
+  }
+  if (p.reflected) {
+    drawProjectile(p);
+    return;
+  }
+  if (p.isGuardenerShockwave) {
+    push();
+    noFill();
+    stroke(248, 184, 0, 230);
+    strokeWeight(5);
+    ellipse(p.origin.x, p.origin.y, p.radius * 2, p.radius * 2);
+    stroke(255, 220, 90, 130);
+    strokeWeight(2);
+    ellipse(p.origin.x, p.origin.y, Math.max(0, p.radius * 2 - 8), Math.max(0, p.radius * 2 - 8));
+    pop();
+    return;
+  }
   if (p.isStrike) {
     drawLightningStrike(p);
     return;
   }
   const art = p.shooter ? ENEMY_ART[p.shooter] : null;
+  if (art && art.projectile && p.isBoulder) {
+    if (!p.fallingIntoPit) {
+      drawShadow(p.pos.x + p.length / 2, p.pos.y + p.width / 2, p.width, p.z);
+    }
+    push();
+    translate(0, -p.z); // hopping along the floor
+    drawShotSprite(p, art.projectile);
+    pop();
+    return;
+  }
   if (art && art.projectile) {
     drawShotSprite(p, art.projectile);
     return;
@@ -325,10 +373,9 @@ function drawDamageNumbers(numbers) {
   textSize(12);
   stroke(0);
   strokeWeight(2);
-  fill(255);
   for (const number of numbers) {
-    fill(...(number.blocked?[172,210,255]:[255,255,255]));
-    text(number.blocked?"BLOCKED":Math.round(number.amount * 10) / 10, number.x, number.y - 8 - number.age * 0.5);
+    fill(...(number.blocked ? [172, 210, 255] : number.element ? getElementColor(number.element) : [255, 255, 255]));
+    text(number.blocked ? "BLOCKED" : Math.round(number.amount * 10) / 10, number.x, number.y - 8 - number.age * 0.5);
   }
   pop();
 }

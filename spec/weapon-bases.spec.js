@@ -1,9 +1,12 @@
 // The random weapon base table.
 
 describe("Weapon bases", function () {
-  it("has 5 melee and 5 ranged bases, all valid", function () {
+  it("has the standard and special melee bases plus five ranged bases, all valid", function () {
     expect(WEAPON_BASES.filter((b) => b.kind === "melee").map((b) => b.name))
-      .toEqual(["Dagger", "Sword", "Spear", "Axe", "Hammer"]);
+      .toEqual([
+        "Dagger", "Sword", "Spear", "Axe", "Hammer",
+        "Ice Spike", "Burn Ball", "Brainstorm Fist"
+      ]);
     expect(WEAPON_BASES.filter((b) => b.kind === "ranged").map((b) => b.name))
       .toEqual(["Wand", "Staff", "Tome", "Orb", "Scepter"]);
     for (const base of WEAPON_BASES) {
@@ -17,6 +20,16 @@ describe("Weapon bases", function () {
         expect(base[stat].length).toBe(2);
       }
     }
+  });
+
+  it("keeps the special weapons' native element and identifies their handmade attack", function () {
+    expect(WEAPON_BASES.filter((base) => base.specialWeapon).map((base) =>
+      [base.specialWeapon, base.element]
+    )).toEqual([
+      ["IceSpike", "Ice"],
+      ["BurnBall", "Fire"],
+      ["BrainstormFist", "Mind"]
+    ]);
   });
 
   it("reports a missing or backwards range and a bad kind", function () {

@@ -14,11 +14,14 @@ const EDITOR_PALETTE_TOP = EDITOR_CATEGORY_TOP + 2 * EDITOR_CATEGORY_ROW_STEP + 
 const EDITOR_LIBRARY_ROWS = 14; // rooms shown at once in the library
 const EDITOR_LIBRARY_ROW_HEIGHT = 34;
 const EDITOR_LIBRARY_AREA = Object.freeze({ x: 184, y: 112, w: 856 });
+const EDITOR_TEST_CLASSES = Object.freeze(["Fire", "Ice", "Mind"]);
 
 const EDITOR_PALETTE_CATEGORIES = Object.freeze([
   Object.freeze({ id: "terrain", label: "Terrain", chars: Object.freeze(["#", ".", "o", "x"]) }),
   Object.freeze({ id: "markers", label: "Markers", chars: Object.freeze(["+", "=", ">", "@"]) }),
-  Object.freeze({ id: "objects", label: "Objects", chars: Object.freeze(["C", "k", "$", "b", "q", "^", "!", "F", "W", "N"]) }),
+  Object.freeze({ id: "objects", label: "Objects", chars: Object.freeze([
+    "C", "k", "$", "b", "q", "^", "w", "!", "F", "W", "N"
+  ]) }),
   Object.freeze({ id: "enemies", label: "Enemies", enemyTypes: true })
 ]);
 
@@ -30,6 +33,16 @@ function editorCategoryChars(category) {
 
 function editorCategoryFor(char) {
   return EDITOR_PALETTE_CATEGORIES.find((category) => editorCategoryChars(category).includes(char)) || null;
+}
+
+function editorPaletteDisabledReason(item, editor) {
+  if (item.roles && !item.roles.includes(editor.role)) {
+    return item.label + " is only for " + item.roles.join(" or ") + " rooms.";
+  }
+  if (item.char === WALL_SPIKE_TOOL && !editor.hasBallrog()) {
+    return "Wall spikes need Ballrog in the room.";
+  }
+  return null;
 }
 
 // Every tile on the straight line between two tiles, so a fast drag leaves no gaps.
@@ -87,6 +100,10 @@ class EditorSession {
     this.hoverId = null; // the widget the mouse is resting on
     this.hoverFrames = 0;
     this.open(new RoomEditor(), [false, false, false], null);
+    this.testLoadoutOpen = false;
+    this.testClass = "Fire";
+    this.testWeapon = "Fireballer";
+    this.testAllSkills = true;
   }
 
   // Starts working on a room. savedName is the name it has in the library, or null if it is not there.
@@ -194,8 +211,9 @@ class EditorSession {
     if (item === null) {
       return false;
     }
-    if (item.roles && !item.roles.includes(this.editor.role)) {
-      this.say(item.label + " is only for " + item.roles.join(" or ") + " rooms.");
+    const disabledReason = editorPaletteDisabledReason(item, this.editor);
+    if (disabledReason !== null) {
+      this.say(disabledReason);
       return false;
     }
     this.paletteCategory = editorCategoryFor(char).id;
@@ -485,6 +503,34 @@ class EditorSession {
     this.stages[index] = !this.stages[index];
   }
 
+  setTestClass(mageClass) {
+    if (!EDITOR_TEST_CLASSES.includes(mageClass)) {
+      return false;
+    }
+    this.testClass = mageClass;
+    return true;
+  }
+
+  setTestWeapon(weaponName) {
+    if (!Object.hasOwn(WEAPON_DEFS, weaponName)) {
+      return false;
+    }
+    this.testWeapon = weaponName;
+    return true;
+  }
+
+  toggleTestAllSkills() {
+    this.testAllSkills = !this.testAllSkills;
+  }
+
+  openTestLoadout() {
+    this.testLoadoutOpen = true;
+  }
+
+  closeTestLoadout() {
+    this.testLoadoutOpen = false;
+  }
+
   // The text to copy for the room on the screen.
   exportText() {
     return roomExportText({ ...this.editor.toTemplate(), stages: this.stages });
@@ -507,7 +553,17 @@ class EditorSession {
       this.nameFocused = false;
       this.nameSelected = false;
     }
-    if (id === "name") {
+    if (id === "test-loadout") {
+      this.openTestLoadout();
+    } else if (id === "test-loadout-close") {
+      this.closeTestLoadout();
+    } else if (id.startsWith("test-class:")) {
+      this.setTestClass(id.slice(11));
+    } else if (id.startsWith("test-weapon:")) {
+      this.setTestWeapon(id.slice(12));
+    } else if (id === "test-all-skills") {
+      this.toggleTestAllSkills();
+    } else if (id === "name") {
       this.focusName();
     } else if (id.startsWith("role:")) {
       this.setRole(id.slice(5));
@@ -559,7 +615,15 @@ class EditorSession {
         this.say("Fix this before testing: " + problems[0]);
         return null;
       }
-      return { type: "test", template: this.editor.toTemplate() };
+      return {
+        type: "test",
+        template: this.editor.toTemplate(),
+        loadout: {
+          mageClass: this.testClass,
+          weapon: this.testWeapon,
+          allSkills: this.testAllSkills
+        }
+      };
     }
     return null;
   }
@@ -568,6 +632,13 @@ class EditorSession {
   // the page should not act on it too), effect is what the sketch should do, as for handleWidget.
   handleKey({ key, keyCode, ctrl = false, shift = false }) {
     const done = (effect = null) => ({ handled: true, effect });
+    if (this.testLoadoutOpen) {
+      if (keyCode === 27) {
+        this.closeTestLoadout();
+        return done();
+      }
+      return { handled: false, effect: null };
+    }
     if (this.mode === "library") {
       if (keyCode === 38 || keyCode === 87) {
         this.moveLibrary(-1);
@@ -658,10 +729,11 @@ function editorLayout(session) {
   const categoryChars = editorCategoryChars(category);
   const paletteItems = EDITOR_PALETTE.filter((item) => categoryChars.includes(item.char));
   paletteItems.forEach((item, i) => {
-    const disabled = Boolean(item.roles) && !item.roles.includes(editor.role);
+    const disabledReason = editorPaletteDisabledReason(item, editor);
     add("pal:" + item.char, 12 + (i % 2) * 84,
       EDITOR_PALETTE_TOP + Math.floor(i / 2) * EDITOR_PALETTE_ROW_STEP, 80, EDITOR_PALETTE_ROW_STEP, item.label,
-      { char: item.char, on: !session.eraser && session.selected === item.char, disabled });
+      { char: item.char, on: !session.eraser && session.selected === item.char,
+        disabled: disabledReason !== null, disabledReason });
   });
   const x = 1056;
   add("test", x, 64, 212, 44, "Play Test", { primary: true });
@@ -672,12 +744,32 @@ function editorLayout(session) {
   add("redo", x + 109, 192, 103, 32, "Redo", { disabled: editor.redoStack.length === 0 });
   add("eraser", x, 230, 103, 32, "Eraser", { on: session.eraser });
   add("clear", x + 109, 230, 103, 32, "Clear");
-  add("library", x, 268, 103, 32, "Library");
-  add("new", x + 109, 268, 103, 32, "New");
+  add("test-loadout", x, 268, 212, 32, "Test Loadout");
+  add("library", x, 306, 103, 32, "Library");
+  add("new", x + 109, 306, 103, 32, "New");
   DUNGEON_DEFINITIONS.forEach((definition, i) => {
-    add("stage:" + i, x, 334 + i * 32, 212, 28, definition.name, { on: session.stages[i] === true, checkbox: true });
+    add("stage:" + i, x, 366 + i * 32, 212, 28, definition.name, { on: session.stages[i] === true, checkbox: true });
   });
   add("back", x, 660, 212, 32, "Back to title");
+
+  if (session.testLoadoutOpen) {
+    const modalX = 300;
+    const modalY = 170;
+    add("test-loadout-close", modalX + 548, modalY + 12, 88, 32, "Close");
+    EDITOR_TEST_CLASSES.forEach((mageClass, i) => {
+      add("test-class:" + mageClass, modalX + 24 + i * 108, modalY + 82, 100, 36, mageClass,
+        { on: session.testClass === mageClass });
+    });
+    Object.keys(WEAPON_DEFS).forEach((weaponName, i) => {
+      const weaponLabel = WEAPON_DEFS[weaponName].options.name;
+      add("test-weapon:" + weaponName,
+        modalX + 24 + (i % 2) * 306,
+        modalY + 150 + Math.floor(i / 2) * 44,
+        298, 36, weaponLabel, { on: session.testWeapon === weaponName });
+    });
+    add("test-all-skills", modalX + 24, modalY + 338, 298, 36, "Give all skills",
+      { checkbox: true, on: session.testAllSkills });
+  }
 
   const area = EDITOR_GRID_AREA;
   const cell = Math.max(8, Math.floor(Math.min(area.w / editor.cols, area.h / editor.rows)));
