@@ -53,6 +53,9 @@
 //                  by shooting along a side while the player is off at an angle) and stare
 //                  (frames the player must stay in sight before the enemy shoots; losing sight
 //                  starts the count again).
+//                  A shoot may have symbols: a list of names, one of which each shot is given (shot.symbol,
+//                  picked with enemy.rng, never the same twice in a row), so the art can draw a
+//                  different picture for each shot (see projectile.symbolNames in enemy-art.js).
 //                  Every shoot may also have recover (frames standing still after the shot, for
 //                  the art) and volleys: a list of { count, spread } that it fires in turn, over
 //                  and over, instead of count and spread.
@@ -89,6 +92,11 @@
 //                  times as much. resists is the same for elements that hurt it
 //                  ELEMENT_RESIST_MULTIPLIER times as much. Neutral hits (the sword) and other
 //                  elements do normal damage. An element cannot be in both lists.
+//   reflect        (inside a shoot attack) { damage, speed, heal }: its shots are orbs that a sword
+//                  swing sends back. A blue orb sent back flies home at that speed and hurts the
+//                  shooter for that damage. A cursed one heals it by heal instead. A volley may
+//                  list kinds ("blue" or "cursed") and speeds, one for each orb in turn.
+//   reflectOnly    optional, true for an enemy that nothing hurts except its own orbs sent back
 //   boss           true shows a health bar at the top of the screen
 //   phases         optional list like [{ below: 0.5, speed: 1.6, move: "chase", attack: {...} }].
 //                  While health / maxHealth is below `below`, the phase's speed, move and
@@ -115,6 +123,9 @@
 //                  the player, the player can push it to slide, and any hit (or hitting a wall while
 //                  sliding) shatters it. Needs shatter.
 //   shatter        { damage, speed }: the eight icicles (cardinals and diagonals) a shattering throws.
+//   editorOnly     optional, true for an enemy that only a person can place in the room editor. It
+//                  is never in a dungeon's rooms, caves, minibosses or summons. Every random pool
+//                  must take its types from naturalEnemyTypeNames(), never from ENEMY_TYPE_NAMES.
 
 const ENEMY_TYPES = Object.freeze({
   Jelly: {
@@ -645,6 +656,28 @@ const ENEMY_TYPES = Object.freeze({
     resists: ["Fire"],
     color: [250, 160, 60]
   },
+  // Easter egg: our CS professor, for the room editor only (editorOnly). He paces about with his
+  // calculator and fires two math and computer science symbols at a time (attack.symbols).
+  Riley: {
+    length: 16,
+    width: 16, // the art is 16x32, tall rather than wide, like the Ghoul
+    speed: 0.5,
+    maxHealth: 6,
+    detectionRange: 240,
+    contactDamage: 1,
+    move: "keepDistance",
+    keepRange: 100,
+    attack: { kind: "shoot", cooldown: 130, damage: 1, speed: 2.2, count: 2, spread: 14, windup: 20,
+      lead: 0.3, color: [250, 250, 240],
+      symbols: ["integral", "sigma", "zeta", "epsilon", "pi", "delta", "infinity", "sqrt", "partial",
+        "braces", "angles", "arrow", "bigO", "lambda", "xor", "null", "binary", "hash", "andand",
+        "oror"] },
+    editorOnly: true,
+    boss: false,
+    weakTo: ["Fire"], // paper burns
+    resists: ["Mind"],
+    color: [60, 130, 110]
+  },
   ShadowWizardGreen: {
     length: 32,
     width: 32,
@@ -662,10 +695,78 @@ const ENEMY_TYPES = Object.freeze({
     weakTo: ["Mind"],
     resists: ["Ice"],
     color: [0, 160, 0]
+  },
+
+  // A mini boss. Nothing hurts it but its own blue orbs sent back with a sword swing. Cursed
+  // (purple) orbs heal it if sent back, so they are for dodging. Later throws mix speeds and kinds.
+  MirrorSprite: {
+    length: 32,
+    width: 32,
+    speed: 0.8,
+    maxHealth: 14,
+    detectionRange: 300,
+    contactDamage: 1,
+    move: "keepDistance",
+    keepRange: 150,
+    noKnockback: true,
+    flies: true,
+    attack: { kind: "shoot", cooldown: 170, damage: 1, speed: 1.6, windup: 50, recover: 20,
+      reflect: { damage: 1, speed: 3.4, heal: 1 }, color: [255, 220, 120] },
+    phases: [
+      {
+        // Two orbs at different speeds, so they arrive apart, and now and then a cursed one.
+        below: 0.7,
+        attack: {
+          kind: "shoot",
+          cooldown: 150,
+          damage: 1,
+          speed: 1.6,
+          volleys: [
+            { count: 1, spread: 0 },
+            { count: 2, spread: 40, speeds: [1.4, 2.4] },
+            { count: 1, spread: 0, kinds: ["cursed"] }
+          ],
+          windup: 50,
+          recover: 20,
+          reflect: { damage: 1, speed: 3.4, heal: 1 },
+          color: [255, 220, 120]
+        }
+      },
+      {
+        // Blue and cursed mixed in the same throw, and one fast single.
+        below: 0.35,
+        attack: {
+          kind: "shoot",
+          cooldown: 135,
+          damage: 1,
+          speed: 1.8,
+          volleys: [
+            { count: 2, spread: 36, kinds: ["blue", "cursed"], speeds: [2, 1.5] },
+            { count: 3, spread: 30, kinds: ["blue", "cursed", "blue"], speeds: [1.6, 1.6, 2.2] },
+            { count: 1, spread: 0, speeds: [2.6] }
+          ],
+          windup: 45,
+          recover: 20,
+          reflect: { damage: 1, speed: 3.4, heal: 1 },
+          color: [255, 220, 120]
+        }
+      }
+    ],
+    lootTable: "miniboss",
+    boss: true,
+    reflectOnly: true,
+    weakTo: ["Mind"],
+    resists: ["Ice"],
+    color: [190, 220, 255]
   }
 });
 
 const ENEMY_TYPE_NAMES = Object.freeze(Object.keys(ENEMY_TYPES));
+
+// The enemy types that may turn up on their own: every random pool uses this, not ENEMY_TYPE_NAMES.
+function naturalEnemyTypeNames(types = ENEMY_TYPES) {
+  return Object.keys(types).filter((name) => types[name].editorOnly !== true);
+}
 
 // Makes an enemy of the named type. Throws on an unknown name so a typo is loud.
 // Pass spawnIn as true in the game so the enemy is harmless for a moment while it appears.
@@ -727,6 +828,20 @@ function checkEnemyAttack(attackTable, bad) {
       bad("attack.recover must be at least 0");
     }
   }
+  if (attack.reflect !== undefined) {
+    const reflect = attack.reflect;
+    if (attack.kind !== "shoot" || !reflect || !isNumberAtLeast(reflect.damage, 0.01)
+        || !isNumberAtLeast(reflect.speed, 0.01) || !isNumberAtLeast(reflect.heal, 0.01)) {
+      bad("attack.reflect must be { damage, speed, heal } above 0, and only a shoot has one");
+    }
+    for (const volley of attack.volleys || []) {
+      const kinds = volley.kinds || [];
+      const speeds = volley.speeds || [];
+      if (!kinds.every((k) => MIRROR_ORB_KINDS.includes(k)) || !speeds.every((v) => v > 0)) {
+        bad("a volley's kinds must be blue or cursed, and its speeds above 0");
+      }
+    }
+  }
   if (attack.sideRaise !== undefined && (attack.kind !== "zap" || !isNumberAtLeast(attack.sideRaise, 0))) {
     bad("attack.sideRaise must be a number of at least 0, and only a zap has one");
   }
@@ -782,12 +897,17 @@ function checkEnemyAttack(attackTable, bad) {
     }
     const summon = attack.summon;
     if (summon !== undefined) {
-      const good = summon && Object.keys(ENEMY_TYPES).includes(summon.minion)
+      const good = summon && naturalEnemyTypeNames().includes(summon.minion)
         && isNumberAtLeast(summon.count, 1) && isNumberAtLeast(summon.max, 1)
         && isNumberAtLeast(summon.every, 1);
       if (!good) {
         bad("attack.summon must be { minion (an enemy type), count, max, every }");
       }
+    }
+    if (attack.symbols !== undefined
+        && !(Array.isArray(attack.symbols) && attack.symbols.length > 0
+          && attack.symbols.every((s) => typeof s === "string" && s !== ""))) {
+      bad("attack.symbols must be a list of names, at least one");
     }
     if (attack.stare !== undefined && !isNumberAtLeast(attack.stare, 1)) {
       bad("attack.stare must be a number of at least 1");
@@ -924,6 +1044,13 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.blocksFront && type.facing !== "travel") {
       bad('blocksFront needs facing "travel", or the shield would turn to the player');
     }
+    if (type.editorOnly !== undefined && typeof type.editorOnly !== "boolean") {
+      bad("editorOnly must be true or false");
+    }
+    if (type.reflectOnly !== undefined
+        && (type.reflectOnly !== true || !type.attack || !type.attack.reflect)) {
+      bad("reflectOnly must be true, and needs an attack with reflect or nothing could hurt it");
+    }
     if (type.noKnockback !== undefined && typeof type.noKnockback !== "boolean") {
       bad("noKnockback must be true or false");
     }
@@ -1014,7 +1141,7 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.splitOnDeath !== undefined) {
       const split = type.splitOnDeath;
       if (!split || typeof split !== "object" || Array.isArray(split)
-          || !Object.keys(types).includes(split.minion)
+          || !naturalEnemyTypeNames(types).includes(split.minion)
           || !Number.isInteger(split.count) || split.count < 1) {
         bad("splitOnDeath must be { minion (an enemy type), count }");
       }

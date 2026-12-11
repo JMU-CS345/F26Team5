@@ -136,6 +136,10 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     what: "A big armored knight that bounces toward the player through walls and stabs when close. Hits never shove it.",
     use: "Keep a 3x3 tile area around it clear. It drops a weapon."
   },
+  r: {
+    what: "Riley, our CS professor, an easter egg. He paces slowly with his calculator, keeps his distance and fires two math and computer science symbols at a time: integrals, sigmas, curly braces, O(n) and more.",
+    use: "Only here: he never turns up in a dungeon on his own. Give him a little room to back away. A fair fight for a normal room."
+  },
   T: {
     what: "A stationary tree. It fires lightning in 8 directions once the player has stayed in its sight for a moment. Hits never shove it.",
     use: "Guards a spot. The delay before it fires gives the player time to step out of its sight."
@@ -199,6 +203,10 @@ const EDITOR_ENEMY_HELP = Object.freeze({
   G: {
     what: "A big wizard that marks the spot where the player is standing and calls lightning down on it a moment later.",
     use: "Keep a 3x3 tile area around it clear. It drops a weapon."
+  },
+  s: {
+    what: "A mini boss mirror. Nothing hurts it but its own slow orbs, which a sword swing sends back.",
+    use: "Only for a room with miniboss: true. Keep a 3x3 tile area around it clear and the room open."
   }
 });
 

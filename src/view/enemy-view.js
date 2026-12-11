@@ -200,7 +200,10 @@ function drawShotSprite(p, sprite) {
   const index = typeof p.frameIndex === "function"
     ? p.frameIndex()
     : Math.floor(p.age / sprite.frameTime) % frames.length;
-  const frame = frames[index];
+  let frame = frames[index];
+  if (sprite.symbolNames && p.symbol !== undefined && sprite.symbolNames.includes(p.symbol)) {
+    frame = frames[sprite.symbolNames.indexOf(p.symbol)]; // one picture for each symbol
+  }
   const w = frame.w || ENEMY_SPRITE_SIZE;
   const h = frame.h || ENEMY_SPRITE_SIZE;
   push();
@@ -257,6 +260,31 @@ function drawLightningStrike(p) {
   pop();
 }
 
+// A round orb of light in square art pixels. Cold on the way in, gold once sent back, purple if cursed.
+function drawMirrorOrb(p) {
+  const px = p.length / 6;
+  const c = p.getCenter();
+  let rim = [90, 150, 230];
+  let core = [200, 235, 255];
+  if (p.kind === "cursed") {
+    rim = [120, 40, 160];
+    core = [255, 90, 140]; // purple and pink whichever way it flies: never one to swing at
+  } else if (p.reflected) {
+    rim = [255, 190, 60];
+    core = [255, 245, 170];
+  }
+  const pulse = Math.floor(p.age / 8) % 2;
+  noStroke();
+  fill(rim[0], rim[1], rim[2]);
+  rect(c.x - 2 * px, c.y - 3 * px, 4 * px, 6 * px);
+  rect(c.x - 3 * px, c.y - 2 * px, 6 * px, 4 * px);
+  fill(core[0], core[1], core[2]);
+  rect(c.x - px, c.y - 2 * px, 2 * px, 4 * px);
+  rect(c.x - 2 * px, c.y - px, 4 * px, 2 * px);
+  fill(255);
+  rect(c.x - px, c.y - px - pulse * px, px, px);
+}
+
 function drawEnemyProjectile(p) {
   if (p.isStomp) {
     return; // the landing is shown by the dust the run adds
@@ -279,6 +307,10 @@ function drawEnemyProjectile(p) {
   }
   if (p.isStrike) {
     drawLightningStrike(p);
+    return;
+  }
+  if (p.reflectable) {
+    drawMirrorOrb(p);
     return;
   }
   const art = p.shooter ? ENEMY_ART[p.shooter] : null;

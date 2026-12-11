@@ -695,6 +695,14 @@ function nextVolley(enemy, attack) {
   return attack.volleys[turn % attack.volleys.length];
 }
 
+// The i-th entry of a volley's list, going round, or the fallback when it has no list.
+function volleyEntry(list, i, fallback) {
+  if (!list) {
+    return fallback;
+  }
+  return list[i % list.length];
+}
+
 // Builds the projectiles for one volley along aim.
 function fireShots(enemy, aim, attack) {
   const center = enemy.getCenter();
@@ -702,22 +710,43 @@ function fireShots(enemy, aim, attack) {
   const count = volley.count;
   const step = (volley.spread * Math.PI) / 180;
   const shots = [];
+  let symbol = enemy.lastSymbol;
   for (let i = 0; i < count; i++) {
     if (volley.gap && Math.abs(i - (count - 1) / 2) < volley.gap / 2) {
       continue; // the opening in a ring, on the line to the player so there is always a way through
     }
     const dir = aim.copy();
     dir.rotate((i - (count - 1) / 2) * step);
-    const shot = attack.projectile === "boulder"
-      ? new BoulderProjectile(center.x, center.y, dir, attack.damage, attack.speed)
-      : new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
+    let shot = null;
+    if (attack.reflect) {
+      // a volley can give each orb its own speed and kind, so they arrive apart and look apart
+      const speed = volleyEntry(volley.speeds, i, attack.speed);
+      const kind = volleyEntry(volley.kinds, i, "blue");
+      shot = new MirrorOrb(center.x, center.y, dir, attack.damage, speed, enemy, attack.reflect,
+        kind);
+    } else if (attack.projectile === "boulder") {
+      shot = new BoulderProjectile(center.x, center.y, dir, attack.damage, attack.speed);
+    } else {
+      shot = new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
+    }
     shot.color = attack.color.slice(); // a copy, so the table is never shared
     shot.shooter = enemy.typeName; // the view looks up this type's shot art, and animates it from shot.age
     if (attack.shotHeight !== undefined) {
       shot.height = attack.shotHeight; // taller than the player can jump, or lower
     }
+    if (attack.symbols) {
+      // never the one before, so a volley and the next volley are all different
+      const n = attack.symbols.length;
+      let index = Math.floor(enemy.rng() * n);
+      if (n > 1 && attack.symbols[index] === symbol) {
+        index = (index + 1) % n;
+      }
+      symbol = attack.symbols[index];
+      shot.symbol = symbol;
+    }
     shots.push(shot);
   }
+  enemy.lastSymbol = symbol;
   return shots;
 }
 

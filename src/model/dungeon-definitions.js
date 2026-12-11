@@ -36,7 +36,8 @@ const STAGE_1_ROOMS = Object.freeze([
       "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
       "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
       "boss-demon", "boss-pits",
-  "key-hall", "key-pillars", "key-pit-ledge", "chest-vault", "splash-pool"
+  "key-hall", "key-pillars", "key-pit-ledge", "chest-vault", "splash-pool",
+  "ballrog-den", "mirror-hall" // the miniboss pool: a dungeon rolls one of these
 ]);
 const STAGE_2_ROOMS = Object.freeze([
   ...STAGE_1_ROOMS, "guardener-garden", "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
@@ -72,7 +73,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     caveChance: 0.2,
     maxCaves: 1,
     caveEnemies: "JBSZTPYH",
-    rooms: [...STAGE_2_ROOMS, "racket-court", "bomb-roost", "ballrog-den", "dig-site", "dig-crew"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, turrets
+    rooms: [...STAGE_2_ROOMS, "racket-court", "bomb-roost", "dig-site", "dig-crew"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, turrets
   },
   {
     name: "Ember Vault",
@@ -227,6 +228,10 @@ function validateDungeonDefinitions(definitions = DUNGEON_DEFINITIONS, templates
     if (roleCount("start") === 0) bad("needs at least one start room");
     if (roleCount("boss") === 0) bad("needs at least one boss room");
     if (roleCount("normal") === 0) bad("needs at least one normal room");
+    const editorOnlyChars = Object.keys(ENEMY_CHARS).filter((ch) => !NATURAL_ENEMY_CHARS.includes(ch));
+    if (pool.some((t) => editorOnlyChars.some((ch) => t.rows.join("").includes(ch)))) {
+      bad("a room uses an editor-only enemy, which may not appear in a dungeon");
+    }
     if (pool.some((t) => t.role === "start" && !t.rows.join("").includes(OVERWORLD_EXIT_CHAR))) {
       bad("every start room needs a = way out to the overworld");
     }
