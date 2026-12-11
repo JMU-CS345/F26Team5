@@ -49,6 +49,17 @@ describe("Shopkeeper", function () {
       expect(keeper.inventory.size).toBe(3); // three separate weapons on the shelf
     });
 
+    it("rolls a special weapon with its native attack, element and affixes", function () {
+      const keeper = makeShopkeeper([{ item: "IceSpike", affixed: true }], () => 0.75);
+      const row = keeper.getForSale()[0];
+      expect(row.item.baseId).toBe("ice-spike");
+      expect(row.item.rarity).toBe("uncommon");
+      expect(row.item.affixes.length).toBe(1);
+      expect(row.item.element).toBe("Ice");
+      expect(row.item.chargeAttack.kind).toBe("iceStab");
+      expect(row.price).toBe(ITEM_CATALOG.IceSpike.price);
+    });
+
     it("keeps one row even when a stack is bigger than one slot holds", function () {
       const keeper = makeShopkeeper([{ item: "HealthPotion", quantity: 8 }]);
       expect(keeper.getForSale().length).toBe(1);
@@ -217,6 +228,7 @@ describe("validateShopDefinition", function () {
 
   it("accepts a good shop", function () {
     expect(problemsFor({ stock: [{ item: "HealthPotion", quantity: 2, price: 10, chance: 0.5 }] })).toEqual([]);
+    expect(problemsFor({ stock: [{ item: "IceSpike", affixed: true }] })).toEqual([]);
   });
 
   it("needs a stock list with something in it", function () {
@@ -235,6 +247,12 @@ describe("validateShopDefinition", function () {
     expect(problemsFor({ stock: [{ item: "HealthPotion", price: 0 }] }).length).toBe(1);
     expect(problemsFor({ stock: [{ item: "HealthPotion", chance: 0 }] }).length).toBe(1);
     expect(problemsFor({ stock: [{ item: "HealthPotion", chance: 1.5 }] }).length).toBe(1);
+  });
+
+  it("only rolls affixed special melee weapons one at a time", function () {
+    expect(problemsFor({ stock: [{ item: "HealthPotion", affixed: true }] }).length).toBe(1);
+    expect(problemsFor({ stock: [{ item: "IceSpike", affixed: "yes" }] }).length).toBe(1);
+    expect(problemsFor({ stock: [{ item: "BurnBall", affixed: true, quantity: 2 }] }).length).toBe(1);
   });
 
   it("rejects the same item listed twice", function () {

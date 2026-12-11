@@ -36,6 +36,16 @@ describe("Compare and collect", function () {
     expect(compareWeapons(short, wand)[3].change).toBe(-1);
   });
 
+  it("shows meaningful comparison stats for a special weapon without a normal swing", function () {
+    const base = WEAPON_BASES.find((candidate) => candidate.specialWeapon === "BurnBall");
+    const weapon = makeGeneratedWeapon(createRng(1), base, RARITIES[0]);
+    expect(weaponStatList(weapon).map((row) => row[0]))
+      .toEqual(["Damage", "Recovery", "Reach", "Damage/sec"]);
+    const damage = weaponDamageFor(player, weapon);
+    expect(inventoryItemInformation(weapon, player)).toContain("Damage/sec: "
+      + formatStat(weaponDamagePerSecond(weapon, damage)));
+  });
+
   describe("damage as the player would deal it", function () {
     it("compares what each weapon does in the player's hands, not its raw number", function () {
       // A Fire mage's Fireballer is boosted by class and stats; a weapon with no element is not.

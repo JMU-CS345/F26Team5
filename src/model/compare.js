@@ -48,6 +48,16 @@ function weaponDamageFor(player, weapon) {
 // frames it takes (60 frames to the second).
 function weaponDamagePerSecond(weapon, damage) {
   if (weapon instanceof MeleeWeapon) {
+    if (weapon.swing === null) {
+      const attack = weapon.chargeAttack;
+      if (attack === null) {
+        return 0;
+      }
+      const interval = attack.kind === "fireDash"
+        ? attack.chargeFrames + attack.cooldown
+        : attack.chargeFrames + attack.activeFrames + attack.recover;
+      return damage / interval * 60;
+    }
     const swing = weapon.swing;
     return damage / ((swing.windup || 0) + swing.reaches.length + swing.recover) * 60;
   }
@@ -76,6 +86,15 @@ function weaponStatList(weapon, player = null) {
   const damage = weaponDamageFor(player, weapon);
   const perSecond = ["Damage/sec", weaponDamagePerSecond(weapon, damage), false];
   if (weapon instanceof MeleeWeapon) {
+    if (weapon.swing === null) {
+      const attack = weapon.chargeAttack;
+      return [
+        ["Damage", damage, false],
+        ["Recovery", attack.chargeFrames + attack.cooldown, true],
+        ["Reach", attack.reach, false],
+        perSecond
+      ];
+    }
     return [
       ["Damage", damage, false],
       ["Recovery", weapon.swing.recover, true],

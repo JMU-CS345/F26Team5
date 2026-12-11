@@ -29,7 +29,15 @@ describe("generateWeapon", function () {
       }
       if (base.kind === "melee") {
         expect(weapon instanceof MeleeWeapon).toBe(true);
-        expect(weapon.swing.reaches.length).toBe(SWORD_SWING.reaches.length);
+        if (base.specialWeapon === "BurnBall") {
+          expect(weapon.swing).toBeNull();
+          expect(weapon.chargeAttack.kind).toBe("fireDash");
+        } else if (base.specialWeapon === "BrainstormFist") {
+          expect(weapon.repeatWhileHeld).toBeTrue();
+          expect(weapon.swing.reaches.length).toBeGreaterThan(0);
+        } else {
+          expect(weapon.swing.reaches.length).toBe(SWORD_SWING.reaches.length);
+        }
       } else {
         expect(weapon instanceof ProjectileWeapon).toBe(true);
         expect(typeof WEAPON_ART[weapon.art].projectile.sheet).toBe("string");
@@ -42,11 +50,33 @@ describe("generateWeapon", function () {
       }
       if (weapon.affixes.length === 0) {
         expect(weapon.damage).toBe(weapon.baseStats.damage);
-        expect(weapon.element).toBeNull();
+        expect(weapon.element).toBe(base.specialWeapon ? base.element : null);
       }
     }
     expect(rarities.size).toBe(5);
-    expect(bases.size).toBe(10);
+    expect(bases.size).toBe(13);
+  });
+
+  it("rolls all three special melee weapons with their native element and working affixes", function () {
+    const rng = createRng(901);
+    const found = new Set();
+    for (let i = 0; i < 1000; i++) {
+      const weapon = generateWeapon(rng, { depth: 4, source: "chest" });
+      if (weapon.baseId === undefined) {
+        continue; // handmade legendary
+      }
+      const base = WEAPON_BASES.find((candidate) => candidate.id === weapon.baseId);
+      if (!base.specialWeapon) {
+        continue;
+      }
+      found.add(base.specialWeapon);
+      expect(weapon.element).toBe(base.element);
+      expect(weapon.affixes).not.toContain("Blazing");
+      expect(weapon.affixes).not.toContain("Frozen");
+      expect(weapon.affixes).not.toContain("Psychic");
+      expect(weapon.art).toBe(createWeapon(base.specialWeapon).art);
+    }
+    expect(found).toEqual(new Set(["IceSpike", "BurnBall", "BrainstormFist"]));
   });
 });
 

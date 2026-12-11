@@ -42,6 +42,16 @@ describe("Saved items", function () {
     }
   });
 
+  it("keeps generated special weapons and their native attacks through a save", function () {
+    for (const base of WEAPON_BASES.filter((candidate) => candidate.specialWeapon)) {
+      const weapon = makeGeneratedWeapon(createRng(19), base, RARITIES[3]);
+      expectSameItem(weapon);
+      const copy = roundTrip(weapon);
+      expect(copy.element).toBe(base.element);
+      expect(copy.art).toBe(createWeapon(base.specialWeapon).art);
+    }
+  });
+
   it("keeps the weapons a shop sells", function () {
     expectSameItem(createCatalogItem("Freezer"));
   });

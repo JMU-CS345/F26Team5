@@ -637,9 +637,9 @@ const OVERWORLD_TEMPLATES = Object.freeze([
             shop: {
               stock: [
                 { item: "DefaultSword", chance: 0.5 },
-                { item: "IceSpike", chance: 0.6 },
-                { item: "BurnBall", chance: 0.6 },
-                { item: "BrainstormFist", chance: 0.6 },
+                { item: "IceSpike", chance: 0.6, affixed: true },
+                { item: "BurnBall", chance: 0.6, affixed: true },
+                { item: "BrainstormFist", chance: 0.6, affixed: true },
                 { item: "Fireballer", chance: 0.6 },
                 { item: "Freezer", chance: 0.6 },
                 { item: "Dreamcatcher", chance: 0.6 },
@@ -907,9 +907,9 @@ const OVERWORLD_TEMPLATES = Object.freeze([
                 { item: "Fireballer", price: 180, chance: 0.5 },
                 { item: "Freezer", price: 180, chance: 0.5 },
                 { item: "Dreamcatcher", price: 180, chance: 0.5 },
-                { item: "IceSpike", price: 180, chance: 0.5 },
-                { item: "BurnBall", price: 180, chance: 0.5 },
-                { item: "BrainstormFist", price: 180, chance: 0.5 }
+                { item: "IceSpike", price: 180, chance: 0.5, affixed: true },
+                { item: "BurnBall", price: 180, chance: 0.5, affixed: true },
+                { item: "BrainstormFist", price: 180, chance: 0.5, affixed: true }
               ]
             } }
         ]

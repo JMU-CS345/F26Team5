@@ -47,6 +47,33 @@ describe("Affixes", function () {
     }
   });
 
+  it("adapts timing and reach affixes to special melee attacks", function () {
+    for (const base of WEAPON_BASES.filter((candidate) => candidate.specialWeapon)) {
+      const weapon = makeGeneratedWeapon(createRng(1), base, RARITIES[0]);
+      const template = createWeapon(base.specialWeapon);
+      const originalReach = weapon.chargeAttack !== null
+        ? weapon.chargeAttack.reach
+        : Math.max(...weapon.swing.reaches);
+      const originalChargeFrames = weapon.chargeAttack === null
+        ? null
+        : weapon.chargeAttack.chargeFrames;
+      affix("of Reach").apply(weapon);
+      expect(weapon.chargeAttack !== null
+        ? weapon.chargeAttack.reach
+        : Math.max(...weapon.swing.reaches)).toBe(Math.round(originalReach * 1.3));
+      expect(weapon.element).toBe(template.element);
+
+      if (weapon.chargeAttack !== null) {
+        affix("Swift").apply(weapon);
+        expect(weapon.chargeAttack.chargeFrames).toBe(Math.max(1, Math.round(originalChargeFrames * 0.7)));
+      } else {
+        const frames = weapon.swing.reaches.length;
+        affix("Swift").apply(weapon);
+        expect(weapon.swing.reaches.length).toBe(Math.round(frames * 0.7));
+      }
+    }
+  });
+
   it("changes the stats it says it does", function () {
     const weapon = makeGeneratedWeapon(createRng(1), staff, RARITIES[0]);
     const { damage, range } = weapon;
