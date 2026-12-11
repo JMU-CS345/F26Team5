@@ -151,7 +151,7 @@ function drawEnemy(enemy) {
   }
   if (enemy.rig) { drawBrassWidow(enemy); return; }
   // The shadow stays on the ground; the enemy is drawn higher while it hops or bounces.
-  if (enemy.type.hopHeight) {
+  if (enemy.type.hopHeight || enemy.type.move === "radish") {
     drawShadow(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width, enemy.length, enemy.z);
   }
   push();
@@ -192,7 +192,10 @@ function drawShotSprite(p, sprite) {
       : (sprite.straightBase === undefined ? Math.PI / 2 : sprite.straightBase);
     turn = eighths * (Math.PI / 4) - base;
   }
-  const frame = frames[Math.floor(p.age / sprite.frameTime) % frames.length];
+  const index = typeof p.frameIndex === "function"
+    ? p.frameIndex()
+    : Math.floor(p.age / sprite.frameTime) % frames.length;
+  const frame = frames[index];
   const w = frame.w || ENEMY_SPRITE_SIZE;
   const h = frame.h || ENEMY_SPRITE_SIZE;
   push();
@@ -250,8 +253,23 @@ function drawLightningStrike(p) {
 }
 
 function drawEnemyProjectile(p) {
+  if (p.isStomp) {
+    return; // the landing is shown by the dust the run adds
+  }
   if (p.reflected) {
     drawProjectile(p);
+    return;
+  }
+  if (p.isGuardenerShockwave) {
+    push();
+    noFill();
+    stroke(248, 184, 0, 230);
+    strokeWeight(5);
+    ellipse(p.origin.x, p.origin.y, p.radius * 2, p.radius * 2);
+    stroke(255, 220, 90, 130);
+    strokeWeight(2);
+    ellipse(p.origin.x, p.origin.y, Math.max(0, p.radius * 2 - 8), Math.max(0, p.radius * 2 - 8));
+    pop();
     return;
   }
   if (p.isStrike) {

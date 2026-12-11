@@ -140,6 +140,9 @@ const ITEM_CATALOG = Object.freeze({
     })
   },
   DefaultSword: { price: 60, make: () => createWeapon("DefaultSword") },
+  IceSpike: { price: 180, make: () => createWeapon("IceSpike") },
+  BurnBall: { price: 180, make: () => createWeapon("BurnBall") },
+  BrainstormFist: { price: 180, make: () => createWeapon("BrainstormFist") },
   Fireballer: { price: 150, make: () => createWeapon("Fireballer") },
   Freezer: { price: 150, make: () => createWeapon("Freezer") },
   Dreamcatcher: { price: 150, make: () => createWeapon("Dreamcatcher") }

@@ -59,6 +59,19 @@ const ENEMY_MOVES = Object.freeze({
     }
   },
 
+  // Guardener: moves in short, readable steps and rests between steps.
+  guardener: {
+    run: function (enemy, player, room) {
+      if (enemy.state === "windup" || enemy.state === "recover") {
+        return;
+      }
+      const period = enemy.type.guardenerStepFrames + enemy.type.guardenerRestFrames;
+      if ((enemy.age - 1) % period < enemy.type.guardenerStepFrames) {
+        enemy.moveAlongTiles(player, room);
+      }
+    }
+  },
+
   // Ambles along a straight line in a random direction until the player is noticed, then follows
   // the tiles to them. Seeing the player starts a charge: it speeds up (by type.sightAccel a frame)
   // to type.sightSpeed and holds that speed all the way to the spot where it last saw them, even if
@@ -166,6 +179,28 @@ const ENEMY_MOVES = Object.freeze({
       const step = target.sub(enemy.getCenter()).setMag(enemy.getSpeed());
       step.rotate(Math.sin(enemy.age / ENEMY_WOBBLE_TIME) * ENEMY_WOBBLE_ANGLE);
       moveWithCollision(enemy, step.x, step.y, room);
+    }
+  },
+
+  // Radishes pick a direction at random and scurry in it for a short stretch.
+  radish: {
+    roams: true,
+    run: function (enemy, player, room) {
+      if (!enemy.radishLanded) {
+        return;
+      }
+      enemy.memory.radishTimer = (enemy.memory.radishTimer || 0) - 1;
+      if (!enemy.memory.radishDir || enemy.memory.radishTimer <= 0) {
+        enemy.memory.radishDir = p5.Vector.fromAngle(enemy.rng() * Math.PI * 2)
+          .setMag(enemy.getSpeed());
+        enemy.memory.radishTimer = 30 + Math.floor(enemy.rng() * 31);
+      }
+      const before = enemy.pos.copy();
+      moveWithCollision(enemy, enemy.memory.radishDir.x, enemy.memory.radishDir.y, room);
+      if (enemy.pos.dist(before) < 0.01) {
+        enemy.memory.radishDir = null;
+        enemy.memory.radishTimer = 0;
+      }
     }
   },
 
@@ -558,6 +593,11 @@ function bounceStep(enemy, player, room) {
 
 // One frame of the hop cycle. dashState is the state name used while dashing.
 function hopStep(enemy, player, room, dashState) {
+  const attack = enemy.getAttack();
+  if (attack && (enemy.state === "windup" || enemy.state === "recover"
+      || (attack.kind === "pound" && enemy.state === "attack"))) {
+    return;
+  }
   const type = enemy.type;
   if (enemy.state === dashState) {
     if (enemy.stateTimer > 0) {
@@ -679,9 +719,34 @@ function fireShots(enemy, aim, attack) {
   return shots;
 }
 
-// Every summon.every-th shot, calls summon.count minions in on the floor around the shooter, as
-// long as fewer than summon.max of its own are alive. They fade in harmless and drop nothing.
+function randomRoomFloorSpots(room, type) {
+  const tileSize = room.tileSize;
+  const cols = Math.floor(room.width / tileSize);
+  const rows = Math.floor(room.height / tileSize);
+  const spots = [];
+  for (let row = 1; row < rows - 1; row++) {
+    for (let col = 1; col < cols - 1; col++) {
+      if (room.getTile(col, row) !== TILE.FLOOR) {
+        continue;
+      }
+      if (room.canStandAt && !room.canStandAt(col, row)) {
+        continue;
+      }
+      spots.push({
+        x: room.x + col * tileSize + (tileSize - type.length) / 2,
+        y: room.y + row * tileSize + (tileSize - type.width) / 2
+      });
+    }
+  }
+  return spots;
+}
+
+// Every summon.every-th shot, calls summon.count minions, as long as fewer than summon.max of its
+// own are alive. Most fade in around the shooter; special attacks can scatter them across the room.
 function summonMinions(enemy, summon, room) {
+  if (!room) {
+    return;
+  }
   enemy.summonTurn = (enemy.summonTurn || 0) + 1;
   if (enemy.summonTurn % summon.every !== 0) {
     return;
@@ -691,17 +756,39 @@ function summonMinions(enemy, summon, room) {
   const alive = () => enemy.minions.filter((m) => m.typeName === summon.minion).length;
   const center = enemy.getCenter();
   const type = ENEMY_TYPES[summon.minion];
+  const spots = summon.spawnAnywhere ? randomRoomFloorSpots(room, type) : null;
   for (let i = 0; i < summon.count && alive() < summon.max; i++) {
-    const angle = enemy.summonTurn * 1.3 + i * Math.PI; // a different side each time
-    const x = center.x + Math.cos(angle) * 72;
-    const y = center.y + Math.sin(angle) * 72;
-    const col = Math.floor((x - room.x) / room.tileSize);
-    const row = Math.floor((y - room.y) / room.tileSize);
-    if (room.getTile(col, row) !== TILE.FLOOR) {
-      continue;
+    let x;
+    let y;
+    if (spots) {
+      if (spots.length === 0) {
+        break;
+      }
+      const spot = spots.splice(Math.floor(enemy.rng() * spots.length), 1)[0];
+      x = spot.x + type.length / 2;
+      y = spot.y + type.width / 2;
+    } else {
+      const angle = enemy.summonTurn * 1.3 + i * Math.PI; // a different side each time
+      x = center.x + Math.cos(angle) * 72;
+      y = center.y + Math.sin(angle) * 72;
+      const col = Math.floor((x - room.x) / room.tileSize);
+      const row = Math.floor((y - room.y) / room.tileSize);
+      if (typeof room.getTile === "function" && room.getTile(col, row) !== TILE.FLOOR) {
+        continue;
+      }
     }
-    const minion = createEnemy(summon.minion, x - type.length / 2, y - type.width / 2, true);
+    const minion = createEnemy(
+      summon.minion,
+      x - type.length / 2,
+      y - type.width / 2,
+      summon.spawnEffect !== false
+    );
     minion.summoned = true;
+    if (minion.type.move === "radish") {
+      minion.z = summon.dropHeight || 64;
+      minion.vz = -1.8;
+      minion.radishLanded = false;
+    }
     enemy.minions.push(minion);
     room.enemies.push(minion);
   }
@@ -753,6 +840,154 @@ function faceAttackDirection(enemy, dx, dy) {
 //   run(enemy, player, room)  runs once per frame and returns an array of new projectiles, often empty
 //   interrupt(enemy, attack)  what a hit does to the enemy while it is winding the attack up
 const ENEMY_ATTACKS = Object.freeze({
+  pound: {
+    run: function (enemy, player, room) {
+      const attack = enemy.getAttack();
+      const memory = enemy.memory;
+      if (stillRecovering(enemy)) {
+        return [];
+      }
+      if (enemy.state === "attack") {
+        if (enemy.stateTimer > attack.lock) {
+          memory.poundTarget = player.getCenter();
+        }
+        if (enemy.stateTimer > 0) {
+          const step = memory.poundTarget.copy().sub(enemy.getCenter()).div(enemy.stateTimer);
+          if (room) {
+            moveWithCollision(enemy, step.x, step.y, room);
+          } else {
+            enemy.pos.add(step);
+          }
+          return [];
+        }
+        const center = enemy.getCenter();
+        const zone = new StompZone(center.x, center.y, attack.damage, attack.size);
+        zone.shooter = enemy.typeName;
+        enemy.setState("recover", attack.recover);
+        return [zone];
+      }
+      if (enemy.state === "windup") {
+        if (enemy.stateTimer > 0) {
+          return [];
+        }
+        memory.poundTarget = player.getCenter();
+        enemy.setState("attack", attack.air);
+        return [];
+      }
+      if (enemy.state !== "idle" || enemy.attackTimer > 0 || !enemy.canSee(player, room)) {
+        return [];
+      }
+      if (enemy.getCenter().dist(player.getCenter()) > attack.range) {
+        return [];
+      }
+      enemy.attackTimer = attack.cooldown;
+      enemy.setState("windup", attack.windup);
+      return [];
+    },
+
+    interrupt: function () {}
+  },
+
+  hypnosis: {
+    run: function (enemy, player, room) {
+      const attack = enemy.getAttack();
+      const memory = enemy.memory;
+      const sendRing = () => {
+        const toPlayer = player.getCenter().x - enemy.getCenter().x;
+        memory.hypnoSide = Math.abs(toPlayer) >= 1 ? Math.sign(toPlayer) : (memory.hypnoSide || 1);
+        const center = enemy.getCenter();
+        const ring = new HypnoRingProjectile(center.x + memory.hypnoSide * enemy.length / 2, center.y,
+          memory.hypnoSide, attack.speed, attack.duration);
+        ring.shooter = enemy.typeName;
+        return ring;
+      };
+      if (stillRecovering(enemy)) {
+        const elapsed = attack.recover - enemy.stateTimer;
+        if (enemy.stateTimer > HYPNO_REVERSE_FRAMES && elapsed > 0 && elapsed % attack.interval === 0) {
+          return [sendRing()];
+        }
+        return [];
+      }
+      if (enemy.state === "windup") {
+        if (enemy.stateTimer > 0) {
+          return [];
+        }
+        finishAttack(enemy, attack);
+        return [sendRing()];
+      }
+      if (enemy.state !== "idle" || enemy.attackTimer > 0) {
+        return [];
+      }
+      const toPlayer = player.getCenter().sub(enemy.getCenter());
+      if (Math.abs(toPlayer.x) < 1 || Math.abs(toPlayer.x) > attack.range
+          || Math.abs(toPlayer.y) > attack.reach || !enemy.canSee(player, room)) {
+        return [];
+      }
+      enemy.attackTimer = attack.cooldown;
+      memory.hypnoSide = Math.sign(toPlayer.x);
+      enemy.setState("windup", attack.windup);
+      return [];
+    },
+
+    interrupt: function (enemy, attack) {
+      enemy.setState("idle", 0);
+      enemy.memory.hypnoSide = 0;
+      enemy.attackTimer = Math.max(enemy.attackTimer, Math.ceil(attack.cooldown / 2));
+    }
+  },
+
+  // Guardener: telegraphs a ground slam, then sends out one expanding ground ring and summons radishes.
+  guardenerSlam: {
+    run: function (enemy, player, room) {
+      const attack = enemy.getAttack();
+      if (enemy.state === "recover") {
+        const waves = enemy.memory.guardenerWaves || [];
+        const minions = enemy.memory.guardenerRadishes || [];
+        const wavesGone = waves.every((wave) => !wave.alive);
+        const radishesLanded = minions.every((radish) => radish.isDead() || radish.radishLanded);
+        if (wavesGone && radishesLanded) {
+          enemy.setState("idle", 0);
+          enemy.memory.guardenerWaves = [];
+          enemy.memory.guardenerRadishes = [];
+        }
+        return [];
+      }
+      if (enemy.state === "windup") {
+        if (enemy.stateTimer > 0) {
+          return [];
+        }
+        finishAttack(enemy, attack);
+        const center = enemy.getCenter();
+        const wave = new GuardenerShockwave(
+          center.x,
+          center.y + enemy.width / 2,
+          attack.damage,
+          2.5
+        );
+        const waves = [wave];
+        waves.forEach((wave) => wave.shooter = enemy.typeName);
+        enemy.memory.guardenerWaves = waves;
+        if (attack.summon) {
+          summonMinions(enemy, attack.summon, room);
+        }
+        enemy.memory.guardenerRadishes = enemy.minions ? enemy.minions.filter((radish) =>
+          radish.typeName === "Radish" && !radish.isDead()
+        ) : [];
+        return waves;
+      }
+      if (enemy.attackTimer > 0 || (room && enemy.canSee && !enemy.canSee(player, room))) {
+        return [];
+      }
+      enemy.attackTimer = attack.cooldown;
+      enemy.setState("windup", attack.windup);
+      return [];
+    },
+    interrupt: function (enemy, attack) {
+      enemy.setState("idle", 0);
+      enemy.attackTimer = Math.max(enemy.attackTimer, Math.ceil(attack.cooldown / 2));
+    }
+  },
+
   // A ring of shots each time Ballrog's charge hits a wall.
   ballrogBurst: {
     run: function (enemy, player, room) {

@@ -221,7 +221,79 @@ function diggerWalk() {
   return walk;
 }
 
+const GUARDENER_SHEET = "assets/enemy/Guardener.png";
+
+function guardenerFrame(x, y) {
+  return { sheet: GUARDENER_SHEET, x: x, y: y, w: 80, h: 80 };
+}
+
+function guardenerWalkFrame(x, y) {
+  return { sheet: GUARDENER_SHEET, x: x, y: y, w: 80, h: 80, ax: 40, ay: 80 };
+}
+
+function guardenerSlamFrame(x, y, w, h) {
+  return { sheet: GUARDENER_SHEET, x: x, y: y, w: w, h: h, ax: w / 2, ay: h };
+}
+
 const ENEMY_ART = Object.freeze({
+  Guardener: {
+    sprite: {
+      frameTime: 9,
+      scale: 1,
+      noFlip: true,
+      frames: [guardenerWalkFrame(0, 0)],
+      walkCycle: [
+        guardenerWalkFrame(0, 0),
+        guardenerWalkFrame(80, 0)
+      ],
+      states: {
+        windup: [
+          guardenerSlamFrame(0, 80, 80, 112)
+        ],
+        attack: [guardenerSlamFrame(80, 112, 80, 80)],
+        recover: [guardenerSlamFrame(80, 112, 80, 80)]
+      }
+    }
+  },
+  Radish: {
+    sprite: {
+      frameTime: 6,
+      frames: [
+        { sheet: GUARDENER_SHEET, x: 0, y: 192, w: 16, h: 16 },
+        { sheet: GUARDENER_SHEET, x: 16, y: 192, w: 16, h: 16 }
+      ]
+    }
+  },
+  MetalJelly: {
+    sprite: {
+      frameTime: 24,
+      frames: [
+        { sheet: JELLY_SHEET, x: 0, y: 240 },
+        { sheet: JELLY_SHEET, x: 16, y: 240 }
+      ],
+      poundFrames: {
+        hunch: { sheet: JELLY_SHEET, x: 0, y: 256 },
+        air: { sheet: JELLY_SHEET, x: 16, y: 240 },
+        slam: { sheet: JELLY_SHEET, x: 16, y: 256 }
+      }
+    }
+  },
+  HypnoJelly: {
+    sprite: {
+      frameTime: 20,
+      frames: [
+        { sheet: JELLY_SHEET, x: 0, y: 160 },
+        { sheet: JELLY_SHEET, x: 16, y: 160 }
+      ],
+      hypnosisFrames: [0, 16, 32, 48].map((x) => ({ sheet: JELLY_SHEET, x: x, y: 176 }))
+    },
+    projectile: {
+      frameTime: 1,
+      frames: [0, 16, 32, 48, 64, 80].map((x) => ({
+        sheet: JELLY_SHEET, x: x, y: 192, w: 16, h: 32
+      }))
+    }
+  },
   SplashJelly: {
     sprite: {
       frameTime: 20,
@@ -508,7 +580,8 @@ function allSpriteFrames(sprite) {
     list = list.concat(set.still, set.cycle, set.run || [], set.act || [], set.swing || []);
   }
   return list.concat(sprite.aimFrames || [], sprite.walkCycle || [], sprite.spinFrames || [],
-    sprite.frozen ? [sprite.frozen] : []);
+    sprite.frozen ? [sprite.frozen] : [], sprite.hypnosisFrames || [],
+    sprite.poundFrames ? Object.values(sprite.poundFrames) : []);
 }
 
 // For a walk set whose act is a list of frames, a dig: the first frames play across the windup, and
@@ -529,6 +602,22 @@ function isAttackingState(state) {
 
 // The frame to draw for this enemy right now. tick is any counter that grows each frame.
 function enemySpriteFrame(enemy, sprite, tick) {
+  if (sprite.poundFrames) {
+    const pose = { windup: "hunch", attack: "air", recover: "slam" }[enemy.state];
+    if (pose) {
+      return sprite.poundFrames[pose];
+    }
+  }
+  if (sprite.hypnosisFrames && enemy.state === "windup") {
+    const windup = (enemy.getAttack() || {}).windup || 1;
+    const progress = 1 - Math.max(0, enemy.stateTimer) / windup;
+    return sprite.hypnosisFrames[Math.min(3, Math.floor(progress * 4))];
+  }
+  if (sprite.hypnosisFrames && enemy.state === "recover") {
+    return enemy.stateTimer > HYPNO_REVERSE_FRAMES
+      ? sprite.hypnosisFrames[2 + (Math.floor(enemy.age / 8) % 2)]
+      : sprite.hypnosisFrames[enemy.stateTimer > HYPNO_REVERSE_FRAMES / 2 ? 1 : 0];
+  }
   if (sprite.frozen && enemy.isFrozen()) {
     return sprite.frozen;
   }
@@ -656,6 +745,15 @@ function validateEnemyArt(art = ENEMY_ART, types = ENEMY_TYPES) {
       }
       if (sprite.aimFrames !== undefined) {
         checkSpriteFrames(sprite.aimFrames, "sprite.aimFrames", bad);
+      }
+      if (sprite.hypnosisFrames !== undefined) {
+        checkSpriteFrames(sprite.hypnosisFrames, "sprite.hypnosisFrames", bad);
+        if (sprite.hypnosisFrames.length !== 4) {
+          bad("sprite.hypnosisFrames needs four frames");
+        }
+      }
+      if (sprite.poundFrames !== undefined) {
+        checkSpriteFrames(Object.values(sprite.poundFrames), "sprite.poundFrames", bad);
       }
       if (sprite.directions !== undefined) {
         for (const dirName of ["down", "up", "left", "right"]) {

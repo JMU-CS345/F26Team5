@@ -18,7 +18,7 @@ const CAVE_ENEMY_SPACING = 5; // tiles between any two enemies
 const CAVE_TILES_PER_ENEMY = 70;
 const CAVE_MAX_ENEMIES = 12;
 // Enemies small enough (one tile) to stand anywhere in a cave, and that need no patrol route.
-const CAVE_ENEMY_LETTERS = "JZSBETPYHQ";
+const CAVE_ENEMY_LETTERS = "JZSBETPYHQIXm";
 
 // Returns { name, role: "normal", cave: true, rows }. All randomness comes from rng, so the same
 // rng state always gives the same cave. enemyCount is optional; by default it grows with the floor.

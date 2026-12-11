@@ -39,11 +39,11 @@ const STAGE_1_ROOMS = Object.freeze([
   "key-hall", "key-pillars", "key-pit-ledge", "chest-vault", "splash-pool"
 ]);
 const STAGE_2_ROOMS = Object.freeze([
-  ...STAGE_1_ROOMS, "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
-  "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars"
+  ...STAGE_1_ROOMS, "guardener-garden", "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
+  "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars", "hypno-hall"
 ]);
 const STAGE_3_ROOMS = Object.freeze([
-  ...STAGE_2_ROOMS, "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
+  ...STAGE_2_ROOMS, "metal-yard", "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
   "boss-court", "boss-brass-widow", "chest-moat"
 ]);
 

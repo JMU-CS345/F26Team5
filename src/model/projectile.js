@@ -262,6 +262,132 @@ class BoulderProjectile extends Projectile {
   }
 }
 
+const HYPNO_STAGE_FRAMES = 26;
+const HYPNO_HOLD_FRAMES = 50;
+const HYPNO_FLASH_FRAMES = 6;
+const HYPNO_STAGE_HEIGHTS = Object.freeze([16, 24, 32]);
+const HYPNO_RING_WIDTH = 10;
+const HYPNO_RING_LIFE = HYPNO_STAGE_FRAMES * 2 + HYPNO_HOLD_FRAMES;
+const HYPNO_REVERSE_FRAMES = 16;
+
+class HypnoRingProjectile extends Projectile {
+  constructor(x, y, side, speed, duration) {
+    super(x, y, new p5.Vector(side, 0), 0, speed);
+    this.isHypnoRing = true;
+    this.hypnotizes = duration;
+    this.height = 14;
+    this.fit();
+  }
+
+  stage() {
+    return Math.min(2, Math.floor(this.age / HYPNO_STAGE_FRAMES));
+  }
+
+  frameIndex() {
+    return this.stage() + 3 * (Math.floor(this.age / HYPNO_FLASH_FRAMES) % 2);
+  }
+
+  fit() {
+    const cx = this.pos.x + this.length / 2;
+    const cy = this.pos.y + this.width / 2;
+    this.length = HYPNO_RING_WIDTH;
+    this.width = HYPNO_STAGE_HEIGHTS[this.stage()];
+    this.pos.set(cx - this.length / 2, cy - this.width / 2);
+  }
+
+  update(room) {
+    this.age++;
+    if (this.age >= HYPNO_RING_LIFE) {
+      this.alive = false;
+      return;
+    }
+    this.fit();
+    this.pos.add(this.vel);
+    if (room.collidesWithWall(this.getBounds())) {
+      this.alive = false;
+    }
+  }
+}
+
+const STOMP_FRAMES = 6;
+
+class StompZone extends Projectile {
+  constructor(x, y, damage, size) {
+    super(x, y, new p5.Vector(1, 0), damage, 0);
+    this.length = size;
+    this.width = size;
+    this.pos.set(x - size / 2, y - size / 2);
+    this.height = 10;
+    this.isStomp = true;
+  }
+
+  update() {
+    this.age++;
+    if (this.age >= STOMP_FRAMES) {
+      this.alive = false;
+    }
+  }
+}
+
+// A low expanding ground ring made by Guardener's slam. Its height is small enough to jump over.
+const GUARDENER_SHOCKWAVE_HEIGHT = 6;
+const GUARDENER_SHOCKWAVE_THICKNESS = 12;
+const GUARDENER_SHOCKWAVE_REACH = 220;
+
+class GuardenerShockwave extends Projectile {
+  constructor(x, y, damage = 1, speed = 2.5) {
+    super(x, y, new p5.Vector(0, 0), damage, 0);
+    this.origin = { x, y };
+    this.radius = 0;
+    this.speed = speed;
+    this.length = 1;
+    this.width = 1;
+    this.pos.set(x - 0.5, y - 0.5);
+    this.height = GUARDENER_SHOCKWAVE_HEIGHT;
+    this.isGuardenerShockwave = true;
+    this.range = GUARDENER_SHOCKWAVE_REACH;
+  }
+
+  update() {
+    this.age++;
+    this.radius = Math.min(this.range, this.radius + this.speed);
+    this.length = this.width = this.radius * 2;
+    this.pos.set(this.origin.x - this.radius, this.origin.y - this.radius);
+    if (this.radius >= this.range) {
+      this.alive = false;
+    }
+  }
+
+  hitsPlayer(player) {
+    const bounds = player.getBounds();
+    const closestX = Math.max(bounds.x, Math.min(this.origin.x, bounds.x + bounds.w));
+    const closestY = Math.max(bounds.y, Math.min(this.origin.y, bounds.y + bounds.h));
+    const minDistance = Math.hypot(this.origin.x - closestX, this.origin.y - closestY);
+    const maxDistance = Math.max(
+      Math.hypot(this.origin.x - bounds.x, this.origin.y - bounds.y),
+      Math.hypot(this.origin.x - bounds.x - bounds.w, this.origin.y - bounds.y),
+      Math.hypot(this.origin.x - bounds.x, this.origin.y - bounds.y - bounds.h),
+      Math.hypot(this.origin.x - bounds.x - bounds.w, this.origin.y - bounds.y - bounds.h)
+    );
+    const innerRadius = Math.max(0, this.radius - GUARDENER_SHOCKWAVE_THICKNESS / 2);
+    const outerRadius = this.radius + GUARDENER_SHOCKWAVE_THICKNESS / 2;
+    return minDistance <= outerRadius && maxDistance >= innerRadius;
+  }
+
+  hitDirection(player) {
+    const direction = player.getCenter().sub(this.origin.x, this.origin.y);
+    return direction.magSq() > 0 ? direction.normalize() : new p5.Vector(0, 1);
+  }
+
+  onHit() {
+    this.hasHit = true;
+  }
+
+  canHurt() {
+    return !this.hasHit;
+  }
+}
+
 // A bolt of lightning called down from the sky onto one spot. It does not fly. For `warn` frames
 // it only marks the spot, then for `active` frames it can hurt the player (once), then it is gone.
 // The view draws it from age: the marker while warning, the bolt and the impact while active.

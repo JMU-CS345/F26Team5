@@ -58,6 +58,7 @@ class Player {
     this.basketballProjectile = null; // the basketball skill's projectile, while it is in play
     this.drillPhase = null; // while drilling: "burying", "under" or "surfacing" (the drill in skills.js)
     this.drillFrames = 0; // frames spent in that phase
+    this.hypnoTimer = 0; // frames of reversed controls left
     this.moveIntent = new p5.Vector(0, 0); // where the walk keys point right now (the run sets it); a dash goes that way
     this.skillEffectKind = null; // which skill the burst is for: "flash" or "mend" (null when none has been used)
 
@@ -83,7 +84,10 @@ class Player {
     this.dashFrames = 0; // frames of dash left
     this.dashCooldown = 0; // frames until the player can dash again
     this.dashVel = new p5.Vector(0, 0); // pixels per frame while dashing
-    this.slashKind = "slash"; // "slash" or "spin": which attack slashFrames is counting
+    this.burnBallAttack = false;
+    this.burnBallDashDuration = 0;
+    this.burnBallCooldown = 0;
+    this.slashKind = "slash"; // which attack slashFrames is counting
     this.spinStart = "down"; // the way the player faced when a spin began
     this.swordCharge = 0; // frames the attack key has been held after a swing, charging the spin
     this.swordLatch = false; // true once this key press has swung the sword, until it is let go
@@ -129,10 +133,17 @@ class Player {
     return this.chargeFrames > 0 || this.swordCharge > 0;
   }
 
-  // How charged the shot (or the sword's spin) is, from 0 to 1.
+  // How charged the shot or melee special is, from 0 to 1.
   getChargeRatio() {
     if (this.swordCharge > 0 && this.getMeleeWeapon() !== null) {
-      return Math.min(1, this.swordCharge / this.getMeleeWeapon().spin.chargeFrames);
+      const sword = this.getMeleeWeapon();
+      const chargeFrames = sword.chargeAttack
+        ? sword.chargeAttack.chargeFrames
+        : sword.spin === null ? 0 : sword.spin.chargeFrames;
+      if (chargeFrames === 0) {
+        return 0;
+      }
+      return Math.min(1, this.swordCharge / chargeFrames);
     }
     const weapon = this.getRangedWeapon();
     if (weapon === null || weapon.charge === null || this.chargeFrames === 0) {
@@ -190,6 +201,48 @@ class Player {
     return true;
   }
 
+  startIceStab() {
+    const sword = this.getMeleeWeapon();
+    if (sword === null || sword.chargeAttack === null || sword.chargeAttack.kind !== "iceStab"
+        || this.isSlashing() || this.isDead() || this.isFalling() || this.isAirborne()
+        || this.isDrilling()) {
+      return false;
+    }
+    this.slashFrames = 1;
+    this.slashKind = "iceStab";
+    this.slashBox = null;
+    this.comboStep = 0;
+    this.comboTimer = 0;
+    return true;
+  }
+
+  startBurnBallDash() {
+    const sword = this.getMeleeWeapon();
+    if (sword === null || sword.chargeAttack === null || sword.chargeAttack.kind !== "fireDash"
+        || this.chargeDir === null || this.isDead() || this.isFalling() || this.isAirborne()
+        || this.isDrilling() || this.burnBallCooldown > 0) {
+      return false;
+    }
+    const attack = sword.chargeAttack;
+    const chargeRatio = Math.min(1, this.swordCharge / attack.chargeFrames);
+    this.burnBallDashDuration = Math.round(
+      attack.minDashFrames + (attack.maxDashFrames - attack.minDashFrames) * chargeRatio
+    );
+    this.dashVel = this.chargeDir.copy().setMag(attack.speed);
+    this.dashFrames = this.burnBallDashDuration;
+    this.dashCooldown = DASH_COOLDOWN;
+    this.burnBallCooldown = attack.cooldown;
+    this.invulnFrames = Math.max(this.invulnFrames, DASH_IFRAMES);
+    this.burnBallAttack = true;
+    this.slashFrames = 0;
+    this.swingBuffer = 0;
+    this.comboTimer = 0;
+    this.swordCharge = 0;
+    this.swordLatch = false;
+    this.cancelCharge();
+    return true;
+  }
+
   isSpinning() {
     return this.isSlashing() && this.slashKind === "spin";
   }
@@ -216,6 +269,9 @@ class Player {
     if (this.slashKind === "spin") {
       return this.slashFrames <= sword.spin.framesPerDirection * 4 ? "spin" : "recover";
     }
+    if (this.slashKind === "iceStab") {
+      return this.slashFrames <= sword.chargeAttack.activeFrames ? "iceStab" : "recover";
+    }
     const swing = sword.swing;
     if (this.slashFrames <= swing.windup) {
       return "windup";
@@ -230,10 +286,21 @@ class Player {
   // of a swing and the turning part of a spin.
   getSlashHitbox() {
     const phase = this.getSlashPhase();
-    if (phase !== "active" && phase !== "spin") {
+    if (phase !== "active" && phase !== "spin" && phase !== "iceStab") {
       return null;
     }
     const sword = this.getMeleeWeapon();
+    if (phase === "iceStab") {
+      const attack = sword.chargeAttack;
+      const c = this.getCenter();
+      const half = attack.thickness / 2;
+      switch (this.facing) {
+        case "right": return { x: this.pos.x + this.length, y: c.y - half, w: attack.reach, h: attack.thickness };
+        case "left": return { x: this.pos.x - attack.reach, y: c.y - half, w: attack.reach, h: attack.thickness };
+        case "up": return { x: c.x - half, y: this.pos.y - attack.reach, w: attack.thickness, h: attack.reach };
+        default: return { x: c.x - half, y: this.pos.y + this.width, w: attack.thickness, h: attack.reach };
+      }
+    }
     const swing = phase === "spin" ? sword.spin : sword.swing;
     const frame = phase === "spin"
       ? (this.slashFrames - 1) % swing.framesPerDirection
@@ -257,7 +324,10 @@ class Player {
       return 0;
     }
     const damage = this.getDamage(sword.damage, sword.element);
-    return this.isSpinning() ? damage * sword.spin.damageMultiplier : damage;
+    if (this.isSpinning()) {
+      return damage * sword.spin.damageMultiplier;
+    }
+    return this.slashKind === "iceStab" ? damage * sword.chargeAttack.damageMultiplier : damage;
   }
 
   // How hard this swing shoves, as a multiple of a normal shove.
@@ -275,6 +345,7 @@ class Player {
     this.stunSource = source;
     this.invulnFrames = Math.max(this.invulnFrames, frames + 15);
     this.knockbackTimer = this.dashFrames = this.slashFrames = this.swingBuffer = this.swordCharge = 0;
+    this.burnBallAttack = false;
     this.slashBox = null;
     this.cancelCharge();
     this.holding = false;
@@ -311,6 +382,7 @@ class Player {
     this.dashFrames = DASH_FRAMES;
     this.dashCooldown = DASH_COOLDOWN;
     this.invulnFrames = Math.max(this.invulnFrames, DASH_IFRAMES);
+    this.burnBallAttack = false;
     this.slashFrames = 0;
     this.swingBuffer = 0;
     this.comboTimer = 0;
@@ -397,12 +469,11 @@ class Player {
     return this.makeShots(dir, weapon);
   }
 
-  // One frame of the attack key with the sword out. Pressing swings the sword toward the key once.
-  // A press during a swing is remembered for a few frames, so presses chain into a combo.
-  // Holding it on after the swing charges the spin, and letting go with a full charge spins. Holding
-  // does not swing again: let go and press again for that.
+  // One frame of the attack key with a melee weapon out. Pressing starts a swing or special move;
+  // some weapons charge after a swing, and weapons marked repeatWhileHeld start another swing.
   useSword(dir, aiming) {
     const sword = this.getMeleeWeapon();
+    const chargeAttack = sword === null ? null : sword.chargeAttack;
     if (aiming) {
       if (!this.swordLatch) {
         if (this.isSlashing()) {
@@ -411,17 +482,35 @@ class Player {
           return;
         }
         this.faceToward(dir);
-        if (this.startSlash()) {
+        if (chargeAttack !== null && chargeAttack.kind === "fireDash") {
+          if (this.burnBallCooldown === 0) {
+            this.chargeDir = dir.copy();
+            this.swordCharge = 1;
+            this.swordLatch = true;
+            this.swingBuffer = 0;
+          }
+        } else if (this.startSlash()) {
           this.swordLatch = true;
           this.swingBuffer = 0;
         }
-      } else if (!this.isSlashing() && sword.spin !== null) {
+      } else if (!this.isSlashing() && chargeAttack !== null && chargeAttack.kind === "fireDash"
+          && this.burnBallCooldown === 0) {
+        this.swordCharge = Math.min(this.swordCharge + 1, chargeAttack.chargeFrames);
+      } else if (!this.isSlashing() && (sword.spin !== null || chargeAttack !== null)) {
         // The player cannot turn while the spin charges: it starts from the way the swing went.
-        this.swordCharge = Math.min(this.swordCharge + 1, sword.spin.chargeFrames);
+        const chargeFrames = chargeAttack === null ? sword.spin.chargeFrames : chargeAttack.chargeFrames;
+        this.swordCharge = Math.min(this.swordCharge + 1, chargeFrames);
+      } else if (!this.isSlashing() && sword.repeatWhileHeld) {
+        this.startSlash();
       }
       return;
     }
-    if (sword !== null && sword.spin !== null && this.swordCharge >= sword.spin.chargeFrames) {
+    if (chargeAttack !== null && chargeAttack.kind === "fireDash" && this.swordCharge > 0) {
+      this.startBurnBallDash();
+    } else if (chargeAttack !== null && chargeAttack.kind === "iceStab"
+        && this.swordCharge >= chargeAttack.chargeFrames) {
+      this.startIceStab();
+    } else if (sword !== null && sword.spin !== null && this.swordCharge >= sword.spin.chargeFrames) {
       this.startSpin();
     }
     this.swordCharge = 0;
@@ -612,14 +701,17 @@ class Player {
   // Enemies and hazards should call this instead of changing health directly.
   // fromDir is the direction the hit travels. Leave it out for damage with no shove.
   // Armor lowers the damage, and after a hit the player cannot be hit again for a short while.
-  takeDamage(amount, fromDir) {
+  takeDamage(amount, fromDir, options = {}) {
     if (this.isUntouchable()) {
       return; // underground
     }
     if (amount <= 0 || this.invulnFrames > 0 || this.isDead()) {
       return;
     }
-    const reduced = amount * ARMOR_SCALE / (ARMOR_SCALE + this.getDefense());
+    const bypassArmor = options.bypassArmor === true;
+    const reduced = bypassArmor
+      ? amount
+      : amount * ARMOR_SCALE / (ARMOR_SCALE + this.getDefense());
     const left = this.health - Math.max(MIN_HIT_DAMAGE, reduced);
     this.health = Math.max(0, Math.round(left * 100) / 100); // two decimals, so no stray slivers
     this.invulnFrames = PLAYER_IFRAMES;
@@ -647,24 +739,27 @@ class Player {
     }
   }
 
-  // True while the sword is held out in front: from the first active frame of a swing or spin to
-  // its end, and while a spin charges. Not during the turn before a swing.
+  // True while a melee weapon is held out in front: from the first active frame of a swing or
+  // special move to its end, and while a charge builds. Not during the turn before a swing.
   isSwordOutstretched() {
     const phase = this.getSlashPhase();
     return this.getMeleeWeapon() !== null && (
-      phase === "active" || phase === "spin" || phase === "recover" || this.swordCharge > 0
+      phase === "active" || phase === "spin" || phase === "iceStab"
+        || phase === "recover" || this.swordCharge > 0
     );
   }
 
-  // The area of the outstretched sword that hurts an enemy the player walks into, or null when the
-  // sword is not out, the sword cannot ram, or the player is not moving.
+  // The area in front of an outstretched melee weapon, or null when it cannot ram or is not in use.
   getRamHitbox() {
     const sword = this.getMeleeWeapon();
-    if (sword === null || sword.ram === null || !this.isSwordOutstretched()
-        || this.vel.magSq() === 0 || this.isDead() || this.isFalling()) {
+    if (sword === null || sword.ram === null || this.isDead() || this.isFalling()) {
       return null;
     }
-    const { reach, thickness } = sword.ram;
+    const fireDash = this.burnBallAttack && this.dashFrames > 0;
+    if (!fireDash && (!this.isSwordOutstretched() || this.vel.magSq() === 0)) {
+      return null;
+    }
+    const { reach, thickness } = fireDash ? sword.chargeAttack : sword.ram;
     const c = this.getCenter();
     const half = thickness / 2;
     switch (this.facing) {
@@ -675,7 +770,7 @@ class Player {
     }
   }
 
-  // Damage of walking into an enemy with the sword out: a fraction of a normal sword hit.
+  // Damage of ramming an enemy with the outstretched melee weapon.
   getRamDamage() {
     const sword = this.getMeleeWeapon();
     if (sword === null || sword.ram === null) {
@@ -747,6 +842,14 @@ class Player {
   // How much of their walking speed the player has while a skill is going on (the drill is slow).
   getSkillSpeedFactor() {
     return this.activeSkill !== null ? SKILL_DEFS[this.activeSkill].speedFactor || 1 : 1;
+  }
+
+  hypnotize(frames) {
+    this.hypnoTimer = Math.max(this.hypnoTimer, frames);
+  }
+
+  isHypnotized() {
+    return this.hypnoTimer > 0;
   }
 
   // True when attacks and shots go through the player without hurting them.
@@ -891,6 +994,7 @@ class Player {
     this.swordCharge = 0;
     this.swingBuffer = 0;
     this.dashFrames = 0;
+    this.burnBallAttack = false;
     this.fallFrames = 1;
     this.z = 0;
     this.vz = 0;
@@ -943,11 +1047,17 @@ class Player {
     if (this.dashCooldown > 0) {
       this.dashCooldown--;
     }
+    if (this.burnBallCooldown > 0) {
+      this.burnBallCooldown--;
+    }
     if (this.dashFrames > 0) {
       if (room) {
         moveWithCollision(this, this.dashVel.x, this.dashVel.y, room);
       }
       this.dashFrames--;
+    }
+    if (this.dashFrames === 0) {
+      this.burnBallAttack = false;
     }
     if (this.slashFrames === 0 && this.comboTimer > 0) {
       this.comboTimer--;
@@ -956,9 +1066,13 @@ class Player {
       const sword = this.getMeleeWeapon();
       let total = 0;
       if (sword !== null) {
-        total = this.slashKind === "spin"
-          ? sword.spin.framesPerDirection * 4 + sword.spin.recover
-          : sword.swing.windup + sword.swing.reaches.length + sword.swing.recover;
+        if (this.slashKind === "spin") {
+          total = sword.spin.framesPerDirection * 4 + sword.spin.recover;
+        } else if (this.slashKind === "iceStab") {
+          total = sword.chargeAttack.activeFrames + sword.chargeAttack.recover;
+        } else {
+          total = sword.swing.windup + sword.swing.reaches.length + sword.swing.recover;
+        }
       }
       this.slashFrames = this.slashFrames >= total ? 0 : this.slashFrames + 1;
       if (this.slashFrames === 0 && this.slashKind === "slash") {

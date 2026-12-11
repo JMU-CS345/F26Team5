@@ -100,6 +100,9 @@ class MeleeWeapon extends Weapon {
     // The spin attack: hold the attack key after a swing until the charge is full, let go to spin.
     // See SWORD_SPIN in weapons.js. Left out, the weapon cannot spin.
     this.spin = options.spin === undefined ? null : options.spin;
+    // Optional special melee move, such as a charged stab or a charge-and-dash.
+    this.chargeAttack = options.chargeAttack === undefined ? null : options.chargeAttack;
+    this.repeatWhileHeld = options.repeatWhileHeld === true;
     // Walking into an enemy with the sword held out hurts and shoves both. See SWORD_RAM in
     // weapons.js. Left out, the weapon cannot ram.
     this.ram = options.ram === undefined ? null : options.ram;

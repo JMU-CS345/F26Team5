@@ -292,7 +292,7 @@ function openNearbyChest() {
 }
 
 // The interact key: talks to the nearest NPC (a shopkeeper's or trainer's shop or lessons open when
-// the talk ends, see advanceDialogue), or else opens a chest or swaps to the weapon underfoot. A
+// the talk ends, see advanceDialogue), or else opens a chest or stores the item underfoot. A
 // key in a dialogue is handled by handleDialogueKey instead. Returns whether it did anything.
 function interact() {
   if (run.player.isDead()) {
@@ -312,7 +312,10 @@ function interact() {
   }
   const drop = findChoiceDrop(run.player, run.room);
   if (drop) {
-    swapEquipment(run.player, run.room, drop);
+    if (!storeChoiceDrop(run.player, run.room, drop)) {
+      gameAudio.playSfx("menu"); // no room in the bag
+      return true;
+    }
     recordFoundItem(run.stats, drop.item);
     gameAudio.playSfx("pickup");
     return true;
@@ -695,11 +698,10 @@ function drawRunWorld(run, advanceDeathFades) {
   if (player.isAirborne()) {
     drawShadow(player.pos.x + player.length / 2, player.pos.y + player.width, player.length, player.z);
   } else {
-    drawHeldWeapon(player, true); // behind the player when facing up
-    drawPlayer(player);
-    drawHeldWeapon(player, false);
+    drawPlayerWithWeapon(player);
     drawChargeBar(player);
   }
+  drawHypnoMark(player);
   for (const npc of room.npcs) {
     if (!isNpcBehindPlayer(npc, player)) {
       drawNpcBody(npc);

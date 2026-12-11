@@ -72,6 +72,11 @@
 //                  frames are over. The bolt only marks the spot for delay frames, then hurts
 //                  anyone there for active frames. It may have size (pixels, default 16) and
 //                  recover.
+//                  hypnosis needs range and reach, ring speed, duration (control reversal frames),
+//                  and interval (frames between rings during recovery). It does no damage.
+//                  pound is a jumping ground slam: windup is the hunch, air is the jump duration,
+//                  lock is how long before landing it stops following the player, peak is jump
+//                  height, range is when it starts, and size is the landing square.
 //                  cooldown is the least time between the starts of two shots or swings.
 //                  Both kinds need a clear line of sight to the player, except for a bouncing
 //                  enemy, which ignores walls.
@@ -104,6 +109,8 @@
 //   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
 //   bouncePeriod   frames between the bounces of a "bounce" move (default 30).
 //   splitOnDeath   optional { minion, count }: spawn that many enemies when this one dies.
+//   damageResist   optional 0 to 0.9: the share of damage from every hit it shrugs off after
+//                  elemental multipliers. Burning damage ignores it.
 //   freezes        true: an Ice hit freezes it for a while. A frozen enemy does nothing and cannot hurt
 //                  the player, the player can push it to slide, and any hit (or hitting a wall while
 //                  sliding) shatters it. Needs shatter.
@@ -128,6 +135,69 @@ const ENEMY_TYPES = Object.freeze({
     weakTo: ["Ice"],
     resists: ["Fire"],
     color: [220, 80, 80]
+  },
+  // Hops like a Jelly, then repeatedly sends slow rings that reverse controls for a while.
+  HypnoJelly: {
+    length: 16,
+    width: 16,
+    speed: 1,
+    maxHealth: 6,
+    detectionRange: 200,
+    contactDamage: 1,
+    move: "hop",
+    hopRest: 40,
+    hopFrames: 14,
+    hopSpeed: 2.2,
+    hopHeight: 10,
+    height: 12,
+    attack: {
+      kind: "hypnosis",
+      cooldown: 240,
+      speed: 0.7,
+      windup: 32,
+      recover: 136,
+      range: 84,
+      reach: 22,
+      duration: 240,
+      interval: 40
+    },
+    boss: false,
+    weakTo: ["Ice"],
+    resists: ["Mind"],
+    color: [230, 150, 200]
+  },
+  // A slow, armored Jelly that jumps high and pounds the ground near the player.
+  MetalJelly: {
+    length: 16,
+    width: 16,
+    speed: 0.6,
+    maxHealth: 10,
+    detectionRange: 200,
+    contactDamage: 1,
+    move: "hop",
+    hopRest: 70,
+    hopFrames: 20,
+    hopSpeed: 1.1,
+    hopHeight: 6,
+    height: 12,
+    damageResist: 0.4,
+    noKnockback: true,
+    attack: {
+      kind: "pound",
+      cooldown: 200,
+      damage: 2,
+      windup: 40,
+      air: 46,
+      lock: 12,
+      peak: 60,
+      recover: 44,
+      range: 100,
+      size: 36
+    },
+    boss: false,
+    weakTo: [],
+    resists: [],
+    color: [160, 160, 170]
   },
   // The Splash Jelly: an Ice hit freezes it solid. Hit it frozen, or push it into a wall, and it
   // shatters into eight icicles.
@@ -218,6 +288,22 @@ const ENEMY_TYPES = Object.freeze({
     boss: false,
     weakTo: ["Fire"],
     color: [140, 90, 60]
+  },
+  // Guardener's summoned radishes scurry aimlessly, without chasing the player.
+  Radish: {
+    length: 16,
+    width: 16,
+    speed: 1.7,
+    maxHealth: 4,
+    detectionRange: 240,
+    contactDamage: 1,
+    move: "radish",
+    flies: true,
+    attack: null,
+    boss: false,
+    weakTo: ["Mind"],
+    resists: ["Ice"],
+    color: [240, 170, 70]
   },
   // A slower Bat with a fuse. Once it spots the player it flies in, slows to a stop and explodes.
   // It also explodes if killed.
@@ -395,6 +481,43 @@ const ENEMY_TYPES = Object.freeze({
     color: [60, 40, 140]
   },
 
+  // Guardener walks in short steps, sends out a jumpable expanding wave, and summons radishes.
+  // It is a heavy miniboss and cannot be knocked back.
+  Guardener: {
+    length: 64,
+    width: 64,
+    speed: 0.8,
+    maxHealth: 48,
+    detectionRange: 500,
+    contactDamage: 1,
+    move: "guardener",
+    guardenerStepFrames: 18,
+    guardenerRestFrames: 24,
+    noKnockback: true,
+    attack: {
+      kind: "guardenerSlam",
+      cooldown: 180,
+      damage: 1,
+      windup: 54,
+      recover: 28,
+      summon: {
+        minion: "Radish",
+        count: 3,
+        max: 6,
+        every: 1,
+        spawnAnywhere: true,
+        spawnEffect: false,
+        dropHeight: 480
+      },
+      color: [248, 184, 0]
+    },
+    lootTable: "elite",
+    boss: true,
+    weakTo: ["Fire"],
+    resists: ["Ice"],
+    color: [248, 184, 0]
+  },
+
   // The miniboss of the second dungeon. He spins in place until the player launches him; only wall
   // spikes can hurt him.
   Ballrog: {
@@ -566,7 +689,10 @@ const ENEMY_ATTACK_KEYS = Object.freeze({
   shoot: ["cooldown", "damage", "speed"],
   melee: ["cooldown", "damage", "reach", "windup", "recover"],
   zap: ["cooldown", "damage", "reach", "windup", "recover"],
-  strike: ["cooldown", "damage", "windup", "delay", "active"]
+  strike: ["cooldown", "damage", "windup", "delay", "active"],
+  guardenerSlam: ["cooldown", "damage", "windup", "recover"],
+  hypnosis: ["cooldown", "speed", "windup", "recover", "range", "reach", "duration", "interval"],
+  pound: ["cooldown", "damage", "windup", "air", "lock", "peak", "recover", "range", "size"]
 });
 
 // Checks one attack table, used for the base attack and for each phase attack.
@@ -609,7 +735,7 @@ function checkEnemyAttack(attackTable, bad) {
   if (attack.inLine !== undefined && attack.kind !== "shoot" && attack.kind !== "zap") {
     bad("attack.inLine is only for a shoot or a zap");
   }
-  if (attack.kind === "shoot") {
+  if (attack.kind === "shoot" || attack.kind === "guardenerSlam") {
     if (attack.shotHeight !== undefined && !isNumberAtLeast(attack.shotHeight, 0)) {
       bad("attack.shotHeight must be at least 0 or left out");
     }
@@ -788,6 +914,10 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     if (type.noKnockback !== undefined && typeof type.noKnockback !== "boolean") {
       bad("noKnockback must be true or false");
     }
+    if (type.damageResist !== undefined
+        && !(typeof type.damageResist === "number" && type.damageResist >= 0 && type.damageResist <= 0.9)) {
+      bad("damageResist must be a number from 0 to 0.9");
+    }
     if (type.deflects !== undefined && typeof type.deflects !== "boolean") {
       bad("deflects must be true or false");
     }
@@ -825,6 +955,13 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     }
     if (type.move === "stomp") {
       for (const key of ["stompFrames", "stompRest"]) {
+        if (!isNumberAtLeast(type[key], 1)) {
+          bad(type.move + " needs " + key + " of at least 1");
+        }
+      }
+    }
+    if (type.move === "guardener") {
+      for (const key of ["guardenerStepFrames", "guardenerRestFrames"]) {
         if (!isNumberAtLeast(type[key], 1)) {
           bad(type.move + " needs " + key + " of at least 1");
         }

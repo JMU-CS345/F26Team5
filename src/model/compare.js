@@ -1,5 +1,5 @@
 // Weapons and gear lying on the floor that the player picks up by choice: standing on one shows how it
-// compares with the equipped weapon, and interact swaps them. No p5 drawing calls.
+// compares with the equipped weapon, and interact stores it in the bag. No p5 drawing calls.
 // Load after item-drop.js and player-inventory.js.
 
 // A weapon on the floor that is never picked up by walking over it.
@@ -130,12 +130,12 @@ function compareArmor(candidate, equipped) {
   ));
 }
 
-// Equips the drop's weapon and leaves the old one, if any, lying where it was.
-function swapEquipment(player, room, drop) {
-  const old = player.inventory.replaceEquipped(drop.item);
-  room.items = room.items.filter((d) => d !== drop);
-  if (old !== null) {
-    room.items.push(makeChoiceDrop(drop.x, drop.y, old));
+// Stores a choice drop in the bag without changing equipped gear.
+function storeChoiceDrop(player, room, drop) {
+  if (!room.items.includes(drop) || !player.inventory.canAdd(drop.item, drop.quantity)) {
+    return false;
   }
-  player.cancelCharge(); // a charge built with the old weapon does not carry over
+  player.inventory.add(drop.item, drop.quantity);
+  room.items = room.items.filter((d) => d !== drop);
+  return true;
 }

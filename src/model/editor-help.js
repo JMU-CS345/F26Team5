@@ -152,6 +152,22 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     what: "A miniboss who spins in place until a hit to his back launches him in the hit's direction. He slows to a stop after hitting a wall spike; only wall spikes can hurt him.",
     use: "Add wall spikes manually along the walls. A room with Ballrog needs at least one wall spike."
   },
+  V: {
+    what: "A miniboss that walks in steps, slams the ground and sends out radial jumpable shockwaves. The slam also rains down fast radishes.",
+    use: "For an open miniboss arena. Leave enough floor to jump over the shockwaves and fight the summoned radishes."
+  },
+  X: {
+    what: "Hops like a Jelly, then sends out slow rings that reverse the player's movement and aim controls.",
+    use: "The rings are low enough to jump over, but a hit reverses controls for a while. It attacks when the player is close and beside it."
+  },
+  m: {
+    what: "A slow, armored Jelly that hunches, jumps high, and pounds the ground near the player.",
+    use: "It follows the player in the air until just before landing. Jump over the damaging ground zone, or step away when it locks its target."
+  },
+  I: {
+    what: "A fast flying radish summoned by Guardener. It zigzags toward the player like a Bat.",
+    use: "Summoned enemies do not drop rewards. They add pressure after Guardener slams the ground."
+  },
   A: {
     what: "Patrols like a Blockette, but swings its racket to knock shots back from any side. A sword still hurts it.",
     use: "Put it on a route where players will want to shoot from far off."
@@ -217,6 +233,11 @@ function editorEnemyFacts(typeName) {
       facts.push("Attack: lightning for " + attack.damage + " damage, " + every + ".");
     } else if (attack.kind === "strike") {
       facts.push("Attack: lightning strike for " + attack.damage + " damage, " + every + ".");
+    } else if (attack.kind === "hypnosis") {
+      facts.push("Attack: rings every " + editorSeconds(attack.interval) + " that reverse controls for " +
+        editorSeconds(attack.duration) + " seconds, " + every + ".");
+    } else if (attack.kind === "pound") {
+      facts.push("Attack: jumps and pounds the ground for " + attack.damage + " damage, " + every + ".");
     }
   }
   if (type.blocksFront) {

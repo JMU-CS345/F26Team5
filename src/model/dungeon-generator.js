@@ -229,9 +229,10 @@ function generateDungeon(options = {}) {
     // One miniboss room, somewhere in the second half of the dungeon.
     if (minibosses.length > 0 && normalCount > 0) {
       roles = roles || Array(normalCount).fill("normal");
-      const open = roles.map((r, i) => i).filter((i) => roles[i] === "normal" && i >= normalCount / 2);
+      let open = roles.map((r, i) => i).filter((i) => roles[i] === "normal" && i >= normalCount / 2);
       if (open.length > 0) {
-        roles[open[Math.floor(rng() * open.length)]] = "miniboss";
+        const choice = open[Math.floor(rng() * open.length)];
+        roles[choice] = "miniboss";
       }
     }
     while (placed.length - 1 < normalCount) {

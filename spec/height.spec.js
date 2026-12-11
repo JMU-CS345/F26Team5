@@ -184,8 +184,10 @@ describe("Jumping over enemies", function () {
   it("gives each enemy a height: a Jelly is short, others are not", function () {
     expect(new Enemy(0, 0, "Jelly").height).toBeLessThan(JUMP_PEAK);
     expect(new Enemy(0, 0, "SplashJelly").height).toBeLessThan(JUMP_PEAK);
+    expect(new Enemy(0, 0, "HypnoJelly").height).toBeLessThan(JUMP_PEAK);
+    expect(new Enemy(0, 0, "MetalJelly").height).toBeLessThan(JUMP_PEAK);
     for (const name of Object.keys(ENEMY_TYPES)) {
-      if (name !== "Jelly" && name !== "SplashJelly") {
+      if (name !== "Jelly" && name !== "SplashJelly" && name !== "HypnoJelly" && name !== "MetalJelly") {
         expect(new Enemy(0, 0, name).height).toBe(DEFAULT_ENEMY_HEIGHT);
       }
     }
@@ -236,9 +238,10 @@ describe("Jumping over enemies", function () {
 });
 
 describe("Enemies that hop", function () {
-  it("Jelly, Splash Jelly, Big Jelly and Bouncer leave the ground", function () {
+  it("Jellies and Bouncer leave the ground", function () {
     for (const name of Object.keys(ENEMY_TYPES)) {
-      const hops = name === "Jelly" || name === "SplashJelly" || name === "BigJelly" || name === "Bouncer";
+      const hops = name === "Jelly" || name === "SplashJelly" || name === "HypnoJelly"
+        || name === "MetalJelly" || name === "BigJelly" || name === "Bouncer";
       expect(!!ENEMY_TYPES[name].hopHeight).toBe(hops);
     }
   });

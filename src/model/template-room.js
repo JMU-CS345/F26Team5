@@ -51,7 +51,11 @@ const ENEMY_CHARS = Object.freeze({
   A: "Rackette",
   O: "BombBat",
   H: "Digger",
-  Q: "SplashJelly"
+  Q: "SplashJelly",
+  V: "Guardener",
+  I: "Radish",
+  X: "HypnoJelly",
+  m: "MetalJelly"
 });
 const DOOR_CHAR = "+";
 const OVERWORLD_EXIT_CHAR = "=";

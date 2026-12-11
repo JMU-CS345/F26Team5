@@ -152,7 +152,7 @@ function attackPower(attack) {
   if (attack.kind === "shoot") {
     shots = attack.volleys ? Math.max(...attack.volleys.map((volley) => volley.count)) : attack.count || 1;
   }
-  return attack.damage * shots;
+  return (typeof attack.damage === "number" ? attack.damage : 0) * shots;
 }
 
 // A number for how dangerous an enemy type is: its health, twice its contact damage, its best

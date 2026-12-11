@@ -52,6 +52,7 @@ class Enemy {
     this.shattered = false; // true once it broke into icicles: the run throws them
     this.height = type.height === undefined ? DEFAULT_ENEMY_HEIGHT : type.height; // for the player's jump
     this.z = 0; // pixels off the ground while hopping or bouncing, set each update (see getAirHeight)
+    this.vz = 0; // pixels per frame for pseudo-Z motion such as a falling Radish
     // Starts at zero so the enemy can damage the player on its first contact.
     this.damageCooldown = 0; // frames before this enemy may hurt the player again
     this.ramCooldown = 0; // frames before the player's outstretched sword can ram this enemy again
@@ -284,6 +285,8 @@ class Enemy {
       return false;
     }
     amount *= getElementMultiplier(this.type, element);
+    // Armor reduces direct hits; burn ticks use loseHealth and ignore this multiplier.
+    amount *= 1 - (this.type.damageResist || 0);
     if (amount > 0) {
       this.hurtTimer = ENEMY_HURT_FRAMES;
     }
@@ -427,10 +430,12 @@ class Enemy {
     return { x: this.pos.x, y: this.pos.y, w: this.length, h: this.width };
   }
 
-  // How far off the ground it is right now. Only a type with hopHeight leaves the ground: a "hop"
-  // rises and falls once over the frames of each hop, and a "bounce" does it again and again,
-  // every bouncePeriod frames. This is for the picture; nothing else reads it.
+  // How far off the ground it is right now: ordinary hops and bounces, or a Metal Jelly's pound.
   getAirHeight() {
+    const attack = this.type.attack;
+    if (attack && attack.kind === "pound" && this.state === "attack") {
+      return hopArc((attack.air - this.stateTimer) / attack.air, attack.peak);
+    }
     const peak = this.type.hopHeight || 0;
     if (peak === 0) {
       return 0;
@@ -674,7 +679,15 @@ class Enemy {
       this.setState("idle", 0);
       this.facingDir = this.facingBeforeSwing;
     }
-    this.z = this.getAirHeight();
+    if (this.type.move === "radish") {
+      if (!this.radishLanded) {
+        if (stepHeight(this)) {
+          this.radishLanded = true;
+        }
+      }
+    } else {
+      this.z = this.getAirHeight();
+    }
     if (this.isFrozen()) {
       this.frozenTimer--;
       if (this.slide) {
@@ -979,7 +992,8 @@ class Enemy {
 
   // Returns whether this enemy overlaps a projectile.
   isTouchingProjectile(projectile) {
-    return rectsOverlap(this.getBounds(), projectile.getBounds());
+    return rectsOverlap(this.getBounds(), projectile.getBounds())
+      && overlapsInHeight(this, projectile);
   }
 
   canDeflect(projectile) {
@@ -1037,9 +1051,11 @@ class Enemy {
   // The player walks into the enemy with the sword out. If it overlaps the ram area ({ x, y, w, h })
   // it is hurt and shoved along dir, once per cooldown frames. Returns whether it was touched,
   // even when a shield blocked the damage, so the player can be shoved back either way.
-  damageFromRam(hitbox, amount, dir, element, cooldown, duration = 1, statusElement = element) {
+  damageFromRam(hitbox, amount, dir, element, cooldown, duration = 1, statusElement = element,
+    attacker = null) {
     if (this.isDead() || this.isSpawning() || this.ramCooldown > 0
-        || !rectsOverlap(this.getBounds(), hitbox)) {
+        || !rectsOverlap(this.getBounds(), hitbox)
+        || (attacker && !overlapsInHeight(this, attacker))) {
       return false;
     }
     this.takeDamage(amount, dir, element, { duration, statusElement, at: rectMiddle(hitbox) });
@@ -1051,7 +1067,8 @@ class Enemy {
   // goes, which shoves the enemy. Returns whether it was touched, so the caller can count one hit
   // per swing.
   damageFromSlash(hitbox, amount, dir, element = null, options = {}) {
-    if (this.isDead() || this.isSpawning() || !rectsOverlap(this.getBounds(), hitbox)) {
+    if (this.isDead() || this.isSpawning() || !rectsOverlap(this.getBounds(), hitbox)
+        || (options.attacker && !overlapsInHeight(this, options.attacker))) {
       return false;
     }
     this.takeDamage(amount, dir, element, { ...options, at: rectMiddle(hitbox) });

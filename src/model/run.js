@@ -332,12 +332,12 @@ class Run {
       const before = e.health;
       if (e.damageFromRam(hitbox, player.getRamDamage(), dir, sword.element, sword.ram.cooldown,
         player.getStatusBonus(sword.element),
-        player.matchesClass(sword.element) ? sword.element : null)) {
+        player.matchesClass(sword.element) ? sword.element : null, player)) {
         bounced = true;
         this.recordHit(e, before - e.health, true, sword.lifeSteal);
       }
     }
-    if (bounced) {
+    if (bounced && !(player.burnBallAttack && player.dashFrames > 0)) {
       player.shove(dir.copy().mult(-1));
     }
   }
@@ -370,6 +370,11 @@ class Run {
     if (halted) {
       player.walkFrames = 0;
       return [];
+    }
+    if (player.hypnoTimer > 0) {
+      move = move.copy().mult(-1);
+      fire = fire.copy().mult(-1);
+      player.hypnoTimer--;
     }
 
     // Standing in a door tile means the player is leaving the room (or, in a house, going back
@@ -433,6 +438,13 @@ class Run {
         e.meleeHit(player);
         for (const shot of e.tryAttack(player, room)) {
           this.enemyProjectiles.push(shot);
+          if (shot.isStomp) {
+            const centerX = shot.pos.x + shot.length / 2;
+            const centerY = shot.pos.y + shot.width / 2;
+            this.effects.add("poof", centerX, centerY);
+            this.feel.shake = Math.max(this.feel.shake, STOMP_SHAKE);
+            this.sounds.push("hit");
+          }
         }
       }
     }

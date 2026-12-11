@@ -96,6 +96,83 @@ const WEAPON_DEFS = Object.freeze({
       description: "A plain sword. Every mage starts with one."
     }
   },
+  IceSpike: {
+    type: MeleeWeapon,
+    options: {
+      id: "ice-spike",
+      name: "Ice Spike",
+      damage: 3,
+      element: "Ice",
+      art: "iceSpike",
+      swing: Object.freeze({
+        windup: 7,
+        reaches: Object.freeze([24, 32, 40, 40, 32, 24]),
+        recover: 16,
+        thickness: 24
+      }),
+      spin: null,
+      ram: SWORD_RAM,
+      chargeAttack: Object.freeze({
+        kind: "iceStab",
+        chargeFrames: 40,
+        activeFrames: 8,
+        recover: 12,
+        reach: 44,
+        thickness: 18,
+        damageMultiplier: 2
+      }),
+      description: "A long-reaching ice blade. Hold after a swing, then release for a powerful Ice Stab."
+    }
+  },
+  BurnBall: {
+    type: MeleeWeapon,
+    options: {
+      id: "burn-ball",
+      name: "Burn Ball",
+      damage: 3,
+      element: "Fire",
+      art: "burnBall",
+      swing: null,
+      spin: null,
+      ram: Object.freeze({
+        reach: 12,
+        thickness: 24,
+        damageMultiplier: 1,
+        cooldown: 32
+      }),
+      chargeAttack: Object.freeze({
+        kind: "fireDash",
+        chargeFrames: 45,
+        minDashFrames: 8,
+        maxDashFrames: 32,
+        cooldown: 60,
+        speed: 7,
+        reach: 12,
+        thickness: 24
+      }),
+      description: "Charge, then release to rush forward as a fireball. A longer charge travels farther."
+    }
+  },
+  BrainstormFist: {
+    type: MeleeWeapon,
+    options: {
+      id: "brainstorm-fist",
+      name: "Brainstorm Fist",
+      damage: 1,
+      element: "Mind",
+      art: "brainstormFist",
+      swing: Object.freeze({
+        windup: 0,
+        reaches: Object.freeze([18, 18, 18, 18, 18, 18]),
+        recover: 0,
+        thickness: 18
+      }),
+      spin: null,
+      ram: null,
+      repeatWhileHeld: true,
+      description: "A quick, low-damage psychic punch. Keep attacking to throw a flurry of punches."
+    }
+  },
   Fireballer: {
     type: ProjectileWeapon,
     options: {

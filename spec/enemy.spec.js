@@ -394,7 +394,8 @@ describe("Enemy sprite frames", function () {
     "assets/enemy/Demon Knight.png": { w: 418, h: 144 },
     "assets/enemy/Blockette.png": { w: 139, h: 64 },
     "assets/enemy/Shadow Wizard Money Gang.png": { w: 194, h: 560 },
-    "assets/enemy/Digger.png": { w: 150, h: 208 }
+    "assets/enemy/Digger.png": { w: 150, h: 208 },
+    "assets/enemy/Guardener.png": { w: 249, h: 208 }
   };
 
   for (const name of ENEMY_TYPE_NAMES) {
@@ -651,7 +652,8 @@ describe("Every enemy type", function () {
         }
         enemy.takeDamage(1, null, null, allowedDamageOptions);
         expect(enemy.hurtTimer).toBeGreaterThan(0);
-        for (let i = 1; i < type.maxHealth; i++) {
+        const damageMultiplier = 1 - (type.damageResist || 0);
+        for (let i = 1; i < Math.ceil(type.maxHealth / damageMultiplier); i++) {
           enemy.takeDamage(1, null, null, allowedDamageOptions);
         }
         expect(enemy.isDead()).toBe(true);
@@ -667,7 +669,10 @@ describe("Every enemy type", function () {
           expect(shot.alive).toBe(true);
         } else {
           expect(enemy.damageFromProjectile(shot)).toBe(true);
-          expect(enemy.health).toBe(type.multipart || type.damageOnlyFrom ? type.maxHealth : type.maxHealth - shot.damage);
+          const damage = type.multipart || type.damageOnlyFrom
+            ? 0
+            : shot.damage * (1 - (type.damageResist || 0));
+          expect(enemy.health).toBeCloseTo(type.maxHealth - damage);
           expect(shot.alive).toBe(false);
         }
       });
@@ -676,7 +681,8 @@ describe("Every enemy type", function () {
         const other = createEnemy("Jelly", 300, 300);
         room.enemies = [enemy, other];
         if (type.multipart) enemy.health = 0; // explicit debug kill; normal multipart death is tested separately
-        else enemy.takeDamage(type.maxHealth, null, null, allowedDamageOptions);
+        else enemy.takeDamage(type.maxHealth / (1 - (type.damageResist || 0)),
+          null, null, allowedDamageOptions);
         const removed = removeDeadEnemies(room);
         expect(removed).toEqual([enemy]);
         expect(room.enemies).toEqual([other]);
@@ -686,7 +692,8 @@ describe("Every enemy type", function () {
         placePlayerRightOf(enemy, player, 10);
         enemy.attackTimer = 0;
         if (type.multipart) enemy.health = 0;
-        else enemy.takeDamage(type.maxHealth, null, null, allowedDamageOptions);
+        else enemy.takeDamage(type.maxHealth / (1 - (type.damageResist || 0)),
+          null, null, allowedDamageOptions);
         const before = enemy.pos.copy();
         enemy.update(player, room);
         expect(enemy.pos.x).toBe(before.x);

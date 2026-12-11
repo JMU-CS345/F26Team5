@@ -4,6 +4,7 @@
 const HITSTOP_FRAMES = 3; // the world stands still this long after a melee hit
 const MELEE_SHAKE = 3; // pixels the screen can move either way
 const SHOT_SHAKE = 1.5;
+const STOMP_SHAKE = 5; // screen shake from a Metal Jelly landing
 const SHAKE_DECAY = 0.8; // the shake keeps this much of its size each frame
 const DAMAGE_NUMBER_FRAMES = 40;
 

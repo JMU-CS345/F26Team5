@@ -55,12 +55,14 @@ function itemSpriteColor(item) {
 function drawItemSprite(item, x, y, size) {
   const sprite = itemSpriteImage(item);
   if (sprite !== null) {
-    const scale = Math.min(size / sprite.width, size / sprite.height);
-    const drawWidth = Math.max(1, Math.round(sprite.width * scale));
-    const drawHeight = Math.max(1, Math.round(sprite.height * scale));
+    const art = item instanceof Weapon ? WEAPON_ART[item.art] : null;
+    const frame = art && art.iconFrame ? art.iconFrame : { frameW: sprite.width, frameH: sprite.height };
+    const scale = Math.min(size / frame.frameW, size / frame.frameH);
+    const drawWidth = Math.max(1, Math.round(frame.frameW * scale));
+    const drawHeight = Math.max(1, Math.round(frame.frameH * scale));
     const drawX = Math.round(x + (size - drawWidth) / 2);
     const drawY = Math.round(y + (size - drawHeight) / 2);
-    image(sprite, drawX, drawY, drawWidth, drawHeight);
+    image(sprite, drawX, drawY, drawWidth, drawHeight, 0, 0, frame.frameW, frame.frameH);
     return;
   }
 
