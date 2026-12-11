@@ -867,6 +867,47 @@ function faceAttackDirection(enemy, dx, dy) {
   }
 }
 
+// A pound is a jump with three parts. The enemy rises and flies to the spot where the player stood
+// when it took off (the first air - lock frames), hangs over that spot for a moment, and then
+// drops. It never steers toward the player in the air, so the player can walk out from under it.
+const POUND_DROP_FRAMES = 8; // the last frames of the jump are the straight drop
+
+function poundHeight(pound, timer) {
+  const travel = Math.max(1, pound.air - pound.lock);
+  const elapsed = pound.air - timer;
+  if (elapsed <= 0 || timer <= 0) {
+    return 0;
+  }
+  if (elapsed < travel) {
+    const t = elapsed / travel;
+    return pound.peak * (1 - (1 - t) * (1 - t)); // eases up to the peak
+  }
+  const drop = Math.min(POUND_DROP_FRAMES, pound.lock);
+  if (timer > drop) {
+    return pound.peak; // hanging over the spot
+  }
+  const fall = timer / drop;
+  return pound.peak * (1 - (1 - fall) * (1 - fall));
+}
+
+// Where a pound may land: the spot where the player stood, unless that is over a pit. A pit
+// would swallow the enemy, so then it lands on the nearest ground on the way back to where it
+// took off from. The jump itself flies over pits.
+function poundLandingSpot(enemy, target, room) {
+  if (!room || typeof room.isPitAt !== "function" || !room.isPitAt(target.x, target.y)) {
+    return target;
+  }
+  const start = enemy.getCenter();
+  const length = start.dist(target);
+  for (let walked = 4; walked < length; walked += 4) {
+    const spot = p5.Vector.lerp(target, start, walked / length);
+    if (!room.isPitAt(spot.x, spot.y) && !room.isWallAt(spot.x, spot.y)) {
+      return spot;
+    }
+  }
+  return start;
+}
+
 // An attack is an object:
 //   run(enemy, player, room)  runs once per frame and returns an array of new projectiles, often empty
 //   interrupt(enemy, attack)  what a hit does to the enemy while it is winding the attack up
@@ -880,16 +921,17 @@ const ENEMY_ATTACKS = Object.freeze({
       }
       if (enemy.state === "attack") {
         if (enemy.stateTimer > attack.lock) {
-          memory.poundTarget = player.getCenter();
-        }
-        if (enemy.stateTimer > 0) {
-          const step = memory.poundTarget.copy().sub(enemy.getCenter()).div(enemy.stateTimer);
+          // Flying to the spot picked at takeoff: the target never follows the player.
+          const step = memory.poundTarget.copy().sub(enemy.getCenter()).div(enemy.stateTimer - attack.lock);
           if (room) {
             moveWithCollision(enemy, step.x, step.y, room);
           } else {
             enemy.pos.add(step);
           }
           return [];
+        }
+        if (enemy.stateTimer > 0) {
+          return []; // hanging over the spot, then dropping
         }
         const center = enemy.getCenter();
         const zone = new StompZone(center.x, center.y, attack.damage, attack.size);
@@ -901,7 +943,7 @@ const ENEMY_ATTACKS = Object.freeze({
         if (enemy.stateTimer > 0) {
           return [];
         }
-        memory.poundTarget = player.getCenter();
+        memory.poundTarget = poundLandingSpot(enemy, player.getCenter(), room);
         enemy.setState("attack", attack.air);
         return [];
       }

@@ -437,14 +437,21 @@ class Enemy {
     return { x: this.pos.x, y: this.pos.y, w: this.length, h: this.width };
   }
 
-  // How far off the ground it is right now: ordinary hops and bounces, or a pound attack.
-  getAirHeight() {
+  // The pound attack it is in the air for right now, or null. A pound is the enemy's own attack or
+  // a slam attached to its shot.
+  getPoundJump() {
     const attack = this.getAttack();
     const pound = attack && (attack.kind === "pound"
       ? attack
       : attack.slam && this.memory.activeAttack === "slam" ? attack.slam : null);
-    if (pound && this.state === "attack") {
-      return hopArc((pound.air - this.stateTimer) / pound.air, pound.peak);
+    return pound && this.state === "attack" ? pound : null;
+  }
+
+  // How far off the ground it is right now: ordinary hops and bounces, or a pound attack.
+  getAirHeight() {
+    const pound = this.getPoundJump();
+    if (pound) {
+      return poundHeight(pound, this.stateTimer);
     }
     const peak = this.type.hopHeight || 0;
     if (peak === 0) {
@@ -746,7 +753,9 @@ class Enemy {
       this.walkFrames = this.pos.dist(before) > 0.01 ? this.walkFrames + 1 : 0;
     }
     // A shove can carry it over a pit. Fliers and bosses stay up.
-    if (!this.type.flies && !this.type.boss && room && typeof room.isPitAt === "function") {
+    // One in the air for a pound is over the pit, not in it.
+    if (!this.type.flies && !this.type.boss && !this.getPoundJump()
+        && room && typeof room.isPitAt === "function") {
       const center = this.getCenter();
       if (room.isPitAt(center.x, center.y)) {
         this.fall();
@@ -759,7 +768,7 @@ class Enemy {
   // True while the enemy keeps out of pits. A flier crosses them, and a shoved enemy goes wherever
   // the shove takes it. moveWithCollision reads this.
   get avoidsPits() {
-    return !this.type.flies && this.knockbackTimer <= 0;
+    return !this.type.flies && this.knockbackTimer <= 0 && !this.getPoundJump();
   }
 
   // Drops into a pit and dies there. The room treats it like any other kill.

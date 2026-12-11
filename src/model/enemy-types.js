@@ -78,8 +78,10 @@
 //                  hypnosis needs range and reach, ring speed, duration (control reversal frames),
 //                  and interval (frames between rings during recovery). It does no damage.
 //                  pound is a jumping ground slam: windup is the hunch, air is the jump duration,
-//                  lock is how long before landing it stops following the player, peak is jump
-//                  height, range is when it starts, and size is the landing square.
+//                  lock is how long it hangs over the spot and then drops (the last frames of
+//                  air); it flies to where the player stood at takeoff and never steers after
+//                  that. peak is jump height, range is when it starts, and size is the landing
+//                  square.
 //                  cooldown is the least time between the starts of two shots or swings.
 //                  Both kinds need a clear line of sight to the player, except for a bouncing
 //                  enemy, which ignores walls.
