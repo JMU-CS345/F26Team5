@@ -203,6 +203,10 @@ const EDITOR_ENEMY_HELP = Object.freeze({
   G: {
     what: "A big wizard that marks the spot where the player is standing and calls lightning down on it a moment later.",
     use: "Keep a 3x3 tile area around it clear. It drops a weapon."
+  },
+  s: {
+    what: "A mini boss mirror. Nothing hurts it but its own slow orbs, which a sword swing sends back.",
+    use: "Only for a room with miniboss: true. Keep a 3x3 tile area around it clear and the room open."
   }
 });
 

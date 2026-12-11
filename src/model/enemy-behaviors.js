@@ -695,6 +695,14 @@ function nextVolley(enemy, attack) {
   return attack.volleys[turn % attack.volleys.length];
 }
 
+// The i-th entry of a volley's list, going round, or the fallback when it has no list.
+function volleyEntry(list, i, fallback) {
+  if (!list) {
+    return fallback;
+  }
+  return list[i % list.length];
+}
+
 // Builds the projectiles for one volley along aim.
 function fireShots(enemy, aim, attack) {
   const center = enemy.getCenter();
@@ -709,9 +717,18 @@ function fireShots(enemy, aim, attack) {
     }
     const dir = aim.copy();
     dir.rotate((i - (count - 1) / 2) * step);
-    const shot = attack.projectile === "boulder"
-      ? new BoulderProjectile(center.x, center.y, dir, attack.damage, attack.speed)
-      : new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
+    let shot = null;
+    if (attack.reflect) {
+      // a volley can give each orb its own speed and kind, so they arrive apart and look apart
+      const speed = volleyEntry(volley.speeds, i, attack.speed);
+      const kind = volleyEntry(volley.kinds, i, "blue");
+      shot = new MirrorOrb(center.x, center.y, dir, attack.damage, speed, enemy, attack.reflect,
+        kind);
+    } else if (attack.projectile === "boulder") {
+      shot = new BoulderProjectile(center.x, center.y, dir, attack.damage, attack.speed);
+    } else {
+      shot = new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
+    }
     shot.color = attack.color.slice(); // a copy, so the table is never shared
     shot.shooter = enemy.typeName; // the view looks up this type's shot art, and animates it from shot.age
     if (attack.shotHeight !== undefined) {

@@ -393,6 +393,7 @@ describe("Enemy sprite frames", function () {
     "assets/enemy/Ballrog.png": { w: 2944, h: 64 },
     "assets/enemy/Bouncer.png": { w: 149, h: 288 },
     "assets/enemy/Jelly.png": { w: 157, h: 272 },
+    "assets/enemy/Mirror Sprite.png": { w: 96, h: 32 },
     "assets/enemy/Spark Bark.png": { w: 128, h: 80 },
     "assets/enemy/Skulleton.png": { w: 127, h: 72 },
     "assets/enemy/Bat.png": { w: 55, h: 64 },
@@ -636,14 +637,18 @@ describe("Every enemy type", function () {
       let player;
       let enemy;
       const type = ENEMY_TYPES[name];
-
       beforeEach(function () {
         room = new NormalRoom(0, 0, 640, 400);
         player = new Player(320, 200);
         enemy = createEnemy(name, 100, 100);
       });
 
-      const allowedDamageOptions = type.damageOnlyFrom ? { source: type.damageOnlyFrom } : {};
+      let allowedDamageOptions = {};
+      if (type.damageOnlyFrom) {
+        allowedDamageOptions = { source: type.damageOnlyFrom };
+      } else if (type.reflectOnly) {
+        allowedDamageOptions = { reflected: true }; // only its own orbs, sent back, hurt it
+      }
 
       it("spawns at full health with a hitbox", function () {
         expect(enemy.health).toBe(type.maxHealth);
@@ -678,7 +683,7 @@ describe("Every enemy type", function () {
           expect(shot.alive).toBe(true);
         } else {
           expect(enemy.damageFromProjectile(shot)).toBe(true);
-          const damage = type.multipart || type.damageOnlyFrom
+          const damage = type.multipart || type.damageOnlyFrom || type.reflectOnly
             ? 0
             : shot.damage * (1 - (type.damageResist || 0));
           expect(enemy.health).toBeCloseTo(type.maxHealth - damage);

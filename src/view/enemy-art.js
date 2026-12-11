@@ -47,6 +47,7 @@
 const ENEMY_SPRITE_SIZE = 16; // every sprite cell is 16x16 pixels in its sheet
 
 const JELLY_SHEET = "assets/enemy/Jelly.png";
+const MIRROR_SHEET = "assets/enemy/Mirror Sprite.png";
 const CREATURE_SHEET = "assets/enemy/tiny-creatures.png";
 const JELLY_SPRITE = {
   frameTime: 20,
@@ -569,6 +570,15 @@ const ENEMY_ART = Object.freeze({
     zap: {
       frameTime: 2,
       frames: [0, 1, 2, 3].map((i) => ({ sheet: WIZARD_SHEET, x: i * 16, y: 288, w: 16, h: 32 }))
+    }
+  },
+  MirrorSprite: {
+    sprite: {
+      frameTime: 24,
+      scale: 1,
+      noFlip: true,
+      frames: [0, 1].map((i) => ({ sheet: MIRROR_SHEET, x: i * 32, y: 0, w: 32, h: 32 })),
+      states: { windup: [{ sheet: MIRROR_SHEET, x: 64, y: 0, w: 32, h: 32 }] }
     }
   },
   ShadowWizardGreen: {

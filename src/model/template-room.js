@@ -56,7 +56,8 @@ const ENEMY_CHARS = Object.freeze({
   I: "Radish",
   X: "HypnoJelly",
   m: "MetalJelly",
-  r: "Riley"
+  r: "Riley",
+  s: "MirrorSprite"
 });
 // The enemy letters that may turn up on their own (not the editor-only ones). Random pools use these.
 const NATURAL_ENEMY_CHARS = Object.freeze(

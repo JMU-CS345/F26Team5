@@ -23,6 +23,7 @@
 //   I  Radish (a fast summoned flier that moves like a Bat)
 //   X  Hypno Jelly (sends out a ring that reverses controls)
 //   m  Metal Jelly (slow, armored, and attacks with a jumping ground pound)
+//   s  Mirror Sprite (a mini boss, 32x32; see miniboss)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
 //   P  purple Shadow Wizard   Y  yellow Shadow Wizard   G  green Shadow Wizard (32x32)
@@ -58,6 +59,9 @@
 // of each as it has locked chests (dungeon-definitions.js), so dungeon 1 uses one chest room and one
 // key room, dungeon 2 two of each and dungeon 3 three.
 // Size: 8 to 40 tiles wide and 8 to 25 tall. Every room needs at least one door.
+// miniboss: true marks a room the generator places exactly once per dungeon, in the second half of
+// the rooms between the start and the boss. Its template role stays "normal". Put it in a dungeon's
+// room list and it is used; it is never picked as an ordinary room.
 // Patrols: a room can give its Blockettes a route. Add  patrols: [ [ { col, row }, ... ], ... ]  after
 // rows. Each route is a list of stops (the column and row of a floor tile, counting from 0 at the
 // top left corner of the drawing), starts on the tile of the L that walks it, and goes through the
@@ -1365,6 +1369,34 @@ const ROOM_TEMPLATES = [
       "#..E............................E..#",
       "#..................................#",
       "#################>>#################"
+    ]
+  },
+  {
+    name: "mirror-hall",
+    role: "normal",
+    miniboss: true,
+    // The Mirror Sprite (s, 32x32: keep a 3x3 tile area around it clear). The four pillars stop its
+    // orbs, so they are cover. Doors on every wall, shut until it is dead.
+    rows: [
+      "##############++###############",
+      "#.............................#",
+      "#.............................#",
+      "#.............................#",
+      "#..............s..............#",
+      "#.............................#",
+      "#.....xx...............xx.....#",
+      "#.....xx...............xx.....#",
+      "+.............................+",
+      "+.............................+",
+      "#.............................#",
+      "#.....xx...............xx.....#",
+      "#.....xx...............xx.....#",
+      "#.............................#",
+      "#.............................#",
+      "#.............................#",
+      "#.............................#",
+      "#.............................#",
+      "##############++###############"
     ]
   }
 ];
