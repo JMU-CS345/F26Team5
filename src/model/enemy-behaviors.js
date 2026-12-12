@@ -1095,6 +1095,7 @@ const ENEMY_ATTACKS = Object.freeze({
           && enemy.getCenter().dist(player.getCenter()) <= attack.slam.range) {
         memory.activeAttack = "slam";
         memory.nextAttack = "shoot";
+        memory.shotsSinceSlam = 0;
         return ENEMY_ATTACKS.pound.run(enemy, player, room, attack.slam);
       }
       if (enemy.state === "windup" && !(attack.windup > 0)) {
@@ -1141,7 +1142,12 @@ const ENEMY_ATTACKS = Object.freeze({
       }
       enemy.attackTimer = attack.cooldown;
       if (attack.slam) {
-        memory.nextAttack = "slam";
+        // The pound comes up only after slam.every shots (default 1: after every shot), so it is
+        // rarer than the shooting. If the player is out of range when it is due, it stays due.
+        memory.shotsSinceSlam = (memory.shotsSinceSlam || 0) + 1;
+        if (memory.shotsSinceSlam >= (attack.slam.every || 1)) {
+          memory.nextAttack = "slam";
+        }
       }
       memory.stareFrames = 0;
       faceAttackDirection(enemy, aim.x, aim.y);

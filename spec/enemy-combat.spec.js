@@ -528,7 +528,38 @@ describe("Telegraphed shots", function () {
     demon.attackTimer = 0;
 
     expect(tryAttackThroughWindup(demon, player, room).length).toBe(1);
-    expect(demon.memory.nextAttack).toBe("slam");
+    expect(demon.memory.nextAttack).not.toBe("slam"); // one shot is not enough in the first phase
+  });
+
+  it("slams only after slam.every shots, so shooting comes more often than pounding", function () {
+    for (const health of [80, 20]) { // the first phase, then the second
+      const demon = createEnemy("DemonKnight", 96, 96);
+      const player = new Player(144, 120);
+      demon.health = health;
+      const every = demon.getAttack().slam.every;
+      expect(every).toBeGreaterThan(1);
+      for (let shot = 1; shot <= every; shot++) {
+        expect(demon.memory.nextAttack).not.toBe("slam");
+        demon.attackTimer = 0;
+        demon.setState("idle", 0);
+        tryAttackThroughWindup(demon, player, room);
+      }
+      expect(demon.memory.nextAttack).toBe("slam");
+      demon.attackTimer = 0;
+      demon.setState("idle", 0);
+      demon.tryAttack(player, room);
+      expect(demon.memory.activeAttack).toBe("slam");
+      expect(demon.memory.nextAttack).toBe("shoot");
+      expect(demon.memory.shotsSinceSlam).toBe(0);
+    }
+  });
+
+  it("pounds less often than it shoots in both phases", function () {
+    for (const phase of [ENEMY_TYPES.DemonKnight.attack, ENEMY_TYPES.DemonKnight.phases[0].attack]) {
+      expect(phase.slam.every).toBeGreaterThanOrEqual(2);
+    }
+    expect(ENEMY_TYPES.DemonKnight.phases[0].attack.slam.every)
+      .toBeGreaterThanOrEqual(ENEMY_TYPES.DemonKnight.attack.slam.every);
   });
 
   it("is checked by the table validator", function () {
