@@ -74,7 +74,11 @@ class Room {
   }
 
   // Shuts every door that leads somewhere. A closed door is solid, so nothing gets through it.
+  // A cave's doors never shut: you can always walk out of one, even with enemies in it.
   closeDoors() {
+    if (this.isCave) {
+      return;
+    }
     this.setDoorTiles(TILE.DOOR_CLOSED);
   }
 

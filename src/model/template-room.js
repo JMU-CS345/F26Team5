@@ -709,7 +709,8 @@ class TemplateRoom extends Room {
   }
 
   // Spawns the enemies the first time. The doors shut while any enemy is alive, and onClear
-  // opens them again. A room that is already cleared, or has no enemies, keeps its doors open.
+  // opens them again. A room that is already cleared, or has no enemies, keeps its doors open,
+  // and so does a cave, whose doors closeDoors never shuts.
   onEnter() {
     this.spawnEnemies();
     if (!this.cleared && this.enemies.some((enemy) => !enemy.isDead())) {

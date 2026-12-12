@@ -715,6 +715,7 @@ function drawRunWorld(run, advanceDeathFades) {
     }
   }
   drawDyingEnemies(advanceDeathFades); // they hold still on any menu
+  drawCaveStalagmiteTips(room); // over the player and enemies, so they can walk behind a stalagmite
   push();
   followGap();
   drawSkillEffects(player); // the flash's ring and the drill's dirt, over what is on the ground

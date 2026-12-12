@@ -38,3 +38,19 @@ const DOOR_ART = Object.freeze({
 function doorArtCell(piece) {
   return DOOR_ART[piece.side][piece.closed ? "closed" : "open"][piece.index];
 }
+
+// Cave doors are always open, so CaveDoor.png has no closed pieces: a rounded gap in the rock, as
+// 8 cells in 4 columns and 2 rows. Like DOOR_ART, each side lists its door's two tiles in the
+// order getDoorPiece numbers them (index 0, then 1), as [column, row].
+const CAVE_DOOR_ART = Object.freeze({
+  N: [[0, 1], [2, 1]],
+  S: [[1, 1], [2, 0]],
+  E: [[0, 0], [1, 0]],
+  W: [[3, 1], [3, 0]]
+});
+
+// The [column, row] on CaveDoor.png for a door piece from getDoorPiece. A cave door is drawn open
+// whatever the tile is.
+function caveDoorArtCell(piece) {
+  return CAVE_DOOR_ART[piece.side][piece.index];
+}

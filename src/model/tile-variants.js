@@ -63,3 +63,54 @@ function getDoorPiece(room, col, row) {
   const index = position(here) === Math.min(...exit.tiles.map(position)) ? 0 : 1;
   return { side: exit.side, closed: type === TILE.DOOR_CLOSED, index };
 }
+
+// --- Cave tiles (cave-generator.js; art on the Cave*.png sheets) ---
+
+// A number from 0 up that looks random but is always the same for the same tile, so a cave's
+// floor and stalagmites look the same every time the room is drawn.
+function tileHash(col, row) {
+  let h = Math.imul(col + 1, 73856093) ^ Math.imul(row + 1, 19349663);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+const CAVE_FLOOR_VARIANTS = 5; // CaveFloor.png: one plain tile and four with specks of ore
+
+// Which of the 5 cave floor tiles (a column on CaveFloor.png) a floor tile gets. Half of them are
+// the plain one, so the specks stay a surprise.
+function getCaveFloorVariant(col, row) {
+  const roll = tileHash(col, row) % 8;
+  return roll < 4 ? 0 : roll - 3;
+}
+
+const CAVE_STALAGMITE_VARIANTS = 4; // CaveInteriorWall.png: four stalagmites, each 1 tile wide, 2 tall
+
+// A stalagmite is 2 tiles tall in the art, but only its foot is solid: an interior wall tile (x)
+// in a cave is drawn as the foot (the bottom row of the sheet), and the tip (the top row) is drawn
+// over the walkable floor tile above it, in front of whoever stands there.
+// Which of the 4 stalagmites (a column on CaveInteriorWall.png) the interior wall tile at
+// (col, row) is.
+function getCaveStalagmiteVariant(col, row) {
+  return tileHash(col, row) % CAVE_STALAGMITE_VARIANTS;
+}
+
+// Every stalagmite tip in a cave room, as { col, row, variant }, where (col, row) is the tile the
+// tip is drawn on: the one above the foot. Tips are a layer over the tile layout, so whatever is
+// on that tile (floor, a barrel or keg, a pit, even the foot of another stalagmite) is still there
+// and the tip is drawn over it, as the stalagmite stands in front. Only a wall or a door above a
+// foot leaves it without a tip. The list is in order from the top row down, so the tip of a
+// stalagmite lower down (nearer) is drawn over one behind it.
+function getCaveStalagmiteTips(room) {
+  const tips = [];
+  for (let row = 1; row < room.rows; row++) {
+    for (let col = 0; col < room.cols; col++) {
+      if (room.getTile(col, row) !== TILE.INTERIOR_WALL) {
+        continue;
+      }
+      if (!TILE_PROPERTIES[room.getTile(col, row - 1)].partOfWall) {
+        tips.push({ col, row: row - 1, variant: getCaveStalagmiteVariant(col, row) });
+      }
+    }
+  }
+  return tips;
+}
