@@ -81,7 +81,8 @@
 //                  lock is how long it hangs over the spot and then drops (the last frames of
 //                  air); it flies to where the player stood at takeoff and never steers after
 //                  that. peak is jump height, range is when it starts, and size is the landing
-//                  square.
+//                  square. As attack.slam on a shoot attack it may also have every, the number of
+//                  shots between pounds (default 1: a pound after every shot).
 //                  cooldown is the least time between the starts of two shots or swings.
 //                  Both kinds need a clear line of sight to the player, except for a bouncing
 //                  enemy, which ignores walls.
@@ -416,8 +417,9 @@ const ENEMY_TYPES = Object.freeze({
     noKnockback: true,
     // Now and then it stops, charges up, and fires one shot at the player.
     attack: { kind: "shoot", cooldown: 120, damage: 1, speed: 3, windup: 20, recover: 10, lead: 0.5,
+      // A pound after every 2 shots, so a third of his attacks.
       slam: { kind: "pound", cooldown: 120, damage: 2, windup: 36, air: 48, lock: 20, peak: 56,
-        recover: 24, range: 260, size: 40 },
+        recover: 24, range: 260, size: 40, every: 2 },
       color: [200, 60, 220] },
     phases: [
       {
@@ -437,8 +439,9 @@ const ENEMY_TYPES = Object.freeze({
           recover: 10,
           lead: 0.5,
           color: [255, 120, 60],
+          // Only after every 3 volleys, so a quarter of his attacks: shooting stays the main threat.
           slam: { kind: "pound", cooldown: 75, damage: 2, windup: 28, air: 40, lock: 18, peak: 56,
-            recover: 18, range: 260, size: 40 }
+            recover: 18, range: 260, size: 40, every: 3 }
         }
       }
     ],
@@ -813,6 +816,9 @@ function checkEnemyAttack(attackTable, bad) {
     if (!isNumberAtLeast(attack[key], 0.01)) {
       bad("attack." + key + " must be a number above 0");
     }
+  }
+  if (attack.every !== undefined && (attack.kind !== "pound" || !isNumberAtLeast(attack.every, 1))) {
+    bad("attack.every must be a number from 1, on a pound attack");
   }
   if (attack.count !== undefined && !isNumberAtLeast(attack.count, 1)) {
     bad("attack.count must be at least 1");

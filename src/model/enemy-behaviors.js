@@ -1084,17 +1084,26 @@ const ENEMY_ATTACKS = Object.freeze({
       const attack = enemy.getAttack();
       const memory = enemy.memory;
       if (attack.slam && memory.activeAttack === "slam") {
-        const zones = ENEMY_ATTACKS.pound.run(enemy, player, room, attack.slam);
-        if (enemy.state === "idle" && enemy.attackTimer > 0) {
-          memory.activeAttack = null;
+        if (stillRecovering(enemy)) {
+          return []; // landed, and getting up
         }
-        return zones;
+        if (enemy.state === "idle") {
+          // The pound is over (it started on an earlier frame, so idle means it finished). It must
+          // end here whatever attackTimer says: a pound can outlast its own cooldown, and a ready
+          // timer would start another pound, and another, without ever shooting again. Letting
+          // pound.run see the end of the recovery itself would start the next pound at once.
+          memory.activeAttack = null;
+          enemy.attackTimer = Math.max(enemy.attackTimer, Math.ceil(attack.slam.cooldown / 2));
+        } else {
+          return ENEMY_ATTACKS.pound.run(enemy, player, room, attack.slam);
+        }
       }
       if (attack.slam && enemy.state === "idle" && enemy.attackTimer === 0
           && memory.nextAttack === "slam" && enemy.canSee(player, room)
           && enemy.getCenter().dist(player.getCenter()) <= attack.slam.range) {
         memory.activeAttack = "slam";
         memory.nextAttack = "shoot";
+        memory.shotsSinceSlam = 0;
         return ENEMY_ATTACKS.pound.run(enemy, player, room, attack.slam);
       }
       if (enemy.state === "windup" && !(attack.windup > 0)) {
@@ -1141,7 +1150,12 @@ const ENEMY_ATTACKS = Object.freeze({
       }
       enemy.attackTimer = attack.cooldown;
       if (attack.slam) {
-        memory.nextAttack = "slam";
+        // The pound comes up only after slam.every shots (default 1: after every shot), so it is
+        // rarer than the shooting. If the player is out of range when it is due, it stays due.
+        memory.shotsSinceSlam = (memory.shotsSinceSlam || 0) + 1;
+        if (memory.shotsSinceSlam >= (attack.slam.every || 1)) {
+          memory.nextAttack = "slam";
+        }
       }
       memory.stareFrames = 0;
       faceAttackDirection(enemy, aim.x, aim.y);
