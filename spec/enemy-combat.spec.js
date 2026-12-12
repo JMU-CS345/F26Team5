@@ -845,3 +845,14 @@ describe("Enemy spawn-in", function () {
     expect(zombie.damagePlayer(player)).toBe(true);
   });
 });
+
+describe("Enemy shot layering", function () {
+  it("draws flat ground attacks under the enemies and every other shot in front of them", function () {
+    expect(isEnemyGroundEffect({ isStomp: true })).toBe(true);
+    expect(isEnemyGroundEffect({ isGuardenerShockwave: true })).toBe(true);
+    expect(isEnemyGroundEffect({ isStrike: true })).toBe(true);
+    expect(isEnemyGroundEffect(new Projectile(0, 0, new p5.Vector(1, 0)))).toBe(false);
+    expect(isEnemyGroundEffect({ reflectable: true })).toBe(false); // mirror orbs
+    expect(isEnemyGroundEffect({ isBoulder: true })).toBe(false);
+  });
+});

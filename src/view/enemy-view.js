@@ -285,6 +285,13 @@ function drawMirrorOrb(p) {
   rect(c.x - px, c.y - px - pulse * px, px, px);
 }
 
+// True for enemy attacks that lie flat on the floor (a stomp, a ground ring, a lightning strike).
+// They are drawn under the enemies. Every other enemy shot is drawn in front of them, so a shot
+// leaving a big enemy like the Demon Knight is not hidden behind its sprite.
+function isEnemyGroundEffect(p) {
+  return p.isStomp === true || p.isGuardenerShockwave === true || p.isStrike === true;
+}
+
 function drawEnemyProjectile(p) {
   if (p.isStomp) {
     return; // the landing is shown by the dust the run adds

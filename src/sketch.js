@@ -683,7 +683,9 @@ function drawRunWorld(run, advanceDeathFades) {
     drawProjectile(p);
   }
   for (const p of run.enemyProjectiles) {
-    drawEnemyProjectile(p);
+    if (isEnemyGroundEffect(p)) {
+      drawEnemyProjectile(p); // flat on the floor, so under the enemies
+    }
   }
   // The player, NPCs and their shadows are shifted by the camera's gap so they stay aligned with
   // the rest of the world.
@@ -715,6 +717,11 @@ function drawRunWorld(run, advanceDeathFades) {
     }
   }
   drawDyingEnemies(advanceDeathFades); // they hold still on any menu
+  for (const p of run.enemyProjectiles) {
+    if (!isEnemyGroundEffect(p)) {
+      drawEnemyProjectile(p); // in front of the enemies, so a shot is never hidden behind its shooter
+    }
+  }
   drawCaveStalagmiteTips(room); // over the player and enemies, so they can walk behind a stalagmite
   push();
   followGap();
