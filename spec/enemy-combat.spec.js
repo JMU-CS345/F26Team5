@@ -554,6 +554,32 @@ describe("Telegraphed shots", function () {
     }
   });
 
+  it("goes back to shooting after a pound, even when the pound outlasts its cooldown", function () {
+    // phase 2: windup 28 + air 40 + recover 18 is longer than the 75 frame cooldown
+    const demon = createEnemy("DemonKnight", 200, 150);
+    const player = new Player(330, 170);
+    demon.health = 20;
+    const attack = demon.getAttack();
+    expect(attack.slam.windup + attack.slam.air + attack.slam.recover).toBeGreaterThan(attack.slam.cooldown);
+    const kinds = [];
+    for (let frame = 0; frame < 3000; frame++) {
+      demon.update(player, room);
+      for (const hit of demon.tryAttack(player, room)) {
+        kinds.push(hit instanceof StompZone ? "pound" : "shot");
+      }
+      player.pos.x = 330 + 150 * Math.sin(frame / 40);
+      player.pos.y = 170 + 60 * Math.cos(frame / 55);
+      player.health = 1e9;
+    }
+    const pounds = kinds.filter((k) => k === "pound").length;
+    const shots = kinds.length - pounds;
+    expect(pounds).toBeGreaterThan(2); // it still pounds now and then
+    for (let i = 1; i < kinds.length; i++) {
+      expect(kinds[i] === "pound" && kinds[i - 1] === "pound").toBe(false); // never two in a row
+    }
+    expect(shots).toBeGreaterThan(pounds * 2);
+  });
+
   it("pounds less often than it shoots in both phases", function () {
     for (const phase of [ENEMY_TYPES.DemonKnight.attack, ENEMY_TYPES.DemonKnight.phases[0].attack]) {
       expect(phase.slam.every).toBeGreaterThanOrEqual(2);
