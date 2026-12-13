@@ -152,6 +152,10 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     what: "A fast flying boss with a body of segments. It has no shots: it weaves at the player and rams. Cut its segments off one by one, since its head takes only a quarter of each hit while any are left. Below half health it lunges in straight lines. Hits never shove it.",
     use: "For boss rooms. It flies, so pits do not stop it. Keep a 5x5 tile area around it clear. It drops a weapon."
   },
+  u: {
+    what: "Walks at the player. When beaten it collapses into a pile of bandages and gets up again after a while; only a sword blow on the pile kills it.",
+    use: "For normal rooms. Fire hurts it, and shots fly over a downed one, so leave space to get close and finish it."
+  },
   U: {
     what: "An armored mechanical spider that grapples, charges and bursts into flame. Break its two exposed arms to unlock the core.",
     use: "For boss rooms. Leave plenty of open floor for its extending arms, swings and fire trails."
