@@ -42,6 +42,7 @@ const ENEMY_CHARS = Object.freeze({
   K: "Bouncer",
   T: "SparkBark",
   D: "DemonKnight",
+  g: "MossWyrm",
   U: "BrassWidow",
   L: "Blockette",
   P: "ShadowWizardPurple",
@@ -57,7 +58,8 @@ const ENEMY_CHARS = Object.freeze({
   X: "HypnoJelly",
   m: "MetalJelly",
   r: "Riley",
-  s: "MirrorSprite"
+  s: "MirrorSprite",
+  u: "Mummy"
 });
 // The enemy letters that may turn up on their own (not the editor-only ones). Random pools use these.
 const NATURAL_ENEMY_CHARS = Object.freeze(
@@ -211,6 +213,7 @@ function parseRoomTemplate(template) {
   const parsed = {
     name: template.name,
     role: template.role || "normal",
+    mapColor: template.mapColor || null, // the room's color on the dungeon map, or null for its role's
     text,
     cols: text[0].length,
     rows: text.length,

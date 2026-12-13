@@ -129,6 +129,24 @@ function ghoulWalk(walkRow, runRow) {
   };
 }
 
+// Mummy art (drawn by tools/make-mummy-art.mjs): 16x32 cells, three columns (0 is standing, 1 and 2 are the
+// steps), rows of 32 pixels walking down, up, right and left. The bandage piles it collapses into are
+// 16x16 cells at y = 128: still, a hand reaching out, and the hand with a lit eye (about to stand).
+const MUMMY_SHEET = "assets/enemy/Mummy.png";
+
+function mummyFrame(col, row) {
+  return { sheet: MUMMY_SHEET, x: col * 16, y: row * 32, w: 16, h: 32 };
+}
+
+function mummyWalk(row) {
+  const cycle = [1, 0, 2, 0];
+  return { still: mummyFrame(0, row), cycle: cycle.map((col) => mummyFrame(col, row)) };
+}
+
+function mummyPile(col) {
+  return { sheet: MUMMY_SHEET, x: col * 16, y: 128, w: 16, h: 16 };
+}
+
 // Riley art: 16x32 cells in a row at y = 0, all holding his calculator: standing, standing with his
 // head one pixel lower (so he breathes), and the calculator raised and lit while he winds up and fires.
 // Below, from y = 32, the symbols he fires: 18x12 cells, four to a row, in the order of his
@@ -156,6 +174,16 @@ const DEMON_KNIGHT_SHEET = "assets/enemy/Demon Knight.png";
 
 function knightFrame(col, row) {
   return { sheet: DEMON_KNIGHT_SHEET, x: col * 64, y: row * 64, w: 64, h: 64 };
+}
+
+// Moss Wyrm head art, drawn facing right: 32x32 cells. Row 0 is the four flying frames and row 1 the
+// mouth opening, wide open, open with a glow in the throat, and closing. The head
+// sits a little above the middle of its cell, so ay lowers the cell until the head is centered in
+// the 48x36 hitbox (the body is drawn separately, see body below).
+const MOSS_WYRM_SHEET = "assets/enemy/moss-wyrm.png";
+
+function wyrmFrame(col, row) {
+  return { sheet: MOSS_WYRM_SHEET, x: col * 32, y: row * 32, w: 32, h: 32, ax: 16, ay: 26 };
 }
 
 // Blockette art: 16x16 cells, two frames per row: walking down, up, right, left. The shield is on
@@ -379,6 +407,21 @@ const ENEMY_ART = Object.freeze({
       }
     }
   },
+  Mummy: {
+    // 16x32 art on a 16x16 hitbox, like the Ghoul. Collapsed, it is drawn as one of the piles.
+    sprite: {
+      frameTime: 14,
+      scale: 1,
+      frames: [mummyFrame(0, 0)],
+      walk: {
+        down: mummyWalk(0),
+        up: mummyWalk(1),
+        right: mummyWalk(2),
+        left: mummyWalk(3)
+      },
+      downed: [mummyPile(0), mummyPile(1), mummyPile(2)]
+    }
+  },
   Riley: {
     // 16x32 art on a 16x16 hitbox, like the Ghoul. He raises his calculator while he winds up.
     sprite: {
@@ -509,28 +552,24 @@ const ENEMY_ART = Object.freeze({
       frames: [{ sheet: DEMON_KNIGHT_SHEET, x: 0, y: 128, w: 16, h: 16 }]
     }
   },
-  Archmage: {
-    // The green shadow wizard drawn twice as big, to fill the 64x64 hitbox.
+  MossWyrm: {
+    // The head, 32x32 art drawn at 1.5 times its size to fill the 48x36 hitbox. Its horns bob and it
+    // blinks while it flies, and it opens its jaws wide for a lunge.
     sprite: {
-      frameTime: 16,
-      scale: 2,
-      frames: [{ sheet: WIZARD_SHEET, x: 0, y: 336, w: 32, h: 32 }],
-      walk: wizardWalk(32, 32, 336, 464)
+      frameTime: 8,
+      scale: 1.5,
+      frames: [0, 1, 2, 3].map((col) => wyrmFrame(col, 0)),
+      states: {
+        hop: [wyrmFrame(1, 1)]
+      }
     },
-    projectile: {
-      frameTime: 6,
-      rotate: true,
-      frames: [{ sheet: WIZARD_SHEET, x: 0, y: 96, w: 16, h: 16 }],
-      diagonalFrames: [{ sheet: WIZARD_SHEET, x: 0, y: 96, w: 16, h: 16 }]
+    // The body for type.segments: 16x16 cells on row 80, facing right (toward the head). The view
+    // turns each one to look along the body. The last segment is drawn as the tail.
+    body: {
+      frameTime: 14,
+      segment: [0, 1].map((col) => ({ sheet: MOSS_WYRM_SHEET, x: col * 16, y: 80, w: 16, h: 16 })),
+      tail: [2, 3].map((col) => ({ sheet: MOSS_WYRM_SHEET, x: col * 16, y: 80, w: 16, h: 16 }))
     },
-    strike: {
-      frameTime: 3,
-      body: [0, 1].map((i) => ({ sheet: WIZARD_SHEET, x: i * 16, y: 496, w: 16, h: 32 })),
-      impact: [
-        { sheet: WIZARD_SHEET, x: 0, y: 532, w: 32, h: 28, ax: 16, ay: 12 },
-        { sheet: WIZARD_SHEET, x: 32, y: 532, w: 32, h: 28, ax: 16, ay: 14 }
-      ]
-    }
   },
   Blockette: {
     sprite: {
@@ -622,7 +661,7 @@ function allSpriteFrames(sprite) {
     list = list.concat(set.still, set.cycle, set.run || [], set.act || [], set.swing || []);
   }
   return list.concat(sprite.aimFrames || [], sprite.walkCycle || [], sprite.spinFrames || [],
-    sprite.frozen ? [sprite.frozen] : [], sprite.hypnosisFrames || [],
+    sprite.frozen ? [sprite.frozen] : [], sprite.hypnosisFrames || [], sprite.downed || [],
     sprite.poundFrames ? Object.values(sprite.poundFrames) : []);
 }
 
@@ -731,6 +770,9 @@ function allArtFrames(art) {
   if (art.zap) {
     list = list.concat(art.zap.frames);
   }
+  if (art.body) {
+    list = list.concat(art.body.segment, art.body.tail);
+  }
   if (art.strike) {
     list = list.concat(art.strike.body, art.strike.impact);
   }
@@ -788,6 +830,12 @@ function validateEnemyArt(art = ENEMY_ART, types = ENEMY_TYPES) {
       if (sprite.frozen !== undefined) {
         checkSpriteFrames([sprite.frozen], "sprite.frozen", bad);
       }
+      if (sprite.downed !== undefined) {
+        checkSpriteFrames(sprite.downed, "sprite.downed", bad);
+        if (!types[name].revives) {
+          bad("sprite.downed is only for a type with revives");
+        }
+      }
       if (sprite.aimFrames !== undefined) {
         checkSpriteFrames(sprite.aimFrames, "sprite.aimFrames", bad);
       }
@@ -831,6 +879,16 @@ function validateEnemyArt(art = ENEMY_ART, types = ENEMY_TYPES) {
           checkSpriteFrames(sprite.states[stateName], "sprite.states." + stateName, bad);
         }
       }
+    }
+    if (entry.body !== undefined) {
+      if (!types[name].segments) {
+        bad("body art is only for a type with segments");
+      }
+      if (!isNumberAtLeast(entry.body.frameTime, 1)) {
+        bad("body.frameTime must be a number of at least 1");
+      }
+      checkSpriteFrames(entry.body.segment, "body.segment", bad);
+      checkSpriteFrames(entry.body.tail, "body.tail", bad);
     }
     if (entry.zap !== undefined) {
       if (!isNumberAtLeast(entry.zap.frameTime, 1)) {

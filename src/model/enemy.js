@@ -23,6 +23,11 @@ const ENEMY_LINE_ALERT_FRAMES = 360; // a line-of-sight hunter keeps running to 
 const ENEMY_BLOCK_FRAMES = 8; // how long the shield flash lasts after a blocked hit
 const ENEMY_BACK_COSINE = 0.5; // a weak spot on the back can be hit from within 60 degrees of straight behind
 const ENEMY_FRONT_COSINE = Math.SQRT1_2; // a hit counts as head-on inside 45 degrees of the facing
+const REVIVE_WAKE_FRAMES = 30; // how long a revived enemy stays still while it gets up
+const SEGMENT_FOLLOW = 0.35; // share of the gap a body segment closes each frame, so the body flows
+const SEGMENT_POP_FRAMES = 20; // how long the puff of a lost segment is shown
+const SEGMENT_TRAIL_STEP = 1.5; // pixels the head must move before the trail remembers a new point
+const SEGMENT_EPSILON = 0.000001; // health this small counts as none
 const ENEMY_STOMP_ANIMATION_FRAME_TIME = 8; // Demon Knight's walk animation timing
 const ENEMY_FACING_VECTORS = Object.freeze({
   down: [0, 1],
@@ -30,6 +35,20 @@ const ENEMY_FACING_VECTORS = Object.freeze({
   left: [-1, 0],
   right: [1, 0]
 });
+
+// The body of a type with `segments`, stacked on the head's center until the head moves off.
+function createSegments(type, center) {
+  const config = type.segments;
+  if (!config) {
+    return [];
+  }
+  const segments = [];
+  for (let i = 0; i < config.count; i++) {
+    segments.push({ x: center.x, y: center.y, size: config.size, health: config.health,
+      maxHealth: config.health, hurtTimer: 0 });
+  }
+  return segments;
+}
 
 class Enemy {
   // typeName is a key of ENEMY_TYPES. With no name it is a Jelly.
@@ -49,6 +68,9 @@ class Enemy {
     this.detectionRange = type.detectionRange;
     this.contactDamage = type.contactDamage;
     this.frozenTimer = 0; // frames left frozen (only a type with freezes can be)
+    this.burnTick = 0; // what the burn took last frame, for the run to show
+    this.downedTimer = 0; // frames left collapsed (only a type with revives can be): see goDownIfRevives
+    this.slain = false; // true once a downed enemy was finished off, so it can never go down again
     this.slide = null; // the way a frozen enemy slides after a push, or null
     this.shattered = false; // true once it broke into icicles: the run throws them
     this.height = type.height === undefined ? DEFAULT_ENEMY_HEIGHT : type.height; // for the player's jump
@@ -98,10 +120,57 @@ class Enemy {
     this.routeGoal = null; // the goal tile the route was planned for
     this.routeAge = 0; // frames since the route was planned
     this.rng = Math.random; // specs swap this out to control wandering
+    // A type with `segments` has a body that trails the head (see type.segments in enemy-types.js).
+    // Each segment is { x, y, size, health, maxHealth, hurtTimer }, x and y its center. They are
+    // listed from the one behind the head to the tail.
+    this.segments = createSegments(type, this.getCenter());
+    this.segmentsAtStart = this.segments.length;
+    this.sizeSegments();
+    this.trail = []; // where the head's center has been, newest first, for the body to follow
+    this.segmentPops = []; // { x, y, size, age } puffs where segments came off, for the view
   }
 
   isDead() {
-    return this.health <= 0;
+    return this.health <= 0 && !this.isDowned();
+  }
+
+  // True while an enemy with type.revives lies collapsed. It is not dead yet: it gets up when the
+  // timer runs out, unless a melee hit finishes it first. Nothing else can hurt it meanwhile.
+  isDowned() {
+    return this.downedTimer > 0;
+  }
+
+  // An enemy with type.revives that has run out of health collapses instead of dying.
+  goDownIfRevives() {
+    if (!this.type.revives || this.health > 0 || this.isDowned() || this.slain) {
+      return;
+    }
+    this.downedTimer = this.type.revives.frames;
+    this.health = 0;
+    this.statuses = new StatusEffects(); // no burn keeps ticking on a pile of bandages
+    this.burnTick = 0; // and the run must not keep showing the last tick's number every frame
+    this.knockbackTimer = 0;
+    this.stunTimer = 0;
+    this.recoverTimer = 0;
+    this.slide = null;
+    this.walkFrames = 0;
+    this.resetMoveState();
+    this.setState("idle", 0);
+  }
+
+  // Kills it outright, even a downed one (a debug kill, or the final boss taking its minions along).
+  kill() {
+    this.downedTimer = 0;
+    this.slain = true;
+    this.health = 0;
+  }
+
+  // A downed enemy gets back up with the share of its health that type.revives gives.
+  revive() {
+    this.downedTimer = 0;
+    this.health = Math.max(1, Math.round(this.maxHealth * this.type.revives.health));
+    this.hurtTimer = 0;
+    this.startWakeDelay(REVIVE_WAKE_FRAMES);
   }
 
   // The active phase of the type, or null. The smallest matching below wins.
@@ -142,7 +211,16 @@ class Enemy {
     if (phase && typeof phase.speed === "number") {
       speed = phase.speed;
     }
-    return speed * this.statuses.getSpeedFactor();
+    return speed * this.getSegmentSpeedFactor() * this.statuses.getSpeedFactor();
+  }
+
+  // A segmented enemy gets faster the more of its body is gone (type.segments.speedup per segment).
+  getSegmentSpeedFactor() {
+    const config = this.type.segments;
+    if (!config || !config.speedup) {
+      return 1;
+    }
+    return 1 + config.speedup * (this.segmentsAtStart - this.segments.length);
   }
 
   justChangedPhase() {
@@ -255,15 +333,31 @@ class Enemy {
   // for a neutral hit.
   // push is how hard the shove is and duration how long the status effect lasts, 1 is normal.
   // statusElement can differ from element, which still controls elemental damage modifiers.
-  // Returns false when the source is not allowed or a shield blocked the hit.
+  // Returns false when the source is not allowed or a shield blocked the hit, so it did nothing, and
+  // true otherwise.
+  // part says which part of a segmented body the hit landed on (see hitPart): a segment's index, or
+  // "head". While any segment is left the body armors the head: it takes only type.segments.headArmor
+  // of the damage. Leave part out for damage that is not aimed, like a burn or a keg, which wears
+  // the body down from the tail.
   takeDamage(amount, fromDir, element = null, {
     push = 1,
     duration = 1,
     statusElement = element,
     source = "player",
     reflected = false,
-    at = null // { x, y }: the middle of what struck, for aiming a spinner
+    at = null, // { x, y }: the middle of what struck, for aiming a spinner
+    part,
+    melee = false // true for a sword slash or ram: the only thing that can finish a downed enemy
   } = {}) {
+    if (this.isDowned()) {
+      if (!melee || amount <= 0) {
+        return false; // a pile of bandages shrugs off everything but a blow up close
+      }
+      this.downedTimer = 0;
+      this.slain = true;
+      this.hurtTimer = ENEMY_HURT_FRAMES;
+      return true;
+    }
     if (this.type.reflectOnly && !reflected) {
       this.blockTimer = ENEMY_BLOCK_FRAMES; // only its own shot, sent back, hurts it
       return false;
@@ -291,6 +385,9 @@ class Enemy {
       return false;
     }
     amount *= getElementMultiplier(this.type, element);
+    if (part === "head" && this.segments.length > 0) {
+      amount *= this.type.segments.headArmor;
+    }
     // Armor reduces direct hits; burn ticks use loseHealth and ignore this multiplier.
     amount *= 1 - (this.type.damageResist || 0);
     if (amount > 0) {
@@ -308,7 +405,14 @@ class Enemy {
     if (amount > 0 && this.type.spinRate && source === "player") {
       this.spinLevel = Math.min(this.type.maxSpinLevel, this.spinLevel + 1);
     }
-    this.loseHealth(amount);
+    if (typeof part === "number") {
+      this.hitSegment(part, amount);
+    } else if (part === "head" && this.segments.length > 0) {
+      this.hitArmoredHead(amount);
+    } else {
+      this.loseHealth(amount);
+    }
+    this.goDownIfRevives();
     if (amount > 0 && this.type.freezes && statusElement === "Ice" && !this.isDead()) {
       this.freeze();
     }
@@ -360,10 +464,22 @@ class Enemy {
   }
 
   // Takes health off and reacts to a phase change. Burn damage comes straight here, so it does not
-  // flash, shove or interrupt.
+  // flash, shove or interrupt. A segmented enemy loses it from the tail first, then the head.
   loseHealth(amount) {
+    if (this.isDowned()) {
+      return;
+    }
     const phaseBefore = this.getPhase();
-    this.health = Math.max(0, this.health - amount);
+    if (this.segments.length > 0) {
+      this.drainSegments(amount);
+    } else {
+      this.health = Math.max(0, this.health - amount);
+    }
+    this.goDownIfRevives();
+    this.notePhaseChange(phaseBefore);
+  }
+
+  notePhaseChange(phaseBefore) {
     if (this.getPhase() !== phaseBefore) {
       this.phaseFlashTimer = ENEMY_PHASE_FLASH_FRAMES;
       const attack = this.getAttack();
@@ -372,6 +488,149 @@ class Enemy {
         this.attackTimer = Math.min(this.attackTimer, attack.cooldown);
       }
     }
+  }
+
+  // Hurts one segment. Damage past what it has left is lost, so a big hit takes off one segment.
+  // The segment pops when it is out of health and the ones behind it close up the gap.
+  hitSegment(index, amount) {
+    const segment = this.segments[index];
+    if (!segment) {
+      this.loseHealth(amount);
+      return;
+    }
+    const phaseBefore = this.getPhase();
+    const taken = Math.max(0, Math.min(amount, segment.health));
+    segment.health -= taken;
+    segment.hurtTimer = ENEMY_HURT_FRAMES;
+    this.health = Math.max(0, this.health - taken);
+    if (segment.health <= SEGMENT_EPSILON) {
+      this.popSegment(index);
+    }
+    this.notePhaseChange(phaseBefore);
+  }
+
+  // The health the head has of its own: what is left of the whole after the segments' share.
+  getHeadHealth() {
+    return Math.max(0, this.health - this.segments.reduce((sum, segment) => sum + segment.health, 0));
+  }
+
+  // A hit on the head while the body is up. It wears the head's own health down, and if that runs
+  // out the wyrm dies, body and all.
+  hitArmoredHead(amount) {
+    const phaseBefore = this.getPhase();
+    if (amount >= this.getHeadHealth() - SEGMENT_EPSILON) {
+      while (this.segments.length > 0) {
+        this.popSegment(this.segments.length - 1);
+      }
+      this.health = 0;
+    } else {
+      this.health = Math.max(0, this.health - amount);
+    }
+    this.notePhaseChange(phaseBefore);
+  }
+
+  drainSegments(amount) {
+    let left = amount;
+    while (left > 0 && this.segments.length > 0) {
+      const index = this.segments.length - 1;
+      const tail = this.segments[index];
+      const taken = Math.min(left, tail.health);
+      tail.health -= taken;
+      tail.hurtTimer = ENEMY_HURT_FRAMES;
+      this.health = Math.max(0, this.health - taken);
+      left -= taken;
+      if (tail.health <= SEGMENT_EPSILON) {
+        this.popSegment(index);
+      }
+    }
+    if (left > 0) {
+      this.health = Math.max(0, this.health - left);
+    }
+  }
+
+  // Takes a segment off the body. The ones behind it move up a place, so the body closes the gap.
+  popSegment(index) {
+    const [gone] = this.segments.splice(index, 1);
+    this.segmentPops.push({ x: gone.x, y: gone.y, size: gone.size, age: 0 });
+    this.sizeSegments();
+  }
+
+  // Tapers the body from the first segment to the tail, however many are left.
+  sizeSegments() {
+    const config = this.type.segments;
+    if (!config) {
+      return;
+    }
+    const last = this.segments.length - 1;
+    this.segments.forEach((segment, i) => {
+      segment.size = last <= 0 ? config.size : config.size + (config.tailSize - config.size) * (i / last);
+    });
+  }
+
+  // Moves the body after the head: each segment eases toward the spot on the head's trail that is
+  // spacing pixels farther back than the one in front. Call once per frame, after the head moves.
+  updateSegments() {
+    const config = this.type.segments;
+    if (!config) {
+      return;
+    }
+    const center = this.getCenter();
+    const newest = this.trail[0];
+    if (!newest || Math.hypot(center.x - newest.x, center.y - newest.y) >= SEGMENT_TRAIL_STEP) {
+      this.trail.unshift({ x: center.x, y: center.y });
+      const keep = Math.ceil((this.segmentsAtStart + 2) * config.spacing / SEGMENT_TRAIL_STEP) + 4;
+      if (this.trail.length > keep) {
+        this.trail.length = keep;
+      }
+    }
+    this.segments.forEach((segment, i) => {
+      const target = this.getTrailPoint((i + 1) * config.spacing, center);
+      segment.x += (target.x - segment.x) * SEGMENT_FOLLOW;
+      segment.y += (target.y - segment.y) * SEGMENT_FOLLOW;
+      segment.hurtTimer = Math.max(0, segment.hurtTimer - 1);
+    });
+  }
+
+  // The point on the head's trail this many pixels back along it, or its oldest point when the
+  // trail is shorter. The trail starts at the head's present center.
+  getTrailPoint(distance, center = this.getCenter()) {
+    let from = center;
+    let left = distance;
+    for (const point of this.trail) {
+      const step = Math.hypot(point.x - from.x, point.y - from.y);
+      if (step >= left && step > 0) {
+        const t = left / step;
+        return { x: from.x + (point.x - from.x) * t, y: from.y + (point.y - from.y) * t };
+      }
+      left -= step;
+      from = point;
+    }
+    return { x: from.x, y: from.y };
+  }
+
+  // Every box that can be hit or can hurt the player: the head, then each segment as { part, x, y,
+  // w, h }. part is "head" or the segment's index.
+  getHurtboxes() {
+    const boxes = this.segments.map((segment, i) => ({
+      part: i,
+      x: segment.x - segment.size / 2,
+      y: segment.y - segment.size / 2,
+      w: segment.size,
+      h: segment.size
+    }));
+    boxes.push({ part: "head", ...this.getBounds() });
+    return boxes;
+  }
+
+  // Which part of the enemy a rectangle touches: a segment's index (the one nearest the head if it
+  // touches several), "head", or null for a miss. A plain enemy is all head.
+  hitPart(rect) {
+    for (const box of this.getHurtboxes()) {
+      if (rectsOverlap(box, rect)) {
+        return box.part;
+      }
+    }
+    return null;
   }
 
   // Shoves the enemy along dir (any length). Bosses are heavy and move half as far.
@@ -661,7 +920,18 @@ class Enemy {
     if (this.isDead()) {
       return;
     }
+    if (this.isDowned()) {
+      this.burnTick = 0;
+      this.age++;
+      this.hurtTimer = Math.max(0, this.hurtTimer - 1);
+      this.downedTimer--;
+      if (this.downedTimer <= 0) {
+        this.revive();
+      }
+      return;
+    }
     this.age++;
+    this.segmentPops = this.segmentPops.filter((pop) => ++pop.age < SEGMENT_POP_FRAMES);
     const burn = this.statuses.update();
     this.burnTick = burn; // what the burn took this frame, for the run to show
     if (burn > 0) {
@@ -752,6 +1022,7 @@ class Enemy {
     } else {
       this.walkFrames = this.pos.dist(before) > 0.01 ? this.walkFrames + 1 : 0;
     }
+    this.updateSegments();
     // A shove can carry it over a pit. Fliers and bosses stay up.
     // One in the air for a pound is over the pit, not in it.
     if (!this.type.flies && !this.type.boss && !this.getPoundJump()
@@ -788,7 +1059,7 @@ class Enemy {
     }
     const mine = this.getCenter();
     for (const other of room.enemies) {
-      if (other === this || other.isDead() || other.isSpawning()) {
+      if (other === this || other.isDead() || other.isDowned() || other.isSpawning()) {
         continue;
       }
       const theirs = other.getCenter();
@@ -996,12 +1267,13 @@ class Enemy {
     return rectsOverlap(box, player.getBounds());
   }
   isTouching(player) {
-    return rectsOverlap(this.getBounds(), player.getBounds());
+    const bounds = player.getBounds();
+    return this.getHurtboxes().some((box) => rectsOverlap(box, bounds));
   }
 
   damagePlayer(player) {
     if (this.isDead() || player.isFalling() || this.isSpawning() || this.isWaking() || this.isStunned()
-        || this.isFrozen() || player.isUntouchable() || this.damageCooldown > 0) {
+        || this.isFrozen() || this.isDowned() || player.isUntouchable() || this.damageCooldown > 0) {
       return false;
     }
     if (!this.isTouching(player)) {
@@ -1023,7 +1295,7 @@ class Enemy {
 
   // Returns whether this enemy overlaps a projectile.
   isTouchingProjectile(projectile) {
-    return rectsOverlap(this.getBounds(), projectile.getBounds())
+    return this.hitPart(projectile.getBounds()) !== null
       && overlapsInHeight(this, projectile);
   }
 
@@ -1051,8 +1323,8 @@ class Enemy {
     if (projectile.reflected) {
       return false;
     }
-    if (this.isDead() || this.isSpawning() || !projectile.alive || projectile.fallingIntoPit) {
-      return false;
+    if (this.isDead() || this.isDowned() || this.isSpawning() || !projectile.alive || projectile.fallingIntoPit) {
+      return false; // a downed enemy lets shots fly over it
     }
     if (projectile.hitEnemies.includes(this) || !this.isTouchingProjectile(projectile)) {
       return false;
@@ -1065,7 +1337,7 @@ class Enemy {
       ? projectile.element
       : projectile.statusElement;
     const hurt = this.takeDamage(projectile.damage, projectile.vel, projectile.element,
-      { duration: projectile.statusBonus, statusElement,
+      { duration: projectile.statusBonus, statusElement, part: this.hitPart(projectile.getBounds()),
         at: rectMiddle({ x: projectile.pos.x, y: projectile.pos.y, w: projectile.length, h: projectile.width }) });
     if (hurt && projectile.pierce > 0) {
       projectile.pierce--; // passes through, and will not hurt this enemy again
@@ -1084,12 +1356,12 @@ class Enemy {
   // even when a shield blocked the damage, so the player can be shoved back either way.
   damageFromRam(hitbox, amount, dir, element, cooldown, duration = 1, statusElement = element,
     attacker = null) {
-    if (this.isDead() || this.isSpawning() || this.ramCooldown > 0
-        || !rectsOverlap(this.getBounds(), hitbox)
+    const part = this.hitPart(hitbox);
+    if (this.isDead() || this.isSpawning() || this.ramCooldown > 0 || part === null
         || (attacker && !overlapsInHeight(this, attacker))) {
       return false;
     }
-    this.takeDamage(amount, dir, element, { duration, statusElement, at: rectMiddle(hitbox) });
+    this.takeDamage(amount, dir, element, { duration, statusElement, part, at: rectMiddle(hitbox), melee: true });
     this.ramCooldown = cooldown;
     return true;
   }
@@ -1098,11 +1370,12 @@ class Enemy {
   // goes, which shoves the enemy. Returns whether it was touched, so the caller can count one hit
   // per swing.
   damageFromSlash(hitbox, amount, dir, element = null, options = {}) {
-    if (this.isDead() || this.isSpawning() || !rectsOverlap(this.getBounds(), hitbox)
+    const part = this.hitPart(hitbox);
+    if (this.isDead() || this.isSpawning() || part === null
         || (options.attacker && !overlapsInHeight(this, options.attacker))) {
       return false;
     }
-    this.takeDamage(amount, dir, element, { ...options, at: rectMiddle(hitbox) });
+    this.takeDamage(amount, dir, element, { ...options, part, at: rectMiddle(hitbox), melee: true });
     return true;
   }
 }

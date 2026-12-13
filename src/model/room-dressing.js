@@ -153,10 +153,14 @@ function placeTorches(room, theme, rng) {
 function placeBarrels(room, theme, rng, keyTiles) {
   const want = randInt(theme.barrels[0], theme.barrels[1], rng);
   const entries = entryTilesOf(room);
+  const trapTiles = room.traps.flatMap((t) => t.tiles); // a room can come with its own traps
   let placed = 0;
   for (const { col, row } of shuffled(floorTilesOf(room), rng)) {
     if (placed >= want) {
       break;
+    }
+    if (trapTiles.some((t) => t.col === col && t.row === row)) {
+      continue; // never over a trap
     }
     // 2 tiles from anything key: big enemies spawn over the tiles round their own
     if (!touchesWall(room, col, row) || tilesAway(col, row, keyTiles) < 2

@@ -276,3 +276,40 @@ describe("debug menu player and room entries", function () {
     expect(run.room.npcs.length).toBe(0);
   });
 });
+
+describe("debug menu test rooms", function () {
+  const names = ["crypt-wake", "bandage-pits", "embalming-hall", "tomb-crossfire"];
+  let menu;
+  beforeEach(function () {
+    menu = new DebugMenu();
+  });
+
+  function roomRun() {
+    const run = fakeRun();
+    run.overworlds = [];
+    run.entered = null;
+    run.enterRoom = function (room) { run.entered = room; run.room = room; };
+    run.placePlayer = function (spot) { run.placedAt = spot; };
+    return run;
+  }
+
+  for (const name of names) {
+    it("has an entry that puts the player in " + name + " with its Mummies", function () {
+      const run = roomRun();
+      const message = entryNamed(menu, "Player & Room", "Test room: " + name).run({ run, dialogue: new DialogueBox() });
+      expect(message).toBe("Entered " + name);
+      expect(run.entered.template.name).toBe(name);
+      expect(run.dungeon.rooms).toEqual([run.entered]);
+      expect(run.placedAt).toBeDefined();
+      run.entered.onEnter();
+      expect(run.entered.enemies.some((e) => e.typeName === "Mummy")).toBeTrue();
+    });
+  }
+
+  it("gives each room the enemy health and tint of its dungeon", function () {
+    const run = roomRun();
+    entryNamed(menu, "Player & Room", "Test room: tomb-crossfire").run({ run, dialogue: new DialogueBox() });
+    expect(run.entered.healthScale).toBe(DUNGEON_DEFINITIONS[2].healthScale);
+    expect(run.entered.tileTint).toEqual(DUNGEON_DEFINITIONS[2].tileTint);
+  });
+});

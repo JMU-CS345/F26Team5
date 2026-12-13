@@ -45,11 +45,11 @@ const STAGE_1_ROOMS = Object.freeze([
 const STAGE_2_ROOMS = Object.freeze([
   ...STAGE_1_ROOMS, "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
   "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars", "hypno-hall", "hypno-cellar", "wizard-fort",
-  "chest-chamber", "splash-zone"
+  "chest-chamber", "splash-zone", "crypt-wake", "bandage-pits"
 ]);
 const STAGE_3_ROOMS = Object.freeze([
   ...STAGE_2_ROOMS, "metal-yard", "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
-  "chest-moat", "metal-peeper"
+  "chest-moat", "metal-peeper", "embalming-hall", "tomb-crossfire"
 ]);
 
 const DUNGEON_DEFINITIONS = Object.freeze([
@@ -64,11 +64,13 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     caveChance: 0.15,
     maxCaves: 1,
     caveEnemies: "JBSZQ",
+    // Its boss is the Ballrog, the Guardener or the Moss Wyrm (boss-wyrm, only here), picked at random.
     bossPool: [
       { type: "Ballrog", rooms: ["ballrog-den"] },
-      { type: "Guardener", rooms: ["guardener-garden"] }
+      { type: "Guardener", rooms: ["guardener-garden"] },
+      { type: "MossWyrm", rooms: ["boss-wyrm"] }
     ],
-    rooms: [...STAGE_1_ROOMS, "ballrog-den", "guardener-garden"], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
+    rooms: [...STAGE_1_ROOMS, "ballrog-den", "guardener-garden", "boss-wyrm"], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
   },
   {
     name: "Sunken Crypt",
@@ -86,7 +88,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
       { type: "Ballrog", rooms: ["ballrog-den"] }
     ],
     rooms: [...STAGE_2_ROOMS, "racket-court", "bomb-roost", "dig-site", "dig-crew",
-      "boss-demon", "boss-pits", "ballrog-den"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, turrets
+      "boss-demon", "boss-pits", "ballrog-den"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, Mummies, turrets
   },
   {
     name: "Ember Vault",

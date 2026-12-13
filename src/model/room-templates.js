@@ -14,6 +14,7 @@
 //   J  Jelly   M  Big Jelly (32x32; splits into two Jellies)   Z  Ghoul
 //   S  Skeleton   B  Bat   E  Peeper Jr. (an eye turret)
 //   D  Demon Knight (boss, 64x64)   U  Brass Widow (boss, 32x32 chassis)
+//   g  Moss Wyrm (a flying serpent boss with a segmented body)
 //   A  Rackette (a patrolling Blockette variant with a racket)
 //   O  Bomb Bat (flies in, stops and explodes)
 //   Q  Splash Jelly (freezes when hit with Ice; hit it frozen, or push it into a wall, and it shatters)
@@ -23,6 +24,8 @@
 //   I  Radish (a fast summoned flier that moves like a Bat)
 //   X  Hypno Jelly (sends out a ring that reverses controls)
 //   m  Metal Jelly (slow, armored, and attacks with a jumping ground pound)
+//   u  Mummy (collapses into a pile when beaten and gets up again; only a sword blow on the pile kills it)
+//   s  Mirror Sprite (a boss, 32x32)
 //   s  Mirror Sprite (a boss, 32x32)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
@@ -58,6 +61,9 @@
 // in every other way: draw enemies, walls and pits in them as in any other. Each dungeon uses as many
 // of each as it has locked chests (dungeon-definitions.js), so dungeon 1 uses one chest room and one
 // key room, dungeon 2 two of each and dungeon 3 three.
+//
+// mapColor: optional [r, g, b], the room's color on the dungeon map in place of the one its role gets
+// (boss rooms are red). The Moss Wyrm's room is green.
 // Size: 8 to 40 tiles wide and 8 to 25 tall. Every room needs at least one door.
 // A boss room is picked by the dungeon's bossPool (dungeon-definitions.js), not by chance: the boss
 // is chosen first, and then one of the rooms listed for it.
@@ -1341,6 +1347,34 @@ const ROOM_TEMPLATES = [
     ]
   },
   {
+    name: "boss-wyrm",
+    role: "boss",
+    mapColor: [140, 225, 60], // the Moss Wyrm's room is green on the dungeon map, not the usual red
+    // The Moss Wyrm alone. It flies, so the moss pits do not slow it, but the player has to walk
+    // round them. Keep a 5x5 tile area around g clear: its head is 48x36 and the body trails behind.
+    rows: [
+      "##############++################",
+      "#..............................#",
+      "#..............................#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#..............................#",
+      "#..............................#",
+      "+..............................+",
+      "+...............g..............+",
+      "#..............................#",
+      "#..............................#",
+      "#..............................#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#..............................#",
+      "#..............................#",
+      "##############>>################"
+    ]
+  },
+  {
     name: "boss-court",
     role: "boss",
     // The Demon Knight with Peeper Jr. turrets in the corners. Keep a 5x5 tile area around D clear.
@@ -1394,6 +1428,94 @@ const ROOM_TEMPLATES = [
       "#.............................#",
       "#.............................#",
       "##############>>###############"
+    ]
+  },
+  {
+    name: "crypt-wake",
+    role: "normal",
+    // A long hall. Three Mummies shamble in from the middle while a yellow Shadow Wizard fires down the
+    // hall from behind a low wall. Shoot a Mummy down and its pile lies in the wizard's line: go in
+    // for the finishing blow, or let it get up again.
+    rows: [
+      "################++################",
+      "#................................#",
+      "#................................#",
+      "#................................#",
+      "#..........u.............xx......#",
+      "#........................xx......#",
+      "+...........u...................Y#",
+      "+..........................xx....#",
+      "#..........u...............xx....#",
+      "#................................#",
+      "#................................#",
+      "#................................#",
+      "################++################"
+    ]
+  },
+  {
+    name: "bandage-pits",
+    role: "normal",
+    // A moat of pits around an island with a Mummy, crossed by four two-tile bridges, and two more Mummies
+    // on the banks with two Bats overhead. A pile on a bridge means finishing it where a Bat can reach you.
+    rows: [
+      "#####++###################++#####",
+      "#...............................#",
+      "#.......................B.......#",
+      "#....u.....oooo...oooo..........#",
+      "#..........oooo...oooo..........#",
+      "#..........ooo.....ooo..........#",
+      "+...............u...............+",
+      "+...............................+",
+      "#..........ooo.....ooo..........#",
+      "#..........oooo...oooo..........#",
+      "#..........oooo...oooo.....u....#",
+      "#.......B.......................#",
+      "#...............................#",
+      "#####++###################++#####"
+    ]
+  },
+  {
+    name: "embalming-hall",
+    role: "normal",
+    // Two strips of fire traps cross the hall and a Peeper Jr. watches from the corner. Four Mummies
+    // walk the lanes between the strips, so a pile can land on or next to the fire.
+    rows: [
+      "#############++#############",
+      "#.........................E#",
+      "#..........................#",
+      "#....u.....................#",
+      "#..........................#",
+      "#...!!!!!!!!!!!!!!!!!!!....#",
+      "+..........................+",
+      "+.............u............+",
+      "#...!!!!!!!!!!!!!!!!!!!....#",
+      "#..........................#",
+      "#.....u.............u......#",
+      "#..........................#",
+      "#..........................#",
+      "#############++#############"
+    ]
+  },
+  {
+    name: "tomb-crossfire",
+    role: "normal",
+    // Pillars, three Mummies, two Bomb Bats and a Spark Bark in the middle. Bomb Bats punish standing
+    // still over a pile, and the Spark Bark covers every lane.
+    rows: [
+      "###########++###########",
+      "#......................#",
+      "#......................#",
+      "#...xx..........xx.....#",
+      "#...xx....O.....xx..u..#",
+      "#......................#",
+      "+..........T...........+",
+      "+......................+",
+      "#..u...................#",
+      "#...xx....O.....xx.....#",
+      "#...xx..........xx.....#",
+      "#..........u...........#",
+      "#......................#",
+      "###########++###########"
     ]
   },
   {

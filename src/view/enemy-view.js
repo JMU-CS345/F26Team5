@@ -55,6 +55,73 @@ function drawEnemySquare(enemy, alpha = 255) {
   noStroke();
   fill(c[0], c[1], c[2], alpha);
   rect(enemy.pos.x, enemy.pos.y, enemy.length, enemy.width);
+  if (enemy.type.revives) {
+    // Bandage wraps across the body, and two dark eyes in the gap.
+    stroke(110, 95, 65, alpha);
+    strokeWeight(1);
+    for (let i = 1; i <= 3; i++) {
+      const y = enemy.pos.y + (enemy.width * i) / 4;
+      line(enemy.pos.x, y, enemy.pos.x + enemy.length, y + (i % 2 === 0 ? 2 : -2));
+    }
+    noStroke();
+    fill(40, 30, 20, alpha);
+    rect(enemy.pos.x + enemy.length * 0.25, enemy.pos.y + enemy.width * 0.3, 2, 2);
+    rect(enemy.pos.x + enemy.length * 0.65, enemy.pos.y + enemy.width * 0.3, 2, 2);
+  }
+}
+
+// How long before it gets up a downed enemy starts to twitch, to warn the player.
+const DOWNED_WARNING_FRAMES = 60;
+
+// The pile from the enemy's own art: still at first, then a hand reaches out in the last second, and in
+// the last third of a second its eye lights up. It shakes while it stirs, and flashes red when hit.
+function drawDownedSprite(enemy, piles) {
+  const stirring = enemy.downedTimer <= DOWNED_WARNING_FRAMES;
+  const frame = enemy.downedTimer <= DOWNED_WARNING_FRAMES / 3 ? piles[2] : stirring ? piles[1] : piles[0];
+  const shake = stirring ? sin(worldFrame * 2.5) * 1 : 0;
+  push();
+  translate(enemy.pos.x + enemy.length / 2 + shake, enemy.pos.y + enemy.width);
+  noStroke();
+  fill(0, 0, 0, 60);
+  ellipse(0, -2, enemy.length * 1.1, 5);
+  if (enemy.hurtTimer > 0) {
+    tint(255, 110, 110);
+  } else {
+    noTint();
+  }
+  image(enemySheets[frame.sheet], -frame.w / 2, -frame.h, frame.w, frame.h, frame.x, frame.y, frame.w, frame.h);
+  pop();
+}
+
+// A downed enemy: a flat pile of bandages. In the last second it twitches and flashes so you can
+// see it is about to get up, which is your cue to finish it or get out.
+function drawDownedEnemy(enemy) {
+  const art = ENEMY_ART[enemy.typeName];
+  const piles = art && art.sprite && art.sprite.downed;
+  if (piles) {
+    drawDownedSprite(enemy, piles);
+    return;
+  }
+  const c = enemy.type.color;
+  const cx = enemy.pos.x + enemy.length / 2;
+  const cy = enemy.pos.y + enemy.width * 0.75;
+  const warning = enemy.downedTimer <= DOWNED_WARNING_FRAMES;
+  const shake = warning ? sin(worldFrame * 2.5) * 1.5 : 0;
+  push();
+  translate(cx + shake, cy);
+  noStroke();
+  fill(0, 0, 0, 60);
+  ellipse(0, 3, enemy.length * 1.3, enemy.width * 0.5);
+  const flash = warning && Math.floor(worldFrame / 5) % 2 === 0;
+  const hit = enemy.hurtTimer > 0;
+  fill(hit ? 255 : flash ? 245 : c[0], hit ? 110 : flash ? 235 : c[1], hit ? 110 : flash ? 200 : c[2]);
+  ellipse(0, 0, enemy.length * 1.2, enemy.width * 0.6);
+  stroke(110, 95, 65);
+  strokeWeight(1);
+  line(-enemy.length * 0.4, -2, enemy.length * 0.2, 2);
+  line(-enemy.length * 0.2, 1, enemy.length * 0.4, -2);
+  line(-enemy.length * 0.1, -3, enemy.length * 0.1, 3);
+  pop();
 }
 
 // Boss health bar for the top of the screen, with a tick at each phase threshold.
@@ -78,6 +145,17 @@ function drawBossBar(enemy) {
   rect(x, y, barWidth, barHeight);
   fill(220, 50, 50);
   rect(x, y, map(enemy.health, 0, enemy.maxHealth, 0, barWidth), barHeight);
+  const segments = enemy.type.segments;
+  if (segments) {
+    // A faint tick at the end of each segment's share of the bar, tail on the right.
+    stroke(0, 0, 0, 120);
+    strokeWeight(1);
+    const headHealth = enemy.maxHealth - segments.count * segments.health;
+    for (let k = 1; k <= segments.count; k++) {
+      const tickX = x + (headHealth + k * segments.health) / enemy.maxHealth * barWidth;
+      line(tickX, y, tickX, y + barHeight);
+    }
+  }
   if (enemy.type.phases) {
     stroke(230);
     strokeWeight(1);
@@ -96,6 +174,57 @@ function drawBossBar(enemy) {
   }
   rect(x, y, barWidth, barHeight);
   pop();
+}
+
+// The body of a segmented enemy, tail first so each segment overlaps the one behind it. Each one
+// is turned to look at the one in front, the first at the head.
+function drawEnemySegments(enemy) {
+  const art = ENEMY_ART[enemy.typeName];
+  const segments = enemy.segments;
+  if (!art || !art.body) {
+    return;
+  }
+  const head = enemy.getCenter();
+  const frameIndex = Math.floor(worldFrame / art.body.frameTime);
+  for (let i = segments.length - 1; i >= 0; i--) {
+    const segment = segments[i];
+    const ahead = i === 0 ? head : segments[i - 1];
+    const frames = i === segments.length - 1 ? art.body.tail : art.body.segment;
+    const frame = frames[(frameIndex + i) % frames.length];
+    const size = segment.size * 1.15; // the art is a little smaller than its cell
+    push();
+    translate(segment.x, segment.y);
+    rotate(Math.atan2(ahead.y - segment.y, ahead.x - segment.x));
+    if (segment.hurtTimer > 0) {
+      tint(255, 110, 110);
+    } else {
+      const [r, g, b] = getElementColor(enemy.statuses.getTintElement()) || [255, 255, 255];
+      tint(r, g, b);
+    }
+    image(enemySheets[frame.sheet], -size / 2, -size / 2, size, size, frame.x, frame.y, frame.w, frame.h);
+    pop();
+  }
+}
+
+// The puffs where segments came off: a ring that grows and fades, with green flecks flying out.
+function drawSegmentPops(enemy) {
+  for (const puff of enemy.segmentPops) {
+    const t = puff.age / SEGMENT_POP_FRAMES;
+    push();
+    noTint();
+    noFill();
+    stroke(217, 236, 4, 220 * (1 - t));
+    strokeWeight(2);
+    ellipse(puff.x, puff.y, puff.size * (0.8 + 1.4 * t));
+    noStroke();
+    fill(107, 142, 50, 255 * (1 - t));
+    for (let k = 0; k < 6; k++) {
+      const angle = k * (Math.PI / 3) + 0.4;
+      const reach = puff.size * 0.4 + puff.size * 0.9 * t;
+      rect(puff.x + Math.cos(angle) * reach - 2, puff.y + Math.sin(angle) * reach - 2, 4, 4);
+    }
+    pop();
+  }
 }
 
 function drawBrassWidowTransition(enemy) {
@@ -155,6 +284,10 @@ function drawEnemy(enemy) {
     return;
   }
   if (enemy.rig) { drawBrassWidow(enemy); return; }
+  if (enemy.isDowned()) {
+    drawDownedEnemy(enemy);
+    return;
+  }
   // The shadow stays on the ground while the enemy hops, bounces or slams from above.
   if (enemy.type.hopHeight || enemy.type.move === "radish" || enemy.z > 0) {
     drawShadow(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width, enemy.length, enemy.z);
@@ -169,6 +302,7 @@ function drawEnemy(enemy) {
     circle(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width / 2, enemy.length * 1.5);
   }
   // Facing up we see his back, so the bolt goes under the sprite. Every other side, it is on top.
+  drawEnemySegments(enemy); // behind the head
   if (enemy.facingDir === "up") {
     drawEnemyZap(enemy);
     drawEnemyBody(enemy);
@@ -176,6 +310,7 @@ function drawEnemy(enemy) {
     drawEnemyBody(enemy);
     drawEnemyZap(enemy);
   }
+  drawSegmentPops(enemy);
   if (enemy.isStunned()) {
     drawStunStars(enemy);
   }
@@ -431,6 +566,11 @@ function drawEnemyDebug(enemy, room, player) {
   strokeWeight(1);
   stroke(0, 255, 0);
   rect(enemy.pos.x, enemy.pos.y, enemy.length, enemy.width);
+  for (const box of enemy.getHurtboxes()) {
+    if (box.part !== "head") {
+      rect(box.x, box.y, box.w, box.h); // the body segments
+    }
+  }
   if (!enemy.usesLineVision()) {
     stroke(255, 255, 0, 120);
     circle(center.x, center.y, 2 * enemy.detectionRange);

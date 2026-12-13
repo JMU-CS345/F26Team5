@@ -119,6 +119,21 @@
 //                  for DEFAULT_ENEMY_HEIGHT, which no jump clears.
 //   hopHeight      pixels a "hop" or "bounce" lifts the enemy off the ground, drawn with a shadow.
 //   bouncePeriod   frames between the bounces of a "bounce" move (default 30).
+//   segments       optional { count, size, tailSize, spacing, health, headArmor, speedup }: a body of count
+//                  segments that trails the head, like a snake. size and tailSize are the hitbox
+//                  sides in pixels of the segment behind the head and of the tail, spacing the
+//                  pixels between segment centers along the path the head took, health what each
+//                  segment has, and speedup the share of speed gained for each segment lost. A hit
+//                  on a segment hurts that segment, and when it is out of health it pops and the
+//                  rest close up. While any segment is left the head takes only headArmor (0 to 1) of
+//                  each hit it takes, and the wyrm dies if the head runs out. maxHealth is
+//                  the whole body: it must be more than count * health, and the rest is the head's.
+//                  Touching any segment hurts the player.
+//   revives        optional { frames, health }: when its health runs out it does not die. It collapses
+//                  into a pile and gets back up after frames, with health (a share of maxHealth, above
+//                  0 up to 1). While it is down nothing hurts it but a melee hit (the sword), and that
+//                  kills it for good. Shots pass over it, burning and blasts leave it be, it does not
+//                  move or hurt the player, and the room is not clear until it is really dead.
 //   splitOnDeath   optional { minion, count }: spawn that many enemies when this one dies.
 //   damageResist   optional 0 to 0.9: the share of damage from every hit it shrugs off after
 //                  elemental multipliers. Burning damage ignores it.
@@ -452,6 +467,43 @@ const ENEMY_TYPES = Object.freeze({
     color: [150, 30, 160]
   },
 
+  // Moss Wyrm: a Dungeon 1 boss (#17), only ever in the last room. A fast flying serpent that weaves over pits and
+  // rams you: it has no shots, so touching it is what hurts. Its body is a chain of segments: cut
+  // them off one by one (the head only takes a quarter of each hit until the body is gone) and it speeds up as it
+  // shrinks. Every so often it sweeps straight across the room and off the map, then curves back for another
+  // pass; below half health the passes come faster.
+  MossWyrm: {
+    length: 48,
+    width: 36, // the head: the body trails behind it
+    speed: 1.6,
+    maxHealth: 90, // 16 segments of 4 health, then a head with 26
+    segments: { count: 16, size: 28, tailSize: 12, spacing: 17, health: 4, headArmor: 0.25, speedup: 0.03 },
+    detectionRange: 420,
+    contactDamage: 1,
+    move: "serpent",
+    flies: true,
+    passesWalls: true, // it flies through walls and off the edge of the map
+    noKnockback: true,
+    serpentTurn: 0.04, // radians it can turn per frame: a wide, swooping curve
+    serpentChase: 150, // frames of curving after the player
+    serpentPass: 80, // frames of sweeping straight across, usually right off the map
+    serpentBoost: 1.8,
+    attack: null,
+    phases: [
+      {
+        below: 0.5,
+        speed: 2.1,
+        serpentChase: 90,
+        serpentPass: 100
+      }
+    ],
+    lootTable: "boss",
+    boss: true,
+    weakTo: ["Fire"],
+    resists: ["Ice"],
+    color: [70, 150, 80]
+  },
+
   // The final boss, fought in the final room (final-room.js). It gets faster and meaner each
   // phase: aimed spreads and a lightning strike on the player's spot, then rings with a gap on the
   // line to the player plus bats, then a faster, denser ring, more lightning and skeletons. Its
@@ -763,6 +815,24 @@ const ENEMY_TYPES = Object.freeze({
     weakTo: ["Mind"],
     resists: ["Ice"],
     color: [190, 220, 255]
+  },
+  // The Mummy (after Stardew Valley's): a slow shambler that does not die when its health runs out.
+  // It collapses into a pile of bandages and gets back up a few seconds later with full health.
+  // Only a sword blow on the pile finishes it, so shooting it from afar is not enough: you have to go in.
+  Mummy: {
+    length: 16,
+    width: 16,
+    speed: 0.7,
+    maxHealth: 12,
+    detectionRange: 220,
+    contactDamage: 1,
+    move: "chase",
+    attack: null,
+    boss: false,
+    revives: { frames: 270, health: 1 },
+    weakTo: ["Fire"],
+    resists: ["Mind"],
+    color: [205, 190, 150]
   }
 });
 
@@ -997,6 +1067,11 @@ function getElementMultiplier(type, element) {
   return 1;
 }
 
+// True when the type's base move, or the move of any of its phases, is the named one.
+function typeUsesMove(type, name) {
+  return type.move === name || Array.isArray(type.phases) && type.phases.some((phase) => phase && phase.move === name);
+}
+
 function validateEnemyTypes(types = ENEMY_TYPES) {
   const problems = [];
   for (const name of Object.keys(types)) {
@@ -1091,17 +1166,42 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
         bad(key + " must be a number of at least 0 or left out");
       }
     }
+    if (type.segments !== undefined) {
+      const seg = type.segments;
+      const good = seg && typeof seg === "object" && Number.isInteger(seg.count) && seg.count >= 1
+        && isNumberAtLeast(seg.size, 1) && isNumberAtLeast(seg.tailSize, 1)
+        && isNumberAtLeast(seg.spacing, 1) && isNumberAtLeast(seg.health, 0.01)
+        && typeof seg.headArmor === "number" && seg.headArmor >= 0 && seg.headArmor <= 1
+        && (seg.speedup === undefined || isNumberAtLeast(seg.speedup, 0));
+      if (!good) {
+        bad("segments must be { count (a whole number), size, tailSize, spacing, health, headArmor (0 to 1), speedup }");
+      } else if (!(type.maxHealth > seg.count * seg.health)) {
+        bad("maxHealth must be more than segments.count * segments.health, so the head has some");
+      }
+    }
+    if (type.revives !== undefined) {
+      const rev = type.revives;
+      if (!rev || typeof rev !== "object" || !isNumberAtLeast(rev.frames, 1)
+          || typeof rev.health !== "number" || !(rev.health > 0 && rev.health <= 1)) {
+        bad("revives must be { frames (at least 1), health (above 0, up to 1) }");
+      }
+      for (const key of ["segments", "splitOnDeath", "explodes", "freezes"]) {
+        if (type[key]) {
+          bad("revives cannot go with " + key);
+        }
+      }
+    }
     if (type.bouncePeriod !== undefined && !isNumberAtLeast(type.bouncePeriod, 2)) {
       bad("bouncePeriod must be a number of at least 2 or left out");
     }
-    if (type.move === "hop") {
+    if (typeUsesMove(type, "hop")) {
       for (const key of ["hopRest", "hopFrames", "hopSpeed"]) {
         if (!isNumberAtLeast(type[key], 0.01)) {
           bad(type.move + " needs " + key + " above 0");
         }
       }
     }
-    if (type.move === "stomp") {
+    if (typeUsesMove(type, "stomp")) {
       for (const key of ["stompFrames", "stompRest"]) {
         if (!isNumberAtLeast(type[key], 1)) {
           bad(type.move + " needs " + key + " of at least 1");

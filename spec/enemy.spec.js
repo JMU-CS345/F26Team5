@@ -401,11 +401,13 @@ describe("Enemy sprite frames", function () {
     "assets/enemy/Ghoul.png": { w: 127, h: 256 },
     "assets/enemy/Peeper.png": { w: 194, h: 40 },
     "assets/enemy/Demon Knight.png": { w: 418, h: 144 },
+    "assets/enemy/moss-wyrm.png": { w: 128, h: 96 },
     "assets/enemy/Blockette.png": { w: 139, h: 64 },
     "assets/enemy/Shadow Wizard Money Gang.png": { w: 194, h: 560 },
     "assets/enemy/Digger.png": { w: 150, h: 208 },
     "assets/enemy/Guardener.png": { w: 249, h: 208 },
-    "assets/enemy/Riley.png": { w: 72, h: 92 }
+    "assets/enemy/Riley.png": { w: 72, h: 92 },
+    "assets/enemy/Mummy.png": { w: 48, h: 144 }
   };
 
   for (const name of ENEMY_TYPE_NAMES) {
@@ -648,6 +650,8 @@ describe("Every enemy type", function () {
         allowedDamageOptions = { source: type.damageOnlyFrom };
       } else if (type.reflectOnly) {
         allowedDamageOptions = { reflected: true }; // only its own orbs, sent back, hurt it
+      } else if (type.revives) {
+        allowedDamageOptions = { melee: true }; // only a close blow finishes a downed enemy
       }
 
       it("spawns at full health with a hitbox", function () {
@@ -670,6 +674,7 @@ describe("Every enemy type", function () {
         for (let i = 1; i < Math.ceil(type.maxHealth / damageMultiplier); i++) {
           enemy.takeDamage(1, null, null, allowedDamageOptions);
         }
+        if (type.revives) enemy.takeDamage(1, null, null, allowedDamageOptions); // it is only downed so far
         expect(enemy.isDead()).toBe(true);
       });
 
@@ -697,6 +702,7 @@ describe("Every enemy type", function () {
         if (type.multipart) enemy.health = 0; // explicit debug kill; normal multipart death is tested separately
         else enemy.takeDamage(type.maxHealth / (1 - (type.damageResist || 0)),
           null, null, allowedDamageOptions);
+        if (type.revives) enemy.takeDamage(1, null, null, allowedDamageOptions); // finish the downed pile
         const removed = removeDeadEnemies(room);
         expect(removed).toEqual([enemy]);
         expect(room.enemies).toEqual([other]);

@@ -184,6 +184,48 @@ const ENEMY_MOVES = Object.freeze({
     }
   },
 
+  // The Moss Wyrm, like the Skull Cavern serpent: it flies through walls and off the edge of the
+  // map. It steers toward the player with a limited turn rate (so it swings wide and overshoots),
+  // then every so often locks onto the player's spot and sweeps straight across the room and out
+  // the far side, and has to curve back around. It always knows where the player is.
+  // type.serpentTurn is radians turned per frame, serpentChase and serpentPass the frames of each
+  // half of the cycle, serpentBoost how much faster a pass is. A phase may override the frames.
+  serpent: {
+    direct: true,
+    run: function (enemy, player, room) {
+      if (!player) {
+        return;
+      }
+      const type = enemy.type;
+      const phase = enemy.getPhase() || {};
+      const toPlayer = enemy.directionTo(player);
+      const aim = Math.atan2(toPlayer.y, toPlayer.x); // radians, whatever angle mode p5 is in
+      const mem = enemy.memory.serpent || (enemy.memory.serpent = {
+        heading: aim, passing: false, timer: type.serpentChase
+      });
+      mem.timer--;
+      if (mem.timer <= 0) {
+        mem.passing = !mem.passing;
+        mem.timer = mem.passing ? (phase.serpentPass || type.serpentPass) : (phase.serpentChase || type.serpentChase);
+        if (mem.passing) {
+          mem.heading = aim; // lock on, and fly straight through wherever the player stood
+        }
+      }
+      if (!mem.passing) {
+        let diff = aim - mem.heading;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // shortest way round
+        const turn = Math.min(Math.abs(diff), type.serpentTurn * enemy.statuses.getSpeedFactor());
+        mem.heading += Math.sign(diff) * turn;
+        // A gentle weave while it hunts, so it snakes instead of flying a flat curve.
+        mem.heading += Math.sin(enemy.age / 12) * 0.02;
+      }
+      const speed = enemy.getSpeed() * (mem.passing ? type.serpentBoost : 1);
+      enemy.facingAngle = mem.heading;
+      moveWithCollision(enemy, Math.cos(mem.heading) * speed, Math.sin(mem.heading) * speed, room);
+    },
+    interrupt: function () {}
+  },
+
   // Radishes pick a direction at random and scurry in it for a short stretch.
   radish: {
     roams: true,
@@ -608,6 +650,10 @@ function hopStep(enemy, player, room, dashState) {
       enemy.memory.hopDir = null;
       enemy.setState("idle", type.hopRest);
     }
+    return;
+  }
+  // A dash mover that also shoots stands still for its attack, or the dash would overwrite the windup.
+  if (enemy.state === "windup" || enemy.state === "attack" || enemy.state === "recover") {
     return;
   }
   const target = enemy.stateTimer > 0 ? null : enemy.getTarget(player, room);
@@ -1130,6 +1176,11 @@ const ENEMY_ATTACKS = Object.freeze({
           volley.push(...callStrikes(enemy, player, attack.strikes, attack));
         }
         return volley;
+      }
+      // A dash mover that also shoots never starts a shot in the middle of a dash.
+      const dash = ENEMY_MOVES[enemy.getMoveName()].dashState;
+      if (dash && enemy.state === dash) {
+        return [];
       }
       const sees = enemy.canSee(player, room);
       if (attack.stare) {

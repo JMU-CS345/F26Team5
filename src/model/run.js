@@ -13,7 +13,7 @@ function nearestEnemy(enemies, shot) {
   let best = null;
   let bestDist = Infinity;
   for (const e of enemies) {
-    if (e.isDead() || e.isSpawning()) {
+    if (e.isDead() || e.isDowned() || e.isSpawning()) {
       continue;
     }
     const c = e.getCenter();
@@ -569,7 +569,7 @@ class Run {
       if (inFinalRoom) {
         // The Archmage takes its minions and its shots with it.
         for (const e of room.enemies) {
-          e.health = 0;
+          e.kill();
         }
         this.enemyProjectiles = [];
       }
