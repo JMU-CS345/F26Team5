@@ -55,6 +55,47 @@ function drawEnemySquare(enemy, alpha = 255) {
   noStroke();
   fill(c[0], c[1], c[2], alpha);
   rect(enemy.pos.x, enemy.pos.y, enemy.length, enemy.width);
+  if (enemy.type.revives) {
+    // Bandage wraps across the body, and two dark eyes in the gap.
+    stroke(110, 95, 65, alpha);
+    strokeWeight(1);
+    for (let i = 1; i <= 3; i++) {
+      const y = enemy.pos.y + (enemy.width * i) / 4;
+      line(enemy.pos.x, y, enemy.pos.x + enemy.length, y + (i % 2 === 0 ? 2 : -2));
+    }
+    noStroke();
+    fill(40, 30, 20, alpha);
+    rect(enemy.pos.x + enemy.length * 0.25, enemy.pos.y + enemy.width * 0.3, 2, 2);
+    rect(enemy.pos.x + enemy.length * 0.65, enemy.pos.y + enemy.width * 0.3, 2, 2);
+  }
+}
+
+// How long before it gets up a downed enemy starts to twitch, to warn the player.
+const DOWNED_WARNING_FRAMES = 60;
+
+// A downed enemy: a flat pile of bandages. In the last second it twitches and flashes so you can
+// see it is about to get up, which is your cue to finish it or get out.
+function drawDownedEnemy(enemy) {
+  const c = enemy.type.color;
+  const cx = enemy.pos.x + enemy.length / 2;
+  const cy = enemy.pos.y + enemy.width * 0.75;
+  const warning = enemy.downedTimer <= DOWNED_WARNING_FRAMES;
+  const shake = warning ? sin(worldFrame * 2.5) * 1.5 : 0;
+  push();
+  translate(cx + shake, cy);
+  noStroke();
+  fill(0, 0, 0, 60);
+  ellipse(0, 3, enemy.length * 1.3, enemy.width * 0.5);
+  const flash = warning && Math.floor(worldFrame / 5) % 2 === 0;
+  const hit = enemy.hurtTimer > 0;
+  fill(hit ? 255 : flash ? 245 : c[0], hit ? 110 : flash ? 235 : c[1], hit ? 110 : flash ? 200 : c[2]);
+  ellipse(0, 0, enemy.length * 1.2, enemy.width * 0.6);
+  stroke(110, 95, 65);
+  strokeWeight(1);
+  line(-enemy.length * 0.4, -2, enemy.length * 0.2, 2);
+  line(-enemy.length * 0.2, 1, enemy.length * 0.4, -2);
+  line(-enemy.length * 0.1, -3, enemy.length * 0.1, 3);
+  pop();
 }
 
 // Boss health bar for the top of the screen, with a tick at each phase threshold.
@@ -217,6 +258,10 @@ function drawEnemy(enemy) {
     return;
   }
   if (enemy.rig) { drawBrassWidow(enemy); return; }
+  if (enemy.isDowned()) {
+    drawDownedEnemy(enemy);
+    return;
+  }
   // The shadow stays on the ground while the enemy hops, bounces or slams from above.
   if (enemy.type.hopHeight || enemy.type.move === "radish" || enemy.z > 0) {
     drawShadow(enemy.pos.x + enemy.length / 2, enemy.pos.y + enemy.width, enemy.length, enemy.z);

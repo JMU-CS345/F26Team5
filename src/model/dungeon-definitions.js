@@ -41,11 +41,11 @@ const STAGE_1_ROOMS = Object.freeze([
 ]);
 const STAGE_2_ROOMS = Object.freeze([
   ...STAGE_1_ROOMS, "guardener-garden", "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
-  "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars", "hypno-hall"
+  "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars", "hypno-hall", "crypt-wake", "bandage-pits"
 ]);
 const STAGE_3_ROOMS = Object.freeze([
   ...STAGE_2_ROOMS, "metal-yard", "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
-  "boss-court", "boss-brass-widow", "chest-moat"
+  "boss-court", "boss-brass-widow", "chest-moat", "embalming-hall", "tomb-crossfire"
 ]);
 
 const DUNGEON_DEFINITIONS = Object.freeze([
@@ -75,7 +75,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     caveChance: 0.2,
     maxCaves: 1,
     caveEnemies: "JBSZTPYH",
-    rooms: [...STAGE_2_ROOMS, "racket-court", "bomb-roost", "dig-site", "dig-crew"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, turrets
+    rooms: [...STAGE_2_ROOMS, "racket-court", "bomb-roost", "dig-site", "dig-crew"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, Mummies, turrets
   },
   {
     name: "Ember Vault",

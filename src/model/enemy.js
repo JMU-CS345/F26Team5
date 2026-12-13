@@ -23,6 +23,7 @@ const ENEMY_LINE_ALERT_FRAMES = 360; // a line-of-sight hunter keeps running to 
 const ENEMY_BLOCK_FRAMES = 8; // how long the shield flash lasts after a blocked hit
 const ENEMY_BACK_COSINE = 0.5; // a weak spot on the back can be hit from within 60 degrees of straight behind
 const ENEMY_FRONT_COSINE = Math.SQRT1_2; // a hit counts as head-on inside 45 degrees of the facing
+const REVIVE_WAKE_FRAMES = 30; // how long a revived enemy stays still while it gets up
 const SEGMENT_FOLLOW = 0.35; // share of the gap a body segment closes each frame, so the body flows
 const SEGMENT_POP_FRAMES = 20; // how long the puff of a lost segment is shown
 const SEGMENT_TRAIL_STEP = 1.5; // pixels the head must move before the trail remembers a new point
@@ -67,6 +68,8 @@ class Enemy {
     this.detectionRange = type.detectionRange;
     this.contactDamage = type.contactDamage;
     this.frozenTimer = 0; // frames left frozen (only a type with freezes can be)
+    this.downedTimer = 0; // frames left collapsed (only a type with revives can be): see goDownIfRevives
+    this.slain = false; // true once a downed enemy was finished off, so it can never go down again
     this.slide = null; // the way a frozen enemy slides after a push, or null
     this.shattered = false; // true once it broke into icicles: the run throws them
     this.height = type.height === undefined ? DEFAULT_ENEMY_HEIGHT : type.height; // for the player's jump
@@ -127,7 +130,45 @@ class Enemy {
   }
 
   isDead() {
-    return this.health <= 0;
+    return this.health <= 0 && !this.isDowned();
+  }
+
+  // True while an enemy with type.revives lies collapsed. It is not dead yet: it gets up when the
+  // timer runs out, unless a melee hit finishes it first. Nothing else can hurt it meanwhile.
+  isDowned() {
+    return this.downedTimer > 0;
+  }
+
+  // An enemy with type.revives that has run out of health collapses instead of dying.
+  goDownIfRevives() {
+    if (!this.type.revives || this.health > 0 || this.isDowned() || this.slain) {
+      return;
+    }
+    this.downedTimer = this.type.revives.frames;
+    this.health = 0;
+    this.statuses = new StatusEffects(); // no burn keeps ticking on a pile of bandages
+    this.knockbackTimer = 0;
+    this.stunTimer = 0;
+    this.recoverTimer = 0;
+    this.slide = null;
+    this.walkFrames = 0;
+    this.resetMoveState();
+    this.setState("idle", 0);
+  }
+
+  // Kills it outright, even a downed one (a debug kill, or the final boss taking its minions along).
+  kill() {
+    this.downedTimer = 0;
+    this.slain = true;
+    this.health = 0;
+  }
+
+  // A downed enemy gets back up with the share of its health that type.revives gives.
+  revive() {
+    this.downedTimer = 0;
+    this.health = Math.max(1, Math.round(this.maxHealth * this.type.revives.health));
+    this.hurtTimer = 0;
+    this.startWakeDelay(REVIVE_WAKE_FRAMES);
   }
 
   // The active phase of the type, or null. The smallest matching below wins.
@@ -303,8 +344,18 @@ class Enemy {
     source = "player",
     reflected = false,
     at = null, // { x, y }: the middle of what struck, for aiming a spinner
-    part
+    part,
+    melee = false // true for a sword slash or ram: the only thing that can finish a downed enemy
   } = {}) {
+    if (this.isDowned()) {
+      if (!melee || amount <= 0) {
+        return false; // a pile of bandages shrugs off everything but a blow up close
+      }
+      this.downedTimer = 0;
+      this.slain = true;
+      this.hurtTimer = ENEMY_HURT_FRAMES;
+      return true;
+    }
     if (this.type.reflectOnly && !reflected) {
       this.blockTimer = ENEMY_BLOCK_FRAMES; // only its own shot, sent back, hurts it
       return false;
@@ -359,6 +410,7 @@ class Enemy {
     } else {
       this.loseHealth(amount);
     }
+    this.goDownIfRevives();
     if (amount > 0 && this.type.freezes && statusElement === "Ice" && !this.isDead()) {
       this.freeze();
     }
@@ -412,12 +464,16 @@ class Enemy {
   // Takes health off and reacts to a phase change. Burn damage comes straight here, so it does not
   // flash, shove or interrupt. A segmented enemy loses it from the tail first, then the head.
   loseHealth(amount) {
+    if (this.isDowned()) {
+      return;
+    }
     const phaseBefore = this.getPhase();
     if (this.segments.length > 0) {
       this.drainSegments(amount);
     } else {
       this.health = Math.max(0, this.health - amount);
     }
+    this.goDownIfRevives();
     this.notePhaseChange(phaseBefore);
   }
 
@@ -862,6 +918,15 @@ class Enemy {
     if (this.isDead()) {
       return;
     }
+    if (this.isDowned()) {
+      this.age++;
+      this.hurtTimer = Math.max(0, this.hurtTimer - 1);
+      this.downedTimer--;
+      if (this.downedTimer <= 0) {
+        this.revive();
+      }
+      return;
+    }
     this.age++;
     this.segmentPops = this.segmentPops.filter((pop) => ++pop.age < SEGMENT_POP_FRAMES);
     const burn = this.statuses.update();
@@ -991,7 +1056,7 @@ class Enemy {
     }
     const mine = this.getCenter();
     for (const other of room.enemies) {
-      if (other === this || other.isDead() || other.isSpawning()) {
+      if (other === this || other.isDead() || other.isDowned() || other.isSpawning()) {
         continue;
       }
       const theirs = other.getCenter();
@@ -1205,7 +1270,7 @@ class Enemy {
 
   damagePlayer(player) {
     if (this.isDead() || player.isFalling() || this.isSpawning() || this.isWaking() || this.isStunned()
-        || this.isFrozen() || player.isUntouchable() || this.damageCooldown > 0) {
+        || this.isFrozen() || this.isDowned() || player.isUntouchable() || this.damageCooldown > 0) {
       return false;
     }
     if (!this.isTouching(player)) {
@@ -1255,8 +1320,8 @@ class Enemy {
     if (projectile.reflected) {
       return false;
     }
-    if (this.isDead() || this.isSpawning() || !projectile.alive || projectile.fallingIntoPit) {
-      return false;
+    if (this.isDead() || this.isDowned() || this.isSpawning() || !projectile.alive || projectile.fallingIntoPit) {
+      return false; // a downed enemy lets shots fly over it
     }
     if (projectile.hitEnemies.includes(this) || !this.isTouchingProjectile(projectile)) {
       return false;
@@ -1293,7 +1358,7 @@ class Enemy {
         || (attacker && !overlapsInHeight(this, attacker))) {
       return false;
     }
-    this.takeDamage(amount, dir, element, { duration, statusElement, part, at: rectMiddle(hitbox) });
+    this.takeDamage(amount, dir, element, { duration, statusElement, part, at: rectMiddle(hitbox), melee: true });
     this.ramCooldown = cooldown;
     return true;
   }
@@ -1307,7 +1372,7 @@ class Enemy {
         || (options.attacker && !overlapsInHeight(this, options.attacker))) {
       return false;
     }
-    this.takeDamage(amount, dir, element, { ...options, part, at: rectMiddle(hitbox) });
+    this.takeDamage(amount, dir, element, { ...options, part, at: rectMiddle(hitbox), melee: true });
     return true;
   }
 }

@@ -24,6 +24,7 @@
 //   I  Radish (a fast summoned flier that moves like a Bat)
 //   X  Hypno Jelly (sends out a ring that reverses controls)
 //   m  Metal Jelly (slow, armored, and attacks with a jumping ground pound)
+//   u  Mummy (collapses into a pile when beaten and gets up again; only a sword blow on the pile kills it)
 //   s  Mirror Sprite (a mini boss, 32x32; see miniboss)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
@@ -1429,6 +1430,94 @@ const ROOM_TEMPLATES = [
       "#.............................#",
       "#.............................#",
       "##############++###############"
+    ]
+  },
+  {
+    name: "crypt-wake",
+    role: "normal",
+    // A long hall. Three Mummies shamble in from the middle while a yellow Shadow Wizard fires down the
+    // hall from behind a low wall. Shoot a Mummy down and its pile lies in the wizard's line: go in
+    // for the finishing blow, or let it get up again.
+    rows: [
+      "################++################",
+      "#................................#",
+      "#................................#",
+      "#................................#",
+      "#..........u.............xx......#",
+      "#........................xx......#",
+      "+...........u...................Y#",
+      "+..........................xx....#",
+      "#..........u...............xx....#",
+      "#................................#",
+      "#................................#",
+      "#................................#",
+      "################++################"
+    ]
+  },
+  {
+    name: "bandage-pits",
+    role: "normal",
+    // A moat of pits around an island with a Mummy, crossed by four two-tile bridges, and two more Mummies
+    // on the banks with two Bats overhead. A pile on a bridge means finishing it where a Bat can reach you.
+    rows: [
+      "#####++###################++#####",
+      "#...............................#",
+      "#.......................B.......#",
+      "#....u.....oooo...oooo..........#",
+      "#..........oooo...oooo..........#",
+      "#..........ooo.....ooo..........#",
+      "+...............u...............+",
+      "+...............................+",
+      "#..........ooo.....ooo..........#",
+      "#..........oooo...oooo..........#",
+      "#..........oooo...oooo.....u....#",
+      "#.......B.......................#",
+      "#...............................#",
+      "#####++###################++#####"
+    ]
+  },
+  {
+    name: "embalming-hall",
+    role: "normal",
+    // Two strips of fire traps cross the hall and a Peeper Jr. watches from the corner. Four Mummies
+    // walk the lanes between the strips, so a pile can land on or next to the fire.
+    rows: [
+      "#############++#############",
+      "#.........................E#",
+      "#..........................#",
+      "#....u.....................#",
+      "#..........................#",
+      "#...!!!!!!!!!!!!!!!!!!!....#",
+      "+..........................+",
+      "+.............u............+",
+      "#...!!!!!!!!!!!!!!!!!!!....#",
+      "#..........................#",
+      "#.....u.............u......#",
+      "#..........................#",
+      "#..........................#",
+      "#############++#############"
+    ]
+  },
+  {
+    name: "tomb-crossfire",
+    role: "normal",
+    // Pillars, three Mummies, two Bomb Bats and a Spark Bark in the middle. Bomb Bats punish standing
+    // still over a pile, and the Spark Bark covers every lane.
+    rows: [
+      "###########++###########",
+      "#......................#",
+      "#......................#",
+      "#...xx..........xx.....#",
+      "#...xx....O.....xx..u..#",
+      "#......................#",
+      "+..........T...........+",
+      "+......................+",
+      "#..u...................#",
+      "#...xx....O.....xx.....#",
+      "#...xx..........xx.....#",
+      "#..........u...........#",
+      "#......................#",
+      "###########++###########"
     ]
   }
 ];

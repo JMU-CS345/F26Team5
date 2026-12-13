@@ -129,6 +129,11 @@
 //                  each hit it takes, and the wyrm dies if the head runs out. maxHealth is
 //                  the whole body: it must be more than count * health, and the rest is the head's.
 //                  Touching any segment hurts the player.
+//   revives        optional { frames, health }: when its health runs out it does not die. It collapses
+//                  into a pile and gets back up after frames, with health (a share of maxHealth, above
+//                  0 up to 1). While it is down nothing hurts it but a melee hit (the sword), and that
+//                  kills it for good. Shots pass over it, burning and blasts leave it be, it does not
+//                  move or hurt the player, and the room is not clear until it is really dead.
 //   splitOnDeath   optional { minion, count }: spawn that many enemies when this one dies.
 //   damageResist   optional 0 to 0.9: the share of damage from every hit it shrugs off after
 //                  elemental multipliers. Burning damage ignores it.
@@ -810,6 +815,24 @@ const ENEMY_TYPES = Object.freeze({
     weakTo: ["Mind"],
     resists: ["Ice"],
     color: [190, 220, 255]
+  },
+  // The Mummy (after Stardew Valley's): a slow shambler that does not die when its health runs out.
+  // It collapses into a pile of bandages and gets back up a few seconds later with full health.
+  // Only a sword blow on the pile finishes it, so shooting it from afar is not enough: you have to go in.
+  Mummy: {
+    length: 16,
+    width: 16,
+    speed: 0.7,
+    maxHealth: 12,
+    detectionRange: 220,
+    contactDamage: 1,
+    move: "chase",
+    attack: null,
+    boss: false,
+    revives: { frames: 270, health: 1 },
+    weakTo: ["Fire"],
+    resists: ["Mind"],
+    color: [205, 190, 150]
   }
 });
 
@@ -1154,6 +1177,18 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
         bad("segments must be { count (a whole number), size, tailSize, spacing, health, headArmor (0 to 1), speedup }");
       } else if (!(type.maxHealth > seg.count * seg.health)) {
         bad("maxHealth must be more than segments.count * segments.health, so the head has some");
+      }
+    }
+    if (type.revives !== undefined) {
+      const rev = type.revives;
+      if (!rev || typeof rev !== "object" || !isNumberAtLeast(rev.frames, 1)
+          || typeof rev.health !== "number" || !(rev.health > 0 && rev.health <= 1)) {
+        bad("revives must be { frames (at least 1), health (above 0, up to 1) }");
+      }
+      for (const key of ["segments", "splitOnDeath", "explodes", "freezes"]) {
+        if (type[key]) {
+          bad("revives cannot go with " + key);
+        }
       }
     }
     if (type.bouncePeriod !== undefined && !isNumberAtLeast(type.bouncePeriod, 2)) {
