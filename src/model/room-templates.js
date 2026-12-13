@@ -1212,7 +1212,7 @@ const ROOM_TEMPLATES = [
   },
   {
     name: "guardener-garden",
-    role: "normal",
+    role: "boss",
     rows: [
       "###############++###############",
       "#..............................#",
@@ -1234,8 +1234,7 @@ const ROOM_TEMPLATES = [
   },
   {
     name: "ballrog-den",
-    role: "normal",
-    miniboss: true,
+    role: "boss",
     // Ballrog's room: an open floor with spikes along stretches of every wall.
     wallSpikes: [
       { side: "N", from: 4, to: 9 }, { side: "N", from: 20, to: 25 },
@@ -1373,8 +1372,7 @@ const ROOM_TEMPLATES = [
   },
   {
     name: "mirror-hall",
-    role: "normal",
-    miniboss: true,
+    role: "boss",
     // The Mirror Sprite (s, 32x32: keep a 3x3 tile area around it clear). The four pillars stop its
     // orbs, so they are cover. Doors on every wall, shut until it is dead.
     rows: [
@@ -1398,5 +1396,109 @@ const ROOM_TEMPLATES = [
       "#.............................#",
       "##############++###############"
     ]
-  }
+  },
+  {
+    name: "metal-peeper",
+    role: "normal",
+    // Also add "metal-peeper" to the rooms of dungeon 3 (Ember Vault) in dungeon-definitions.js.
+    rows: [
+      "########################",
+      "#E........!!!...^^....E#",
+      "#.........!!!...^^.....#",
+      "#......m..!!!...^^.....#",
+      "#.........!!!..m^^.....#",
+      "#.........!!!...^^.....#",
+      "+.........!!!...^^.....+",
+      "+.........!!!...^^.....+",
+      "#.........!!!...^^.....#",
+      "#.........!!!...^^.....#",
+      "#.........!!!...^^.....#",
+      "#..m......!!!...^^.....#",
+      "#.........!!!...^^.m...#",
+      "#E........!!!...^^....E#",
+      "######++################"
+    ]
+  },
+  {
+    name: "splash-zone",
+    role: "normal",
+    // Also add "splash-zone" to the rooms of dungeon 2 (Sunken Crypt) in dungeon-definitions.js.
+    rows: [
+      "########################",
+      "######Q...b...###...####",
+      "######........###.Q.####",
+      "######........###...####",
+      "#..b..........^^^......#",
+      "#......^^^....^^^......#",
+      "+......^^^.Q..^^^......+",
+      "+......^^^....^^^......+",
+      "#......^^^.............#",
+      "#......^^^.............#",
+      "#.Q....###.......Q.....#",
+      "#......###...........b.#",
+      "#......###..C...########",
+      "#.b....###......########",
+      "########################"
+    ]
+  },
+  {
+    name: "chest-chamber",
+    role: "chest",
+    // Also add "chest-chamber" to the rooms of dungeon 2 (Sunken Crypt), dungeon 3 (Ember Vault) in dungeon-definitions.js.
+    rows: [
+      "########################################",
+      "########oooooooooooooooooooooooo########",
+      "########oL.....................o########",
+      "########o.^^^^^^^^^^^^^^^^^^^^.o########",
+      "########o.^^^^^^^^^^^^^^^^^^^^.o########",
+      "#oooooooo.^^^^^^^^^^^^^^^^^^^^.oooooooo#",
+      "#.........^xxxxxxxxxxxxxxxxxx^.........#",
+      "#.^^^^^^^^^xxxxxxxxxxxxxxxxxx^^^^^^^^^.#",
+      "#.^^^^^^^^^xxb............bxx^^^^^^^^^.#",
+      "#.^^^^^^^^^xx..............xx^^^^^^^^^.#",
+      "#.^^^^^^^^^xx..............xx^^^^^^^^^.#",
+      "+.^^^^^^^^^xx..............xx^^^^^^^^^.+",
+      "+.^^^^^^^^^xx......$.......xx^^^^^^^^^.+",
+      "#.^^^^^^^^^xx..............xx^^^^^^^^^.#",
+      "#.^^^^^^^^^xx..............xx^^^^^^^^^.#",
+      "#.^^^^^^^^^xx..............xx^^^^^^^^^.#",
+      "#.^^^^^^^^^xxb............bxx^^^^^^^^^.#",
+      "#.^^^^^^^^^xxxxxxxx..xxxxxxxx^^^^^^^^^.#",
+      "#.........^xxxxxxxx..xxxxxxxx^.........#",
+      "#oooooooo.^^^^^^^^^^^^^^^^^^^^.oooooooo#",
+      "########o.^^^^^^^^^^^^^^^^^^^^.o########",
+      "########o.^^^^^^^^^^^^^^^^^^^^.o########",
+      "########o......................o########",
+      "########oooooooooooooooooooooooo########",
+      "########################################"
+    ],
+    patrols: [ [ { col: 9, row: 2 }, { col: 9, row: 3 }, { col: 9, row: 4 }, { col: 9, row: 5 }, { col: 9, row: 6 }, { col: 8, row: 6 }, { col: 7, row: 6 }, { col: 6, row: 6 }, { col: 5, row: 6 }, { col: 4, row: 6 }, { col: 3, row: 6 }, { col: 2, row: 6 }, { col: 1, row: 6 }, { col: 1, row: 7 }, { col: 1, row: 8 }, { col: 1, row: 9 }, { col: 1, row: 10 }, { col: 1, row: 11 }, { col: 1, row: 12 }, { col: 1, row: 13 }, { col: 1, row: 14 }, { col: 1, row: 15 }, { col: 1, row: 16 }, { col: 1, row: 17 }, { col: 1, row: 18 }, { col: 2, row: 18 }, { col: 3, row: 18 }, { col: 4, row: 18 }, { col: 5, row: 18 }, { col: 6, row: 18 }, { col: 7, row: 18 }, { col: 8, row: 18 }, { col: 9, row: 18 }, { col: 9, row: 19 }, { col: 9, row: 20 }, { col: 9, row: 21 }, { col: 9, row: 22 }, { col: 10, row: 22 }, { col: 11, row: 22 }, { col: 12, row: 22 }, { col: 13, row: 22 }, { col: 14, row: 22 }, { col: 15, row: 22 }, { col: 16, row: 22 }, { col: 17, row: 22 }, { col: 18, row: 22 }, { col: 19, row: 22 }, { col: 20, row: 22 }, { col: 21, row: 22 }, { col: 22, row: 22 }, { col: 23, row: 22 }, { col: 24, row: 22 }, { col: 25, row: 22 }, { col: 26, row: 22 }, { col: 27, row: 22 }, { col: 28, row: 22 }, { col: 29, row: 22 }, { col: 30, row: 22 }, { col: 30, row: 21 }, { col: 30, row: 20 }, { col: 30, row: 19 }, { col: 30, row: 18 }, { col: 31, row: 18 }, { col: 32, row: 18 }, { col: 33, row: 18 }, { col: 34, row: 18 }, { col: 35, row: 18 }, { col: 36, row: 18 }, { col: 37, row: 18 }, { col: 38, row: 18 }, { col: 38, row: 17 }, { col: 38, row: 16 }, { col: 38, row: 15 }, { col: 38, row: 14 }, { col: 38, row: 13 }, { col: 38, row: 12 }, { col: 38, row: 11 }, { col: 38, row: 10 }, { col: 38, row: 9 }, { col: 38, row: 8 }, { col: 38, row: 7 }, { col: 38, row: 6 }, { col: 37, row: 6 }, { col: 36, row: 6 }, { col: 35, row: 6 }, { col: 34, row: 6 }, { col: 33, row: 6 }, { col: 32, row: 6 }, { col: 31, row: 6 }, { col: 30, row: 6 }, { col: 30, row: 5 }, { col: 30, row: 4 }, { col: 30, row: 3 }, { col: 30, row: 2 }, { col: 29, row: 2 }, { col: 28, row: 2 }, { col: 27, row: 2 }, { col: 26, row: 2 }, { col: 25, row: 2 }, { col: 24, row: 2 }, { col: 23, row: 2 }, { col: 22, row: 2 }, { col: 21, row: 2 }, { col: 20, row: 2 }, { col: 19, row: 2 }, { col: 18, row: 2 }, { col: 17, row: 2 }, { col: 16, row: 2 }, { col: 15, row: 2 }, { col: 14, row: 2 }, { col: 13, row: 2 }, { col: 12, row: 2 }, { col: 11, row: 2 }, { col: 10, row: 2 } ] ]
+  },
+  {
+    name: "wizard-fort",
+    role: "chest",
+    // Also add "wizard-fort" to the rooms of dungeon 2 (Sunken Crypt) in dungeon-definitions.js.
+    rows: [
+      "##############################",
+      "#####........x......^^^^^^^^^#",
+      "#######......x......^^^^^^^^^#",
+      "#######......................#",
+      "#######.........P............#",
+      "#$#####......................#",
+      "#.#####xxxxxx..P........xxxxx#",
+      "#......^....Y................#",
+      "#..G...^.....................#",
+      "#......^....Y................+",
+      "#..G...^....Y................+",
+      "#......^.....................#",
+      "#......^....Y................#",
+      "#.#####xxxxxx..P........xxxxx#",
+      "#C#####......................#",
+      "#######.........P............#",
+      "#######......................#",
+      "#######......x......^^^^^^^^^#",
+      "#####........x......^^^^^^^^^#",
+      "##############################"
+    ]
+  },
 ];

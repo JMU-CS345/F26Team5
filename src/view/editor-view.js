@@ -312,6 +312,7 @@ function drawEditorPreview(preview, grid) {
   scale(grid.cell / TILE_SIZE);
   image(preview.graphic, 0, 0);
   drawWallSpikes(preview.room);
+  preview.room.hazardFrame = frameCount; // so the traps cycle: warn, fire, rest
   drawRoomFeatures(preview.room);
   for (const chest of preview.room.chests) {
     drawChestSprite(chest);

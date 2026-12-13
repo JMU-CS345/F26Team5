@@ -26,7 +26,7 @@ class Room {
     this.cleared = false;
     this.tileVersion = 0; // goes up whenever a tile changes, so the view knows to redraw the room
     // Set by room-dressing.js for dungeon rooms. Not "theme": overworlds already use that name.
-    this.area = null; // the area theme (area-themes.js), or null for an unlit room with no hazards
+    this.area = null; // the area theme (area-themes.js), or null for an unlit room. It can still have traps from its template
     this.decals = [];
     this.torches = [];
     this.traps = [];
