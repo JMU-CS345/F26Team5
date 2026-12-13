@@ -51,6 +51,12 @@ function keepEnemyInsideRoom(entity, room) {
 }
 
 function moveWithCollision(entity, dx, dy, room) {
+  // A type with passesWalls (the Moss Wyrm) flies through walls and pits and may leave the room.
+  if (entity.type && entity.type.passesWalls) {
+    entity.pos.x += dx;
+    entity.pos.y += dy;
+    return;
+  }
   const ts = room.tileSize;
   const drilling = isDrillingThroughWalls(entity);
 

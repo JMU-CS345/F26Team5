@@ -460,28 +460,31 @@ const ENEMY_TYPES = Object.freeze({
   // Moss Wyrm: second Dungeon 1 mini-boss (#17). A fast flying serpent that weaves over pits and
   // rams you: it has no shots, so touching it is what hurts. Its body is a chain of segments: cut
   // them off one by one (the head only takes a quarter of each hit until the body is gone) and it speeds up as it
-  // shrinks. Below half health it enrages: it stops weaving and lunges in a straight line (hop),
-  // rests a moment, and lunges again. The hop keys below are only used by that phase.
+  // shrinks. Every so often it sweeps straight across the room and off the map, then curves back for another
+  // pass; below half health the passes come faster.
   MossWyrm: {
     length: 48,
     width: 36, // the head: the body trails behind it
     speed: 1.6,
-    maxHealth: 60, // 7 segments of 5 health, then a head with 25
-    segments: { count: 7, size: 30, tailSize: 18, spacing: 20, health: 5, headArmor: 0.25, speedup: 0.05 },
+    maxHealth: 90, // 16 segments of 4 health, then a head with 26
+    segments: { count: 16, size: 28, tailSize: 12, spacing: 17, health: 4, headArmor: 0.25, speedup: 0.03 },
     detectionRange: 420,
     contactDamage: 1,
-    move: "erratic",
+    move: "serpent",
     flies: true,
+    passesWalls: true, // it flies through walls and off the edge of the map
     noKnockback: true,
-    hopRest: 34,
-    hopFrames: 20,
-    hopSpeed: 5.5,
+    serpentTurn: 0.04, // radians it can turn per frame: a wide, swooping curve
+    serpentChase: 150, // frames of curving after the player
+    serpentPass: 80, // frames of sweeping straight across, usually right off the map
+    serpentBoost: 1.8,
     attack: null,
     phases: [
       {
         below: 0.5,
         speed: 2.1,
-        move: "hop"
+        serpentChase: 90,
+        serpentPass: 100
       }
     ],
     lootTable: "boss",

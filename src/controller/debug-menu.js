@@ -322,6 +322,22 @@ function buildDebugCategories() {
       }
     },
     {
+      label: "Test Moss Wyrm (Mossy Dungeon)",
+      run: (ctx) => {
+        const run = ctx.run;
+        const dungeon = generateDungeonFor(0, { bossPool: [
+          { type: "MossWyrm", rooms: ["boss-wyrm"] }
+        ] });
+        run.stage = 0;
+        if (run.overworlds[0]) run.overworld = run.overworlds[0];
+        run.dungeon = dungeon;
+        run.enterRoom(dungeon.boss);
+        const room = dungeon.boss;
+        run.placePlayer({ x: room.x + room.width / 2, y: room.y + room.height - 44 });
+        return "Entered Moss Wyrm test arena";
+      }
+    },
+    {
       label: "Go to cave",
       run: (ctx) => {
         const dungeon = ctx.run.dungeon;

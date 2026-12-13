@@ -96,11 +96,11 @@ describe("Moss Wyrm", function () {
     expect(wyrm.type.lootTable).toBe("boss");
   });
 
-  it("weaves above half health, lunges below it, and never shoots", function () {
-    expect(wyrm.getMoveName()).toBe("erratic");
+  it("hunts like a serpent in both phases and never shoots", function () {
+    expect(wyrm.getMoveName()).toBe("serpent");
     expect(wyrm.getAttack()).toBeNull();
     wyrm.health = wyrm.maxHealth * 0.4;
-    expect(wyrm.getMoveName()).toBe("hop");
+    expect(wyrm.getMoveName()).toBe("serpent");
     expect(wyrm.getAttack()).toBeNull();
     let shots = 0;
     for (let frame = 0; frame < 600; frame++) {
@@ -110,35 +110,40 @@ describe("Moss Wyrm", function () {
     expect(shots).toBe(0);
   });
 
-  it("is quicker than the first Moss Wyrm was, and quicker still once enraged", function () {
+  it("is quicker than the first Moss Wyrm was, quicker still once enraged, and quicker on a pass", function () {
     expect(wyrm.type.speed).toBeGreaterThan(1.1); // the first one's weave
     expect(wyrm.type.phases[0].speed).toBeGreaterThan(wyrm.type.speed);
-    expect(wyrm.type.hopSpeed).toBeGreaterThan(4); // the first one's lunge
+    expect(wyrm.type.serpentBoost).toBeGreaterThan(1);
   });
 
-  it("lunges again and again once enraged, resting between", function () {
-    wyrm.health = wyrm.maxHealth * 0.4;
-    placePlayerRightOf(wyrm, player, 200);
-    let lunges = 0;
-    let wasLunging = false;
-    for (let frame = 0; frame < 300; frame++) {
-      wyrm.update(player, room);
-      const lunging = wyrm.state === "hop";
-      if (lunging && !wasLunging) {
-        lunges++;
-      }
-      wasLunging = lunging;
-    }
-    expect(lunges).toBeGreaterThanOrEqual(4);
+  it("passes through walls and may leave the room", function () {
+    expect(wyrm.type.passesWalls).toBe(true);
+    wyrm.pos.x = 5; // inside the left wall tile
+    moveWithCollision(wyrm, -50, 0, room);
+    expect(wyrm.pos.x).toBe(-45);
   });
 
-  it("enrages into a lunge that really moves it toward the player", function () {
-    wyrm.health = wyrm.maxHealth * 0.4;
+  it("curves toward the player a little each frame instead of turning on the spot", function () {
     placePlayerRightOf(wyrm, player, 200);
-    const startX = wyrm.pos.x;
+    wyrm.update(player, room); // sets its heading straight at the player
+    wyrm.memory.serpent.heading = Math.PI / 2; // now flying straight down
+    const before = wyrm.memory.serpent.heading;
     wyrm.update(player, room);
-    expect(wyrm.state).toBe("hop");
-    expect(wyrm.pos.x - startX).toBeCloseTo(wyrm.type.hopSpeed, 5);
+    const turned = Math.abs(wyrm.memory.serpent.heading - before);
+    expect(turned).toBeGreaterThan(0);
+    expect(turned).toBeLessThanOrEqual(wyrm.type.serpentTurn + 0.03);
+  });
+
+  it("sweeps off the edge of the map on its passes", function () {
+    player.pos.x = 560;
+    player.pos.y = 190;
+    let leftTheRoom = false;
+    for (let frame = 0; frame < 1500 && !leftTheRoom; frame++) {
+      wyrm.update(player, room);
+      const c = wyrm.getCenter();
+      leftTheRoom = c.x < 0 || c.x > 640 || c.y < 0 || c.y > 400;
+    }
+    expect(leftTheRoom).toBe(true);
   });
 
   it("flies over a pit and does not fall", function () {
@@ -436,13 +441,12 @@ describe("Moss Wyrm segments", function () {
     expect(wyrm.getSpeed()).toBeCloseTo(base * (1 + wyrm.type.segments.speedup * 3), 5);
   });
 
-  it("enrages once the last segment is hurt, as it falls below half health", function () {
-    const config = wyrm.type.segments;
-    wyrm.loseHealth(config.count * config.health - config.health); // one segment left, and half health
-    expect(wyrm.getMoveName()).toBe("erratic");
+  it("enrages once it falls below half health, even with segments left", function () {
+    wyrm.health = wyrm.maxHealth * 0.5;
+    expect(wyrm.getPhase()).toBeNull();
     wyrm.loseHealth(1);
-    expect(wyrm.segments.length).toBe(1);
-    expect(wyrm.getMoveName()).toBe("hop");
+    expect(wyrm.getPhase()).toBe(wyrm.type.phases[0]);
+    expect(wyrm.getMoveName()).toBe("serpent");
   });
 
   it("dies when the head is out of health, with no segments left", function () {
