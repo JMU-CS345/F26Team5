@@ -459,6 +459,42 @@ describe("RoomEditor", function () {
       expect(room.exits).toEqual([]);
     });
 
+    it("runs the spike and fire traps drawn in the editor, which have no dungeon area", function () {
+      editor.paint(8, 8, "^");
+      editor.paint(12, 8, "!");
+      for (const [col, kind] of [[8, "spikes"], [12, "fire"]]) {
+        const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
+        expect(room.area).toBeNull();
+        expect(room.traps.map((trap) => trap.kind).sort()).toEqual(["fire", "spikes"]);
+        const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() },
+          "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
+        const before = run.player.health;
+        let hurt = false;
+        for (let frame = 0; frame < TRAP_CYCLE + 10 && !hurt; frame++) {
+          run.player.pos.x = room.x + col * room.tileSize;
+          run.player.pos.y = room.y + 8 * room.tileSize;
+          run.update(idle());
+          hurt = run.player.health < before;
+        }
+        expect(room.hazardFrame).toBeGreaterThan(0);
+        expect(hurt).withContext(kind).toBe(true);
+      }
+    });
+
+    it("sets off the powder kegs drawn in the editor in a chain", function () {
+      editor.paint(8, 8, "q");
+      editor.paint(9, 8, "q");
+      const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
+      const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() },
+        "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
+      breakTile(run, 8, 8);
+      expect(room.pendingBlasts.length).toBe(1);
+      for (let frame = 0; frame < KEG_CHAIN_DELAY + 2; frame++) {
+        updateHazards(run);
+      }
+      expect(room.getTile(9, 8)).toBe(TILE.FLOOR);
+    });
+
     it("places the Big Jelly from the editor palette", function () {
       expect(editorPaletteItem("M")).toEqual(jasmine.objectContaining({ label: "Big Jelly" }));
       editor.paint(10, 5, "M");

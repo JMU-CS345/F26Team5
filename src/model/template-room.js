@@ -225,7 +225,6 @@ function parseRoomTemplate(template) {
     doors: [],
     overworldExit: null,
     onwardDoor: null,
-    miniboss: template.miniboss === true, // the generator puts exactly one of these in a dungeon
     wallSpikes: parseWallSpikes(template)
   };
   const trapCells = [];

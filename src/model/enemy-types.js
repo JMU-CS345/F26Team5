@@ -127,7 +127,7 @@
 //                  sliding) shatters it. Needs shatter.
 //   shatter        { damage, speed }: the eight icicles (cardinals and diagonals) a shattering throws.
 //   editorOnly     optional, true for an enemy that only a person can place in the room editor. It
-//                  is never in a dungeon's rooms, caves, minibosses or summons. Every random pool
+//                  is never in a dungeon's rooms, caves, boss pools or summons. Every random pool
 //                  must take its types from naturalEnemyTypeNames(), never from ENEMY_TYPE_NAMES.
 
 const ENEMY_TYPES = Object.freeze({
@@ -502,7 +502,7 @@ const ENEMY_TYPES = Object.freeze({
   },
 
   // Guardener walks in short steps, sends out a jumpable expanding wave, and summons radishes.
-  // It is a heavy miniboss and cannot be knocked back.
+  // It is a heavy boss and cannot be knocked back.
   Guardener: {
     length: 64,
     width: 64,
@@ -538,7 +538,7 @@ const ENEMY_TYPES = Object.freeze({
     color: [248, 184, 0]
   },
 
-  // The miniboss of the second dungeon. He spins in place until the player launches him; only wall
+  // One of the bosses a dungeon can end in. He spins in place until the player launches him; only wall
   // spikes can hurt him.
   Ballrog: {
     length: 60,
@@ -702,7 +702,7 @@ const ENEMY_TYPES = Object.freeze({
     color: [0, 160, 0]
   },
 
-  // A mini boss. Nothing hurts it but its own blue orbs sent back with a sword swing. Cursed
+  // A boss. Nothing hurts it but its own blue orbs sent back with a sword swing. Cursed
   // (purple) orbs heal it if sent back, so they are for dodging. Later throws mix speeds and kinds.
   MirrorSprite: {
     length: 32,
@@ -757,7 +757,7 @@ const ENEMY_TYPES = Object.freeze({
         }
       }
     ],
-    lootTable: "miniboss",
+    lootTable: "boss",
     boss: true,
     reflectOnly: true,
     weakTo: ["Mind"],

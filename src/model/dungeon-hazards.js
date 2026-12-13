@@ -170,7 +170,11 @@ function explode(run, x, y) {
 // One frame of the room's hazards: kegs waiting to go off, and the traps.
 function updateHazards(run) {
   const room = run.room;
-  if (!room.area) {
+  // A room with no area theme has no hazards of its own, but one built from a template still has
+  // its traps and kegs, as the editor's Play Test room does: it has no area (the dungeon gives
+  // those), only what was drawn. So go by what is actually in the room.
+  const hasKegsGoingOff = (room.pendingBlasts || []).length > 0;
+  if (!room.area && room.traps.length === 0 && !hasKegsGoingOff) {
     return;
   }
   room.hazardFrame = (room.hazardFrame || 0) + 1;
