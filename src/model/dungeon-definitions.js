@@ -40,15 +40,16 @@ const STAGE_1_ROOMS = Object.freeze([
       "bat-cave", "skeleton-hall", "bouncer-court", "pit-bridge", "pit-checker", "pit-ring",
       "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
       "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
-  "key-hall", "key-pillars", "key-pit-ledge", "chest-vault", "splash-pool"
+  "key-hall", "key-pillars", "key-pit-ledge", "chest-vault", "splash-pool", "big-jelly-bounce"
 ]);
 const STAGE_2_ROOMS = Object.freeze([
   ...STAGE_1_ROOMS, "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
-  "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars", "hypno-hall", "hypno-cellar"
+  "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars", "hypno-hall", "hypno-cellar", "wizard-fort",
+  "chest-chamber", "splash-zone"
 ]);
 const STAGE_3_ROOMS = Object.freeze([
   ...STAGE_2_ROOMS, "metal-yard", "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
-  "chest-moat"
+  "chest-moat", "metal-peeper"
 ]);
 
 const DUNGEON_DEFINITIONS = Object.freeze([
