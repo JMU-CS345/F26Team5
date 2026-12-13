@@ -11,6 +11,7 @@
 //               add scale (screen pixels per art pixel, default hitbox length / 16) and
 //               states: { windup: [frames], attack: [frames], recover: [frames] } used while in
 //               that state.
+//               frozen is one frame shown while the enemy is frozen (type.freezes).
 //               directions: { down, up, left, right } each { hop: [frames], attack: [frames] }
 //               picks art by which side the player is on (no flipping). hop plays in the
 //               "hop" and "bounce" states, and hop[0] is shown while resting.
@@ -19,15 +20,15 @@
 //               above 0, cycle plays, one frame per frameTime. Facing is the side the enemy
 //               looks (the player's side, or the way it walks for type.facing "travel"), and
 //               the art is never flipped. A set may also have run (a cycle played instead of
-//               cycle while the enemy is in the "run" state) and act (one frame shown while it
-//               is winding up, attacking or recovering: the attack pose). The sprite may add
+//               cycle while the enemy is in the "run" state), act (one frame shown while it is
+//               winding up, attacking or recovering, or a list of frames: a dig, see digFrame), or swing (a deflect pose). The sprite may add
 //               runFrameTime (frames per run frame, default frameTime).
 //               walkCycle: frames for art with only one view (a boss). They play while the
 //               enemy is walking, and frames[0] is shown standing still. states still apply.
 //               noFlip: true keeps a plain sprite from being mirrored when the enemy faces left.
 //               aimFrames: a ring of frames chosen by the angle to the player.
 //               A frame's ay is the art y that sits at the hitbox bottom (default h).
-//   projectile  { frameTime, frames: [{ sheet, x, y, w, h }] }, an animated picture for the
+//   projectile  { frameTime, frames: [{ sheet, x, y, w, h }], symbolNames }, an animated picture for the
 //               shots this type fires. Without it a shot is a square in the attack's color.
 //               It may add rotate: true. Then frames face down and are turned to the direction
 //               of flight, and diagonalFrames (also facing down and to the left) are used for
@@ -46,7 +47,23 @@
 const ENEMY_SPRITE_SIZE = 16; // every sprite cell is 16x16 pixels in its sheet
 
 const JELLY_SHEET = "assets/enemy/Jelly.png";
+const MIRROR_SHEET = "assets/enemy/Mirror Sprite.png";
 const CREATURE_SHEET = "assets/enemy/tiny-creatures.png";
+const JELLY_SPRITE = {
+  frameTime: 20,
+  frames: [
+    { sheet: JELLY_SHEET, x: 0, y: 16 },
+    { sheet: JELLY_SHEET, x: 16, y: 16 }
+  ]
+};
+const BIG_JELLY_SPRITE = {
+  frameTime: 20,
+  scale: 1,
+  frames: [
+    { sheet: JELLY_SHEET, x: 0, y: 48, w: 32, h: 32, ax: 16, ay: 32 },
+    { sheet: JELLY_SHEET, x: 32, y: 48, w: 32, h: 32, ax: 16, ay: 32 }
+  ]
+};
 
 // A frame of the Tiny Creatures sheet by tile number, 10 tiles per row counting from 0.
 function creatureFrame(tile) {
@@ -72,6 +89,10 @@ const BAT_SHEET = "assets/enemy/Bat.png";
 // The two flying frames of the Bat, side by side in 16x16 cells.
 function batFrame(index) {
   return { sheet: BAT_SHEET, x: index * 16, y: 16 };
+}
+
+function bombBatFrame(index) {
+  return { sheet: BAT_SHEET, x: index * 16, y: 48 };
 }
 
 const BOUNCER_SHEET = "assets/enemy/Bouncer.png";
@@ -108,6 +129,37 @@ function ghoulWalk(walkRow, runRow) {
   };
 }
 
+// Mummy art (drawn by tools/make-mummy-art.mjs): 16x32 cells, three columns (0 is standing, 1 and 2 are the
+// steps), rows of 32 pixels walking down, up, right and left. The bandage piles it collapses into are
+// 16x16 cells at y = 128: still, a hand reaching out, and the hand with a lit eye (about to stand).
+const MUMMY_SHEET = "assets/enemy/Mummy.png";
+
+function mummyFrame(col, row) {
+  return { sheet: MUMMY_SHEET, x: col * 16, y: row * 32, w: 16, h: 32 };
+}
+
+function mummyWalk(row) {
+  const cycle = [1, 0, 2, 0];
+  return { still: mummyFrame(0, row), cycle: cycle.map((col) => mummyFrame(col, row)) };
+}
+
+function mummyPile(col) {
+  return { sheet: MUMMY_SHEET, x: col * 16, y: 128, w: 16, h: 16 };
+}
+
+// Riley art: 16x32 cells in a row at y = 0, all holding his calculator: standing, standing with his
+// head one pixel lower (so he breathes), and the calculator raised and lit while he winds up and fires.
+// Below, from y = 32, the symbols he fires: 18x12 cells, four to a row, in the order of his
+// attack.symbols. Each was drawn pixel by pixel, with a dark outline so it reads on any floor.
+const RILEY_SHEET = "assets/enemy/Riley.png";
+const RILEY_SYMBOL_FRAMES = ENEMY_TYPES.Riley.attack.symbols.map((name, i) => ({
+  sheet: RILEY_SHEET, x: (i % 4) * 18, y: 32 + Math.floor(i / 4) * 12, w: 18, h: 12
+}));
+
+function rileyFrame(index) {
+  return { sheet: RILEY_SHEET, x: index * 16, y: 0, w: 16, h: 32 };
+}
+
 // Peeper Jr. art: eight 16x16 eye frames at y = 16, in the same order as the Spark Bark's. The
 // 8x8 shot is at the bottom left, from y = 32.
 const PEEPER_SHEET = "assets/enemy/Peeper.png";
@@ -124,6 +176,16 @@ function knightFrame(col, row) {
   return { sheet: DEMON_KNIGHT_SHEET, x: col * 64, y: row * 64, w: 64, h: 64 };
 }
 
+// Moss Wyrm head art, drawn facing right: 32x32 cells. Row 0 is the four flying frames and row 1 the
+// mouth opening, wide open, open with a glow in the throat, and closing. The head
+// sits a little above the middle of its cell, so ay lowers the cell until the head is centered in
+// the 48x36 hitbox (the body is drawn separately, see body below).
+const MOSS_WYRM_SHEET = "assets/enemy/moss-wyrm.png";
+
+function wyrmFrame(col, row) {
+  return { sheet: MOSS_WYRM_SHEET, x: col * 32, y: row * 32, w: 32, h: 32, ax: 16, ay: 26 };
+}
+
 // Blockette art: 16x16 cells, two frames per row: walking down, up, right, left. The shield is on
 // the side it faces.
 const BLOCKETTE_SHEET = "assets/enemy/Blockette.png";
@@ -132,6 +194,18 @@ function blocketteWalk(row) {
   return {
     still: { sheet: BLOCKETTE_SHEET, x: 0, y: row * 16 },
     cycle: [0, 1].map((col) => ({ sheet: BLOCKETTE_SHEET, x: col * 16, y: row * 16 }))
+  };
+}
+
+// Rackette art. Walking is 16x32 cells, two frames per row: down, up, right, left.
+const RACKETTE_SHEET = "assets/enemy/Rackette.png";
+
+function racketteWalk(row, swing) {
+  const cell = (col) => ({ sheet: RACKETTE_SHEET, x: col * 16, y: row * 32, w: 16, h: 32 });
+  return {
+    still: cell(0),
+    cycle: [cell(0), cell(1)],
+    swing: { sheet: RACKETTE_SHEET, x: 0, ...swing }
   };
 }
 
@@ -160,15 +234,162 @@ function wizardWalk(w, h, firstRow, poseRow) {
   return walk;
 }
 
+// Ballrog.png is one row of 46 frames of a full turn: frame 0 faces the screen (the target is
+// hidden), and the front swings to the right from there.
+const BALLROG_SHEET = "assets/enemy/Ballrog.png";
+const BALLROG_FRAMES = Array.from({ length: 46 }, (_, i) => (
+  { sheet: BALLROG_SHEET, x: i * 64, y: 0, w: 64, h: 64, ay: 62 }
+));
+
+// Digger.png: 24x24 cells. Rows 0 to 3 are him walking down, up, right and left, two frames each;
+// rows 4 to 7 are him digging down, up, right and left, four frames each (the boulder is shoveled
+// on the last). The boulder is one row of four 16x16 frames at y 192.
+const DIGGER_SHEET = "assets/enemy/Digger.png";
+const DIGGER_CELL = 24;
+const DIGGER_DIG_ROW = 96; // the y of the digging row facing down
+function diggerFrame(col, y) {
+  return { sheet: DIGGER_SHEET, x: col * DIGGER_CELL, y: y, w: DIGGER_CELL, h: DIGGER_CELL };
+}
+function diggerWalk() {
+  const walk = {};
+  ["down", "up", "right", "left"].forEach((dir, row) => {
+    const y = row * DIGGER_CELL;
+    walk[dir] = {
+      still: diggerFrame(0, y),
+      cycle: [0, 1].map((col) => diggerFrame(col, y)),
+      act: [0, 1, 2, 3].map((col) => diggerFrame(col, DIGGER_DIG_ROW + y))
+    };
+  });
+  return walk;
+}
+
+const GUARDENER_SHEET = "assets/enemy/Guardener.png";
+
+function guardenerFrame(x, y) {
+  return { sheet: GUARDENER_SHEET, x: x, y: y, w: 80, h: 80 };
+}
+
+function guardenerWalkFrame(x, y) {
+  return { sheet: GUARDENER_SHEET, x: x, y: y, w: 80, h: 80, ax: 40, ay: 80 };
+}
+
+function guardenerSlamFrame(x, y, w, h) {
+  return { sheet: GUARDENER_SHEET, x: x, y: y, w: w, h: h, ax: w / 2, ay: h };
+}
+
 const ENEMY_ART = Object.freeze({
-  Jelly: {
+  Guardener: {
+    sprite: {
+      frameTime: 9,
+      scale: 1,
+      noFlip: true,
+      frames: [guardenerWalkFrame(0, 0)],
+      walkCycle: [
+        guardenerWalkFrame(0, 0),
+        guardenerWalkFrame(80, 0)
+      ],
+      states: {
+        windup: [
+          guardenerSlamFrame(0, 80, 80, 112)
+        ],
+        attack: [guardenerSlamFrame(80, 112, 80, 80)],
+        recover: [guardenerSlamFrame(80, 112, 80, 80)]
+      }
+    }
+  },
+  Radish: {
+    sprite: {
+      frameTime: 6,
+      frames: [
+        { sheet: GUARDENER_SHEET, x: 0, y: 192, w: 16, h: 16 },
+        { sheet: GUARDENER_SHEET, x: 16, y: 192, w: 16, h: 16 }
+      ]
+    }
+  },
+  MetalJelly: {
+    sprite: {
+      frameTime: 24,
+      frames: [
+        { sheet: JELLY_SHEET, x: 0, y: 240 },
+        { sheet: JELLY_SHEET, x: 16, y: 240 }
+      ],
+      poundFrames: {
+        hunch: { sheet: JELLY_SHEET, x: 0, y: 256 },
+        air: { sheet: JELLY_SHEET, x: 16, y: 240 },
+        slam: { sheet: JELLY_SHEET, x: 16, y: 256 }
+      }
+    }
+  },
+  HypnoJelly: {
     sprite: {
       frameTime: 20,
       frames: [
-        { sheet: JELLY_SHEET, x: 0, y: 16 },
-        { sheet: JELLY_SHEET, x: 16, y: 16 }
-      ]
+        { sheet: JELLY_SHEET, x: 0, y: 160 },
+        { sheet: JELLY_SHEET, x: 16, y: 160 }
+      ],
+      hypnosisFrames: [0, 16, 32, 48].map((x) => ({ sheet: JELLY_SHEET, x: x, y: 176 }))
+    },
+    projectile: {
+      frameTime: 1,
+      frames: [0, 16, 32, 48, 64, 80].map((x) => ({
+        sheet: JELLY_SHEET, x: x, y: 192, w: 16, h: 32
+      }))
     }
+  },
+  SplashJelly: {
+    sprite: {
+      frameTime: 20,
+      frames: [
+        { sheet: JELLY_SHEET, x: 0, y: 96 },
+        { sheet: JELLY_SHEET, x: 16, y: 96 }
+      ],
+      frozen: { sheet: JELLY_SHEET, x: 0, y: 112, w: 20, h: 16 }
+    },
+    // The icicle: a flat one for up, down, left and right, a slanted one (pointing down and right) for
+    // the diagonals. Both are drawn turned to the way they fly.
+    projectile: {
+      rotate: true,
+      straightBase: 0,
+      diagonalBase: Math.PI / 4,
+      frameTime: 1000,
+      frames: [{ sheet: JELLY_SHEET, x: 0, y: 128 }],
+      diagonalFrames: [{ sheet: JELLY_SHEET, x: 16, y: 128 }]
+    }
+  },
+  Digger: {
+    sprite: {
+      frameTime: 14,
+      scale: 1,
+      frames: [diggerFrame(0, 0)],
+      walk: diggerWalk()
+    },
+    projectile: {
+      frameTime: 6, // the boulder rolls as it hops
+      frames: [0, 1, 2, 3].map((i) => ({ sheet: DIGGER_SHEET, x: i * 16, y: 192, w: 16, h: 16 }))
+    }
+  },
+  Rackette: {
+    sprite: {
+      frameTime: 12,
+      scale: 1,
+      frames: [{ sheet: RACKETTE_SHEET, x: 0, y: 0, w: 16, h: 32 }],
+      walk: {
+        down: racketteWalk(0, { y: 128, w: 16, h: 16 }),
+        up: racketteWalk(1, { y: 144, w: 16, h: 16 }),
+        right: racketteWalk(2, { y: 160, w: 32, h: 16, ax: 8 }),
+        left: racketteWalk(3, { y: 176, w: 32, h: 16, ax: 24 })
+      }
+    }
+  },
+  Ballrog: {
+    sprite: { frameTime: 1, scale: 1, noFlip: true, frames: [BALLROG_FRAMES[0]], spinFrames: BALLROG_FRAMES }
+  },
+  BrassWidow: { procedural: true }, // loaded by loadBrassWidowArt
+  Jelly: {
+    sprite: JELLY_SPRITE
+  },
+  BigJelly: {
+    sprite: BIG_JELLY_SPRITE
   },
   Ghoul: {
     // 16x32 art on a 16x16 hitbox: his feet stand on the bottom of the hitbox and he rises above it.
@@ -184,6 +405,35 @@ const ENEMY_ART = Object.freeze({
         right: ghoulWalk(2, 6),
         left: ghoulWalk(3, 7)
       }
+    }
+  },
+  Mummy: {
+    // 16x32 art on a 16x16 hitbox, like the Ghoul. Collapsed, it is drawn as one of the piles.
+    sprite: {
+      frameTime: 14,
+      scale: 1,
+      frames: [mummyFrame(0, 0)],
+      walk: {
+        down: mummyWalk(0),
+        up: mummyWalk(1),
+        right: mummyWalk(2),
+        left: mummyWalk(3)
+      },
+      downed: [mummyPile(0), mummyPile(1), mummyPile(2)]
+    }
+  },
+  Riley: {
+    // 16x32 art on a 16x16 hitbox, like the Ghoul. He raises his calculator while he winds up.
+    sprite: {
+      frameTime: 30,
+      scale: 1,
+      frames: [rileyFrame(0), rileyFrame(1)],
+      states: { windup: [rileyFrame(2)], attack: [rileyFrame(2)] }
+    },
+    projectile: {
+      frameTime: 8,
+      frames: RILEY_SYMBOL_FRAMES,
+      symbolNames: ENEMY_TYPES.Riley.attack.symbols
     }
   },
   Skeleton: {
@@ -207,6 +457,9 @@ const ENEMY_ART = Object.freeze({
   },
   Bat: {
     sprite: { frameTime: 8, frames: [batFrame(0), batFrame(1)] }
+  },
+  BombBat: {
+    sprite: { frameTime: 8, frames: [bombBatFrame(0), bombBatFrame(1)] }
   },
   PeeperJr: {
     // The eye turns to look at the player, like the Spark Bark's. Frame 0 looks at the viewer,
@@ -276,17 +529,22 @@ const ENEMY_ART = Object.freeze({
     }
   },
   DemonKnight: {
-    // 64x64 on a 64x64 hitbox, drawn at full size. He stomps (the five walking frames) and only
-    // faces front. While he charges a shot the glowing frames play, and the firing pose follows.
+    // 64x64 on a 64x64 hitbox, drawn at full size. The planted walking poses move him forward;
+    // the glowing frames charge his shots and also show his windup and slam from above.
     sprite: {
       frameTime: 8,
       scale: 1,
       noFlip: true,
       frames: [knightFrame(0, 0)],
-      walkCycle: [0, 1, 2, 3, 4].map((col) => knightFrame(col, 0)),
+      walkCycle: [0, 1, 2, 0, 0, 3, 4, 0].map((col) => knightFrame(col, 0)),
       states: {
         windup: [knightFrame(2, 1), knightFrame(3, 1), knightFrame(4, 1)],
         recover: [knightFrame(5, 1)]
+      },
+      poundFrames: {
+        hunch: knightFrame(5, 1),
+        air: knightFrame(0, 0),
+        slam: knightFrame(5, 1)
       }
     },
     projectile: {
@@ -294,28 +552,24 @@ const ENEMY_ART = Object.freeze({
       frames: [{ sheet: DEMON_KNIGHT_SHEET, x: 0, y: 128, w: 16, h: 16 }]
     }
   },
-  Archmage: {
-    // The green shadow wizard drawn twice as big, to fill the 64x64 hitbox.
+  MossWyrm: {
+    // The head, 32x32 art drawn at 1.5 times its size to fill the 48x36 hitbox. Its horns bob and it
+    // blinks while it flies, and it opens its jaws wide for a lunge.
     sprite: {
-      frameTime: 16,
-      scale: 2,
-      frames: [{ sheet: WIZARD_SHEET, x: 0, y: 336, w: 32, h: 32 }],
-      walk: wizardWalk(32, 32, 336, 464)
+      frameTime: 8,
+      scale: 1.5,
+      frames: [0, 1, 2, 3].map((col) => wyrmFrame(col, 0)),
+      states: {
+        hop: [wyrmFrame(1, 1)]
+      }
     },
-    projectile: {
-      frameTime: 6,
-      rotate: true,
-      frames: [{ sheet: WIZARD_SHEET, x: 0, y: 96, w: 16, h: 16 }],
-      diagonalFrames: [{ sheet: WIZARD_SHEET, x: 0, y: 96, w: 16, h: 16 }]
+    // The body for type.segments: 16x16 cells on row 80, facing right (toward the head). The view
+    // turns each one to look along the body. The last segment is drawn as the tail.
+    body: {
+      frameTime: 14,
+      segment: [0, 1].map((col) => ({ sheet: MOSS_WYRM_SHEET, x: col * 16, y: 80, w: 16, h: 16 })),
+      tail: [2, 3].map((col) => ({ sheet: MOSS_WYRM_SHEET, x: col * 16, y: 80, w: 16, h: 16 }))
     },
-    strike: {
-      frameTime: 3,
-      body: [0, 1].map((i) => ({ sheet: WIZARD_SHEET, x: i * 16, y: 496, w: 16, h: 32 })),
-      impact: [
-        { sheet: WIZARD_SHEET, x: 0, y: 532, w: 32, h: 28, ax: 16, ay: 12 },
-        { sheet: WIZARD_SHEET, x: 32, y: 532, w: 32, h: 28, ax: 16, ay: 14 }
-      ]
-    }
   },
   Blockette: {
     sprite: {
@@ -357,6 +611,15 @@ const ENEMY_ART = Object.freeze({
       frames: [0, 1, 2, 3].map((i) => ({ sheet: WIZARD_SHEET, x: i * 16, y: 288, w: 16, h: 32 }))
     }
   },
+  MirrorSprite: {
+    sprite: {
+      frameTime: 24,
+      scale: 1,
+      noFlip: true,
+      frames: [0, 1].map((i) => ({ sheet: MIRROR_SHEET, x: i * 32, y: 0, w: 32, h: 32 })),
+      states: { windup: [{ sheet: MIRROR_SHEET, x: 64, y: 0, w: 32, h: 32 }] }
+    }
+  },
   ShadowWizardGreen: {
     sprite: {
       frameTime: 16,
@@ -395,9 +658,22 @@ function allSpriteFrames(sprite) {
   }
   for (const dirName of Object.keys(sprite.walk || {})) {
     const set = sprite.walk[dirName];
-    list = list.concat(set.still, set.cycle, set.run || [], set.act || []);
+    list = list.concat(set.still, set.cycle, set.run || [], set.act || [], set.swing || []);
   }
-  return list.concat(sprite.aimFrames || [], sprite.walkCycle || []);
+  return list.concat(sprite.aimFrames || [], sprite.walkCycle || [], sprite.spinFrames || [],
+    sprite.frozen ? [sprite.frozen] : [], sprite.hypnosisFrames || [], sprite.downed || [],
+    sprite.poundFrames ? Object.values(sprite.poundFrames) : []);
+}
+
+// For a walk set whose act is a list of frames, a dig: the first frames play across the windup, and
+// the last one shows while the shot goes off and the enemy recovers.
+function digFrame(enemy, frames) {
+  if (enemy.state !== "windup") {
+    return frames[frames.length - 1];
+  }
+  const windup = (enemy.getAttack() || {}).windup || 1;
+  const progress = 1 - Math.max(0, enemy.stateTimer) / windup;
+  return frames[Math.min(frames.length - 2, Math.floor(progress * (frames.length - 1)))];
 }
 
 // True in the states where an enemy is making an attack, so the art shows the attack pose.
@@ -407,14 +683,54 @@ function isAttackingState(state) {
 
 // The frame to draw for this enemy right now. tick is any counter that grows each frame.
 function enemySpriteFrame(enemy, sprite, tick) {
+  const attack = enemy.getAttack() || {};
+  const usesPoundPose = attack.kind === "pound"
+    || (attack.slam && enemy.memory.activeAttack === "slam");
+  if (sprite.poundFrames && usesPoundPose) {
+    const pose = { windup: "hunch", attack: "air", recover: "slam" }[enemy.state];
+    if (pose) {
+      return sprite.poundFrames[pose];
+    }
+  }
+  if (sprite.hypnosisFrames && enemy.state === "windup") {
+    const windup = (enemy.getAttack() || {}).windup || 1;
+    const progress = 1 - Math.max(0, enemy.stateTimer) / windup;
+    return sprite.hypnosisFrames[Math.min(3, Math.floor(progress * 4))];
+  }
+  if (sprite.hypnosisFrames && enemy.state === "recover") {
+    return enemy.stateTimer > HYPNO_REVERSE_FRAMES
+      ? sprite.hypnosisFrames[2 + (Math.floor(enemy.age / 8) % 2)]
+      : sprite.hypnosisFrames[enemy.stateTimer > HYPNO_REVERSE_FRAMES / 2 ? 1 : 0];
+  }
+  if (sprite.frozen && enemy.isFrozen()) {
+    return sprite.frozen;
+  }
   if (sprite.aimFrames) {
     return sprite.aimFrames[aimFrameIndex(enemy.facingAngle, sprite.aimFrames.length)];
   }
+  if (sprite.spinFrames) {
+    const turn = enemy.spinAngle / (Math.PI * 2);
+    return sprite.spinFrames[Math.round(turn * sprite.spinFrames.length) % sprite.spinFrames.length];
+  }
   let frames = sprite.frames;
+  if (enemy.type.move === "hop" && enemy.state === "hop" && frames.length > 1) {
+    return frames[1];
+  }
+  if (
+    enemy.type.move === "hop" &&
+    enemy.state === "idle" &&
+    enemy.type.hopRest > 0 &&
+    enemy.stateTimer === enemy.type.hopRest
+  ) {
+    return frames[0];
+  }
   if (sprite.walk) {
     const set = sprite.walk[enemy.facingDir];
+    if (set.swing && enemy.state === "swing") {
+      return set.swing;
+    }
     if (set.act && isAttackingState(enemy.state)) {
-      return set.act;
+      return Array.isArray(set.act) ? digFrame(enemy, set.act) : set.act;
     }
     if (enemy.walkFrames === 0) {
       return set.still;
@@ -428,8 +744,8 @@ function enemySpriteFrame(enemy, sprite, tick) {
   if (sprite.directions) {
     const set = sprite.directions[enemy.facingDir];
     frames = [set.hop[0]]; // still while resting, winding up or recovering
-    if (enemy.state === "hop" || enemy.state === "bounce") {
-      frames = set.hop;
+    if (enemy.state === "hop" || (enemy.state === "bounce" && enemy.z > 0)) {
+      frames = [set.hop[1]];
     } else if (enemy.state === "attack") {
       frames = set.attack;
     }
@@ -453,6 +769,9 @@ function allArtFrames(art) {
   }
   if (art.zap) {
     list = list.concat(art.zap.frames);
+  }
+  if (art.body) {
+    list = list.concat(art.body.segment, art.body.tail);
   }
   if (art.strike) {
     list = list.concat(art.strike.body, art.strike.impact);
@@ -508,8 +827,26 @@ function validateEnemyArt(art = ENEMY_ART, types = ENEMY_TYPES) {
         bad("sprite.scale must be a number above 0");
       }
       checkSpriteFrames(sprite.frames, "sprite.frames", bad);
+      if (sprite.frozen !== undefined) {
+        checkSpriteFrames([sprite.frozen], "sprite.frozen", bad);
+      }
+      if (sprite.downed !== undefined) {
+        checkSpriteFrames(sprite.downed, "sprite.downed", bad);
+        if (!types[name].revives) {
+          bad("sprite.downed is only for a type with revives");
+        }
+      }
       if (sprite.aimFrames !== undefined) {
         checkSpriteFrames(sprite.aimFrames, "sprite.aimFrames", bad);
+      }
+      if (sprite.hypnosisFrames !== undefined) {
+        checkSpriteFrames(sprite.hypnosisFrames, "sprite.hypnosisFrames", bad);
+        if (sprite.hypnosisFrames.length !== 4) {
+          bad("sprite.hypnosisFrames needs four frames");
+        }
+      }
+      if (sprite.poundFrames !== undefined) {
+        checkSpriteFrames(Object.values(sprite.poundFrames), "sprite.poundFrames", bad);
       }
       if (sprite.directions !== undefined) {
         for (const dirName of ["down", "up", "left", "right"]) {
@@ -527,7 +864,7 @@ function validateEnemyArt(art = ENEMY_ART, types = ENEMY_TYPES) {
             checkSpriteFrames(set.run, "sprite.walk." + dirName + ".run", bad);
           }
           if (set.act !== undefined) {
-            checkSpriteFrames([set.act], "sprite.walk." + dirName + ".act", bad);
+            checkSpriteFrames(Array.isArray(set.act) ? set.act : [set.act], "sprite.walk." + dirName + ".act", bad);
           }
         }
         if (sprite.runFrameTime !== undefined && !isNumberAtLeast(sprite.runFrameTime, 1)) {
@@ -542,6 +879,16 @@ function validateEnemyArt(art = ENEMY_ART, types = ENEMY_TYPES) {
           checkSpriteFrames(sprite.states[stateName], "sprite.states." + stateName, bad);
         }
       }
+    }
+    if (entry.body !== undefined) {
+      if (!types[name].segments) {
+        bad("body art is only for a type with segments");
+      }
+      if (!isNumberAtLeast(entry.body.frameTime, 1)) {
+        bad("body.frameTime must be a number of at least 1");
+      }
+      checkSpriteFrames(entry.body.segment, "body.segment", bad);
+      checkSpriteFrames(entry.body.tail, "body.tail", bad);
     }
     if (entry.zap !== undefined) {
       if (!isNumberAtLeast(entry.zap.frameTime, 1)) {
@@ -562,6 +909,11 @@ function validateEnemyArt(art = ENEMY_ART, types = ENEMY_TYPES) {
         bad("projectile.frameTime must be a number of at least 1");
       }
       checkSpriteFrames(projectile.frames, "projectile.frames", bad);
+      if (projectile.symbolNames !== undefined
+          && !(Array.isArray(projectile.symbolNames)
+            && projectile.symbolNames.length === projectile.frames.length)) {
+        bad("projectile.symbolNames needs one name for each frame");
+      }
       if (projectile.rotate) {
         checkSpriteFrames(projectile.diagonalFrames, "projectile.diagonalFrames", bad);
       }

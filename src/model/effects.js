@@ -1,7 +1,7 @@
 // Short effects left where something happened: a spark where a hit lands and a poof where an enemy
 // dies. No p5 drawing calls: the view draws them from their age (see drawEffects).
 
-const EFFECT_FRAMES = Object.freeze({ spark: 10, poof: 24 }); // how long each kind lasts
+const EFFECT_FRAMES = Object.freeze({ spark: 10, poof: 24, blast: 28 }); // how long each kind lasts
 
 class Effects {
   constructor() {

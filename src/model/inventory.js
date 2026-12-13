@@ -319,10 +319,6 @@ class Inventory {
     return true;
   }
 
-  addItem(itemOrStack, quantity) {
-    return this.add(itemOrStack, quantity);
-  }
-
   _matches(item, itemOrId) {
     if (itemOrId instanceof Item) {
       return item.stackable
@@ -381,10 +377,6 @@ class Inventory {
     return Object.freeze(removedStacks);
   }
 
-  removeItem(itemOrId, quantity = 1) {
-    return this.remove(itemOrId, quantity);
-  }
-
   findByType(itemType) {
     if (typeof itemType !== "function") {
       throw new TypeError("itemType must be a class");
@@ -393,18 +385,10 @@ class Inventory {
       .filter((entry) => entry.item instanceof itemType));
   }
 
-  findItemsByType(itemType) {
-    return this.findByType(itemType);
-  }
-
   findById(id) {
     requireNonEmptyString(id, "id");
     return Object.freeze(this.contents({ includeHidden: true })
       .filter((entry) => entry.item.id === id));
-  }
-
-  findItemsById(id) {
-    return this.findById(id);
   }
 
   _captureState() {

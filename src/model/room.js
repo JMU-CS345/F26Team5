@@ -25,10 +25,17 @@ class Room {
     this.tileTint = null; // [r, g, b] the view tints the room's tile art with, or null for none
     this.cleared = false;
     this.tileVersion = 0; // goes up whenever a tile changes, so the view knows to redraw the room
+    // Set by room-dressing.js for dungeon rooms. Not "theme": overworlds already use that name.
+    this.area = null; // the area theme (area-themes.js), or null for an unlit room. It can still have traps from its template
+    this.decals = [];
+    this.torches = [];
+    this.traps = [];
+    this.shrine = null;
 
     // Filled in by the dungeon generator.
     this.id = null;
     this.role = "normal"; // "start", "normal" or "boss"
+    this.isCave = false; // a cave from cave-generator.js, bigger than the screen
     this.lockRole = null; // an ordinary room set aside for a locked chest or its key: "vault" or "key" (dungeon-locks.js)
     this.worldCol = 0; // where the room's top-left tile sits on the dungeon map
     this.worldRow = 0;
@@ -67,7 +74,11 @@ class Room {
   }
 
   // Shuts every door that leads somewhere. A closed door is solid, so nothing gets through it.
+  // A cave's doors never shut: you can always walk out of one, even with enemies in it.
   closeDoors() {
+    if (this.isCave) {
+      return;
+    }
     this.setDoorTiles(TILE.DOOR_CLOSED);
   }
 

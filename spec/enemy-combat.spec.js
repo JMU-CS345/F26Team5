@@ -468,12 +468,142 @@ describe("Telegraphed shots", function () {
     expect(demon.state).toBe("idle");
   });
 
+  it("alternates its existing shot with a targeted slam from above", function () {
+    const demon = createEnemy("DemonKnight", 96, 96);
+    const player = new Player(144, 120);
+    demon.attackTimer = 0;
+    demon.memory.nextAttack = "slam";
+
+    expect(demon.tryAttack(player, room)).toEqual([]);
+    expect(demon.state).toBe("windup");
+    expect(demon.memory.activeAttack).toBe("slam");
+
+    const slam = demon.getAttack().slam;
+    let highest = 0;
+    let stompZone;
+    for (let frame = 0; frame < slam.windup + slam.air + 2 && demon.state !== "recover"; frame++) {
+      demon.update(player, room);
+      highest = Math.max(highest, demon.z);
+      const attacks = demon.tryAttack(player, room);
+      if (attacks.length > 0) {
+        expect(attacks[0]).toEqual(jasmine.any(StompZone));
+        stompZone = attacks[0];
+      }
+    }
+
+    expect(demon.state).toBe("recover");
+    expect(demon.memory.activeAttack).toBe("slam");
+    expect(highest).toBeGreaterThan(slam.peak / 2);
+    expect(demon.z).toBe(0);
+    expect(projectileHitsPlayer(stompZone, player)).toBeTrue();
+  });
+
+  it("locks onto the slam spot early enough for the player to dodge", function () {
+    const demon = createEnemy("DemonKnight", 96, 96);
+    const player = new Player(144, 120);
+    demon.attackTimer = 0;
+    demon.memory.nextAttack = "slam";
+    demon.tryAttack(player, room);
+
+    const slam = demon.getAttack().slam;
+    let stompZone;
+    for (let frame = 0; frame < slam.windup + slam.air + 2 && !stompZone; frame++) {
+      demon.update(player, room);
+      const attacks = demon.tryAttack(player, room);
+      if (demon.state === "attack" && demon.stateTimer === slam.lock + 1) {
+        player.pos.x += 120;
+      }
+      if (attacks.length > 0) {
+        stompZone = attacks[0];
+      }
+    }
+
+    expect(stompZone).toEqual(jasmine.any(StompZone));
+    expect(projectileHitsPlayer(stompZone, player)).toBeFalse();
+  });
+
+  it("keeps its normal shot as the first attack in the sequence", function () {
+    const demon = createEnemy("DemonKnight", 96, 96);
+    const player = new Player(144, 120);
+    demon.attackTimer = 0;
+
+    expect(tryAttackThroughWindup(demon, player, room).length).toBe(1);
+    expect(demon.memory.nextAttack).not.toBe("slam"); // one shot is not enough in the first phase
+  });
+
+  it("slams only after slam.every shots, so shooting comes more often than pounding", function () {
+    for (const health of [80, 20]) { // the first phase, then the second
+      const demon = createEnemy("DemonKnight", 96, 96);
+      const player = new Player(144, 120);
+      demon.health = health;
+      const every = demon.getAttack().slam.every;
+      expect(every).toBeGreaterThan(1);
+      for (let shot = 1; shot <= every; shot++) {
+        expect(demon.memory.nextAttack).not.toBe("slam");
+        demon.attackTimer = 0;
+        demon.setState("idle", 0);
+        tryAttackThroughWindup(demon, player, room);
+      }
+      expect(demon.memory.nextAttack).toBe("slam");
+      demon.attackTimer = 0;
+      demon.setState("idle", 0);
+      demon.tryAttack(player, room);
+      expect(demon.memory.activeAttack).toBe("slam");
+      expect(demon.memory.nextAttack).toBe("shoot");
+      expect(demon.memory.shotsSinceSlam).toBe(0);
+    }
+  });
+
+  it("goes back to shooting after a pound, even when the pound outlasts its cooldown", function () {
+    // phase 2: windup 28 + air 40 + recover 18 is longer than the 75 frame cooldown
+    const demon = createEnemy("DemonKnight", 200, 150);
+    const player = new Player(330, 170);
+    demon.health = 20;
+    const attack = demon.getAttack();
+    expect(attack.slam.windup + attack.slam.air + attack.slam.recover).toBeGreaterThan(attack.slam.cooldown);
+    const kinds = [];
+    for (let frame = 0; frame < 3000; frame++) {
+      demon.update(player, room);
+      for (const hit of demon.tryAttack(player, room)) {
+        kinds.push(hit instanceof StompZone ? "pound" : "shot");
+      }
+      player.pos.x = 330 + 150 * Math.sin(frame / 40);
+      player.pos.y = 170 + 60 * Math.cos(frame / 55);
+      player.health = 1e9;
+    }
+    const pounds = kinds.filter((k) => k === "pound").length;
+    const shots = kinds.length - pounds;
+    expect(pounds).toBeGreaterThan(2); // it still pounds now and then
+    for (let i = 1; i < kinds.length; i++) {
+      expect(kinds[i] === "pound" && kinds[i - 1] === "pound").toBe(false); // never two in a row
+    }
+    expect(shots).toBeGreaterThan(pounds * 2);
+  });
+
+  it("pounds less often than it shoots in both phases", function () {
+    for (const phase of [ENEMY_TYPES.DemonKnight.attack, ENEMY_TYPES.DemonKnight.phases[0].attack]) {
+      expect(phase.slam.every).toBeGreaterThanOrEqual(2);
+    }
+    expect(ENEMY_TYPES.DemonKnight.phases[0].attack.slam.every)
+      .toBeGreaterThanOrEqual(ENEMY_TYPES.DemonKnight.attack.slam.every);
+  });
+
   it("is checked by the table validator", function () {
     const bad = {
       ...ENEMY_TYPES.Skeleton,
       attack: { ...ENEMY_TYPES.Skeleton.attack, windup: -1, lead: 2 }
     };
     expect(validateEnemyTypes({ Bad: bad }).length).toBeGreaterThan(0);
+  });
+
+  it("validates the nested slam attack", function () {
+    const type = {
+      ...ENEMY_TYPES.DemonKnight,
+      attack: { ...ENEMY_TYPES.DemonKnight.attack, slam: { ...ENEMY_TYPES.DemonKnight.attack.slam, range: 0 } }
+    };
+    expect(validateEnemyTypes({ DemonKnight: type })).toContain(
+      "DemonKnight: attack.slam attack.range must be a number above 0"
+    );
   });
 });
 
@@ -713,5 +843,16 @@ describe("Enemy spawn-in", function () {
     expect(zombie.pos.x).toBeGreaterThan(160);
     player.pos.set(zombie.pos.x, zombie.pos.y);
     expect(zombie.damagePlayer(player)).toBe(true);
+  });
+});
+
+describe("Enemy shot layering", function () {
+  it("draws flat ground attacks under the enemies and every other shot in front of them", function () {
+    expect(isEnemyGroundEffect({ isStomp: true })).toBe(true);
+    expect(isEnemyGroundEffect({ isGuardenerShockwave: true })).toBe(true);
+    expect(isEnemyGroundEffect({ isStrike: true })).toBe(true);
+    expect(isEnemyGroundEffect(new Projectile(0, 0, new p5.Vector(1, 0)))).toBe(false);
+    expect(isEnemyGroundEffect({ reflectable: true })).toBe(false); // mirror orbs
+    expect(isEnemyGroundEffect({ isBoulder: true })).toBe(false);
   });
 });

@@ -7,6 +7,11 @@ const PROJECTILE_DAMAGE = 1;
 const PROJECTILE_HEIGHT = 8; // pixels tall, flying along the ground: short enough to jump over
 const TRAIL_LENGTH = 10; // past positions a shot remembers, for the view's trail
 
+const BASKETBALL_SIZE = 16;
+const BASKETBALL_BOUNCE_SPEED = 3.5;
+const BASKETBALL_MIN_DEFLECTION = Math.PI / 6;
+const BASKETBALL_MAX_DEFLECTION = Math.PI / 3;
+
 class Projectile {
   constructor(x, y, dir, damage = PROJECTILE_DAMAGE, speed = PROJECTILE_SPEED) {
     this.length = PROJECTILE_LENGTH;
@@ -19,6 +24,7 @@ class Projectile {
     this.alive = true;
     this.age = 0; // frames flown, for animated pictures
     this.shooter = null; // name of the enemy type that fired it, so the view can pick its picture
+    this.targetsEnemies = false; // true for a hostile projectile that can hurt other enemies
     this.element = null; // "Fire", "Ice" or "Mind" for a weapon's shot. Enemies can be weak or strong against it.
     this.statusElement = undefined; // override for the effect applied on hit; undefined uses element
     this.art = null; // key into WEAPON_ART for a weapon's shot. Null draws a plain square.
@@ -100,6 +106,286 @@ class Projectile {
   // The way the shot shoves the player. A plain shot pushes along its flight.
   hitDirection(player) {
     return this.vel;
+  }
+}
+
+// A basketball launched by the skill: it bounces without losing speed until it falls in a pit.
+class BasketballProjectile extends Projectile {
+  constructor(x, y, dir) {
+    super(x, y, dir, 2, 5);
+    this.length = BASKETBALL_SIZE;
+    this.width = BASKETBALL_SIZE;
+    this.pos.set(x - this.length / 2, y - this.width / 2);
+    this.height = BASKETBALL_SIZE;
+    this.art = "basketball";
+    this.pierce = Infinity;
+    this.vz = BASKETBALL_BOUNCE_SPEED;
+    this.fallingIntoPit = false;
+    this.bounceCount = 0;
+  }
+
+  deflect() {
+    this.bounceCount++;
+    const spread = BASKETBALL_MAX_DEFLECTION - BASKETBALL_MIN_DEFLECTION;
+    const angle = BASKETBALL_MIN_DEFLECTION + Math.random() * spread;
+    this.vel.rotate(this.bounceCount % 2 === 0 ? -angle : angle);
+  }
+
+  bounceOffEnemy(enemy) {
+    const speed = this.vel.mag();
+    if (speed === 0) {
+      return;
+    }
+
+    const enemyCenter = enemy.getCenter();
+    const ballCenterX = this.pos.x + this.length / 2;
+    const ballCenterY = this.pos.y + this.width / 2;
+    let nx = ballCenterX - enemyCenter.x;
+    let ny = ballCenterY - enemyCenter.y;
+    const normalLength = Math.hypot(nx, ny);
+    if (normalLength === 0) {
+      nx = -this.vel.x / speed;
+      ny = -this.vel.y / speed;
+    } else {
+      nx /= normalLength;
+      ny /= normalLength;
+    }
+
+    let dot = this.vel.x * nx + this.vel.y * ny;
+    if (dot > 0) {
+      nx = -nx;
+      ny = -ny;
+      dot = -dot;
+    }
+    this.vel.set(this.vel.x - 2 * dot * nx, this.vel.y - 2 * dot * ny);
+    this.deflect();
+    this.vel.setMag(speed);
+  }
+
+  update(room) {
+    this.age++;
+    this.trail.push({ x: this.pos.x + this.length / 2, y: this.pos.y + this.width / 2 });
+    if (this.trail.length > TRAIL_LENGTH) {
+      this.trail.shift();
+    }
+
+    this.travelled += this.vel.mag();
+    const previousX = this.pos.x;
+    this.pos.x += this.vel.x;
+    if (room.collidesWithWall(this.getBounds())) {
+      this.pos.x = previousX;
+      this.vel.x *= -1;
+      this.deflect();
+    }
+
+    const previousY = this.pos.y;
+    this.pos.y += this.vel.y;
+    if (room.collidesWithWall(this.getBounds())) {
+      this.pos.y = previousY;
+      this.vel.y *= -1;
+      this.deflect();
+    }
+
+    this.hitEnemies = this.hitEnemies.filter((enemy) => enemy.isTouchingProjectile(this));
+    const centerX = this.pos.x + this.length / 2;
+    const centerY = this.pos.y + this.width / 2;
+    if (!this.fallingIntoPit && typeof room.isPitAt === "function"
+        && room.isPitAt(centerX, centerY)) {
+      this.fallingIntoPit = true;
+      this.vel.set(0, 0);
+    }
+
+    if (this.fallingIntoPit) {
+      this.z += this.vz;
+      this.vz -= GRAVITY;
+      if (this.z <= -this.height) {
+        this.alive = false;
+      }
+      return;
+    }
+
+    this.z += this.vz;
+    this.vz -= GRAVITY;
+    if (this.z <= 0) {
+      this.z = 0;
+      this.vz = BASKETBALL_BOUNCE_SPEED;
+    }
+  }
+}
+
+// A boulder shoveled by a Digger. It hops along the floor, breaks on a wall, and falls and breaks if it
+// lands over a pit (it flies over a pit while it is in the air). It breaks on the player too.
+const BOULDER_SIZE = 14;
+const BOULDER_HOP_SPEED = 1.8; // upward speed each bounce starts with: about 18 frames in the air
+
+class BoulderProjectile extends Projectile {
+  constructor(x, y, dir, damage, speed) {
+    super(x, y, dir, damage, speed);
+    this.length = BOULDER_SIZE;
+    this.width = BOULDER_SIZE;
+    this.pos.set(x - BOULDER_SIZE / 2, y - BOULDER_SIZE / 2);
+    this.height = BOULDER_SIZE;
+    this.isBoulder = true; // the view draws it with a shadow and its hop, and the run shows it breaking
+    this.vz = BOULDER_HOP_SPEED;
+    this.fallingIntoPit = false;
+  }
+
+  update(room) {
+    this.age++;
+    if (this.fallingIntoPit) {
+      this.z += this.vz;
+      this.vz -= GRAVITY;
+      if (this.z <= -this.height) {
+        this.alive = false;
+      }
+      return;
+    }
+    this.pos.add(this.vel);
+    if (room.collidesWithWall(this.getBounds())) {
+      this.alive = false;
+      return;
+    }
+    if (stepHeight(this)) {
+      const centerX = this.pos.x + this.length / 2;
+      const centerY = this.pos.y + this.width / 2;
+      if (typeof room.isPitAt === "function" && room.isPitAt(centerX, centerY)) {
+        this.fallingIntoPit = true;
+        this.vel.set(0, 0);
+      } else {
+        this.vz = BOULDER_HOP_SPEED;
+      }
+    }
+  }
+
+  // Once it has gone over the edge it is gone.
+  canHurt() {
+    return !this.fallingIntoPit;
+  }
+}
+
+const HYPNO_STAGE_FRAMES = 26;
+const HYPNO_HOLD_FRAMES = 50;
+const HYPNO_FLASH_FRAMES = 6;
+const HYPNO_STAGE_HEIGHTS = Object.freeze([16, 24, 32]);
+const HYPNO_RING_WIDTH = 10;
+const HYPNO_RING_LIFE = HYPNO_STAGE_FRAMES * 2 + HYPNO_HOLD_FRAMES;
+const HYPNO_REVERSE_FRAMES = 16;
+
+class HypnoRingProjectile extends Projectile {
+  constructor(x, y, side, speed, duration) {
+    super(x, y, new p5.Vector(side, 0), 0, speed);
+    this.isHypnoRing = true;
+    this.hypnotizes = duration;
+    this.height = 14;
+    this.fit();
+  }
+
+  stage() {
+    return Math.min(2, Math.floor(this.age / HYPNO_STAGE_FRAMES));
+  }
+
+  frameIndex() {
+    return this.stage() + 3 * (Math.floor(this.age / HYPNO_FLASH_FRAMES) % 2);
+  }
+
+  fit() {
+    const cx = this.pos.x + this.length / 2;
+    const cy = this.pos.y + this.width / 2;
+    this.length = HYPNO_RING_WIDTH;
+    this.width = HYPNO_STAGE_HEIGHTS[this.stage()];
+    this.pos.set(cx - this.length / 2, cy - this.width / 2);
+  }
+
+  update(room) {
+    this.age++;
+    if (this.age >= HYPNO_RING_LIFE) {
+      this.alive = false;
+      return;
+    }
+    this.fit();
+    this.pos.add(this.vel);
+    if (room.collidesWithWall(this.getBounds())) {
+      this.alive = false;
+    }
+  }
+}
+
+const STOMP_FRAMES = 6;
+
+class StompZone extends Projectile {
+  constructor(x, y, damage, size) {
+    super(x, y, new p5.Vector(1, 0), damage, 0);
+    this.length = size;
+    this.width = size;
+    this.pos.set(x - size / 2, y - size / 2);
+    this.height = 10;
+    this.isStomp = true;
+  }
+
+  update() {
+    this.age++;
+    if (this.age >= STOMP_FRAMES) {
+      this.alive = false;
+    }
+  }
+}
+
+// A low expanding ground ring made by Guardener's slam. Its height is small enough to jump over.
+const GUARDENER_SHOCKWAVE_HEIGHT = 6;
+const GUARDENER_SHOCKWAVE_THICKNESS = 12;
+const GUARDENER_SHOCKWAVE_REACH = 220;
+
+class GuardenerShockwave extends Projectile {
+  constructor(x, y, damage = 1, speed = 2.5) {
+    super(x, y, new p5.Vector(0, 0), damage, 0);
+    this.origin = { x, y };
+    this.radius = 0;
+    this.speed = speed;
+    this.length = 1;
+    this.width = 1;
+    this.pos.set(x - 0.5, y - 0.5);
+    this.height = GUARDENER_SHOCKWAVE_HEIGHT;
+    this.isGuardenerShockwave = true;
+    this.range = GUARDENER_SHOCKWAVE_REACH;
+  }
+
+  update() {
+    this.age++;
+    this.radius = Math.min(this.range, this.radius + this.speed);
+    this.length = this.width = this.radius * 2;
+    this.pos.set(this.origin.x - this.radius, this.origin.y - this.radius);
+    if (this.radius >= this.range) {
+      this.alive = false;
+    }
+  }
+
+  hitsPlayer(player) {
+    const bounds = player.getBounds();
+    const closestX = Math.max(bounds.x, Math.min(this.origin.x, bounds.x + bounds.w));
+    const closestY = Math.max(bounds.y, Math.min(this.origin.y, bounds.y + bounds.h));
+    const minDistance = Math.hypot(this.origin.x - closestX, this.origin.y - closestY);
+    const maxDistance = Math.max(
+      Math.hypot(this.origin.x - bounds.x, this.origin.y - bounds.y),
+      Math.hypot(this.origin.x - bounds.x - bounds.w, this.origin.y - bounds.y),
+      Math.hypot(this.origin.x - bounds.x, this.origin.y - bounds.y - bounds.h),
+      Math.hypot(this.origin.x - bounds.x - bounds.w, this.origin.y - bounds.y - bounds.h)
+    );
+    const innerRadius = Math.max(0, this.radius - GUARDENER_SHOCKWAVE_THICKNESS / 2);
+    const outerRadius = this.radius + GUARDENER_SHOCKWAVE_THICKNESS / 2;
+    return minDistance <= outerRadius && maxDistance >= innerRadius;
+  }
+
+  hitDirection(player) {
+    const direction = player.getCenter().sub(this.origin.x, this.origin.y);
+    return direction.magSq() > 0 ? direction.normalize() : new p5.Vector(0, 1);
+  }
+
+  onHit() {
+    this.hasHit = true;
+  }
+
+  canHurt() {
+    return !this.hasHit;
   }
 }
 

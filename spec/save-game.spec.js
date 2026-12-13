@@ -42,6 +42,16 @@ describe("Saved items", function () {
     }
   });
 
+  it("keeps generated special weapons and their native attacks through a save", function () {
+    for (const base of WEAPON_BASES.filter((candidate) => candidate.specialWeapon)) {
+      const weapon = makeGeneratedWeapon(createRng(19), base, RARITIES[3]);
+      expectSameItem(weapon);
+      const copy = roundTrip(weapon);
+      expect(copy.element).toBe(base.element);
+      expect(copy.art).toBe(createWeapon(base.specialWeapon).art);
+    }
+  });
+
   it("keeps the weapons a shop sells", function () {
     expectSameItem(createCatalogItem("Freezer"));
   });
@@ -51,6 +61,12 @@ describe("Saved items", function () {
       expectSameItem(createCatalogItem(name));
     }
     expectSameItem(new Helmet({ id: "iron-helm", name: "Iron Helm", defense: 3 }));
+  });
+
+  it("keeps a key of every color", function () {
+    for (const color of LOCK_COLORS) {
+      expectSameItem(createKey(color));
+    }
   });
 
   it("cannot keep gold", function () {
@@ -292,6 +308,27 @@ describe("Saved game", function () {
     data.player.x = -99999;
     const loaded = runFromSave(data, createOverworlds(320, 160));
     expect(loaded.player.getCenter().x).toBeCloseTo(data.entrySpot.x);
+  });
+
+  it("keeps the dungeon seeds", function () {
+    const run = makeRun();
+    const data = runToSave(run);
+    const loaded = runFromSave(data, createOverworlds(0, 0));
+    expect(loaded.dungeonSeeds).toEqual(run.dungeonSeeds);
+  });
+
+  it("continues with the skills in the profile", function () {
+    const profile = new Profile();
+    profile.unlockSkill("test-skill");
+    const loaded = runFromSave(runToSave(makeRun()), createOverworlds(0, 0), null, null, profile);
+    expect(loaded.player.profile).toBe(profile);
+  });
+
+  it("erases the save", function () {
+    const items = new Map([[SAVE_KEY, "{}"]]);
+    deleteSave({ removeItem: (key) => items.delete(key) });
+    expect(items.has(SAVE_KEY)).toBeFalse();
+    expect(() => deleteSave(null)).not.toThrow();
   });
 
   it("will not save in a dungeon, or once the player is dead", function () {

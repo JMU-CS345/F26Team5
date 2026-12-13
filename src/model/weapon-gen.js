@@ -5,6 +5,7 @@
 //   melee   damage, recover (frames after a swing), reach (pixels), thickness (pixels)
 //   ranged  damage, cooldown (frames), projectileSpeed (pixels per frame), range (pixels)
 // A ranged base's `look` is the element whose art and charge it uses when no affix gives one.
+// Special melee bases retain a handmade attack, while still rolling compatible affixes.
 const WEAPON_BASES = Object.freeze([
   { id: "dagger", name: "Dagger", kind: "melee",
     damage: [1.6, 2.4], recover: [8, 12], reach: [16, 20], thickness: [20, 24] },
@@ -25,7 +26,14 @@ const WEAPON_BASES = Object.freeze([
   { id: "orb", name: "Orb", kind: "ranged", look: "Ice",
     damage: [3, 3.8], cooldown: [42, 50], projectileSpeed: [3, 4], range: [180, 240] },
   { id: "scepter", name: "Scepter", kind: "ranged", look: "Ice",
-    damage: [1.6, 2], cooldown: [26, 32], projectileSpeed: [5, 6], range: [300, 360] }
+    damage: [1.6, 2], cooldown: [26, 32], projectileSpeed: [5, 6], range: [300, 360] },
+  { id: "ice-spike", name: "Ice Spike", kind: "melee", specialWeapon: "IceSpike", element: "Ice",
+    damage: [3, 3], recover: [16, 16], reach: [40, 40], thickness: [24, 24] },
+  { id: "burn-ball", name: "Burn Ball", kind: "melee", specialWeapon: "BurnBall", element: "Fire",
+    damage: [3, 3], recover: [60, 60], reach: [12, 12], thickness: [24, 24] },
+  { id: "brainstorm-fist", name: "Brainstorm Fist", kind: "melee",
+    specialWeapon: "BrainstormFist", element: "Mind",
+    damage: [1, 1], recover: [0, 0], reach: [18, 18], thickness: [18, 18] }
 ]);
 
 const WEAPON_BASE_STATS = Object.freeze({
@@ -56,11 +64,20 @@ function validateWeaponBase(base) {
   if (base.kind === "ranged" && RANGED_LOOKS[base.look] === undefined) {
     problems.push(base.id + ": look must be an element");
   }
+  if (base.specialWeapon !== undefined
+      && (base.kind !== "melee" || !Object.hasOwn(WEAPON_DEFS, base.specialWeapon))) {
+    problems.push(base.id + ": specialWeapon must name a handmade melee weapon");
+  }
+  if (base.specialWeapon !== undefined && !["Fire", "Ice", "Mind"].includes(base.element)) {
+    problems.push(base.id + ": special weapons need a native element");
+  }
   for (const stat of stats) {
     const range = base[stat];
-    if (!Array.isArray(range) || range.length !== 2 || !(range[0] > 0)
-        || !(range[1] >= range[0])) {
-      problems.push(base.id + ": " + stat + " must be [low, high] above 0");
+    const minimum = stat === "recover" ? 0 : Number.MIN_VALUE;
+    if (!Array.isArray(range) || range.length !== 2
+        || !Number.isFinite(range[0]) || range[0] < minimum
+        || !Number.isFinite(range[1]) || range[1] < range[0]) {
+      problems.push(base.id + ": " + stat + " must be a valid [low, high] range");
     }
   }
   return problems;
@@ -85,6 +102,29 @@ const LOOT_SOURCES = Object.freeze({
 
 // Each point of luck raises a tier's weight by this fraction, times the tier's index.
 const RARITY_LUCK_BONUS = 0.15;
+
+function adjustMeleeTiming(weapon, factor) {
+  if (weapon.swing !== null) {
+    if (weapon.repeatWhileHeld) {
+      const activeFrames = Math.max(1, Math.round(weapon.swing.reaches.length * factor));
+      const reach = Math.max(...weapon.swing.reaches);
+      weapon.swing.reaches = Array(activeFrames).fill(reach);
+    } else {
+      weapon.swing.recover = Math.round(weapon.swing.recover * factor);
+    }
+  }
+  if (weapon.chargeAttack !== null) {
+    weapon.chargeAttack.chargeFrames = Math.max(
+      1, Math.round(weapon.chargeAttack.chargeFrames * factor)
+    );
+    if (weapon.chargeAttack.recover !== undefined) {
+      weapon.chargeAttack.recover = Math.round(weapon.chargeAttack.recover * factor);
+    }
+    if (weapon.chargeAttack.cooldown !== undefined) {
+      weapon.chargeAttack.cooldown = Math.max(1, Math.round(weapon.chargeAttack.cooldown * factor));
+    }
+  }
+}
 
 // How likely each tier is, in the order of RARITIES. depth starts at 1. floor is the id of the
 // worst tier allowed, on top of the source's own floor.
@@ -113,7 +153,7 @@ function rollRarity(rng, { depth = 1, source = "chest", floor = "common" } = {})
 const AFFIXES = Object.freeze([
   { name: "Swift", group: "swift", apply: (w) => {
     if (w instanceof MeleeWeapon) {
-      w.swing.recover = Math.round(w.swing.recover * 0.7);
+      adjustMeleeTiming(w, 0.7);
     } else {
       w.cooldown = Math.round(w.cooldown * 0.75);
     }
@@ -121,7 +161,7 @@ const AFFIXES = Object.freeze([
   { name: "Heavy", group: "heavy", apply: (w) => {
     w.damage *= 1.4;
     if (w instanceof MeleeWeapon) {
-      w.swing.recover = Math.round(w.swing.recover * 1.2);
+      adjustMeleeTiming(w, 1.2);
     } else {
       w.cooldown = Math.round(w.cooldown * 1.2);
     }
@@ -138,9 +178,18 @@ const AFFIXES = Object.freeze([
   } },
   { name: "of Reach", group: "suffix", suffix: true, apply: (w) => {
     if (w instanceof MeleeWeapon) {
-      w.swing.reaches = w.swing.reaches.map((reach) => Math.round(reach * 1.3));
-      w.ram.reach = Math.round(w.ram.reach * 1.3);
-      w.spin.reaches = w.spin.reaches.map((reach) => Math.round(reach * 1.3));
+      if (w.swing !== null) {
+        w.swing.reaches = w.swing.reaches.map((reach) => Math.round(reach * 1.3));
+      }
+      if (w.ram !== null) {
+        w.ram.reach = Math.round(w.ram.reach * 1.3);
+      }
+      if (w.spin !== null) {
+        w.spin.reaches = w.spin.reaches.map((reach) => Math.round(reach * 1.3));
+      }
+      if (w.chargeAttack !== null && w.chargeAttack.reach !== undefined) {
+        w.chargeAttack.reach = Math.round(w.chargeAttack.reach * 1.3);
+      }
     } else {
       w.range = Math.round(w.range * 1.3);
     }
@@ -166,7 +215,7 @@ const UNIQUE_AFFIXES = Object.freeze([
   { name: "Starforged", apply: (w) => {
     w.damage *= 1.3;
     if (w instanceof MeleeWeapon) {
-      w.swing.recover = Math.round(w.swing.recover * 0.8);
+      adjustMeleeTiming(w, 0.8);
     } else {
       w.cooldown = Math.round(w.cooldown * 0.8);
     }
@@ -178,6 +227,9 @@ const UNIQUE_AFFIXES = Object.freeze([
 function rollAffixes(rng, base, rarity) {
   const chosen = [];
   let pool = AFFIXES.filter((a) => a.kind === undefined || a.kind === base.kind);
+  if (base.specialWeapon) {
+    pool = pool.filter((a) => a.group !== "element");
+  }
   for (let i = 0; i < rarity.affixes; i++) {
     const affix = pick(pool, rng);
     chosen.push(affix);
@@ -225,6 +277,52 @@ function makeMeleeMoves(stats) {
   };
 }
 
+function makeSpecialMeleeWeapon(base, stats, options) {
+  const template = createWeapon(base.specialWeapon);
+  const reachScale = stats.reach / base.reach[0];
+  const thicknessScale = stats.thickness / base.thickness[0];
+  const scaleReach = (reach) => Math.round(reach * reachScale);
+  const scaleThickness = (thickness) => Math.round(thickness * thicknessScale);
+  const swing = template.swing === null ? null : {
+    ...template.swing,
+    reaches: template.swing.reaches.map(scaleReach),
+    recover: stats.recover,
+    thickness: stats.thickness
+  };
+  const spin = template.spin === null ? null : {
+    ...template.spin,
+    reaches: template.spin.reaches.map(scaleReach),
+    thickness: scaleThickness(template.spin.thickness)
+  };
+  const ram = template.ram === null ? null : {
+    ...template.ram,
+    reach: scaleReach(template.ram.reach),
+    thickness: scaleThickness(template.ram.thickness)
+  };
+  const chargeAttack = template.chargeAttack === null ? null : {
+    ...template.chargeAttack,
+    reach: template.chargeAttack.reach === undefined
+      ? undefined
+      : scaleReach(template.chargeAttack.reach),
+    thickness: template.chargeAttack.thickness === undefined
+      ? undefined
+      : scaleThickness(template.chargeAttack.thickness)
+  };
+  if (chargeAttack !== null && chargeAttack.kind === "fireDash") {
+    chargeAttack.cooldown = stats.recover;
+  }
+  return new MeleeWeapon({
+    ...options,
+    description: template.description,
+    art: template.art,
+    swing,
+    spin,
+    ram,
+    chargeAttack,
+    repeatWhileHeld: template.repeatWhileHeld
+  });
+}
+
 // A weapon of this base and rarity, with its stats and affixes rolled.
 function makeGeneratedWeapon(rng, base, rarity) {
   const stats = rollBaseStats(rng, base);
@@ -235,8 +333,8 @@ function makeGeneratedWeapon(rng, base, rarity) {
 // The weapon that rolled these stats and affixes, built again with no rolling. A saved game keeps
 // only the rolls (see save-game.js) and makes the weapon over with this.
 function buildGeneratedWeapon(base, rarity, stats, affixes) {
-  const elemental = affixes.find((a) => a.element !== undefined);
-  let element = null;
+  const elemental = base.specialWeapon ? undefined : affixes.find((a) => a.element !== undefined);
+  let element = base.specialWeapon ? base.element : null;
   if (elemental !== undefined) {
     element = elemental.element;
   }
@@ -247,7 +345,9 @@ function buildGeneratedWeapon(base, rarity, stats, affixes) {
     element
   };
   let weapon;
-  if (base.kind === "melee") {
+  if (base.specialWeapon) {
+    weapon = makeSpecialMeleeWeapon(base, stats, options);
+  } else if (base.kind === "melee") {
     weapon = new MeleeWeapon({ ...options, art: "defaultSword", ...makeMeleeMoves(stats) });
   } else {
     const look = RANGED_LOOKS[element || base.look];

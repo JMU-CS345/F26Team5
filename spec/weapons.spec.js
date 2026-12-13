@@ -10,15 +10,48 @@ describe("Weapon catalog", function () {
     }
   });
 
-  it("gives every ranged weapon a shot picture and the sword a swing", function () {
+  it("gives ranged weapons a shot picture and melee weapons an attack", function () {
     for (const name of Object.keys(WEAPON_DEFS)) {
       const weapon = createWeapon(name);
       if (weapon instanceof ProjectileWeapon) {
         expect(typeof WEAPON_ART[weapon.art].projectile.sheet).toBe("string");
-      } else {
+      } else if (weapon.swing !== null) {
         expect(weapon.swing.reaches.length).toBeGreaterThan(0);
+      } else {
+        expect(weapon.chargeAttack.kind).toBe("fireDash");
       }
     }
+  });
+
+  it("uses the supplied sprite dimensions and animation frames for the elemental melee weapons", function () {
+    expect(WEAPON_ART.iceSpike.held.frameW).toBe(16);
+    expect(WEAPON_ART.iceSpike.held.frameH).toBe(32);
+    expect(WEAPON_ART.iceSpike.slashEffect.offset.y).toBeLessThan(SLASH_EFFECT.offset.y);
+    expect(WEAPON_ART.iceSpike.attackEffect.frameW).toBe(16);
+    expect(WEAPON_ART.iceSpike.attackEffect.frameH).toBe(32);
+    const firstStabFrame = getIceStabVisual(WEAPON_ART.iceSpike.attackEffect, 1, 8);
+    const lastStabFrame = getIceStabVisual(WEAPON_ART.iceSpike.attackEffect, 8, 8);
+    expect(lastStabFrame.offset).toBeGreaterThan(firstStabFrame.offset);
+    expect(firstStabFrame.alpha).toBe(255);
+    expect(lastStabFrame.alpha).toBe(0);
+    expect(getIceStabNudge(0)).toBeCloseTo(0);
+    expect(getIceStabNudge(0.5)).toBeCloseTo(4);
+    expect(getIceStabNudge(1)).toBeCloseTo(0);
+    const fireball = WEAPON_ART.burnBall.attackEffect;
+    expect(fireball.sheet).toBe("assets/weapon/Burn Ball Burning.png");
+    expect(fireball.sheet).not.toBe(WEAPON_ART.burnBall.icon);
+    expect(fireball.frameW).toBe(32);
+    expect(fireball.frameH).toBe(16);
+    expect(fireball.drawW).toBe(32);
+    expect(fireball.drawH).toBe(16);
+    expect(fireball.frames).toBe(2);
+    expect(getBurnBallAngle(new p5.Vector(1, 0))).toBeCloseTo(0);
+    expect(getBurnBallAngle(new p5.Vector(0, 1))).toBeCloseTo(Math.PI / 2);
+    expect(getBurnBallAngle(new p5.Vector(-1, 0))).toBeCloseTo(Math.PI);
+    expect(getBurnBallAngle(new p5.Vector(0, -1))).toBeCloseTo(-Math.PI / 2);
+    expect(WEAPON_ART.brainstormFist.attackEffect.frames).toBe(3);
+    expect(getWeaponEffectFrame(WEAPON_ART.burnBall.attackEffect, 4)).toBe(1);
+    expect(getWeaponEffectFrame(WEAPON_ART.brainstormFist.attackEffect, 6)).toBe(0);
   });
 
   it("gives the Dreamcatcher an animated shot and the others a single picture", function () {
@@ -91,6 +124,150 @@ describe("Weapon catalog", function () {
 
   it("makes a new copy every time", function () {
     expect(createWeapon("Freezer")).not.toBe(createWeapon("Freezer"));
+  });
+});
+
+describe("Elemental melee weapons", function () {
+  const right = () => new p5.Vector(1, 0);
+  const zero = () => new p5.Vector(0, 0);
+
+  function equipMelee(player, weaponName) {
+    const weapon = createWeapon(weaponName);
+    player.inventory.add(weapon);
+    player.inventory.equip(weapon);
+    player.activeSlot = "melee";
+    return weapon;
+  }
+
+  it("charges and releases Ice Spike into a long-reaching Ice Stab", function () {
+    const player = new Player(100, 100, "Ice");
+    const spike = equipMelee(player, "IceSpike");
+    player.fire(right());
+    const swingFrames = spike.swing.windup + spike.swing.reaches.length + spike.swing.recover;
+    for (let i = 0; i < swingFrames + spike.chargeAttack.chargeFrames + 2; i++) {
+      player.update();
+      player.fire(right());
+    }
+
+    expect(player.swordCharge).toBe(spike.chargeAttack.chargeFrames);
+    player.fire(zero());
+    expect(player.getSlashPhase()).toBe("iceStab");
+    expect(player.getSlashHitbox().w).toBe(spike.chargeAttack.reach);
+    expect(player.getSlashDamage()).toBeGreaterThan(spike.damage);
+  });
+
+  it("scales Burn Ball dash distance with charge and damages in front during the dash", function () {
+    const player = new Player(100, 100, "Fire");
+    const weapon = equipMelee(player, "BurnBall");
+    player.fire(right());
+    for (let i = 0; i < 10; i++) {
+      player.fire(right());
+    }
+    player.fire(zero());
+    const shortDash = player.burnBallDashDuration;
+    expect(player.getRamHitbox()).not.toBeNull();
+    expect(player.getRamDamage()).toBeCloseTo(player.getDamage(weapon.damage, weapon.element));
+
+    const fullyCharged = new Player(100, 100, "Fire");
+    const fullWeapon = equipMelee(fullyCharged, "BurnBall");
+    for (let i = 0; i < fullWeapon.chargeAttack.chargeFrames; i++) {
+      fullyCharged.fire(right());
+    }
+    fullyCharged.fire(zero());
+    expect(fullyCharged.burnBallDashDuration).toBe(fullWeapon.chargeAttack.maxDashFrames);
+    expect(fullyCharged.burnBallDashDuration).toBeGreaterThan(shortDash);
+    expect(fullyCharged.getRamDamage()).toBeGreaterThan(weapon.damage);
+  });
+
+  it("waits for the Burn Ball attack cooldown before charging another dash", function () {
+    const player = new Player(100, 100, "Fire");
+    equipMelee(player, "BurnBall");
+    player.fire(right());
+    player.fire(zero());
+    expect(player.dashFrames).toBeGreaterThan(0);
+
+    while (player.dashFrames > 0) {
+      player.update();
+    }
+    expect(player.burnBallCooldown).toBeGreaterThan(0);
+    player.fire(right());
+    expect(player.swordCharge).toBe(0);
+
+    while (player.burnBallCooldown > 0) {
+      player.update();
+    }
+    player.fire(right());
+    expect(player.swordCharge).toBe(1);
+  });
+
+  it("repeats Brainstorm Fist punches while attack remains held", function () {
+    const player = new Player(100, 100, "Mind");
+    const fist = equipMelee(player, "BrainstormFist");
+    const swordDamage = player.getDamage(createWeapon("DefaultSword").damage, null);
+    player.fire(right());
+    for (let i = 0; i < fist.swing.reaches.length * 3; i++) {
+      player.update();
+      player.fire(right());
+      expect(player.getSlashPhase()).toBe("active");
+      expect(player.getSlashHitbox()).not.toBeNull();
+    }
+    expect(player.isSlashing()).toBe(true);
+    expect(player.getSlashDamage()).toBeLessThan(swordDamage);
+  });
+
+  it("uses weapon-ready walking frames only while moving with a held or charging attack", function () {
+    for (const modelName of PLAYER_MODEL_NAMES) {
+      for (const facing of ["down", "up", "right", "left"]) {
+        for (const weaponName of ["DefaultSword", "IceSpike", "BurnBall", "BrainstormFist"]) {
+          const player = new Player(100, 100, "Mind", modelName);
+          equipMelee(player, weaponName);
+          player.facing = facing;
+          if (weaponName === "BurnBall") {
+            player.fire(new p5.Vector(1, 0));
+          } else {
+            player.startSlash();
+          }
+          player.facing = facing;
+          const cycle = PLAYER_ART[modelName].walkCycles[facing];
+          player.walkFrames = STEP_TIME * 2;
+          if (player.getSlashPhase() === "windup" || player.getSlashPhase() === "spin") {
+            expect(getPlayerFrame(player)).toEqual({
+              row: TURN_ROW,
+              col: TURN_COLUMN[facing]
+            });
+            while (player.getSlashPhase() === "windup") {
+              player.update();
+            }
+          }
+          expect(getPlayerFrame(player)).toEqual({
+            row: FACING_ROW[facing] + WEAPON_ROW_OFFSET,
+            col: cycle[2 % cycle.length]
+          });
+          player.walkFrames = 0;
+          const stoppedFrame = getPlayerFrame(player);
+          if (player.getSlashPhase() === "windup" || player.getSlashPhase() === "spin") {
+            expect(stoppedFrame).toEqual({ row: TURN_ROW, col: TURN_COLUMN[facing] });
+          } else {
+            expect(stoppedFrame).toEqual({
+              row: FACING_ROW[facing] + WEAPON_ROW_OFFSET,
+              col: 0
+            });
+          }
+        }
+      }
+    }
+    const rangedPlayer = new Player(100, 100, "Fire");
+    rangedPlayer.fire(new p5.Vector(1, 0));
+    rangedPlayer.walkFrames = STEP_TIME * 2;
+    expect(getPlayerFrame(rangedPlayer)).toEqual({
+      row: FACING_ROW.right + WEAPON_ROW_OFFSET,
+      col: PLAYER_ART[rangedPlayer.modelName].walkCycles.right[2]
+    });
+    rangedPlayer.walkFrames = 0;
+    expect(getPlayerFrame(rangedPlayer)).toEqual({
+      row: FACING_ROW.right + WEAPON_ROW_OFFSET,
+      col: 0
+    });
   });
 });
 
@@ -578,7 +755,9 @@ describe("Elemental weak spots", function () {
   it("gives every enemy type at least one weakness, and none in both lists", function () {
     for (const name of ENEMY_TYPE_NAMES) {
       const type = ENEMY_TYPES[name];
-      expect(type.weakTo.length).toBeGreaterThan(0, name);
+      if (!type.damageResist) {
+        expect(type.weakTo.length).toBeGreaterThan(0, name);
+      }
       expect(type.weakTo.some((e) => (type.resists || []).includes(e))).toBe(false, name);
     }
   });

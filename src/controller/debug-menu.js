@@ -188,8 +188,10 @@ function debugSpawnLockedChest(ctx, color) {
 // Armor and potions for the menu, from the item catalog (model/item-catalog.js). make() builds a
 // fresh item each time it is used.
 const DEBUG_ITEMS = Object.freeze([
-  { label: "Health Potion", quantity: 1, make: () => createCatalogItem("HealthPotion") },
-  { label: "Health Potion x5", quantity: 5, make: () => createCatalogItem("HealthPotion") },
+  { label: "Small Health Potion", quantity: 1, make: () => createCatalogItem("HealthPotion") },
+  { label: "Small Health Potion x5", quantity: 5, make: () => createCatalogItem("HealthPotion") },
+  { label: "Health Potion", quantity: 1, make: () => createCatalogItem("NormalPotion") },
+  { label: "Health Potion x5", quantity: 5, make: () => createCatalogItem("NormalPotion") },
   { label: "Apprentice Hood", quantity: 1, make: () => createCatalogItem("ApprenticeHood") },
   { label: "Apprentice Robe", quantity: 1, make: () => createCatalogItem("ApprenticeRobe") },
   { label: "Apprentice Trousers", quantity: 1, make: () => createCatalogItem("ApprenticeTrousers") },
@@ -197,6 +199,41 @@ const DEBUG_ITEMS = Object.freeze([
   { label: "Iron Chestplate", quantity: 1, make: () => createCatalogItem("IronChestplate") },
   { label: "Iron Greaves", quantity: 1, make: () => createCatalogItem("IronGreaves") }
 ]);
+
+// New rooms to try out from the debug menu: the room's name in room-templates.js, and the dungeon
+// (0, 1 or 2) whose enemy health and tint it gets.
+const DEBUG_TEST_ROOMS = Object.freeze([
+  { name: "crypt-wake", stage: 1 },
+  { name: "bandage-pits", stage: 1 },
+  { name: "embalming-hall", stage: 2 },
+  { name: "tomb-crossfire", stage: 2 }
+]);
+
+// Puts the player in one room template on its own, as Play Test in the room editor does, with the
+// health scale, enemy density and tint of the dungeon it belongs to. The doors stay shut: "Clear
+// room (open doors)" and "Kill all enemies" work as usual.
+function debugEnterTestRoom(ctx, templateName, stage) {
+  const template = ROOM_TEMPLATES.find((t) => t.name === templateName);
+  if (!template) {
+    return "No room named " + templateName;
+  }
+  const run = ctx.run;
+  const definition = DUNGEON_DEFINITIONS[stage];
+  const room = buildEditorTestRoom(
+    template,
+    typeof ROOM_X === "number" ? ROOM_X : 0, // the screen's room position, which sketch.js sets (specs have none)
+    typeof ROOM_Y === "number" ? ROOM_Y : 0
+  );
+  room.healthScale = definition.healthScale;
+  room.enemyDensity = 1; // every enemy the room draws, so it can be seen whole
+  room.tileTint = definition.tileTint;
+  run.stage = stage;
+  if (run.overworlds[stage]) run.overworld = run.overworlds[stage];
+  run.dungeon = { start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn(), name: definition.name, stage };
+  run.enterRoom(room);
+  run.placePlayer(room.getPlayerSpawn());
+  return "Entered " + templateName;
+}
 
 // The categories and entries. Enemies, money and weapons come from their own tables (ENEMY_TYPES,
 // MONEY_TYPES, WEAPON_DEFS), so a new one shows up here by itself.
@@ -291,7 +328,7 @@ function buildDebugCategories() {
       run: (ctx) => {
         const alive = ctx.run.room.enemies.filter((enemy) => !enemy.isDead());
         for (const enemy of alive) {
-          enemy.health = 0; // the next frame removes it and drops its money
+          enemy.kill(); // the next frame removes it and drops its money
         }
         return "Killed " + alive.length + (alive.length === 1 ? " enemy" : " enemies");
       }
@@ -301,6 +338,56 @@ function buildDebugCategories() {
       run: (ctx) => {
         ctx.run.room.onClear();
         return "Room cleared";
+      }
+    },
+    {
+      label: "Test Brass Widow (Ember Vault)",
+      run: (ctx) => {
+        const run = ctx.run;
+        const dungeon = generateDungeonFor(2, { bossPool: [
+          { type: "BrassWidow", rooms: ["boss-brass-widow"] }
+        ] });
+        run.stage = 2;
+        if (run.overworlds[2]) run.overworld = run.overworlds[2];
+        run.dungeon = dungeon;
+        run.enterRoom(dungeon.boss);
+        const room = dungeon.boss;
+        run.placePlayer({ x: room.x + room.width / 2, y: room.y + room.height - 44 });
+        return "Entered Brass Widow test arena";
+      }
+    },
+    {
+      label: "Test Moss Wyrm (Mossy Dungeon)",
+      run: (ctx) => {
+        const run = ctx.run;
+        const dungeon = generateDungeonFor(0, { bossPool: [
+          { type: "MossWyrm", rooms: ["boss-wyrm"] }
+        ] });
+        run.stage = 0;
+        if (run.overworlds[0]) run.overworld = run.overworlds[0];
+        run.dungeon = dungeon;
+        run.enterRoom(dungeon.boss);
+        const room = dungeon.boss;
+        run.placePlayer({ x: room.x + room.width / 2, y: room.y + room.height - 44 });
+        return "Entered Moss Wyrm test arena";
+      }
+    },
+    ...DEBUG_TEST_ROOMS.map((entry) => ({
+      label: "Test room: " + entry.name + " (" + DUNGEON_DEFINITIONS[entry.stage].name + ")",
+      run: (ctx) => debugEnterTestRoom(ctx, entry.name, entry.stage)
+    })),
+    {
+      label: "Go to cave",
+      run: (ctx) => {
+        const dungeon = ctx.run.dungeon;
+        const cave = dungeon ? dungeon.rooms.find((room) => room.isCave) : null;
+        if (!cave) {
+          return dungeon ? "This dungeon has no cave" : "Not in a dungeon";
+        }
+        // Walk in through a door of the room next to it, so the player lands just inside the cave.
+        const exit = dungeon.rooms.flatMap((room) => room.exits).find((e) => e.toId === cave.id);
+        ctx.run.useExit(exit);
+        return "Went to the cave";
       }
     },
     {

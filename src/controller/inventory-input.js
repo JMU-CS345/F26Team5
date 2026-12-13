@@ -178,10 +178,11 @@ function inventoryContextActions(inventory, player, selection) {
   return Object.freeze(actions.map((action) => Object.freeze(action)));
 }
 
-function inventoryItemInformation(item) {
+// The lines that describe an item. Give the player to show a weapon's damage as they would deal it.
+function inventoryItemInformation(item, player = null) {
   const lines = [item.name];
   if (item instanceof Weapon) {
-    lines.push(`Damage: ${item.damage}`);
+    lines.push(...weaponDamageLines(item, player));
     lines.push(`Element: ${item.elementalType || "None"}`);
     lines.push(`Attack: ${item.attackType}`);
   } else if (item instanceof Armor) {
@@ -221,7 +222,7 @@ function performInventoryContextAction(inventory, player, selection, actionId) {
   if (actionId === "view") {
     return Object.freeze({
       success: true,
-      infoLines: inventoryItemInformation(selection.item)
+      infoLines: inventoryItemInformation(selection.item, player)
     });
   }
   try {

@@ -11,7 +11,9 @@ function projectileHitsPlayer(projectile, player) {
   if (typeof projectile.canHurt === "function" && !projectile.canHurt()) {
     return false; // a lightning strike that is only warning yet
   }
-  if (!rectsOverlap(projectile.getBounds(), player.getBounds())) {
+  if (typeof projectile.hitsPlayer === "function"
+      ? !projectile.hitsPlayer(player)
+      : !rectsOverlap(projectile.getBounds(), player.getBounds())) {
     return false;
   }
   if (!overlapsInHeight(projectile, player)) {
@@ -19,6 +21,11 @@ function projectileHitsPlayer(projectile, player) {
   }
   if (player.isUntouchable()) {
     return false; // the player is underground: the shot flies on over them
+  }
+  if (projectile.hypnotizes) {
+    player.hypnotize(projectile.hypnotizes);
+    projectile.alive = false;
+    return true;
   }
   // The shot shoves the player along its path (a strike shoves them away from its middle).
   const shove = typeof projectile.hitDirection === "function" ? projectile.hitDirection(player) : projectile.vel;

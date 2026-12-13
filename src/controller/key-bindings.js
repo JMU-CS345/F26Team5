@@ -1,5 +1,7 @@
 // Which keys do what. Each preset lists the key codes of every action.
 // Letters are their capital's code (W 87), Space 32, Shift 16, Esc 27, arrows 37 to 40.
+// Every key the game plays with is listed here, so a key belongs to one action only (the specs check
+// it). Menus read their own keys (Enter, Space and so on) and are not part of this.
 
 const KEY_PRESETS = Object.freeze({
   classic: Object.freeze({
@@ -13,7 +15,10 @@ const KEY_PRESETS = Object.freeze({
     interact: [70], // F
     inventory: [73],
     pause: [27],
-    switchWeapon: [81] // Q
+    switchWeapon: [81], // Q
+    skill: [69], // E, uses the equipped skill
+    switchSkill: [82], // R, moves on to the next skill the player knows. Not Shift: that strafes here
+    jump: [32] // Space
   }),
   twinStick: Object.freeze({
     moveUp: [87],
@@ -27,8 +32,17 @@ const KEY_PRESETS = Object.freeze({
     interact: [70], // F
     inventory: [73],
     pause: [27],
-    switchWeapon: [81] // Q
+    switchWeapon: [81], // Q
+    skill: [69], // E
+    switchSkill: [16], // Shift, which nothing else uses in this preset
+    jump: [32] // Space
   })
+});
+
+// How a key that is not a letter is named in a prompt.
+const KEY_NAMES = Object.freeze({
+  9: "Tab", 13: "Enter", 16: "Shift", 27: "Esc", 32: "Space",
+  37: "Left", 38: "Up", 39: "Right", 40: "Down"
 });
 
 class KeyBindings {
@@ -42,12 +56,13 @@ class KeyBindings {
     }
   }
 
-  // The name of an action's first key, for prompts. For letter keys only.
+  // The name of an action's first key, for prompts: the letter, or Space, Shift and so on.
   getKeyName(action) {
-    return String.fromCharCode(this.keys[action][0]);
+    const code = this.keys[action][0];
+    return KEY_NAMES[code] || String.fromCharCode(code);
   }
 
-  // The action a key is bound to, or null. Space is not bound to anything here: it jumps (sketch.js).
+  // The action a key is bound to, or null.
   getAction(keyCode) {
     for (const action of Object.keys(this.keys)) {
       if (this.keys[action].includes(keyCode)) {

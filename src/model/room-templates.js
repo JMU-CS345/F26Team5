@@ -8,16 +8,35 @@
 //   #  wall            .  floor           o  pit        x  interior wall (an obstacle)
 //   +  a door (on the outer wall only, always 2 tiles side by side)
 //   =  the way out to the overworld (on the outer wall only, always 2 tiles side by side)
-//   J  Jelly   Z  Ghoul   S  Skeleton   B  Bat   E  Peeper Jr. (an eye turret)
-//   D  Demon Knight (the boss, 64x64, on floor)
+//   b  barrel (breakable, sometimes drops gold)   q  explosive powder keg
+//   ^  spikes   !  fire trap (connected matching tiles form a traveling strip)
+//   F  Shrine of Fury   W  Shrine of Swiftness   N  Shrine of Renewal (one shrine per room)
+//   J  Jelly   M  Big Jelly (32x32; splits into two Jellies)   Z  Ghoul
+//   S  Skeleton   B  Bat   E  Peeper Jr. (an eye turret)
+//   D  Demon Knight (boss, 64x64)   U  Brass Widow (boss, 32x32 chassis)
+//   g  Moss Wyrm (a flying serpent boss with a segmented body)
+//   A  Rackette (a patrolling Blockette variant with a racket)
+//   O  Bomb Bat (flies in, stops and explodes)
+//   Q  Splash Jelly (freezes when hit with Ice; hit it frozen, or push it into a wall, and it shatters)
+//   H  Digger (wanders, then shovels a boulder at you; the boulder breaks on walls and in pits)
+//   R  Ballrog (a boss, 60x60; see wallSpikes on his room)
+//   V  Guardener (a boss, 64x64; slams out radial shockwaves and summons radishes)
+//   I  Radish (a fast summoned flier that moves like a Bat)
+//   X  Hypno Jelly (sends out a ring that reverses controls)
+//   m  Metal Jelly (slow, armored, and attacks with a jumping ground pound)
+//   u  Mummy (collapses into a pile when beaten and gets up again; only a sword blow on the pile kills it)
+//   s  Mirror Sprite (a boss, 32x32)
+//   s  Mirror Sprite (a boss, 32x32)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
 //   P  purple Shadow Wizard   Y  yellow Shadow Wizard   G  green Shadow Wizard (32x32)
 //   @  where the player starts (start rooms only, exactly one)
 //   C  a treasure chest, on floor (leave plain floor below it for the weapon it holds)
-//   1  2  3  a red, blue or green locked chest, on floor. It opens only for a key of its color, and
-//            offers a choice of skills. Every locked chest in a dungeon gets a matching key left lying in
-//            another room (see model/dungeon-locks.js), so draw one wherever you want one.
+//   k  a key, lying on the floor (key rooms only, exactly one). It opens a locked chest in the same
+//      dungeon. Its color is given when the dungeon is built, so the same room can hold any color.
+//   $  a locked chest, on floor (chest rooms only, exactly one). It opens only for a key of its color
+//      and offers a choice of skills. Its color is given when the dungeon is built, and the matching
+//      key is left lying in one of the dungeon's key rooms (see model/dungeon-locks.js).
 //
 // Walls can also stick out of the outer wall into the room, drawn with more #. They have wall
 // art with sloped corners, so each one must be at least 2 tiles thick. Use x for anything thinner.
@@ -37,8 +56,17 @@
 // the outer wall (not touching a door). It is open from the start, whether or not another room is
 // next to it. Like a door it needs plain floor just inside it. Only start rooms can have one.
 //
-// role: "start" (the first room), "boss" (the last room) or "normal" (everything else).
+// role: "start" (the first room), "boss" (the last room), "key" (holds a key, see k), "chest" (holds a
+// locked chest, see $) or "normal" (everything else). A key room and a chest room are ordinary rooms
+// in every other way: draw enemies, walls and pits in them as in any other. Each dungeon uses as many
+// of each as it has locked chests (dungeon-definitions.js), so dungeon 1 uses one chest room and one
+// key room, dungeon 2 two of each and dungeon 3 three.
+//
+// mapColor: optional [r, g, b], the room's color on the dungeon map in place of the one its role gets
+// (boss rooms are red). The Moss Wyrm's room is green.
 // Size: 8 to 40 tiles wide and 8 to 25 tall. Every room needs at least one door.
+// A boss room is picked by the dungeon's bossPool (dungeon-definitions.js), not by chance: the boss
+// is chosen first, and then one of the rooms listed for it.
 // Patrols: a room can give its Blockettes a route. Add  patrols: [ [ { col, row }, ... ], ... ]  after
 // rows. Each route is a list of stops (the column and row of a floor tile, counting from 0 at the
 // top left corner of the drawing), starts on the tile of the L that walks it, and goes through the
@@ -245,6 +273,105 @@ const ROOM_TEMPLATES = [
     patrols: [
       [{ col: 3, row: 2 }, { col: 9, row: 2 }, { col: 9, row: 10 }, { col: 3, row: 10 }],
       [{ col: 19, row: 2 }, { col: 13, row: 2 }, { col: 13, row: 10 }, { col: 19, row: 10 }]
+    ]
+  },
+  {
+    name: "dig-site",
+    role: "normal",
+    // Diggers around the pits and barrels: their boulders hop over a pit and break where they land in one.
+    rows: [
+      "###############++################",
+      "#...............................#",
+      "#...H......bb..........bb....H..#",
+      "#...............................#",
+      "#.........ooo.........ooo.......#",
+      "+.........ooo.........ooo.......+",
+      "+...............................+",
+      "#.......bb.............bb.......#",
+      "#...............................#",
+      "#...H..........ooo...........H..#",
+      "#..............ooo..............#",
+      "#...............................#",
+      "###############++################"
+    ]
+  },
+  {
+    name: "dig-crew",
+    role: "normal",
+    // Two Diggers, a Skeleton and a purple Shadow Wizard behind pillars.
+    rows: [
+      "###############++################",
+      "#...............................#",
+      "#.....H.........................#",
+      "#.......................S.......#",
+      "#.........xx.........xx.........#",
+      "+.........xx.........xx.........+",
+      "+...............................+",
+      "#.........xx.........xx.........#",
+      "#.........xx.........xx.........#",
+      "#.......P.......................#",
+      "#...............................#",
+      "#.......................H.......#",
+      "###############++################"
+    ]
+  },
+  {
+    name: "splash-pool",
+    role: "normal",
+    // Three Splash Jellies among pillars: an Ice hit freezes one, and sliding it into a pillar shatters it.
+    rows: [
+      "###############++################",
+      "#...............................#",
+      "#...............................#",
+      "#.....Q.................Q.......#",
+      "#...............................#",
+      "+.........xx.........xx.........+",
+      "+.........xx....Q....xx.........+",
+      "#...............................#",
+      "#.....xx.................xx.....#",
+      "#.....xx.................xx.....#",
+      "#...............................#",
+      "#...............................#",
+      "###############++################"
+    ]
+  },
+  {
+    name: "hypno-hall",
+    role: "normal",
+    rows: [
+      "###############++################",
+      "#...............................#",
+      "#...............................#",
+      "#.....X.................X.......#",
+      "#.........ooo.........ooo.......#",
+      "+.........ooo.........ooo.......+",
+      "+...............................+",
+      "#.......J...............J.......#",
+      "#...............................#",
+      "#.......ooo.........ooo.........#",
+      "#.......ooo.........ooo.........#",
+      "#...............................#",
+      "###############++################"
+    ]
+  },
+  {
+    name: "metal-yard",
+    role: "normal",
+    // Three Metal Jellies among pillars: a pillar blocks a slow walker, but not a jump.
+    rows: [
+      "###############++################",
+      "#...............................#",
+      "#...............................#",
+      "#.......xx...............xx.....#",
+      "#.......xx.......m.......xx.....#",
+      "+...............................+",
+      "+.....m...........ooo.....m.....+",
+      "#.................ooo...........#",
+      "#.......xx...............xx.....#",
+      "#.......xx...............xx.....#",
+      "#...............................#",
+      "#...............................#",
+      "###############++################"
     ]
   },
   {
@@ -921,6 +1048,251 @@ const ROOM_TEMPLATES = [
     ]
   },
   {
+    name: "key-hall",
+    role: "key",
+    // A key in the middle of a hall, with a Ghoul in each corner.
+    rows: [
+      "###########++###########",
+      "#......................#",
+      "#..Z................Z..#",
+      "#......................#",
+      "#......................#",
+      "+......................+",
+      "+..........k...........+",
+      "#......................#",
+      "#......................#",
+      "#......................#",
+      "#..Z................Z..#",
+      "#......................#",
+      "###########++###########"
+    ]
+  },
+  {
+    name: "key-pillars",
+    role: "key",
+    // The key between four pillars, with Skeletons shooting from the corners.
+    rows: [
+      "#########++#########",
+      "#..................#",
+      "#..................#",
+      "#...S..........S...#",
+      "#..................#",
+      "#..................#",
+      "+.......x...x......+",
+      "+.........k........+",
+      "#.......x...x......#",
+      "#..................#",
+      "#..................#",
+      "#...S..........S...#",
+      "#..................#",
+      "#..................#",
+      "####################"
+    ]
+  },
+  {
+    name: "key-pit-ledge",
+    role: "key",
+    // The key on a ledge ringed by pits, with one way across. Bats fly over the pits.
+    rows: [
+      "##########++##########",
+      "#....................#",
+      "#...B............B...#",
+      "#......oooooooo......#",
+      "#......o......o......#",
+      "+.............o......+",
+      "+..........k..o......+",
+      "#......o......o......#",
+      "#......o......o......#",
+      "#......oooooooo......#",
+      "#...B............B...#",
+      "#....................#",
+      "######################"
+    ]
+  },
+  {
+    name: "chest-vault",
+    role: "chest",
+    // A locked chest in the middle of a room, with four Ghouls.
+    rows: [
+      "####################",
+      "#..................#",
+      "#..................#",
+      "#.....Z......Z.....#",
+      "#..................#",
+      "+..................+",
+      "+.........$........+",
+      "#..................#",
+      "#..................#",
+      "#.....Z......Z.....#",
+      "#..................#",
+      "#..................#",
+      "####################"
+    ]
+  },
+  {
+    name: "chest-pillars",
+    role: "chest",
+    // The chest between four pillars, with Peeper Jr. turrets in the corners and Skeletons.
+    rows: [
+      "###########++###########",
+      "#......................#",
+      "#......................#",
+      "#..E................E..#",
+      "#......................#",
+      "#.........x...x........#",
+      "+......................+",
+      "+......S....$...S......+",
+      "#......................#",
+      "#.........x...x........#",
+      "#......................#",
+      "#..E................E..#",
+      "#......................#",
+      "#......................#",
+      "###########++###########"
+    ]
+  },
+  {
+    name: "chest-moat",
+    role: "chest",
+    // The chest on an island ringed by pits, with one way across. Yellow wizards and Spark Barks guard it.
+    rows: [
+      "############++############",
+      "#........................#",
+      "#........................#",
+      "#...Y................Y...#",
+      "#........oooooooo........#",
+      "#........o......o........#",
+      "+........o......o........+",
+      "+........o..$...o........+",
+      "#........o......o........#",
+      "#........o......o........#",
+      "#........ooo..ooo........#",
+      "#...T................T...#",
+      "#........................#",
+      "#........................#",
+      "##########################"
+    ]
+  },
+  {
+    name: "racket-court",
+    role: "normal",
+    // Two Rackettes going round the room, with a net of blocks down the middle.
+    rows: [
+      "#########++#########",
+      "#..................#",
+      "#..................#",
+      "#....A.............#",
+      "#........##........#",
+      "#........##........#",
+      "+..................+",
+      "+..................+",
+      "#........##........#",
+      "#........##........#",
+      "#.............A....#",
+      "#..................#",
+      "#..................#",
+      "#########++#########"
+    ]
+  },
+  {
+    name: "bomb-roost",
+    role: "normal",
+    // Three Bomb Bats among interior walls.
+    rows: [
+      "###++##########++###",
+      "#..................#",
+      "#..................#",
+      "#.....##.O..##.....#",
+      "#.....##....##.....#",
+      "#..................#",
+      "+.........O........+",
+      "+..................+",
+      "#..................#",
+      "#.....##....##.....#",
+      "#.....##.O..##.....#",
+      "#..................#",
+      "#..................#",
+      "###++##########++###"
+    ]
+  },
+  {
+    name: "guardener-garden",
+    role: "boss",
+    rows: [
+      "###############++###############",
+      "#..............................#",
+      "#..............................#",
+      "#..............................#",
+      "#..............................#",
+      "#...........V..................#",
+      "#..............................#",
+      "+..............................+",
+      "+..............................+",
+      "#..............................#",
+      "#..............................#",
+      "#..............................#",
+      "#..............................#",
+      "#..............................#",
+      "#..............................#",
+      "###############>>###############"
+    ]
+  },
+  {
+    name: "ballrog-den",
+    role: "boss",
+    // Ballrog's room: an open floor with spikes along stretches of every wall.
+    wallSpikes: [
+      { side: "N", from: 4, to: 9 }, { side: "N", from: 20, to: 25 },
+      { side: "S", from: 4, to: 9 }, { side: "S", from: 20, to: 25 },
+      { side: "W", from: 3, to: 6 }, { side: "W", from: 11, to: 14 },
+      { side: "E", from: 3, to: 6 }, { side: "E", from: 11, to: 14 }
+    ],
+    rows: [
+      "##############++##############",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "+.............R..............+",
+      "+............................+",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "#............................#",
+      "##############>>##############"
+    ]
+  },
+  {
+    name: "boss-brass-widow",
+    role: "boss",
+    // Open, unobstructed arena for the long cable and moving stomp.
+    rows: [
+      "############++############",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "+........................+",
+      "+............U...........+",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "#........................#",
+      "############>>############",
+    ]
+  },
+  {
     name: "boss-demon",
     role: "boss",
     // The Demon Knight. Keep a 5x5 tile area around D clear: its hitbox is 64x64.
@@ -975,6 +1347,34 @@ const ROOM_TEMPLATES = [
     ]
   },
   {
+    name: "boss-wyrm",
+    role: "boss",
+    mapColor: [140, 225, 60], // the Moss Wyrm's room is green on the dungeon map, not the usual red
+    // The Moss Wyrm alone. It flies, so the moss pits do not slow it, but the player has to walk
+    // round them. Keep a 5x5 tile area around g clear: its head is 48x36 and the body trails behind.
+    rows: [
+      "##############++################",
+      "#..............................#",
+      "#..............................#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#..............................#",
+      "#..............................#",
+      "+..............................+",
+      "+...............g..............+",
+      "#..............................#",
+      "#..............................#",
+      "#..............................#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#....ooooo............ooooo....#",
+      "#..............................#",
+      "#..............................#",
+      "##############>>################"
+    ]
+  },
+  {
     name: "boss-court",
     role: "boss",
     // The Demon Knight with Peeper Jr. turrets in the corners. Keep a 5x5 tile area around D clear.
@@ -1002,5 +1402,255 @@ const ROOM_TEMPLATES = [
       "#..................................#",
       "#################>>#################"
     ]
-  }
+  },
+  {
+    name: "mirror-hall",
+    role: "boss",
+    // The Mirror Sprite (s, 32x32: keep a 3x3 tile area around it clear). The four pillars stop its
+    // orbs, so they are cover. Doors on every wall, shut until it is dead.
+    rows: [
+      "##############++###############",
+      "#.............................#",
+      "#.............................#",
+      "#.............................#",
+      "#..............s..............#",
+      "#.............................#",
+      "#.....xx...............xx.....#",
+      "#.....xx...............xx.....#",
+      "+.............................+",
+      "+.............................+",
+      "#.............................#",
+      "#.....xx...............xx.....#",
+      "#.....xx...............xx.....#",
+      "#.............................#",
+      "#.............................#",
+      "#.............................#",
+      "#.............................#",
+      "#.............................#",
+      "##############>>###############"
+    ]
+  },
+  {
+    name: "crypt-wake",
+    role: "normal",
+    // A long hall. Three Mummies shamble in from the middle while a yellow Shadow Wizard fires down the
+    // hall from behind a low wall. Shoot a Mummy down and its pile lies in the wizard's line: go in
+    // for the finishing blow, or let it get up again.
+    rows: [
+      "################++################",
+      "#................................#",
+      "#................................#",
+      "#................................#",
+      "#..........u.............xx......#",
+      "#........................xx......#",
+      "+...........u...................Y#",
+      "+..........................xx....#",
+      "#..........u...............xx....#",
+      "#................................#",
+      "#................................#",
+      "#................................#",
+      "################++################"
+    ]
+  },
+  {
+    name: "bandage-pits",
+    role: "normal",
+    // A moat of pits around an island with a Mummy, crossed by four two-tile bridges, and two more Mummies
+    // on the banks with two Bats overhead. A pile on a bridge means finishing it where a Bat can reach you.
+    rows: [
+      "#####++###################++#####",
+      "#...............................#",
+      "#.......................B.......#",
+      "#....u.....oooo...oooo..........#",
+      "#..........oooo...oooo..........#",
+      "#..........ooo.....ooo..........#",
+      "+...............u...............+",
+      "+...............................+",
+      "#..........ooo.....ooo..........#",
+      "#..........oooo...oooo..........#",
+      "#..........oooo...oooo.....u....#",
+      "#.......B.......................#",
+      "#...............................#",
+      "#####++###################++#####"
+    ]
+  },
+  {
+    name: "embalming-hall",
+    role: "normal",
+    // Two strips of fire traps cross the hall and a Peeper Jr. watches from the corner. Four Mummies
+    // walk the lanes between the strips, so a pile can land on or next to the fire.
+    rows: [
+      "#############++#############",
+      "#.........................E#",
+      "#..........................#",
+      "#....u.....................#",
+      "#..........................#",
+      "#...!!!!!!!!!!!!!!!!!!!....#",
+      "+..........................+",
+      "+.............u............+",
+      "#...!!!!!!!!!!!!!!!!!!!....#",
+      "#..........................#",
+      "#.....u.............u......#",
+      "#..........................#",
+      "#..........................#",
+      "#############++#############"
+    ]
+  },
+  {
+    name: "tomb-crossfire",
+    role: "normal",
+    // Pillars, three Mummies, two Bomb Bats and a Spark Bark in the middle. Bomb Bats punish standing
+    // still over a pile, and the Spark Bark covers every lane.
+    rows: [
+      "###########++###########",
+      "#......................#",
+      "#......................#",
+      "#...xx..........xx.....#",
+      "#...xx....O.....xx..u..#",
+      "#......................#",
+      "+..........T...........+",
+      "+......................+",
+      "#..u...................#",
+      "#...xx....O.....xx.....#",
+      "#...xx..........xx.....#",
+      "#..........u...........#",
+      "#......................#",
+      "###########++###########"
+    ]
+  },
+  {
+    name: "metal-peeper",
+    role: "normal",
+    rows: [
+      "########################",
+      "#E........!!!...!!....E#",
+      "#.........!!!...!!.....#",
+      "#......m..!!!...!!.....#",
+      "#.........!!!..m!!.....#",
+      "#.........!!!...!!.....#",
+      "+.........!!!...!!.....+",
+      "+.........!!!...!!.....+",
+      "#.........!!!...!!.....#",
+      "#.........!!!...!!.....#",
+      "#.........!!!...!!.....#",
+      "#..m......!!!...!!.....#",
+      "#.........!!!...!!.m...#",
+      "#E........!!!...!!....E#",
+      "###++###################"
+    ]
+  },
+  {
+    name: "splash-zone",
+    role: "normal",
+    rows: [
+      "########################",
+      "######Q...b...###...####",
+      "######........###.Q.####",
+      "######........###...####",
+      "#....b.................#",
+      "#......................#",
+      "+.........Q............+",
+      "+......................+",
+      "#......................#",
+      "#......................#",
+      "#.Q....###.......Q.....#",
+      "#......###...........b.#",
+      "#......###..C...########",
+      "#.b....###......########",
+      "########################"
+    ]
+  },
+  {
+    name: "chest-chamber",
+    role: "chest",
+    rows: [
+      "########################################",
+      "########oooooooooooooooooooooooo########",
+      "########oL.....................o########",
+      "########o......................o########",
+      "########o......................o########",
+      "#oooooooo......................oooooooo#",
+      "#..........xxxxxxxxxxxxxxxxxx..........#",
+      "#..........xxxxxxxxxxxxxxxxxx..........#",
+      "#..........xx..............xx..........#",
+      "#..........xx..............xx..........#",
+      "#..........xx..............xx..........#",
+      "+..........xx..............xx..........+",
+      "+..........xx......$.......xx..........+",
+      "#..........xx..............xx..........#",
+      "#..........xx..............xx..........#",
+      "#..........xx..............xx..........#",
+      "#..........xx..............xx..........#",
+      "#..........xxxxxxxx..xxxxxxxx..........#",
+      "#..........xxxxxxxx..xxxxxxxx..........#",
+      "#oooooooo......................oooooooo#",
+      "########o......................o########",
+      "########o......................o########",
+      "########o......................o########",
+      "########oooooooooooooooooooooooo########",
+      "########################################"
+    ],
+    patrols: [ [ { col: 9, row: 2 }, { col: 9, row: 3 }, { col: 9, row: 4 }, { col: 9, row: 5 }, { col: 9, row: 6 }, { col: 8, row: 6 }, { col: 7, row: 6 }, { col: 6, row: 6 }, { col: 5, row: 6 }, { col: 4, row: 6 }, { col: 3, row: 6 }, { col: 2, row: 6 }, { col: 1, row: 6 }, { col: 1, row: 7 }, { col: 1, row: 8 }, { col: 1, row: 9 }, { col: 1, row: 10 }, { col: 1, row: 11 }, { col: 1, row: 12 }, { col: 1, row: 13 }, { col: 1, row: 14 }, { col: 1, row: 15 }, { col: 1, row: 16 }, { col: 1, row: 17 }, { col: 1, row: 18 }, { col: 2, row: 18 }, { col: 3, row: 18 }, { col: 4, row: 18 }, { col: 5, row: 18 }, { col: 6, row: 18 }, { col: 7, row: 18 }, { col: 8, row: 18 }, { col: 9, row: 18 }, { col: 9, row: 19 }, { col: 9, row: 20 }, { col: 9, row: 21 }, { col: 9, row: 22 }, { col: 10, row: 22 }, { col: 11, row: 22 }, { col: 12, row: 22 }, { col: 13, row: 22 }, { col: 14, row: 22 }, { col: 15, row: 22 }, { col: 16, row: 22 }, { col: 17, row: 22 }, { col: 18, row: 22 }, { col: 19, row: 22 }, { col: 20, row: 22 }, { col: 21, row: 22 }, { col: 22, row: 22 }, { col: 23, row: 22 }, { col: 24, row: 22 }, { col: 25, row: 22 }, { col: 26, row: 22 }, { col: 27, row: 22 }, { col: 28, row: 22 }, { col: 29, row: 22 }, { col: 30, row: 22 }, { col: 30, row: 21 }, { col: 30, row: 20 }, { col: 30, row: 19 }, { col: 30, row: 18 }, { col: 31, row: 18 }, { col: 32, row: 18 }, { col: 33, row: 18 }, { col: 34, row: 18 }, { col: 35, row: 18 }, { col: 36, row: 18 }, { col: 37, row: 18 }, { col: 38, row: 18 }, { col: 38, row: 17 }, { col: 38, row: 16 }, { col: 38, row: 15 }, { col: 38, row: 14 }, { col: 38, row: 13 }, { col: 38, row: 12 }, { col: 38, row: 11 }, { col: 38, row: 10 }, { col: 38, row: 9 }, { col: 38, row: 8 }, { col: 38, row: 7 }, { col: 38, row: 6 }, { col: 37, row: 6 }, { col: 36, row: 6 }, { col: 35, row: 6 }, { col: 34, row: 6 }, { col: 33, row: 6 }, { col: 32, row: 6 }, { col: 31, row: 6 }, { col: 30, row: 6 }, { col: 30, row: 5 }, { col: 30, row: 4 }, { col: 30, row: 3 }, { col: 30, row: 2 }, { col: 29, row: 2 }, { col: 28, row: 2 }, { col: 27, row: 2 }, { col: 26, row: 2 }, { col: 25, row: 2 }, { col: 24, row: 2 }, { col: 23, row: 2 }, { col: 22, row: 2 }, { col: 21, row: 2 }, { col: 20, row: 2 }, { col: 19, row: 2 }, { col: 18, row: 2 }, { col: 17, row: 2 }, { col: 16, row: 2 }, { col: 15, row: 2 }, { col: 14, row: 2 }, { col: 13, row: 2 }, { col: 12, row: 2 }, { col: 11, row: 2 }, { col: 10, row: 2 } ] ]
+  },
+  {
+    name: "wizard-fort",
+    role: "chest",
+    rows: [
+      "##############################",
+      "#####........x...............#",
+      "#######......x...............#",
+      "#######......................#",
+      "#######.........P............#",
+      "#$#####......................#",
+      "#.#####xxxxxx..P........xxxxx#",
+      "#..........Y.................#",
+      "#..G.........................#",
+      "#..........Y.................+",
+      "#..G........Y................+",
+      "#............................#",
+      "#..........Y.................#",
+      "#.#####xxxxxx..P........xxxxx#",
+      "#.#####......................#",
+      "#######.........P............#",
+      "#######......................#",
+      "#######......x...............#",
+      "#####........x...............#",
+      "##############################"
+    ]
+  },
+  {
+    name: "big-jelly-bounce",
+    role: "key",
+    rows: [
+      "###########++##########",
+      "##...................##",
+      "#.....................#",
+      "#...M.............M...#",
+      "#.....................#",
+      "#.....................#",
+      "+..........k..........+",
+      "+.....................+",
+      "#.....................#",
+      "#...M.............M...#",
+      "#.....................#",
+      "#.....................#",
+      "##...................##",
+      "###########++##########"
+    ]
+  },
+  {
+    name: "hypno-cellar",
+    role: "normal",
+    // Two Hypno Jellies among kegs and barrels.
+    rows: [
+      "##############################",
+      "#......##.q...##...b.##......#",
+      "#.............##.............#",
+      "+...x.....X..............x...+",
+      "+...x..............X.....x...+",
+      "#.............##.............#",
+      "#......##.b...##...q.##......#",
+      "##############################"
+    ]
+  },
 ];

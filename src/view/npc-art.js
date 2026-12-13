@@ -6,10 +6,13 @@
 // here: "Trader": {}. An entry may name another file instead: "Trader": { sprite: "..." }.
 // The picture is 16x32 (or 16x16), drawn with its bottom edge on the NPC's tile and centered on
 // it. An NPC without an entry, or whose picture fails to load, is drawn as a yellow square.
-// The 20 townsfolk below are made by tools/make-npc-art.mjs; change them there, not by hand,
-// or the next run of the script overwrites the edit. Credit third-party art in assets/CREDITS.md.
+// The Mentor and the 20 townsfolk below are made by tools/make-npc-art.mjs; change them there,
+// not by hand, or the next run of the script overwrites the edit. Credit third-party art in
+// assets/CREDITS.md.
 
 const NPC_ART = Object.freeze({
+  // Trainer
+  Mentor: {},
   // First meadow
   Wanderer: {},
   Gardener: {},

@@ -73,8 +73,8 @@ class SkillChoiceMenu {
   }
 
   // Learns the highlighted skill and shuts the screen. Returns its id, or null when nothing was
-  // learned.
-  confirmHighlighted() {
+  // learned. keyNames are the names of the skill and switch-skill keys, for the notice.
+  confirmHighlighted(keyNames = { skill: "E", switchSkill: "Shift" }) {
     if (!this.active) {
       return null;
     }
@@ -82,9 +82,9 @@ class SkillChoiceMenu {
     if (!this.chest.chooseSkill(this.profile, id)) {
       return null;
     }
-    const onE = this.profile.equippedSkill === id;
+    const isEquipped = this.profile.equippedSkill === id;
     const text = "Learned " + SKILL_DEFS[id].name + "! "
-      + (onE ? "Press E to use it." : "Press Shift to switch to it.");
+      + (isEquipped ? "Press " + keyNames.skill + " to use it." : "Press " + keyNames.switchSkill + " to switch to it.");
     this.close();
     this.noticeText = text;
     this.noticeFrames = SKILL_NOTICE_FRAMES;

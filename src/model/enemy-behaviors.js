@@ -15,7 +15,28 @@
 //   interrupt(enemy)  what a hit, or running into the player, does to it
 // Anything a behavior must remember from one frame to the next goes in enemy.memory, which is
 // emptied whenever the enemy's move state is reset. Do not add fields to Enemy for it.
+const ENEMY_SPIN_DECELERATION_FRAMES = 60;
+const ENEMY_STOMP_STEP_SPEED_MULTIPLIER = 3;
+
 const ENEMY_MOVES = Object.freeze({
+  // Ballrog: stalks, winds up, charges off the walls and then stands dizzy (see ballrogStep). A hit
+  // to the back launches him at any point; he then bounces until a spike hit slows him to a stop.
+  spin: {
+    direct: true,
+    roams: true, // it never goes after the player
+    spinWhileWaking: true,
+    run: function (enemy, player, room) {
+      if (!player || enemy.isWaking() || enemy.spinVelocity) {
+        spinStep(enemy, room, enemy.isWaking());
+        if (enemy.spinVelocity) {
+          enemy.memory.ballrog = { mode: "dizzy", timer: BALLROG.dizzyFrames };
+        }
+        return;
+      }
+      ballrogStep(enemy, player, room);
+    }
+  },
+
   // Stands still, for turrets.
   none: {
     stationary: true,
@@ -26,6 +47,30 @@ const ENEMY_MOVES = Object.freeze({
   chase: {
     run: function (enemy, player, room) {
       enemy.moveAlongTiles(player, room);
+    }
+  },
+
+  // Takes one short step on each planted-foot frame, then rests between stomps.
+  stomp: {
+    run: function (enemy, player, room) {
+      const period = enemy.type.stompFrames + enemy.type.stompRest;
+      const phase = (enemy.age - 1) % period;
+      if (phase >= enemy.type.stompFrames * 3 / 4 && phase < enemy.type.stompFrames) {
+        enemy.moveAlongTiles(player, room, enemy.getSpeed() * ENEMY_STOMP_STEP_SPEED_MULTIPLIER);
+      }
+    }
+  },
+
+  // Guardener: moves in short, readable steps and rests between steps.
+  guardener: {
+    run: function (enemy, player, room) {
+      if (enemy.state === "windup" || enemy.state === "recover") {
+        return;
+      }
+      const period = enemy.type.guardenerStepFrames + enemy.type.guardenerRestFrames;
+      if ((enemy.age - 1) % period < enemy.type.guardenerStepFrames) {
+        enemy.moveAlongTiles(player, room);
+      }
     }
   },
 
@@ -102,6 +147,31 @@ const ENEMY_MOVES = Object.freeze({
   },
 
   // Zigzags toward the player. enemy.age counts frames, so the wobble is repeatable.
+  // A fuse starts when it first spots the player: full speed, then slowing, then still, then
+  // detonation. Stuns and shoves hold the fuse where it is.
+  fuse: {
+    run: function (enemy, player, room) {
+      const target = enemy.getTarget(player, room);
+      if (!target && enemy.fuse === 0) {
+        return;
+      }
+      const { chaseFrames, slowFrames, stopFrames } = enemy.type;
+      enemy.fuse++;
+      if (enemy.fuse >= chaseFrames + slowFrames + stopFrames) {
+        enemy.selfDestructed = true;
+        enemy.loseHealth(enemy.health);
+        return;
+      }
+      const pace = Math.min(1, Math.max(0, (chaseFrames + slowFrames - enemy.fuse) / slowFrames));
+      if (!target || pace === 0) {
+        return;
+      }
+      const step = target.sub(enemy.getCenter()).setMag(enemy.getSpeed() * pace);
+      step.rotate(Math.sin(enemy.age / ENEMY_WOBBLE_TIME) * ENEMY_WOBBLE_ANGLE);
+      moveWithCollision(enemy, step.x, step.y, room);
+    }
+  },
+
   erratic: {
     run: function (enemy, player, room) {
       const target = enemy.getTarget(player, room);
@@ -111,6 +181,70 @@ const ENEMY_MOVES = Object.freeze({
       const step = target.sub(enemy.getCenter()).setMag(enemy.getSpeed());
       step.rotate(Math.sin(enemy.age / ENEMY_WOBBLE_TIME) * ENEMY_WOBBLE_ANGLE);
       moveWithCollision(enemy, step.x, step.y, room);
+    }
+  },
+
+  // The Moss Wyrm, like the Skull Cavern serpent: it flies through walls and off the edge of the
+  // map. It steers toward the player with a limited turn rate (so it swings wide and overshoots),
+  // then every so often locks onto the player's spot and sweeps straight across the room and out
+  // the far side, and has to curve back around. It always knows where the player is.
+  // type.serpentTurn is radians turned per frame, serpentChase and serpentPass the frames of each
+  // half of the cycle, serpentBoost how much faster a pass is. A phase may override the frames.
+  serpent: {
+    direct: true,
+    run: function (enemy, player, room) {
+      if (!player) {
+        return;
+      }
+      const type = enemy.type;
+      const phase = enemy.getPhase() || {};
+      const toPlayer = enemy.directionTo(player);
+      const aim = Math.atan2(toPlayer.y, toPlayer.x); // radians, whatever angle mode p5 is in
+      const mem = enemy.memory.serpent || (enemy.memory.serpent = {
+        heading: aim, passing: false, timer: type.serpentChase
+      });
+      mem.timer--;
+      if (mem.timer <= 0) {
+        mem.passing = !mem.passing;
+        mem.timer = mem.passing ? (phase.serpentPass || type.serpentPass) : (phase.serpentChase || type.serpentChase);
+        if (mem.passing) {
+          mem.heading = aim; // lock on, and fly straight through wherever the player stood
+        }
+      }
+      if (!mem.passing) {
+        let diff = aim - mem.heading;
+        diff = Math.atan2(Math.sin(diff), Math.cos(diff)); // shortest way round
+        const turn = Math.min(Math.abs(diff), type.serpentTurn * enemy.statuses.getSpeedFactor());
+        mem.heading += Math.sign(diff) * turn;
+        // A gentle weave while it hunts, so it snakes instead of flying a flat curve.
+        mem.heading += Math.sin(enemy.age / 12) * 0.02;
+      }
+      const speed = enemy.getSpeed() * (mem.passing ? type.serpentBoost : 1);
+      enemy.facingAngle = mem.heading;
+      moveWithCollision(enemy, Math.cos(mem.heading) * speed, Math.sin(mem.heading) * speed, room);
+    },
+    interrupt: function () {}
+  },
+
+  // Radishes pick a direction at random and scurry in it for a short stretch.
+  radish: {
+    roams: true,
+    run: function (enemy, player, room) {
+      if (!enemy.radishLanded) {
+        return;
+      }
+      enemy.memory.radishTimer = (enemy.memory.radishTimer || 0) - 1;
+      if (!enemy.memory.radishDir || enemy.memory.radishTimer <= 0) {
+        enemy.memory.radishDir = p5.Vector.fromAngle(enemy.rng() * Math.PI * 2)
+          .setMag(enemy.getSpeed());
+        enemy.memory.radishTimer = 30 + Math.floor(enemy.rng() * 31);
+      }
+      const before = enemy.pos.copy();
+      moveWithCollision(enemy, enemy.memory.radishDir.x, enemy.memory.radishDir.y, room);
+      if (enemy.pos.dist(before) < 0.01) {
+        enemy.memory.radishDir = null;
+        enemy.memory.radishTimer = 0;
+      }
     }
   },
 
@@ -313,24 +447,141 @@ function wanderMemory(enemy) {
   return enemy.memory.wander;
 }
 
-// What a bouncer remembers: the axis it is closing in along, and the sidestep it is in the middle of.
+const BALLROG = Object.freeze({
+  stalkFrames: 100, windupFrames: 45, chargeFrames: 180, dizzyFrames: 90,
+  stalkPace: 0.6, chargePace: 3, windupTurn: 6, // times his speed and his spinRate
+  bounces: 2, enragedBounces: 3 // walls a charge comes off; more below half health
+});
+
+// One frame of Ballrog on his own. Each wall a charge hits throws out a ring of fire (the
+// ballrogBurst attack). While dizzy he does not turn, so the player can get behind him.
+function ballrogStep(enemy, player, room) {
+  const memory = enemy.memory.ballrog
+    || (enemy.memory.ballrog = { mode: "stalk", timer: BALLROG.stalkFrames });
+  const pace = enemy.speed * enemy.statuses.getSpeedFactor();
+  const turn = (factor) => {
+    enemy.spinAngle = (enemy.spinAngle + enemy.type.spinRate * factor) % (Math.PI * 2);
+  };
+  const next = (mode, timer) => Object.assign(memory, { mode, timer });
+  memory.timer--;
+  if (memory.mode === "stalk") {
+    turn(1);
+    const step = player.getCenter().sub(enemy.getCenter()).setMag(pace * BALLROG.stalkPace);
+    moveWithCollision(enemy, step.x, step.y, room);
+    if (memory.timer <= 0) {
+      next("windup", BALLROG.windupFrames);
+    }
+  } else if (memory.mode === "windup") {
+    turn(BALLROG.windupTurn); // the warning: he revs up on the spot
+    if (memory.timer <= 0) {
+      memory.dir = player.getCenter().sub(enemy.getCenter()).normalize();
+      memory.bounces = enemy.health < enemy.maxHealth / 2 ? BALLROG.enragedBounces : BALLROG.bounces;
+      next("charge", BALLROG.chargeFrames);
+    }
+  } else if (memory.mode === "charge") {
+    turn(BALLROG.windupTurn);
+    let bounced = false;
+    for (const axis of ["x", "y"]) {
+      const step = memory.dir[axis] * pace * BALLROG.chargePace;
+      const before = enemy.pos[axis];
+      moveWithCollision(enemy, axis === "x" ? step : 0, axis === "y" ? step : 0, room);
+      if (Math.abs(enemy.pos[axis] - before - step) >= 0.01) {
+        memory.dir[axis] *= -1;
+        bounced = true;
+      }
+    }
+    if (bounced) {
+      enemy.memory.burst = true;
+      memory.bounces--;
+    }
+    if (memory.bounces <= 0 || memory.timer <= 0) {
+      next("dizzy", BALLROG.dizzyFrames);
+    }
+  } else if (memory.timer <= 0) {
+    next("stalk", BALLROG.stalkFrames);
+  }
+}
+
+// One frame of a spinner: turn, travel if launched, and reflect whichever direction is blocked.
+function spinStep(enemy, room, stayStill = false) {
+  if (enemy.spinDecelerationTimer > 0) {
+    enemy.spinDecelerationTimer--;
+    enemy.spinMomentum = enemy.spinDecelerationTimer / ENEMY_SPIN_DECELERATION_FRAMES;
+    if (enemy.spinDecelerationTimer === 0) {
+      enemy.spinMomentum = 0;
+      enemy.spinVelocity = null;
+      enemy.spinLevel = 0;
+    }
+  }
+  const statusFactor = enemy.statuses.getSpeedFactor();
+  const spinLevelFactor = enemy.getSpinFactor();
+  const spinFactor = statusFactor * (1 + (spinLevelFactor - 1) * enemy.spinMomentum);
+  enemy.spinAngle = (enemy.spinAngle + enemy.type.spinRate * spinFactor) % (Math.PI * 2);
+  if (!enemy.spinVelocity || stayStill) {
+    return;
+  }
+  const movementFactor = spinLevelFactor * statusFactor * enemy.spinMomentum;
+  const speed = enemy.speed * movementFactor;
+  for (const axis of ["x", "y"]) {
+    const step = enemy.spinVelocity[axis] * speed;
+    const before = enemy.pos[axis];
+    moveWithCollision(enemy, axis === "x" ? step : 0, axis === "y" ? step : 0, room);
+    if (Math.abs(enemy.pos[axis] - before - step) < 0.01) {
+      continue;
+    }
+    const side = axis === "x" ? (step > 0 ? "E" : "W") : (step > 0 ? "S" : "N");
+    if (touchesWallSpikes(enemy, room, side) && enemy.type.damageOnlyFrom === "wallSpikes") {
+      enemy.takeDamage(1, null, null, { source: "wallSpikes" });
+      enemy.spinDecelerationTimer = ENEMY_SPIN_DECELERATION_FRAMES;
+    } else if (enemy.spinDecelerationTimer === 0) {
+      enemy.spinLevel = 0;
+    }
+    enemy.spinVelocity[axis] *= -1;
+  }
+}
+
+// True when the enemy is up against a spiked stretch of the room's outer wall on this side.
+function touchesWallSpikes(enemy, room, side) {
+  const ts = room && room.tileSize;
+  return ((room && room.wallSpikes) || []).some((spike) => {
+    if (spike.side !== side) {
+      return false;
+    }
+    const alongX = side === "N" || side === "S";
+    const start = alongX ? room.x + spike.col * ts : room.y + spike.row * ts;
+    const from = alongX ? enemy.pos.x : enemy.pos.y;
+    const size = alongX ? enemy.length : enemy.width;
+    // An interior wall elsewhere does not count; check the distance from the outer wall's inner face.
+    const face = side === "N" ? enemy.pos.y - (room.y + (spike.row + 1) * ts)
+      : side === "S" ? room.y + spike.row * ts - (enemy.pos.y + enemy.width)
+      : side === "W" ? enemy.pos.x - (room.x + (spike.col + 1) * ts)
+      : room.x + spike.col * ts - (enemy.pos.x + enemy.length);
+    return Math.abs(face) < ts && from < start + ts && from + size > start;
+  });
+}
+
+// What a bouncer remembers: the axis it is closing in along.
 function bounceMemory(enemy) {
   if (!enemy.memory.bounce) {
-    enemy.memory.bounce = { axis: null, sidestepFrames: 0, sidestepX: 0, sidestepY: 0, sidestepSide: 1 };
+    enemy.memory.bounce = { axis: null };
   }
   return enemy.memory.bounce;
 }
 
 const ENEMY_BOUNCE_SLACK = 12; // pixels the other axis must be ahead before a bouncer switches to it
-const ENEMY_SIDESTEP_FRAMES = 40; // how long a bouncer keeps edging around something that blocked it
 
 // Moves a bouncer one step along (stepX, stepY) and makes it face that way. False if it is blocked.
 function bounceMove(enemy, stepX, stepY, room) {
   const x = enemy.pos.x;
   const y = enemy.pos.y;
   const speed = enemy.getSpeed();
-  moveWithCollision(enemy, stepX * speed, stepY * speed, room);
-  if (enemy.pos.x === x && enemy.pos.y === y) {
+  const dx = stepX * speed;
+  const dy = stepY * speed;
+  moveWithCollision(enemy, dx, dy, room);
+  if (
+    Math.abs(enemy.pos.x - x - dx) > 0.000001 ||
+    Math.abs(enemy.pos.y - y - dy) > 0.000001
+  ) {
     return false;
   }
   enemy.faceDirection(stepX, stepY); // look where it is bouncing
@@ -338,8 +589,7 @@ function bounceMove(enemy, stepX, stepY, room) {
 }
 
 // One step of a bouncer toward its target: along one axis, switching axis only when the other
-// is clearly further, so it does not zigzag. When something blocks the way it edges around it
-// (toward the player's side, or a remembered side if they are straight behind it) for a while.
+// is clearly further, so it does not zigzag. A blocked step follows the tile route around walls.
 function bounceStep(enemy, player, room) {
   const bounce = bounceMemory(enemy);
   const target = enemy.getTarget(player, room);
@@ -349,20 +599,16 @@ function bounceStep(enemy, player, room) {
     return;
   }
   enemy.setState("bounce", 0); // the sprite bounces while it is in this state
+  const speed = enemy.getSpeed();
+  if (enemy.route && enemy.route.length > 0) {
+    enemy.walkTileRoute(target, room, speed);
+    return;
+  }
   const center = enemy.getCenter();
   const dx = target.x - center.x;
   const dy = target.y - center.y;
-  const speed = enemy.getSpeed();
   if (Math.abs(dx) < speed && Math.abs(dy) < speed) {
     return; // on top of the target
-  }
-  if (bounce.sidestepFrames > 0) {
-    bounce.sidestepFrames--;
-    if (bounceMove(enemy, bounce.sidestepX, bounce.sidestepY, room)) {
-      return;
-    }
-    bounce.sidestepFrames = 0;
-    bounce.sidestepSide = -bounce.sidestepSide; // blocked that way too, so try the other way next
   }
   let horizontal = bounce.axis === "x";
   if (
@@ -381,21 +627,21 @@ function bounceStep(enemy, player, room) {
   const sx = Math.sign(dx);
   const sy = Math.sign(dy);
   if (bounceMove(enemy, horizontal ? sx : 0, horizontal ? 0 : sy, room)) {
+    enemy.route = null;
+    enemy.routeGoal = null;
+    enemy.routeAge = 0;
     return;
   }
-  const sideX = horizontal ? 0 : sx || bounce.sidestepSide;
-  const sideY = horizontal ? sy || bounce.sidestepSide : 0;
-  if (bounceMove(enemy, sideX, sideY, room)) {
-    bounce.sidestepX = sideX;
-    bounce.sidestepY = sideY;
-    bounce.sidestepFrames = ENEMY_SIDESTEP_FRAMES;
-  } else {
-    bounce.sidestepSide = -bounce.sidestepSide;
-  }
+  enemy.walkTileRoute(target, room, speed);
 }
 
 // One frame of the hop cycle. dashState is the state name used while dashing.
 function hopStep(enemy, player, room, dashState) {
+  const attack = enemy.getAttack();
+  if (attack && (enemy.state === "windup" || enemy.state === "recover"
+      || (attack.kind === "pound" && enemy.state === "attack"))) {
+    return;
+  }
   const type = enemy.type;
   if (enemy.state === dashState) {
     if (enemy.stateTimer > 0) {
@@ -404,6 +650,10 @@ function hopStep(enemy, player, room, dashState) {
       enemy.memory.hopDir = null;
       enemy.setState("idle", type.hopRest);
     }
+    return;
+  }
+  // A dash mover that also shoots stands still for its attack, or the dash would overwrite the windup.
+  if (enemy.state === "windup" || enemy.state === "attack" || enemy.state === "recover") {
     return;
   }
   const target = enemy.stateTimer > 0 ? null : enemy.getTarget(player, room);
@@ -491,6 +741,14 @@ function nextVolley(enemy, attack) {
   return attack.volleys[turn % attack.volleys.length];
 }
 
+// The i-th entry of a volley's list, going round, or the fallback when it has no list.
+function volleyEntry(list, i, fallback) {
+  if (!list) {
+    return fallback;
+  }
+  return list[i % list.length];
+}
+
 // Builds the projectiles for one volley along aim.
 function fireShots(enemy, aim, attack) {
   const center = enemy.getCenter();
@@ -498,26 +756,74 @@ function fireShots(enemy, aim, attack) {
   const count = volley.count;
   const step = (volley.spread * Math.PI) / 180;
   const shots = [];
+  let symbol = enemy.lastSymbol;
   for (let i = 0; i < count; i++) {
     if (volley.gap && Math.abs(i - (count - 1) / 2) < volley.gap / 2) {
       continue; // the opening in a ring, on the line to the player so there is always a way through
     }
     const dir = aim.copy();
     dir.rotate((i - (count - 1) / 2) * step);
-    const shot = new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
+    let shot = null;
+    if (attack.reflect) {
+      // a volley can give each orb its own speed and kind, so they arrive apart and look apart
+      const speed = volleyEntry(volley.speeds, i, attack.speed);
+      const kind = volleyEntry(volley.kinds, i, "blue");
+      shot = new MirrorOrb(center.x, center.y, dir, attack.damage, speed, enemy, attack.reflect,
+        kind);
+    } else if (attack.projectile === "boulder") {
+      shot = new BoulderProjectile(center.x, center.y, dir, attack.damage, attack.speed);
+    } else {
+      shot = new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
+    }
     shot.color = attack.color.slice(); // a copy, so the table is never shared
     shot.shooter = enemy.typeName; // the view looks up this type's shot art, and animates it from shot.age
     if (attack.shotHeight !== undefined) {
       shot.height = attack.shotHeight; // taller than the player can jump, or lower
     }
+    if (attack.symbols) {
+      // never the one before, so a volley and the next volley are all different
+      const n = attack.symbols.length;
+      let index = Math.floor(enemy.rng() * n);
+      if (n > 1 && attack.symbols[index] === symbol) {
+        index = (index + 1) % n;
+      }
+      symbol = attack.symbols[index];
+      shot.symbol = symbol;
+    }
     shots.push(shot);
   }
+  enemy.lastSymbol = symbol;
   return shots;
 }
 
-// Every summon.every-th shot, calls summon.count minions in on the floor around the shooter, as
-// long as fewer than summon.max of its own are alive. They fade in harmless and drop nothing.
+function randomRoomFloorSpots(room, type) {
+  const tileSize = room.tileSize;
+  const cols = Math.floor(room.width / tileSize);
+  const rows = Math.floor(room.height / tileSize);
+  const spots = [];
+  for (let row = 1; row < rows - 1; row++) {
+    for (let col = 1; col < cols - 1; col++) {
+      if (room.getTile(col, row) !== TILE.FLOOR) {
+        continue;
+      }
+      if (room.canStandAt && !room.canStandAt(col, row)) {
+        continue;
+      }
+      spots.push({
+        x: room.x + col * tileSize + (tileSize - type.length) / 2,
+        y: room.y + row * tileSize + (tileSize - type.width) / 2
+      });
+    }
+  }
+  return spots;
+}
+
+// Every summon.every-th shot, calls summon.count minions, as long as fewer than summon.max of its
+// own are alive. Most fade in around the shooter; special attacks can scatter them across the room.
 function summonMinions(enemy, summon, room) {
+  if (!room) {
+    return;
+  }
   enemy.summonTurn = (enemy.summonTurn || 0) + 1;
   if (enemy.summonTurn % summon.every !== 0) {
     return;
@@ -527,17 +833,39 @@ function summonMinions(enemy, summon, room) {
   const alive = () => enemy.minions.filter((m) => m.typeName === summon.minion).length;
   const center = enemy.getCenter();
   const type = ENEMY_TYPES[summon.minion];
+  const spots = summon.spawnAnywhere ? randomRoomFloorSpots(room, type) : null;
   for (let i = 0; i < summon.count && alive() < summon.max; i++) {
-    const angle = enemy.summonTurn * 1.3 + i * Math.PI; // a different side each time
-    const x = center.x + Math.cos(angle) * 72;
-    const y = center.y + Math.sin(angle) * 72;
-    const col = Math.floor((x - room.x) / room.tileSize);
-    const row = Math.floor((y - room.y) / room.tileSize);
-    if (room.getTile(col, row) !== TILE.FLOOR) {
-      continue;
+    let x;
+    let y;
+    if (spots) {
+      if (spots.length === 0) {
+        break;
+      }
+      const spot = spots.splice(Math.floor(enemy.rng() * spots.length), 1)[0];
+      x = spot.x + type.length / 2;
+      y = spot.y + type.width / 2;
+    } else {
+      const angle = enemy.summonTurn * 1.3 + i * Math.PI; // a different side each time
+      x = center.x + Math.cos(angle) * 72;
+      y = center.y + Math.sin(angle) * 72;
+      const col = Math.floor((x - room.x) / room.tileSize);
+      const row = Math.floor((y - room.y) / room.tileSize);
+      if (typeof room.getTile === "function" && room.getTile(col, row) !== TILE.FLOOR) {
+        continue;
+      }
     }
-    const minion = createEnemy(summon.minion, x - type.length / 2, y - type.width / 2, true);
+    const minion = createEnemy(
+      summon.minion,
+      x - type.length / 2,
+      y - type.width / 2,
+      summon.spawnEffect !== false
+    );
     minion.summoned = true;
+    if (minion.type.move === "radish") {
+      minion.z = summon.dropHeight || 64;
+      minion.vz = -1.8;
+      minion.radishLanded = false;
+    }
     enemy.minions.push(minion);
     room.enemies.push(minion);
   }
@@ -585,10 +913,213 @@ function faceAttackDirection(enemy, dx, dy) {
   }
 }
 
+// A pound is a jump with three parts. The enemy rises and flies to the spot where the player stood
+// when it took off (the first air - lock frames), hangs over that spot for a moment, and then
+// drops. It never steers toward the player in the air, so the player can walk out from under it.
+const POUND_DROP_FRAMES = 8; // the last frames of the jump are the straight drop
+
+function poundHeight(pound, timer) {
+  const travel = Math.max(1, pound.air - pound.lock);
+  const elapsed = pound.air - timer;
+  if (elapsed <= 0 || timer <= 0) {
+    return 0;
+  }
+  if (elapsed < travel) {
+    const t = elapsed / travel;
+    return pound.peak * (1 - (1 - t) * (1 - t)); // eases up to the peak
+  }
+  const drop = Math.min(POUND_DROP_FRAMES, pound.lock);
+  if (timer > drop) {
+    return pound.peak; // hanging over the spot
+  }
+  const fall = timer / drop;
+  return pound.peak * (1 - (1 - fall) * (1 - fall));
+}
+
+// Where a pound may land: the spot where the player stood, unless that is over a pit. A pit
+// would swallow the enemy, so then it lands on the nearest ground on the way back to where it
+// took off from. The jump itself flies over pits.
+function poundLandingSpot(enemy, target, room) {
+  if (!room || typeof room.isPitAt !== "function" || !room.isPitAt(target.x, target.y)) {
+    return target;
+  }
+  const start = enemy.getCenter();
+  const length = start.dist(target);
+  for (let walked = 4; walked < length; walked += 4) {
+    const spot = p5.Vector.lerp(target, start, walked / length);
+    if (!room.isPitAt(spot.x, spot.y) && !room.isWallAt(spot.x, spot.y)) {
+      return spot;
+    }
+  }
+  return start;
+}
+
 // An attack is an object:
 //   run(enemy, player, room)  runs once per frame and returns an array of new projectiles, often empty
 //   interrupt(enemy, attack)  what a hit does to the enemy while it is winding the attack up
 const ENEMY_ATTACKS = Object.freeze({
+  pound: {
+    run: function (enemy, player, room, attackOverride) {
+      const attack = attackOverride || enemy.getAttack();
+      const memory = enemy.memory;
+      if (stillRecovering(enemy)) {
+        return [];
+      }
+      if (enemy.state === "attack") {
+        if (enemy.stateTimer > attack.lock) {
+          // Flying to the spot picked at takeoff: the target never follows the player.
+          const step = memory.poundTarget.copy().sub(enemy.getCenter()).div(enemy.stateTimer - attack.lock);
+          if (room) {
+            moveWithCollision(enemy, step.x, step.y, room);
+          } else {
+            enemy.pos.add(step);
+          }
+          return [];
+        }
+        if (enemy.stateTimer > 0) {
+          return []; // hanging over the spot, then dropping
+        }
+        const center = enemy.getCenter();
+        const zone = new StompZone(center.x, center.y, attack.damage, attack.size);
+        zone.shooter = enemy.typeName;
+        enemy.setState("recover", attack.recover);
+        return [zone];
+      }
+      if (enemy.state === "windup") {
+        if (enemy.stateTimer > 0) {
+          return [];
+        }
+        memory.poundTarget = poundLandingSpot(enemy, player.getCenter(), room);
+        enemy.setState("attack", attack.air);
+        return [];
+      }
+      if (enemy.state !== "idle" || enemy.attackTimer > 0 || !enemy.canSee(player, room)) {
+        return [];
+      }
+      if (enemy.getCenter().dist(player.getCenter()) > attack.range) {
+        return [];
+      }
+      enemy.attackTimer = attack.cooldown;
+      enemy.setState("windup", attack.windup);
+      return [];
+    },
+
+    interrupt: function () {}
+  },
+
+  hypnosis: {
+    run: function (enemy, player, room) {
+      const attack = enemy.getAttack();
+      const memory = enemy.memory;
+      const sendRing = () => {
+        const toPlayer = player.getCenter().x - enemy.getCenter().x;
+        memory.hypnoSide = Math.abs(toPlayer) >= 1 ? Math.sign(toPlayer) : (memory.hypnoSide || 1);
+        const center = enemy.getCenter();
+        const ring = new HypnoRingProjectile(center.x + memory.hypnoSide * enemy.length / 2, center.y,
+          memory.hypnoSide, attack.speed, attack.duration);
+        ring.shooter = enemy.typeName;
+        return ring;
+      };
+      if (stillRecovering(enemy)) {
+        const elapsed = attack.recover - enemy.stateTimer;
+        if (enemy.stateTimer > HYPNO_REVERSE_FRAMES && elapsed > 0 && elapsed % attack.interval === 0) {
+          return [sendRing()];
+        }
+        return [];
+      }
+      if (enemy.state === "windup") {
+        if (enemy.stateTimer > 0) {
+          return [];
+        }
+        finishAttack(enemy, attack);
+        return [sendRing()];
+      }
+      if (enemy.state !== "idle" || enemy.attackTimer > 0) {
+        return [];
+      }
+      const toPlayer = player.getCenter().sub(enemy.getCenter());
+      if (Math.abs(toPlayer.x) < 1 || Math.abs(toPlayer.x) > attack.range
+          || Math.abs(toPlayer.y) > attack.reach || !enemy.canSee(player, room)) {
+        return [];
+      }
+      enemy.attackTimer = attack.cooldown;
+      memory.hypnoSide = Math.sign(toPlayer.x);
+      enemy.setState("windup", attack.windup);
+      return [];
+    },
+
+    interrupt: function (enemy, attack) {
+      enemy.setState("idle", 0);
+      enemy.memory.hypnoSide = 0;
+      enemy.attackTimer = Math.max(enemy.attackTimer, Math.ceil(attack.cooldown / 2));
+    }
+  },
+
+  // Guardener: telegraphs a ground slam, then sends out one expanding ground ring and summons radishes.
+  guardenerSlam: {
+    run: function (enemy, player, room) {
+      const attack = enemy.getAttack();
+      if (enemy.state === "recover") {
+        const waves = enemy.memory.guardenerWaves || [];
+        const minions = enemy.memory.guardenerRadishes || [];
+        const wavesGone = waves.every((wave) => !wave.alive);
+        const radishesLanded = minions.every((radish) => radish.isDead() || radish.radishLanded);
+        if (wavesGone && radishesLanded) {
+          enemy.setState("idle", 0);
+          enemy.memory.guardenerWaves = [];
+          enemy.memory.guardenerRadishes = [];
+        }
+        return [];
+      }
+      if (enemy.state === "windup") {
+        if (enemy.stateTimer > 0) {
+          return [];
+        }
+        finishAttack(enemy, attack);
+        const center = enemy.getCenter();
+        const wave = new GuardenerShockwave(
+          center.x,
+          center.y + enemy.width / 2,
+          attack.damage,
+          2.5
+        );
+        const waves = [wave];
+        waves.forEach((wave) => wave.shooter = enemy.typeName);
+        enemy.memory.guardenerWaves = waves;
+        if (attack.summon) {
+          summonMinions(enemy, attack.summon, room);
+        }
+        enemy.memory.guardenerRadishes = enemy.minions ? enemy.minions.filter((radish) =>
+          radish.typeName === "Radish" && !radish.isDead()
+        ) : [];
+        return waves;
+      }
+      if (enemy.attackTimer > 0 || (room && enemy.canSee && !enemy.canSee(player, room))) {
+        return [];
+      }
+      enemy.attackTimer = attack.cooldown;
+      enemy.setState("windup", attack.windup);
+      return [];
+    },
+    interrupt: function (enemy, attack) {
+      enemy.setState("idle", 0);
+      enemy.attackTimer = Math.max(enemy.attackTimer, Math.ceil(attack.cooldown / 2));
+    }
+  },
+
+  // A ring of shots each time Ballrog's charge hits a wall.
+  ballrogBurst: {
+    run: function (enemy, player, room) {
+      if (!enemy.memory.burst) {
+        return [];
+      }
+      enemy.memory.burst = false;
+      const aim = player.getCenter().sub(enemy.getCenter());
+      return fireShots(enemy, aim, enemy.getAttack());
+    },
+    interrupt: function () {} // hits do not stop it
+  },
+
   // Fires count projectiles at the player, spread degrees apart, once the cooldown is over.
   // Needs a clear line of sight. Optional attack.windup frames telegraph the shot (the enemy
   // shakes and the aim is locked when the windup starts), attack.lead from 0 to 1 aims ahead of
@@ -598,6 +1129,29 @@ const ENEMY_ATTACKS = Object.freeze({
     run: function (enemy, player, room) {
       const attack = enemy.getAttack();
       const memory = enemy.memory;
+      if (attack.slam && memory.activeAttack === "slam") {
+        if (stillRecovering(enemy)) {
+          return []; // landed, and getting up
+        }
+        if (enemy.state === "idle") {
+          // The pound is over (it started on an earlier frame, so idle means it finished). It must
+          // end here whatever attackTimer says: a pound can outlast its own cooldown, and a ready
+          // timer would start another pound, and another, without ever shooting again. Letting
+          // pound.run see the end of the recovery itself would start the next pound at once.
+          memory.activeAttack = null;
+          enemy.attackTimer = Math.max(enemy.attackTimer, Math.ceil(attack.slam.cooldown / 2));
+        } else {
+          return ENEMY_ATTACKS.pound.run(enemy, player, room, attack.slam);
+        }
+      }
+      if (attack.slam && enemy.state === "idle" && enemy.attackTimer === 0
+          && memory.nextAttack === "slam" && enemy.canSee(player, room)
+          && enemy.getCenter().dist(player.getCenter()) <= attack.slam.range) {
+        memory.activeAttack = "slam";
+        memory.nextAttack = "shoot";
+        memory.shotsSinceSlam = 0;
+        return ENEMY_ATTACKS.pound.run(enemy, player, room, attack.slam);
+      }
       if (enemy.state === "windup" && !(attack.windup > 0)) {
         enemy.setState("idle", 0); // a phase swapped to an attack with no windup
       }
@@ -623,6 +1177,11 @@ const ENEMY_ATTACKS = Object.freeze({
         }
         return volley;
       }
+      // A dash mover that also shoots never starts a shot in the middle of a dash.
+      const dash = ENEMY_MOVES[enemy.getMoveName()].dashState;
+      if (dash && enemy.state === dash) {
+        return [];
+      }
       const sees = enemy.canSee(player, room);
       if (attack.stare) {
         memory.stareFrames = sees ? (memory.stareFrames || 0) + 1 : 0; // starts over when sight is lost
@@ -641,6 +1200,14 @@ const ENEMY_ATTACKS = Object.freeze({
         return []; // not lined up yet: wait, and shoot the moment the player steps into the line
       }
       enemy.attackTimer = attack.cooldown;
+      if (attack.slam) {
+        // The pound comes up only after slam.every shots (default 1: after every shot), so it is
+        // rarer than the shooting. If the player is out of range when it is due, it stays due.
+        memory.shotsSinceSlam = (memory.shotsSinceSlam || 0) + 1;
+        if (memory.shotsSinceSlam >= (attack.slam.every || 1)) {
+          memory.nextAttack = "slam";
+        }
+      }
       memory.stareFrames = 0;
       faceAttackDirection(enemy, aim.x, aim.y);
       if (attack.windup > 0) {
@@ -658,6 +1225,10 @@ const ENEMY_ATTACKS = Object.freeze({
 
     // A hit breaks the telegraphed shot, and the shooter waits a while before the next.
     interrupt: function (enemy, attack) {
+      if (enemy.memory.activeAttack === "slam" && attack.slam) {
+        ENEMY_ATTACKS.pound.interrupt(enemy, attack.slam);
+        return;
+      }
       enemy.setState("idle", 0);
       enemy.memory.aimDir = null;
       enemy.attackTimer = Math.max(enemy.attackTimer, Math.ceil(attack.cooldown / 2));

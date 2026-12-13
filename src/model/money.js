@@ -152,7 +152,7 @@ function attackPower(attack) {
   if (attack.kind === "shoot") {
     shots = attack.volleys ? Math.max(...attack.volleys.map((volley) => volley.count)) : attack.count || 1;
   }
-  return attack.damage * shots;
+  return (typeof attack.damage === "number" ? attack.damage : 0) * shots;
 }
 
 // A number for how dangerous an enemy type is: its health, twice its contact damage, its best
@@ -186,6 +186,22 @@ function moneyFitsAt(room, x, y, w, h) {
   return points.every(([px, py]) => !room.isWallAt(px, py) && !room.isPitAt(px, py));
 }
 
+// Where a dead enemy's drops start. An enemy that flies through walls (the Moss Wyrm) can die outside
+// the room, so the point is pulled back inside the walls, where the player can reach it. Without a
+// room (or for a room with no size) the enemy's own middle is used.
+function dropPoint(enemy, room) {
+  const center = enemy.getCenter();
+  if (!room || !room.tileSize || !room.width || !room.height) {
+    return center;
+  }
+  const inset = room.tileSize;
+  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+  return {
+    x: clamp(center.x, room.x + inset, room.x + room.width - inset),
+    y: clamp(center.y, room.y + inset, room.y + room.height - inset),
+  };
+}
+
 // Makes the money a dead enemy drops and returns it (the caller adds it to room.items). Every
 // piece starts on the enemy's middle and is tossed out in its own direction, so a pile fans out
 // around the spot where the enemy died. An enemy that fell into a pit leaves nothing.
@@ -194,23 +210,23 @@ function dropMoneyFor(enemy, room, rng = Math.random) {
     return [];
   }
   const pieces = makeChange(rollGoldDrop(enemy, rng));
-  const center = enemy.getCenter();
+  const center = dropPoint(enemy, room);
   // The money comes out of the middle of the enemy's body, however tall it is.
   const startHeight = Math.max(MONEY_START_HEIGHT, enemy.z + enemy.height / 2);
   return tossMoney(pieces, center.x, center.y, rng, startHeight);
 }
 
 // The weapon a dead elite or boss drops, as a list for room.items. Enemies without a lootTable,
-// and enemies that fell into a pit, drop none.
-function dropGearFor(enemy, depth, rng = Math.random) {
+// and enemies that fell into a pit, drop none. Pass the room to keep the drop inside its walls.
+function dropGearFor(enemy, depth, rng = Math.random, room = null) {
   const table = LOOT_TABLES[enemy.type.lootTable];
   if (!table || enemy.fell) {
     return [];
   }
-  const center = enemy.getCenter();
+  const center = dropPoint(enemy, room);
   const weapon = generateWeapon(rng, { depth, source: table.source });
   const half = ITEM_DROP_SIZE / 2;
-  return [makeWeaponDrop(center.x - half, center.y - half, weapon)];
+  return [makeChoiceDrop(center.x - half, center.y - half, weapon)];
 }
 
 // Makes drops for the given money ids (a list from makeChange), all starting in the air on the point

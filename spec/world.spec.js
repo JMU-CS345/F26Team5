@@ -975,7 +975,8 @@ describe("generateDungeon", () => {
   it("sometimes puts several doors on one wall, to the same room or to different rooms", () => {
     let sameRoom = 0;
     let differentRooms = 0;
-    for (const seed of SEEDS) {
+    // Room-pool changes shift which seeds exercise this rare layout.
+    for (const seed of Array.from({ length: 800 }, (_, i) => i + 1)) {
       for (const r of make(seed).rooms) {
         for (const side of ["N", "E", "S", "W"]) {
           const targets = r.exits.filter((e) => e.side === side).map((e) => e.toId);

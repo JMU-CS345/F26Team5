@@ -1059,7 +1059,9 @@ describe("the three dungeons", function () {
           expect(dungeon.name).toBe(definition.name);
           expect(dungeon.rooms.length).toBe(definition.roomCount);
           for (const room of dungeon.rooms) {
-            expect(definition.rooms).toContain(room.template.name);
+            if (!room.isCave) {
+              expect(definition.rooms).toContain(room.template.name); // caves are made fresh
+            }
             expect(room.healthScale).toBe(definition.healthScale);
             expect(room.tileTint).toEqual(definition.tileTint);
           }
@@ -1088,16 +1090,13 @@ describe("the three dungeons", function () {
     });
 
     it("gives later dungeons enemies with more health, boss included", function () {
-      const healthOf = (stage, role) => {
-        const dungeon = generateDungeonFor(stage, { seed: 4, screenX: 320, screenY: 160 });
-        const room = role === "boss" ? dungeon.boss : dungeon.rooms.find((r) => r.role === "normal" && r.template.rows.join("").match(/[JZSB]/));
+      // whichever boss the dungeon rolled, it has its type's health times the dungeon's healthScale
+      [0, 1, 2].forEach((stage) => {
+        const room = generateDungeonFor(stage, { seed: 4, screenX: 320, screenY: 160 }).boss;
         room.spawnEnemies();
-        return room.enemies.map((e) => e.maxHealth);
-      };
-      const demon = ENEMY_TYPES.DemonKnight.maxHealth;
-      expect(healthOf(0, "boss")).toContain(demon);
-      expect(healthOf(1, "boss")).toContain(Math.round(demon * DUNGEON_DEFINITIONS[1].healthScale));
-      expect(healthOf(2, "boss")).toContain(Math.round(demon * DUNGEON_DEFINITIONS[2].healthScale));
+        const boss = room.enemies.find((e) => e.type.boss);
+        expect(boss.maxHealth).toBe(Math.round(ENEMY_TYPES[boss.typeName].maxHealth * DUNGEON_DEFINITIONS[stage].healthScale));
+      });
       for (const e of generateDungeonFor(2, { seed: 4, screenX: 320, screenY: 160 }).boss.enemies) {
         expect(e.health).toBe(e.maxHealth);
       }
@@ -1106,9 +1105,10 @@ describe("the three dungeons", function () {
 
   describe("health scaling in a room", function () {
     it("leaves enemies as they are at the default scale", function () {
-      const room = generateDungeon({ seed: 6, screenX: 320, screenY: 160 }).boss;
+      const room = generateDungeonFor(0, { seed: 6, screenX: 320, screenY: 160 }).boss;
       room.spawnEnemies();
-      expect(room.enemies.find((e) => e.typeName === "DemonKnight").maxHealth).toBe(ENEMY_TYPES.DemonKnight.maxHealth);
+      const boss = room.enemies.find((e) => e.type.boss);
+      expect(boss.maxHealth).toBe(ENEMY_TYPES[boss.typeName].maxHealth);
     });
   });
 });

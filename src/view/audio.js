@@ -9,8 +9,26 @@ const SFX = Object.freeze({
   hurt: "assets/audio/hurt.ogg",
   pickup: "assets/audio/pickup.ogg",
   chest: "assets/audio/chest.ogg",
-  menu: "assets/audio/menu.ogg"
+  menu: "assets/audio/menu.ogg",
+  widow_armor_block: "assets/audio/widow_armor_block.wav",
+  widow_claw_break: "assets/audio/widow_claw_break.wav",
+  widow_crush: "assets/audio/widow_crush.wav",
+  widow_dash: "assets/audio/widow_dash.wav",
+  widow_dash_windup: "assets/audio/widow_dash_windup.wav",
+  widow_death: "assets/audio/widow_death.wav",
+  widow_fire_windup: "assets/audio/widow_fire_windup.wav",
+  widow_furnace_explosion: "assets/audio/widow_furnace_explosion.wav",
+  widow_grab: "assets/audio/widow_grab.wav",
+  widow_grapple_launch: "assets/audio/widow_grapple_launch.wav",
+  widow_mechanical_footstep: "assets/audio/widow_mechanical_footstep.wav",
+  widow_meltdown: "assets/audio/widow_meltdown.wav",
+  widow_retract: "assets/audio/widow_retract.wav",
+  widow_startup: "assets/audio/widow_startup.wav",
+  widow_steam: "assets/audio/widow_steam.wav",
+  widow_swing: "assets/audio/widow_swing.wav",
+  widow_wall_impact: "assets/audio/widow_wall_impact.wav"
 });
+const SFX_GAIN = Object.freeze({widow_mechanical_footstep: .32, widow_steam: .20, widow_armor_block: .55, widow_fire_windup: .55, widow_dash_windup: .55});
 const MUSIC_FILE = "assets/audio/music.wav";
 
 class GameAudio {
@@ -30,7 +48,7 @@ class GameAudio {
       return false;
     }
     // a new one each time, so a sound can overlap itself
-    const sound = this.load(path, this.settings.sfxVolume);
+    const sound = this.load(path, this.settings.sfxVolume * (SFX_GAIN[name] ?? 1));
     return this.start(sound);
   }
 

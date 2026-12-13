@@ -4,6 +4,9 @@
 const weaponIcons = {}; // art key -> image
 const weaponShotSheets = {}; // art key -> image
 const weaponChargedSheets = {}; // art key -> image, for weapons with a charged picture
+const weaponHeldSheets = {}; // art key -> image, when a held weapon uses a separate picture
+const weaponAttackSheets = {}; // art key -> image, for melee attack effects
+const weaponTrailSheets = {}; // art key -> image, for special-attack trails
 let slashEffectSheet = null;
 
 // Call once in setup(), with await.
@@ -16,6 +19,15 @@ async function loadWeaponSprites() {
     }
     if (art.chargedProjectile) {
       weaponChargedSheets[key] = await loadImageFile(art.chargedProjectile.sheet);
+    }
+    if (art.held) {
+      weaponHeldSheets[key] = await loadImageFile(art.held.sheet);
+    }
+    if (art.attackEffect) {
+      weaponAttackSheets[key] = await loadImageFile(art.attackEffect.sheet);
+    }
+    if (art.trailEffect) {
+      weaponTrailSheets[key] = await loadImageFile(art.trailEffect.sheet);
     }
   }
   slashEffectSheet = await loadImageFile(SLASH_EFFECT.sheet);
@@ -43,11 +55,86 @@ function drawWeaponShot(p) {
   return true;
 }
 
-// Draws the weapon in the player's hand, straight out from it (on the turning frame, where it would
-// be for another facing: see WINDUP_FACING), and during the sword's active
-// part the slash arc beside the blade. The weapon goes behind the player when it is on the up side (the
-// hand is on the far side of the body), so the sketch calls this twice: once with behind true
-// before drawing the player, and once with it false after.
+function getMeleeEffectAngle(effect, facing) {
+  if (effect.direction === "right") {
+    const angles = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 };
+    return angles[facing];
+  }
+  return FACING_ANGLE[facing] * Math.PI / 180;
+}
+
+function drawMeleeAttackEffect(player, art) {
+  const effect = art.attackEffect;
+  const phase = player.getSlashPhase();
+  if (!effect || !weaponAttackSheets[player.getMeleeWeapon().art]
+      || (effect.phase && phase !== effect.phase)
+      || (!effect.phase && phase !== "active")) {
+    return;
+  }
+  const sword = player.getMeleeWeapon();
+  const age = phase === "iceStab"
+    ? player.slashFrames - 1
+    : player.slashFrames - sword.swing.windup - 1;
+  const frame = getWeaponEffectFrame(effect, age);
+  const stab = phase === "iceStab"
+    ? getIceStabVisual(effect, player.slashFrames, sword.chargeAttack.activeFrames)
+    : null;
+  const center = player.getCenter();
+  const facing = player.facingVector();
+  const offset = stab ? stab.offset : effect.offset || 0;
+  const x = center.x + facing.x * offset;
+  const y = center.y + facing.y * offset;
+  push();
+  translate(x, y);
+  rotate(getMeleeEffectAngle(effect, player.facing));
+  if (effect.fade) {
+    tint(255, stab ? stab.alpha : 255);
+  }
+  image(
+    weaponAttackSheets[sword.art],
+    -effect.frameW / 2,
+    -effect.frameH / 2,
+    effect.frameW,
+    effect.frameH,
+    frame * effect.frameW,
+    0,
+    effect.frameW,
+    effect.frameH
+  );
+  if (effect.fade) {
+    noTint();
+  }
+  pop();
+}
+
+function drawBurnBallAttack(player) {
+  const art = WEAPON_ART.burnBall;
+  const attack = art.attackEffect;
+  const elapsed = player.burnBallDashDuration - player.dashFrames;
+  const center = player.getCenter();
+  const direction = player.dashVel.copy().normalize();
+  const frame = getWeaponEffectFrame(attack, elapsed);
+  push();
+  translate(center.x, center.y);
+  rotate(getBurnBallAngle(direction));
+  const drawW = attack.drawW || attack.frameW;
+  const drawH = attack.drawH || attack.frameH;
+  image(
+    weaponAttackSheets.burnBall,
+    -drawW / 2,
+    -drawH / 2,
+    drawW,
+    drawH,
+    frame * attack.frameW,
+    0,
+    attack.frameW,
+    attack.frameH
+  );
+  pop();
+}
+
+// Draws a held weapon and its attack effect on the correct side of the player. The sketch calls this
+// twice: once with behind true before drawing the player, and once with it false after.
 function drawHeldWeapon(player, behind) {
   if ((getHeldWeaponFacing(player) === "up") !== behind) {
     return;
@@ -56,19 +143,47 @@ function drawHeldWeapon(player, behind) {
   if (weapon === null || !weaponIcons[weapon.art]) {
     return;
   }
+  const art = WEAPON_ART[weapon.art];
+  if (!art.held && art.iconFrame) {
+    return;
+  }
   const hand = getHandPosition(player);
-  const grip = HELD_WEAPON.grip;
+  const held = art.held || {
+    frameW: 16,
+    frameH: 16,
+    grip: HELD_WEAPON.grip
+  };
+  const sheet = art.held ? weaponHeldSheets[weapon.art] : weaponIcons[weapon.art];
+  const grip = held.grip || HELD_WEAPON.grip;
+  const phase = player.getSlashPhase();
+  const nudge = weapon.art === "iceSpike" && phase === "iceStab"
+    ? getIceStabVisual(
+      art.attackEffect,
+      player.slashFrames,
+      weapon.chargeAttack.activeFrames
+    ).nudge
+    : 0;
   push();
   translate(hand.x, hand.y);
   rotate(radians(getHeldWeaponAngle(player)));
-  image(weaponIcons[weapon.art], -grip.x, -grip.y, 16, 16);
+  if (weapon.art !== "brainstormFist") {
+    image(sheet, -grip.x, -grip.y - nudge, held.frameW, held.frameH);
+  }
   const progress = getSlashEffectProgress(player);
-  if (progress !== null && slashEffectSheet !== null) {
+  const slashEffect = art.slashEffect || (!art.attackEffect ? SLASH_EFFECT : null);
+  if (progress !== null && slashEffect && slashEffectSheet !== null) {
     tint(255, 255 - 200 * progress);
-    image(slashEffectSheet, SLASH_EFFECT.offset.x, SLASH_EFFECT.offset.y, SLASH_EFFECT.size, SLASH_EFFECT.size);
+    image(
+      slashEffectSheet,
+      slashEffect.offset.x,
+      slashEffect.offset.y,
+      slashEffect.size || SLASH_EFFECT.size,
+      slashEffect.size || SLASH_EFFECT.size
+    );
     noTint();
   }
   pop();
+  drawMeleeAttackEffect(player, art);
 }
 
 // Draws the player with the weapon in their hand: the weapon first when it belongs behind them (they
@@ -77,9 +192,13 @@ function drawHeldWeapon(player, behind) {
 function drawPlayerWithWeapon(player) {
   push();
   translate(0, -player.z); // a jump lifts the player (and the weapon) off the ground; the shadow stays down
-  drawHeldWeapon(player, true);
-  drawPlayer(player);
-  drawHeldWeapon(player, false);
+  if (player.burnBallAttack && player.dashFrames > 0) {
+    drawBurnBallAttack(player);
+  } else {
+    drawHeldWeapon(player, true);
+    drawPlayer(player);
+    drawHeldWeapon(player, false);
+  }
   pop();
 }
 

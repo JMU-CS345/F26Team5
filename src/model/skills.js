@@ -150,6 +150,38 @@ const SKILL_DEFS = Object.freeze({
       player.skillEffectRadius = 0;
       return this.healAmount;
     }
+  }),
+  basketball: Object.freeze({
+    name: "Basketball",
+    description: "Launch a basketball that bounces around the room and hurts enemies until it falls in a pit or you leave.",
+    cooldown: 1200,
+    duration: Infinity,
+    cooldownFromEnd: true,
+    start(player) {
+      const directions = {
+        up: new p5.Vector(0, -1),
+        right: new p5.Vector(1, 0),
+        down: new p5.Vector(0, 1),
+        left: new p5.Vector(-1, 0)
+      };
+      const center = player.getCenter();
+      player.basketballProjectile = new BasketballProjectile(
+        center.x,
+        center.y,
+        directions[player.facing]
+      );
+    },
+    update(player, room) {
+      if (player.basketballProjectile === null || !player.basketballProjectile.alive) {
+        player.endSkill(room);
+      }
+    },
+    end(player) {
+      if (player.basketballProjectile !== null) {
+        player.basketballProjectile.alive = false;
+        player.basketballProjectile = null;
+      }
+    }
   })
 });
 

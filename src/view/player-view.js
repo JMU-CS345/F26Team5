@@ -14,6 +14,25 @@ const playerSheets = {}; // model name -> loaded image
 // player's chosen colors (#23).
 const appearanceLayers = {};
 
+function getHeldAttackWeapon(player) {
+  if (player.isSlashing() || player.swordLatch || player.swordCharge > 0) {
+    return player.getMeleeWeapon();
+  }
+  if (player.holding || player.chargeFrames > 0) {
+    return player.getActiveWeapon();
+  }
+  return null;
+}
+
+function hasHeldAttack(weapon) {
+  return weapon !== null && (
+    weapon.repeatWhileHeld === true
+    || weapon.charge !== null && weapon.charge !== undefined
+    || weapon.chargeAttack !== null && weapon.chargeAttack !== undefined
+    || weapon.spin !== null && weapon.spin !== undefined
+  );
+}
+
 // Call once in setup(), with await.
 async function loadPlayerSheets() {
   for (const name of PLAYER_MODEL_NAMES) {
@@ -60,6 +79,12 @@ function getPlayerFrame(player) {
     // The turning frame: before a swing, and for every quarter turn of a spin.
     return { row: TURN_ROW, col: TURN_COLUMN[player.facing] };
   }
+  const heldAttackWeapon = getHeldAttackWeapon(player);
+  if (player.walkFrames > 0 && hasHeldAttack(heldAttackWeapon)) {
+    const cycle = model.walkCycles[player.facing];
+    const col = cycle[Math.floor(player.walkFrames / STEP_TIME) % cycle.length];
+    return { row: FACING_ROW[player.facing] + WEAPON_ROW_OFFSET, col };
+  }
   if (phase !== null) {
     return { row: FACING_ROW[player.facing] + WEAPON_ROW_OFFSET, col: 0 }; // arm out while swinging
   }
@@ -75,7 +100,24 @@ function getPlayerFrame(player) {
   return { row, col };
 }
 
+function drawHypnoMark(player) {
+  if (!player.isHypnotized()) {
+    return;
+  }
+  const flashing = Math.floor(player.hypnoTimer / HYPNO_FLASH_FRAMES) % 2;
+  const sheet = enemySheets[JELLY_SHEET];
+  if (!sheet) {
+    return;
+  }
+  noTint();
+  image(sheet, player.pos.x + player.length / 2 - 8, player.pos.y - 22,
+    16, 32, flashing * 48, 192, 16, 32);
+}
+
 function drawPlayer(player) {
+  if (player.burnBallAttack && player.dashFrames > 0) {
+    return;
+  }
   // Alive: t is 0, so full size and fully opaque. Dying: fade out and shrink. Falling into a
   // pit: shrink only, then the respawn brings the player back at full size.
   const deathT = player.deathFrames / DEATH_FRAMES;
@@ -83,7 +125,7 @@ function drawPlayer(player) {
     return;
   }
   // Flickers while a hit cannot land: every other 4 frames it is not drawn.
-  if (!player.isDead() && Math.floor(player.invulnFrames / 4) % 2 === 1) {
+  if (!player.isDead() && !player.isStunned() && Math.floor(player.invulnFrames / 4) % 2 === 1) {
     return;
   }
   const fallT = player.isFalling() ? Math.min(player.fallFrames / PLAYER_FALL_FRAMES, 1) : 0;
@@ -105,7 +147,21 @@ function drawPlayer(player) {
   const top = player.pos.y - (sh - player.width) + (sh - h) / 2;
 
   if (depth === 0) {
-    drawPlayerSprite(player.modelName, player.appearance, f.col, f.row, left, top, w, h, lerp(255, 0, deathT));
+    const caught = player.isStunned();
+    drawPlayerSprite(player.modelName, player.appearance, f.col, f.row,
+      left + (caught ? Math.round(Math.sin(player.stunFrames * .77)) : 0),
+      top + (caught ? Math.round(Math.cos(player.stunFrames * .65)) : 0),
+      w, h, lerp(255, 0, deathT));
+    if (caught) {
+      push();noStroke();fill("#fff096");
+      const center=player.getCenter();
+      for(let i=0;i<3;i++){
+        const a=player.stunFrames*.15+i*Math.PI*2/3;
+        const x=Math.round(center.x+Math.cos(a)*7),y=Math.round(top-3+Math.sin(a)*2);
+        rect(x-1,y,3,1);rect(x,y-1,1,3);
+      }
+      pop();
+    }
     return;
   }
   // Drilling: the player sinks into the ground, and only what is above their feet shows.
@@ -201,5 +257,5 @@ function drawDeathScreen(stats, goldKept, goldLost) {
   text("Best item found: " + best, width / 2, height / 2 + 60);
   text("Gold kept: " + goldKept + "   Gold lost: " + goldLost, width / 2, height / 2 + 105);
   textSize(22);
-  text("Press Enter to return to the title", width / 2, height / 2 + 140);
+  text("Press Enter to restart, or Esc for the title", width / 2, height / 2 + 140);
 }

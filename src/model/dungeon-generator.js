@@ -11,8 +11,9 @@
 //  - Any rooms that end up touching with doors straight across can get extra doors between
 //    them. That is how two doors on one wall can lead to the same room or to different rooms.
 //  - Doors nobody uses stay walls.
-// The player only ever sees one room at a time, centered on the screen; the map is for
-// keeping rooms from overlapping and for the minimap.
+// The player only ever sees one room at a time, centered on the screen (a cave is bigger, and
+// the camera follows the player around it); the map is for keeping rooms from overlapping and
+// for the minimap.
 
 const SCREEN_COLS = 40; // one screen is 640x400 pixels, in tiles
 const SCREEN_ROWS = 25;
@@ -107,7 +108,15 @@ class Dungeon {
 //   templates    the room list to use (default ROOM_TEMPLATES)
 //   healthScale  how many times their normal health the enemies spawn with (default 1)
 //   enemyDensity the fraction of each room's enemies that spawn, 0 to 1 (default 1)
+//   lockedRooms  how many chest rooms and how many key rooms to build in, counted in roomCount (default
+//                0). They come from the templates with role "chest" and "key"; if the list has none of
+//                one kind, none of that kind is built (dungeon-locks.js makes do without)
 //   tileTint     [r, g, b] the view tints every room's tile art with, or null for none (default null)
+//   caveChance   0..1, chance each new ordinary room is a cave (cave-generator.js) (default 0)
+//   maxCaves     the most caves one dungeon gets (default 1)
+//   caveEnemies  the enemy letters caves are filled with (default "JZSB")
+//   bossPool     a list of { type, rooms } (see dungeon-definitions.js): one entry is picked from the
+//                seed and the last room is one of its rooms. Without one, any boss room in templates is used.
 function generateDungeon(options = {}) {
   const {
     roomCount = 10,
@@ -119,7 +128,12 @@ function generateDungeon(options = {}) {
     templates = ROOM_TEMPLATES,
     healthScale = 1,
     enemyDensity = 1,
-    tileTint = null
+    tileTint = null,
+    lockedRooms = 0,
+    caveChance = 0,
+    maxCaves = 1,
+    caveEnemies = "JZSB",
+    bossPool = null
   } = options;
 
   const problems = validateRoomTemplates(templates);
@@ -129,10 +143,35 @@ function generateDungeon(options = {}) {
 
   const rng = createRng(seed);
   const library = templates.map(parseRoomTemplate);
+  // Pick a boss type once, independently of the number of compatible room templates and retries.
+  const selectedBoss = bossPool && bossPool.length ? bossPool[Math.floor(createRng(seed ^ 0x9e3779b9)() * bossPool.length)] : null;
   const poolFor = (role) => {
-    const pool = library.filter((t) => t.role === role);
+    const pool = library.filter((t) => t.role === role
+      && (role !== "boss" || !selectedBoss || selectedBoss.rooms.includes(t.name)));
+    if (role === "boss" && selectedBoss && pool.length === 0) throw new Error("No room for boss " + selectedBoss.type);
     return pool.length > 0 ? pool : library.filter((t) => t.role === "normal");
   };
+  // The chest rooms and the key rooms there are to pick from. A kind with none is simply not built.
+  const lockPools = { chest: library.filter((t) => t.role === "chest"), key: library.filter((t) => t.role === "key") };
+
+  // The roles of the rooms between the start and the boss, in the order they are placed: ordinary
+  // rooms, and lockedRooms each of chest rooms and key rooms (fewer if the dungeon is too small or
+  // there are no templates for that kind). Null when there are no lock rooms, so that a dungeon
+  // without them is made exactly as it always was.
+  function slotRoles(slots) {
+    const hasChests = lockPools.chest.length > 0;
+    const hasKeys = lockPools.key.length > 0;
+    // with both kinds they come in pairs, so a small dungeon never has chests and no keys
+    const pairs = hasChests && hasKeys ? Math.min(lockedRooms, Math.floor(slots / 2)) : 0;
+    const chests = hasChests ? (hasKeys ? pairs : Math.min(lockedRooms, slots)) : 0;
+    const keys = hasKeys ? (hasChests ? pairs : Math.min(lockedRooms, slots)) : 0;
+    if (chests + keys === 0) {
+      return null;
+    }
+    return shuffled([
+      ...Array(chests).fill("chest"), ...Array(keys).fill("key"), ...Array(slots - chests - keys).fill("normal")
+    ], rng);
+  }
 
   // One attempt at placing every room. Returns the placements, or null if it got stuck
   // (every open door was blocked by other rooms), in which case the caller tries again.
@@ -180,10 +219,13 @@ function generateDungeon(options = {}) {
     // The start room sits at the middle of the map.
     place(shuffled(poolFor("start"), rng)[0], 0, 0, "start");
 
-    // Grow outward: pick a room that still has a free door and hang a new room off it.
+    // Grow outward: pick a room that still has a free door and hang a new room off it. Some of the
+    // rooms are chest rooms and key rooms, in an order picked at random.
     const normalCount = Math.max(0, roomCount - 2);
     const normals = poolFor("normal");
     const stuck = new Set(); // rooms where nothing fits any more
+    let caves = 0;
+    const roles = slotRoles(normalCount);
     while (placed.length - 1 < normalCount) {
       const choices = placed.filter((p) => !stuck.has(p.id) && openDoors(p).length > 0);
       if (choices.length === 0) {
@@ -192,7 +234,22 @@ function generateDungeon(options = {}) {
       const a = rng() < branchiness
         ? choices[Math.floor(rng() * choices.length)]
         : choices[choices.length - 1];
-      if (!attach(a, normals, "normal")) {
+      const role = roles === null ? "normal" : roles[placed.length - 1];
+      // Only roll for caves in normal slots when enabled, preserving old layouts otherwise.
+      let grown = null;
+      if (role === "normal" && caves < maxCaves && caveChance > 0 && rng() < caveChance) {
+        const cave = parseRoomTemplate(generateCaveTemplate(rng, "cave-" + caves, caveEnemies));
+        used.set(cave.name, 0);
+        grown = attach(a, [cave], "normal");
+        if (grown) {
+          grown.isCave = true;
+          caves++;
+        }
+      }
+      if (!grown) {
+        grown = attach(a, role === "normal" ? normals : lockPools[role], role);
+      }
+      if (!grown) {
         stuck.add(a.id);
       }
     }
@@ -243,7 +300,8 @@ function generateDungeon(options = {}) {
     const row = Math.floor((SCREEN_ROWS - p.template.rows) / 2);
     const room = new TemplateRoom(screenX + col * TILE_SIZE, screenY + row * TILE_SIZE, p.template);
     return Object.assign(room, {
-      id: p.id, role: p.role, worldCol: p.wx, worldRow: p.wy, healthScale, enemyDensity, tileTint
+      id: p.id, role: p.role, worldCol: p.wx, worldRow: p.wy, healthScale, enemyDensity, tileTint,
+      isCave: p.isCave === true
     });
   });
   for (const p of layout) {

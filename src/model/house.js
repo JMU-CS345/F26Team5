@@ -4,7 +4,6 @@
 //
 // A house is drawn as text, like a room template (see overworld-map.js for the houses):
 //   #  wall     .  floor     x  furniture (an obstacle)
-// A shop also has shop: { merchant, stock } (see shop.js).
 //   +  the door, on the outer wall, always 2 tiles side by side, with plain floor just inside
 
 const HOUSE_CHARS = Object.freeze({
@@ -36,8 +35,7 @@ function parseHouseTemplate(template) {
     rows: text.length,
     grid: [],
     door: { side: null, tiles: [] },
-    npcs: template.npcs || [],
-    shop: template.shop || null
+    npcs: template.npcs || []
   };
   for (let row = 0; row < parsed.rows; row++) {
     const tiles = [];
@@ -276,15 +274,6 @@ function validateHouseTemplate(template) {
     isOpen: open,
     isDoor: (c, r) => Boolean(template.rows[r]) && template.rows[r][c] === "+"
   });
-  if (template.shop) {
-    const npcs = template.npcs || [];
-    if (!npcs.some((n) => n.name === template.shop.merchant)) {
-      bad("the shop's merchant must be one of its NPCs");
-    }
-    if (template.shop.stock.some((e) => !Number.isInteger(e.price) || e.price <= 0)) {
-      bad("every shop price must be a whole number above 0");
-    }
-  }
   return problems;
 }
 
@@ -304,7 +293,6 @@ class House extends Room {
     this.npcs = template.npcs.map(
       (n) => createNpcFromTemplate(n, this.x + n.col * this.tileSize, this.y + n.row * this.tileSize)
     );
-    this.shop = template.shop; // { merchant, stock } or null (see shop.js)
     // Filled in by the Overworld: the door tiles outside, on the overworld map.
     this.outsideDoorTiles = [];
   }

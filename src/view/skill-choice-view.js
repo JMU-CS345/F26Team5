@@ -92,7 +92,7 @@ function drawSkillCard(row, x, y, highlighted, accent) {
   text("Recharge: " + Math.round(row.cooldown / 60) + " s", x + w / 2, y + h - 12);
 }
 
-// "Learned Mend! Press E to use it." near the top of the screen for a moment after a pick, fading.
+// "Learned Mend! Press E to use it." (with the real key) near the top of the screen for a moment after a pick, fading.
 function drawSkillNotice(menu) {
   if (menu.noticeFrames <= 0) {
     return;

@@ -6,13 +6,13 @@ const GAME_STATES = Object.freeze({
   TITLE: "title", // the first screen
   SETTINGS: "settings", // opened from the title or the pause menu
   CREDITS: "credits", // opened from the title
+  EDITOR: "editor", // the room editor, opened from the title
   PAUSED: "paused", // a run that is on hold
   MODEL: "model", // character creator, step 1: pick a playermodel
   MENU: "menu", // character creator, step 2: pick a class
   CUSTOMIZE: "customize", // character creator, step 3: pick the look (#23)
   PLAYING: "playing",
   INVENTORY: "inventory",
-  SHOP: "shop", // buying from a merchant, with the world on hold
   DEAD: "dead",
   COMPLETE: "complete" // the run is won: the completion screen
 });
@@ -97,6 +97,27 @@ class Game {
   // True while a run waits behind the pause menu, or the settings opened from it.
   isRunOnHold() {
     return this.isPaused() || (this.isSettings() && this.settingsReturn === GAME_STATES.PAUSED);
+  }
+
+  isEditor() {
+    return this.state === GAME_STATES.EDITOR;
+  }
+
+  // The room editor opens from the title screen and goes back to it.
+  openEditor() {
+    if (!this.isTitle()) {
+      return false;
+    }
+    this.state = GAME_STATES.EDITOR;
+    return true;
+  }
+
+  closeEditor() {
+    if (!this.isEditor()) {
+      return false;
+    }
+    this.state = GAME_STATES.TITLE;
+    return true;
   }
 
   // New Run on the title screen: on to the start of the character creator.
@@ -184,26 +205,6 @@ class Game {
     }
     const last = Math.max(0, getCreditsLines().length - CREDITS_VISIBLE_LINES);
     this.creditsScroll = Math.min(last, Math.max(0, this.creditsScroll + step));
-    return true;
-  }
-
-  isShop() {
-    return this.state === GAME_STATES.SHOP;
-  }
-
-  openShop() {
-    if (!this.isPlaying()) {
-      return false;
-    }
-    this.state = GAME_STATES.SHOP;
-    return true;
-  }
-
-  closeShop() {
-    if (!this.isShop()) {
-      return false;
-    }
-    this.state = GAME_STATES.PLAYING;
     return true;
   }
 
@@ -436,6 +437,15 @@ class Game {
     }
     this.resetChoices();
     this.state = GAME_STATES.TITLE;
+    return true;
+  }
+
+  // Enter on the death screen: the same model, class and look. The sketch makes the new run.
+  restartAfterDeath() {
+    if (!this.isDead()) {
+      return false;
+    }
+    this.state = GAME_STATES.PLAYING;
     return true;
   }
 

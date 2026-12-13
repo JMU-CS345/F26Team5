@@ -2,17 +2,23 @@
 // calls, so Jasmine can test it without a canvas. Load after chest.js, locks.js, item-drop.js and
 // dungeon-generator.js, and before dungeon-definitions.js (which calls it).
 //
-// Every locked chest and every key has a room of its own. A dungeon definition
-// (dungeon-definitions.js) lists the colors of the locked chests it gets in lockedChests: each one
-// goes in a vault, an ordinary room set aside for it (room.lockRole is "vault"), and so does any
-// locked chest drawn into a room template with 1, 2 or 3. Then every locked chest gets a key of its
-// color, left lying on the floor of a key room, a different ordinary room set aside for it
-// (room.lockRole is "key"). Vault and key rooms are made from the same templates as any ordinary
-// room, enemies, walls and pits included, and the rooms are picked with enemies in them where
-// possible. Nothing else goes in them: a vault never holds a key, a key room never holds a chest,
-// a room that has an ordinary chest is never made one, and no other room holds a locked chest or a
-// key. The boss room never holds a key (the player leaves the dungeon
-// through it), and neither does a start room unless there is no other room to use.
+// A locked chest lives in a chest room and its key in a key room: rooms drawn for the purpose (a room
+// template with role "chest" and a $ in it, or role "key" and a k, see room-templates.js). A
+// dungeon definition (dungeon-definitions.js) lists the colors of its locked chests in lockedChests,
+// and the generator builds the dungeon with that many chest rooms and that many key rooms. Here the
+// colors are dealt out: each chest room gets a locked chest of a color at its $, and each color's key
+// is left at the k of a key room, so every chest has a key somewhere else in the dungeon. Rooms hold
+// what they are for and nothing else of this kind: a chest room never holds a key and a key room
+// never holds a chest.
+//
+// Where a dungeon has too few chest rooms or key rooms (a room list that has none of one kind, say),
+// it makes do: a locked chest goes in a vault, an ordinary room that is set aside for it (its
+// lockRole is "vault"), on a free spot, and a key is left in an ordinary key room (lockRole "key")
+// in the same way, then in any other room but the boss room and the chest's own. Vault and key
+// rooms of that kind are made from the same templates as any ordinary room, enemies, walls and
+// pits included, and the rooms are picked with enemies in them where possible. The boss room never
+// holds a key (the player leaves the dungeon through it), and neither does a start room unless there
+// is no other room to use.
 
 // The tiles around a chest or a key that must be plain floor, so that nothing blocks it.
 const LOCK_SPOT_MARGIN = 1;
@@ -95,19 +101,90 @@ function pickRoomWithSpace(rooms, rng) {
   return null;
 }
 
-// Sets aside the rooms that already hold a locked chest (drawn into their template) as vaults, and
-// the ones that already hold a key as key rooms, so stocking a dungeon twice changes nothing.
+// Sets aside the chest rooms as vaults and the key rooms as key rooms, and any ordinary room that
+// already holds a locked chest or a key, so stocking a dungeon twice changes nothing.
 function markLockRooms(dungeon) {
   for (const room of dungeon.rooms) {
-    if (room.role !== "normal" || room.lockRole !== null) {
-      continue;
-    }
-    if (room.chests.some((c) => c.lockColor !== null)) {
+    if (room.role === "chest") {
       room.lockRole = "vault";
-    } else if (room.items.some((drop) => drop.item instanceof Key)) {
+    } else if (room.role === "key") {
       room.lockRole = "key";
+    } else if (room.role === "normal" && room.lockRole === null) {
+      if (room.chests.some((c) => c.lockColor !== null)) {
+        room.lockRole = "vault";
+      } else if (room.items.some((drop) => drop.item instanceof Key)) {
+        room.lockRole = "key";
+      }
     }
   }
+}
+
+// Puts a locked chest of this color at the $ of a chest room. Returns the chest, or null for a room
+// with no $ (a template that is not a chest room).
+function addChestAtSpot(room, color) {
+  const spot = room.template && room.template.chestSpot;
+  if (!spot) {
+    return null;
+  }
+  const center = lockSpotCenter(room, spot);
+  const chest = new Chest(center.x - CHEST_SIZE / 2, center.y - CHEST_SIZE / 2, color);
+  room.chests.push(chest);
+  return chest;
+}
+
+// Leaves a key of this color lying at the k of a key room. Returns the drop, or null for a room with
+// no k.
+function addKeyAtSpot(room, color) {
+  const spot = room.template && room.template.keySpot;
+  if (!spot) {
+    return null;
+  }
+  const center = lockSpotCenter(room, spot);
+  const drop = new ItemDrop(center.x - ITEM_DROP_SIZE / 2, center.y - ITEM_DROP_SIZE / 2, createKey(color));
+  room.items.push(drop);
+  return drop;
+}
+
+// The chest rooms that have no locked chest yet, in a random order.
+function emptyChestRooms(dungeon, rng) {
+  return shuffled(dungeon.rooms.filter((r) => r.role === "chest" && r.template && r.template.chestSpot
+    && !r.chests.some((c) => c.isLocked())), rng);
+}
+
+// The key rooms that have no key yet, in a random order.
+function emptyKeyRooms(dungeon, rng) {
+  return shuffled(dungeon.rooms.filter((r) => r.role === "key" && r.template && r.template.keySpot
+    && !r.items.some((drop) => drop.item instanceof Key)), rng);
+}
+
+// Deals the colors out to the chest rooms, one locked chest each, at random. A color the dungeon has
+// a locked chest of already is left alone. Returns the chests added and the colors that found no
+// chest room (the dungeon has fewer than it needs).
+function addRoomChests(dungeon, colors, rng) {
+  const have = {};
+  for (const room of dungeon.rooms) {
+    for (const chest of room.chests) {
+      if (chest.isLocked()) {
+        have[chest.lockColor] = (have[chest.lockColor] || 0) + 1;
+      }
+    }
+  }
+  const rooms = emptyChestRooms(dungeon, rng);
+  const added = [];
+  const unplaced = [];
+  for (const color of colors) {
+    if (have[color] > 0) {
+      have[color]--;
+      continue;
+    }
+    const room = rooms.shift();
+    if (room === undefined) {
+      unplaced.push(color);
+    } else {
+      added.push(addChestAtSpot(room, color));
+    }
+  }
+  return { added, unplaced };
 }
 
 // Puts a locked chest of each of these colors in a vault of its own: an ordinary room that is still
@@ -131,9 +208,9 @@ function addLockedChests(dungeon, colors, rng) {
 }
 
 // Leaves a key on the floor for every locked chest in the dungeon that is still shut: of its color,
-// in a key room of its own, an ordinary room that is still free. Where there are not enough of those,
-// it goes in a key room that is there already, then in any other room but the boss room and the
-// chest's own. A chest that already has a key lying somewhere in the dungeon is left alone, so doing
+// at the k of a key room that has no key yet. Where there are not enough of those, in a key room of
+// its own made from an ordinary room that is still free, then in a key room that is there already,
+// then in any other room but the boss room and the chest's own. A chest that already has a key lying somewhere in the dungeon is left alone, so doing
 // this twice adds nothing the second time. Returns the key drops added.
 function placeKeys(dungeon, rng) {
   const drops = [];
@@ -152,6 +229,11 @@ function placeKeys(dungeon, rng) {
       }
       if (lying[chest.lockColor] > 0) {
         lying[chest.lockColor]--;
+        continue;
+      }
+      const keyRoom = emptyKeyRooms(dungeon, rng)[0];
+      if (keyRoom !== undefined) {
+        drops.push(addKeyAtSpot(keyRoom, chest.lockColor));
         continue;
       }
       const usable = dungeon.rooms.filter((r) => r.role !== "boss");
@@ -179,13 +261,15 @@ function placeKeys(dungeon, rng) {
   return drops;
 }
 
-// Does all of it: marks the rooms that are set aside already, adds the definition's locked chests,
-// then a key for every locked chest in the dungeon. The same seed (the dungeon's own, unless one is
+// Does all of it: marks the rooms that are set aside already, deals the definition's colors out to
+// the chest rooms (the ones that find none get a vault), then a key for every locked chest in the
+// dungeon, in the key rooms. The same seed (the dungeon's own, unless one is
 // given) always stocks it the same way, without changing the layout the generator made.
 function stockDungeonLocks(dungeon, colors = [], seed = dungeon.seed) {
   const rng = createRng((seed ^ 0x6b657973) >>> 0); // 0x6b657973 spells "keys"
   markLockRooms(dungeon);
-  addLockedChests(dungeon, colors, rng);
+  const { unplaced } = addRoomChests(dungeon, colors, rng);
+  addLockedChests(dungeon, unplaced, rng);
   placeKeys(dungeon, rng);
   return dungeon;
 }

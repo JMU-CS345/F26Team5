@@ -25,6 +25,21 @@ describe("Enemy drops", function () {
     expect(dropGearFor(fallen, 1)).toEqual([]);
   });
 
+  it("pulls drops back inside the room when a wall-passing enemy dies outside it", function () {
+    const room = new NormalRoom(0, 0, 640, 400);
+    const wyrm = createEnemy("MossWyrm", -200, 900);
+    const center = wyrm.getCenter();
+    expect(center.x).toBeLessThan(0);
+    const [weapon] = dropGearFor(wyrm, 1, createRng(3), room);
+    const inset = room.tileSize;
+    expect(weapon.x).toBeGreaterThanOrEqual(room.x + inset - ITEM_DROP_SIZE);
+    expect(weapon.y).toBeLessThanOrEqual(room.y + room.height - inset);
+    for (const coin of dropMoneyFor(wyrm, room, createRng(3))) {
+      expect(coin.x).toBeGreaterThanOrEqual(room.x);
+      expect(coin.y).toBeLessThanOrEqual(room.y + room.height);
+    }
+  });
+
   it("puts the weapon in the room when the run removes a dead elite", function () {
     const room = new NormalRoom(0, 0, 640, 400);
     room.getPlayerSpawn = () => ({ x: 300, y: 200 });

@@ -42,25 +42,33 @@ function drawPrompt(label, centerX, y, textColor = PALETTE.prompt) {
   pop();
 }
 
-// The chest, its light beam while it opens, and the prompt when the player can open it.
-function drawChest(chest, player, keyName) {
-  let cell = CHEST_CLOSED_CELL;
-  let openCell = CHEST_OPEN_CELL;
+// The chest's picture alone: shut, or open once its lid has stopped rattling, in its own color if it
+// is a locked one. shake moves it sideways by that many pixels. The room editor draws chests with
+// this too.
+function drawChestSprite(chest, shake = 0) {
+  let cell = { x: CHEST_CLOSED_CELL.x, y: CHEST_CLOSED_CELL.y };
   if (chest.lockColor !== null) {
     cell = { x: CHEST_CLOSED_CELL.x, y: LOCKED_CHEST_ROWS[chest.lockColor] };
-    openCell = { x: CHEST_OPEN_CELL.x, y: LOCKED_CHEST_ROWS[chest.lockColor] };
   }
+  if (chest.opened && chest.openFrames >= CHEST_SHAKE_FRAMES) {
+    cell.x = CHEST_OPEN_CELL.x; // the open chest is on the same row, further along the sheet
+    cell.y = chest.lockColor === null ? CHEST_OPEN_CELL.y : LOCKED_CHEST_ROWS[chest.lockColor];
+  }
+  const s = chest.size;
+  image(chestSheet, chest.x + shake, chest.y, s, s, cell.x, cell.y, s, s);
+}
+
+// The chest, its light beam while it opens, and the prompt when the player can open it.
+function drawChest(chest, player, keyName) {
   let shake = 0;
   if (chest.opened && chest.openFrames < CHEST_SHAKE_FRAMES) {
     shake = 1;
     if (chest.openFrames % 4 < 2) {
       shake = -1;
     }
-  } else if (chest.opened) {
-    cell = openCell;
   }
+  drawChestSprite(chest, shake);
   const s = chest.size;
-  image(chestSheet, chest.x + shake, chest.y, s, s, cell.x, cell.y, s, s);
   const age = chest.openFrames - CHEST_SHAKE_FRAMES;
   if (chest.opened && age >= 0 && age < CHEST_BEAM_FRAMES) {
     const beamHeight = min(CHEST_BEAM_HEIGHT, age * 4);
@@ -81,37 +89,32 @@ function drawChest(chest, player, keyName) {
   }
 }
 
-function formatStat(value) {
-  if (value === Infinity) {
-    return "No limit";
-  }
-  return String(Math.round(value * 10) / 10);
-}
-
-// The card for a weapon the player stands on: its stats, each with an arrow against the equipped
-// weapon (up and green is better, down and red is worse).
-function drawCompareCard(weapon, equipped, keyName) {
+// The card for an item the player stands on: its stats, each with an arrow against the equipped
+// item (up and green is better, down and red is worse). The damage is what each would do in the
+// player's hands, not the weapon's own number.
+function drawCompareCard(item, equipped, keyName, player) {
   const x = 980;
   const y = 200;
   const w = 280;
-  const rows = compareWeapons(weapon, equipped);
+  const isGear = item instanceof Armor;
+  const rows = isGear ? compareArmor(item, equipped) : compareWeapons(item, equipped, player);
   let equippedName = "nothing";
   if (equipped !== null) {
     equippedName = equipped.name;
   }
   push();
-  stroke(...getRarityColor(weapon.rarity || "common"));
+  stroke(...getRarityColor(item.rarity || "common"));
   strokeWeight(2);
   fill(...PALETTE.panel, 235);
-  rect(x, y, w, 336, 6);
+  rect(x, y, w, 362, 6);
   noStroke();
-  fill(...getRarityColor(weapon.rarity || "common"));
+  fill(...getRarityColor(item.rarity || "common"));
   textAlign(LEFT, TOP);
   textSize(18);
-  text(weapon.name, x + 14, y + 12, w - 28, 48);
+  text(item.name, x + 14, y + 12, w - 28, 48);
   fill(PALETTE.lightGrey);
   textSize(13);
-  text((weapon.rarity || "common") + ", " + (weapon.element || "no") + " element", x + 14, y + 62);
+  text((item.rarity || "common") + (isGear ? " gear" : ", " + (item.element || "no") + " element"), x + 14, y + 62);
   text("vs " + equippedName, x + 14, y + 80, w - 28, 18);
   textSize(15);
   rows.forEach((row, i) => {
@@ -130,24 +133,8 @@ function drawCompareCard(weapon, equipped, keyName) {
   });
   fill(PALETTE.peach);
   textSize(13);
-  text(weapon.description, x + 14, y + 258, w - 28, 40);
+  text(item.description, x + 14, y + 284, w - 28, 40);
   fill(PALETTE.prompt);
-  text("[" + keyName + "] Swap", x + 14, y + 308);
+  text("[" + keyName + "] Swap", x + 14, y + 334);
   pop();
-}
-
-// The buy menu over the dimmed room. message says how the last purchase went.
-function drawShopScreen(menu, title, gold, message) {
-  drawScreenHeading(title);
-  push();
-  noStroke();
-  textAlign(CENTER, CENTER);
-  textSize(24);
-  fill(PALETTE.gold);
-  text("Your gold: " + gold, width / 2, 220);
-  fill(PALETTE.white);
-  text(message, width / 2, 580);
-  pop();
-  drawMenu(menu, width / 2, 290);
-  drawScreenHint("Up/Down: choose   Enter: choose   Esc: leave");
 }

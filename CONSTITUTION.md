@@ -253,7 +253,7 @@ spec/
 
 ### Assets
 
-**File naming:** *(e.g., all lowercase, hyphens, no spaces)* all lowercase, hyphens, no spaces
+**File naming:** *(e.g., all lowercase, hyphens, no spaces)* New assets use all lowercase, hyphens, no spaces. Every path the code loads must match the file's name exactly, including case, because GitHub Pages is case-sensitive and macOS is not. A Jasmine spec loads every asset path the game uses and fails if a file is missing or its case does not match.
 
 **Licensing and attribution:** *(Where do we record the source and license of art, sound, and fonts we did not make?)* In a place like`assets/CREDITS.md`, one line per asset with source URL and license.
 
@@ -281,7 +281,7 @@ spec/
 
 **Where the game is deployed:** GitHub Pages, https://jmu-cs345.github.io/F26Team5/
 
-**What triggers a deploy:** *(e.g., a release PR from `main` into `production`, opened by the Scrum Master after each sprint review)* A release PR from `main` into `production`, opened by the Scrum Master after each sprint review.
+**What triggers a deploy:** *(e.g., a release PR from `main` into `production`, opened by the Scrum Master after each sprint review)* A release PR from `main` into `production`, opened by the Scrum Master at least twice per sprint: once in the middle of the sprint, and once at least one day before the sprint review. The last release PR of the sprint merges at least 24 hours before the review, so the deployed build is tested with time left to fix it.
 
 **Who checks the deployed build, and when:** product manager, right after each deploy.
 

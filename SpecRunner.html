@@ -40,6 +40,7 @@
   <script src="src/model/item-catalog.js"></script>
   <script src="src/model/weapon-gen.js"></script>
   <script src="src/model/legendaries.js"></script>
+  <script src="src/model/armor-gen.js"></script>
   <script src="src/model/hit-area.js"></script>
   <script src="src/model/game-feel.js"></script>
   <script src="src/model/effects.js"></script>
@@ -56,6 +57,7 @@
   <script src="src/model/camera.js"></script>
   <script src="src/model/height.js"></script>
   <script src="src/model/projectile.js"></script>
+  <script src="src/model/mirror-orb.js"></script>
   <script src="src/controller/movement.js"></script>
   <script src="src/controller/collision.js"></script>
   <script src="src/model/player-stats.js"></script>
@@ -64,6 +66,8 @@
   <script src="src/model/enemy-behaviors.js"></script>
   <script src="src/model/enemy-types.js"></script>
   <script src="src/model/enemy.js"></script>
+    <script src="src/model/brass-widow-rig.js"></script>
+    <script src="src/model/brass-widow.js"></script>
   <script src="src/model/skills.js"></script>
   <script src="src/controller/input.js"></script>
   <script src="src/controller/menu-input.js"></script>
@@ -74,6 +78,7 @@
   <script src="src/controller/debug-menu.js"></script>
   <script src="src/controller/shop-input.js"></script>
   <script src="src/controller/skill-choice-input.js"></script>
+  <script src="src/controller/editor-input.js"></script>
   <script src="src/model/npc.js"></script>
   <script src="src/model/shop.js"></script>
   <script src="src/model/trainer.js"></script>
@@ -81,8 +86,10 @@
   <script src="src/model/shop-menu.js"></script>
   <script src="src/model/training-menu.js"></script>
   <script src="src/model/skill-choice-menu.js"></script>
+  <script src="src/view/minimap-view.js"></script>
   <script src="src/view/money-art.js"></script>
   <script src="src/view/enemy-art.js"></script>
+  <script src="src/view/enemy-view.js"></script>
   <script src="src/view/npc-art.js"></script>
   <script src="src/view/player-art.js"></script>
   <script src="src/view/weapon-art.js"></script>
@@ -91,6 +98,7 @@
   <script src="src/view/menu-widget-view.js"></script>
   <script src="src/view/menu-art.js"></script>
   <script src="src/view/background-art.js"></script>
+  <script src="src/view/light-view.js"></script>
   <script src="src/view/tile-art.js"></script>
   <script src="src/view/player-view.js"></script>
   <script src="src/view/dialogue-view.js"></script>
@@ -101,9 +109,17 @@
   <script src="src/model/final-room.js"></script>
   <script src="src/model/overworld-map.js"></script>
   <script src="src/model/overworld.js"></script>
+  <script src="src/model/cave-generator.js"></script>
   <script src="src/model/dungeon-generator.js"></script>
   <script src="src/model/dungeon-locks.js"></script>
+  <script src="src/model/area-themes.js"></script>
+  <script src="src/model/light-model.js"></script>
+  <script src="src/model/dungeon-hazards.js"></script>
+  <script src="src/model/room-dressing.js"></script>
   <script src="src/model/dungeon-definitions.js"></script>
+  <script src="src/model/custom-rooms.js"></script>
+  <script src="src/model/room-editor.js"></script>
+  <script src="src/model/editor-help.js"></script>
   <script src="src/model/run.js"></script>
   <script src="src/model/save-game.js"></script>
 
@@ -112,6 +128,10 @@
   <script src="spec/player.spec.js"></script>
   <script src="spec/inventory.spec.js"></script>
   <script src="spec/enemy.spec.js"></script>
+  <script src="spec/hypno-jelly.spec.js"></script>
+  <script src="spec/metal-jelly.spec.js"></script>
+  <script src="spec/brass-widow.spec.js"></script>
+  <script src="spec/mirror-sprite.spec.js"></script>
   <script src="spec/enemy-behaviors.spec.js"></script>
   <script src="spec/enemy-combat.spec.js"></script>
   <script src="spec/movement.spec.js"></script>
@@ -124,6 +144,7 @@
   <script src="spec/money.spec.js"></script>
   <script src="spec/death-penalty.spec.js"></script>
   <script src="spec/final-boss.spec.js"></script>
+  <script src="spec/moss-wyrm.spec.js"></script>
   <script src="spec/balance.spec.js"></script>
   <script src="spec/debug-menu.spec.js"></script>
   <script src="spec/enemy-routes.spec.js"></script>
@@ -138,6 +159,7 @@
   <script src="spec/rng.spec.js"></script>
   <script src="spec/menu.spec.js"></script>
   <script src="spec/settings.spec.js"></script>
+  <script src="spec/light-model.spec.js"></script>
   <script src="spec/key-bindings.spec.js"></script>
   <script src="spec/status-effects.spec.js"></script>
   <script src="spec/weapon-bases.spec.js"></script>
@@ -170,6 +192,21 @@
   <script src="spec/trail.spec.js"></script>
   <script src="spec/locked-chest.spec.js"></script>
   <script src="spec/save-game.spec.js"></script>
+  <script src="spec/cave-rooms.spec.js"></script>
+  <script src="spec/custom-rooms.spec.js"></script>
+  <script src="spec/room-editor.spec.js"></script>
+  <script src="spec/editor-input.spec.js"></script>
+  <script src="spec/editor-help.spec.js"></script>
+  <script src="spec/dungeon-atmosphere.spec.js"></script>
+  <script src="spec/ballrog.spec.js"></script>
+  <script src="spec/rackette.spec.js"></script>
+  <script src="spec/bomb-bat.spec.js"></script>
+  <script src="spec/digger.spec.js"></script>
+  <script src="spec/splash-jelly.spec.js"></script>
+  <script src="spec/mummy.spec.js"></script>
+  <script src="spec/guardener.spec.js"></script>
+  <script src="spec/riley.spec.js"></script>
+  <script src="spec/boss-pool.spec.js"></script>
 </head>
 <body></body>
 </html>

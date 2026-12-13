@@ -12,7 +12,9 @@ const itemSprites = {};
 const keyIcons = {}; // color -> picture of that key, cut from the chest sheet by loadChestSprite (loot-view.js)
 
 async function loadItemSprites() {
-  itemSprites.consumable = await loadImageFile("assets/item/potion.png");
+  const potionSheet = await loadImageFile("assets/item/Potions.png");
+  itemSprites.consumable = potionSheet.get(0, 0, 16, 16);
+  itemSprites.normalPotion = potionSheet.get(16, 0, 16, 16);
   itemSprites.weapon = await loadImageFile("assets/item/weapon.png");
   itemSprites.armor = await loadImageFile("assets/item/armor.png");
 }
@@ -34,6 +36,9 @@ function itemSpriteImage(item) {
     return goldIconImage(); // the coin from the money sheet (money-art.js)
   }
   if (item instanceof Consumable) {
+    if (item.id === "normal-potion") {
+      return itemSprites.normalPotion;
+    }
     return itemSprites.consumable;
   }
   return null;
@@ -55,12 +60,14 @@ function itemSpriteColor(item) {
 function drawItemSprite(item, x, y, size) {
   const sprite = itemSpriteImage(item);
   if (sprite !== null) {
-    const scale = Math.min(size / sprite.width, size / sprite.height);
-    const drawWidth = Math.max(1, Math.round(sprite.width * scale));
-    const drawHeight = Math.max(1, Math.round(sprite.height * scale));
+    const art = item instanceof Weapon ? WEAPON_ART[item.art] : null;
+    const frame = art && art.iconFrame ? art.iconFrame : { frameW: sprite.width, frameH: sprite.height };
+    const scale = Math.min(size / frame.frameW, size / frame.frameH);
+    const drawWidth = Math.max(1, Math.round(frame.frameW * scale));
+    const drawHeight = Math.max(1, Math.round(frame.frameH * scale));
     const drawX = Math.round(x + (size - drawWidth) / 2);
     const drawY = Math.round(y + (size - drawHeight) / 2);
-    image(sprite, drawX, drawY, drawWidth, drawHeight);
+    image(sprite, drawX, drawY, drawWidth, drawHeight, 0, 0, frame.frameW, frame.frameH);
     return;
   }
 
