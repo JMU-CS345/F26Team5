@@ -110,6 +110,62 @@ describe("Metal Jelly", () => {
     expect(enemy.getCenter().dist(player.getCenter())).toBeGreaterThan(40);
   });
 
+  it("flies to where the player stood at takeoff and does not home in on them", () => {
+    const room = open();
+    const enemy = metal();
+    const player = new Player(enemy.getCenter().x + 60 - 8, enemy.getCenter().y - 8, "Fire");
+    enemy.tryAttack(player, room);
+    play(enemy, player, room, (current) => current.state === "attack");
+    const spot = player.getCenter();
+    const attack = enemy.type.attack;
+    let highest = 0;
+    for (let frame = 0; frame < attack.air + 2 && enemy.state === "attack"; frame++) {
+      player.pos.x += 3; // keeps walking away the whole time
+      enemy.update(player, room);
+      enemy.tryAttack(player, room);
+      highest = Math.max(highest, enemy.z);
+    }
+    expect(enemy.state).toBe("recover");
+    expect(highest).toBe(attack.peak);
+    expect(enemy.getCenter().dist(spot)).toBeLessThan(6);
+  });
+
+  it("jumps over a pit to the player and lands safely on the far side", () => {
+    const room = open();
+    for (let row = 0; row < 10; row++) {
+      room.setTile(9, row, TILE.PIT); // a pit column between them
+    }
+    const enemy = metal(100, 80);
+    const player = new Player(190, 72, "Fire");
+    enemy.tryAttack(player, room);
+    let biggestStep = 0;
+    for (let frame = 0; frame < 400 && enemy.state !== "recover"; frame++) {
+      const before = enemy.getCenter();
+      enemy.update(player, room);
+      enemy.tryAttack(player, room);
+      biggestStep = Math.max(biggestStep, enemy.getCenter().dist(before));
+    }
+    expect(biggestStep).toBeLessThan(8); // it flies across, instead of stalling and then snapping over
+    expect(enemy.isDead()).toBeFalse();
+    expect(enemy.getCenter().x).toBeGreaterThan(room.x + 10 * room.tileSize);
+    expect(enemy.getCenter().dist(player.getCenter())).toBeLessThan(6);
+  });
+
+  it("lands on the near edge instead of in a pit the player is over", () => {
+    const room = open();
+    room.setTile(10, 5, TILE.PIT);
+    const enemy = metal(100, 80);
+    const player = new Player(160 + 4, 80 + 4, "Fire"); // over the pit tile
+    enemy.tryAttack(player, room);
+    for (let frame = 0; frame < 400 && enemy.state !== "recover"; frame++) {
+      enemy.update(player, room);
+      enemy.tryAttack(player, room);
+    }
+    enemy.update(player, room);
+    expect(enemy.isDead()).toBeFalse();
+    expect(room.isPitAt(enemy.getCenter().x, enemy.getCenter().y)).toBeFalse();
+  });
+
   it("is not interrupted by a hit while it hunches", () => {
     const room = open();
     const enemy = metal();
