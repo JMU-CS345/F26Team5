@@ -73,9 +73,35 @@ function drawEnemySquare(enemy, alpha = 255) {
 // How long before it gets up a downed enemy starts to twitch, to warn the player.
 const DOWNED_WARNING_FRAMES = 60;
 
+// The pile from the enemy's own art: still at first, then a hand reaches out in the last second, and in
+// the last third of a second its eye lights up. It shakes while it stirs, and flashes red when hit.
+function drawDownedSprite(enemy, piles) {
+  const stirring = enemy.downedTimer <= DOWNED_WARNING_FRAMES;
+  const frame = enemy.downedTimer <= DOWNED_WARNING_FRAMES / 3 ? piles[2] : stirring ? piles[1] : piles[0];
+  const shake = stirring ? sin(worldFrame * 2.5) * 1 : 0;
+  push();
+  translate(enemy.pos.x + enemy.length / 2 + shake, enemy.pos.y + enemy.width);
+  noStroke();
+  fill(0, 0, 0, 60);
+  ellipse(0, -2, enemy.length * 1.1, 5);
+  if (enemy.hurtTimer > 0) {
+    tint(255, 110, 110);
+  } else {
+    noTint();
+  }
+  image(enemySheets[frame.sheet], -frame.w / 2, -frame.h, frame.w, frame.h, frame.x, frame.y, frame.w, frame.h);
+  pop();
+}
+
 // A downed enemy: a flat pile of bandages. In the last second it twitches and flashes so you can
 // see it is about to get up, which is your cue to finish it or get out.
 function drawDownedEnemy(enemy) {
+  const art = ENEMY_ART[enemy.typeName];
+  const piles = art && art.sprite && art.sprite.downed;
+  if (piles) {
+    drawDownedSprite(enemy, piles);
+    return;
+  }
   const c = enemy.type.color;
   const cx = enemy.pos.x + enemy.length / 2;
   const cy = enemy.pos.y + enemy.width * 0.75;

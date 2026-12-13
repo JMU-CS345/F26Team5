@@ -129,6 +129,24 @@ function ghoulWalk(walkRow, runRow) {
   };
 }
 
+// Mummy art (drawn by tools/make-mummy-art.mjs): 16x32 cells, three columns (0 is standing, 1 and 2 are the
+// steps), rows of 32 pixels walking down, up, right and left. The bandage piles it collapses into are
+// 16x16 cells at y = 128: still, a hand reaching out, and the hand with a lit eye (about to stand).
+const MUMMY_SHEET = "assets/enemy/Mummy.png";
+
+function mummyFrame(col, row) {
+  return { sheet: MUMMY_SHEET, x: col * 16, y: row * 32, w: 16, h: 32 };
+}
+
+function mummyWalk(row) {
+  const cycle = [1, 0, 2, 0];
+  return { still: mummyFrame(0, row), cycle: cycle.map((col) => mummyFrame(col, row)) };
+}
+
+function mummyPile(col) {
+  return { sheet: MUMMY_SHEET, x: col * 16, y: 128, w: 16, h: 16 };
+}
+
 // Riley art: 16x32 cells in a row at y = 0, all holding his calculator: standing, standing with his
 // head one pixel lower (so he breathes), and the calculator raised and lit while he winds up and fires.
 // Below, from y = 32, the symbols he fires: 18x12 cells, four to a row, in the order of his
@@ -389,6 +407,21 @@ const ENEMY_ART = Object.freeze({
       }
     }
   },
+  Mummy: {
+    // 16x32 art on a 16x16 hitbox, like the Ghoul. Collapsed, it is drawn as one of the piles.
+    sprite: {
+      frameTime: 14,
+      scale: 1,
+      frames: [mummyFrame(0, 0)],
+      walk: {
+        down: mummyWalk(0),
+        up: mummyWalk(1),
+        right: mummyWalk(2),
+        left: mummyWalk(3)
+      },
+      downed: [mummyPile(0), mummyPile(1), mummyPile(2)]
+    }
+  },
   Riley: {
     // 16x32 art on a 16x16 hitbox, like the Ghoul. He raises his calculator while he winds up.
     sprite: {
@@ -628,7 +661,7 @@ function allSpriteFrames(sprite) {
     list = list.concat(set.still, set.cycle, set.run || [], set.act || [], set.swing || []);
   }
   return list.concat(sprite.aimFrames || [], sprite.walkCycle || [], sprite.spinFrames || [],
-    sprite.frozen ? [sprite.frozen] : [], sprite.hypnosisFrames || [],
+    sprite.frozen ? [sprite.frozen] : [], sprite.hypnosisFrames || [], sprite.downed || [],
     sprite.poundFrames ? Object.values(sprite.poundFrames) : []);
 }
 
@@ -796,6 +829,12 @@ function validateEnemyArt(art = ENEMY_ART, types = ENEMY_TYPES) {
       checkSpriteFrames(sprite.frames, "sprite.frames", bad);
       if (sprite.frozen !== undefined) {
         checkSpriteFrames([sprite.frozen], "sprite.frozen", bad);
+      }
+      if (sprite.downed !== undefined) {
+        checkSpriteFrames(sprite.downed, "sprite.downed", bad);
+        if (!types[name].revives) {
+          bad("sprite.downed is only for a type with revives");
+        }
       }
       if (sprite.aimFrames !== undefined) {
         checkSpriteFrames(sprite.aimFrames, "sprite.aimFrames", bad);
