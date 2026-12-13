@@ -14,7 +14,7 @@ describe("Guardener", function () {
     };
   }
 
-  it("has a heavy walking miniboss and a faster Bat-like radish", function () {
+  it("has a heavy walking boss and a faster Bat-like radish", function () {
     const guardener = ENEMY_TYPES.Guardener;
     const radish = ENEMY_TYPES.Radish;
     expect(guardener.length).toBe(64);
@@ -167,7 +167,7 @@ describe("Guardener", function () {
     expect(radish.health).toBeLessThan(radish.maxHealth);
   });
 
-  it("has sprite frames and a dedicated guardener-garden miniboss room", function () {
+  it("has sprite frames and a dedicated guardener-garden boss room", function () {
     const art = ENEMY_ART.Guardener;
     expect(art.sprite.walkCycle.length).toBe(2);
     expect(art.sprite.frameTime).toBe(9);
@@ -177,14 +177,14 @@ describe("Guardener", function () {
     expect(ENEMY_ART.Radish.sprite.frames.length).toBe(2);
     const template = ROOM_TEMPLATES.find((room) => room.name === "guardener-garden");
     expect(template).toBeDefined();
-    expect(template.role).toBe("normal");
-    expect(template.miniboss).not.toBeTrue();
+    expect(template.role).toBe("boss");
+    expect(DUNGEON_DEFINITIONS[0].bossPool.map((entry) => entry.type)).toContain("Guardener");
     expect(parseRoomTemplate(template).spawns.filter((spawn) => spawn.type === "Guardener").length).toBe(1);
   });
 
   it("passes the enemy contract and dungeon templates", function () {
     expect(validateEnemyTypes()).toEqual([]);
     expect(validateEnemyArt()).toEqual([]);
-    expect(validateRoomTemplates([ROOM_TEMPLATES.find((room) => room.name === "guardener-garden")])).toEqual([]);
+    expect(validateRoomTemplates([ROOM_TEMPLATES.find((room) => room.name === "start-hall"), ROOM_TEMPLATES.find((room) => room.name === "open-field"), ROOM_TEMPLATES.find((room) => room.name === "guardener-garden")])).toEqual([]);
   });
 });

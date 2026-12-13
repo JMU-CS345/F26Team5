@@ -157,12 +157,12 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     use: "For boss rooms. Leave plenty of open floor for its extending arms, swings and fire trails."
   },
   R: {
-    what: "A miniboss who spins in place until a hit to his back launches him in the hit's direction. He slows to a stop after hitting a wall spike; only wall spikes can hurt him.",
+    what: "A boss who spins in place until a hit to his back launches him in the hit's direction. He slows to a stop after hitting a wall spike; only wall spikes can hurt him.",
     use: "Add wall spikes manually along the walls. A room with Ballrog needs at least one wall spike."
   },
   V: {
-    what: "A miniboss that walks in steps, slams the ground and sends out radial jumpable shockwaves. The slam also rains down fast radishes.",
-    use: "For an open miniboss arena. Leave enough floor to jump over the shockwaves and fight the summoned radishes."
+    what: "A boss that walks in steps, slams the ground and sends out radial jumpable shockwaves. The slam also rains down fast radishes.",
+    use: "For an open boss arena. Leave enough floor to jump over the shockwaves and fight the summoned radishes."
   },
   X: {
     what: "Hops like a Jelly, then sends out slow rings that reverse the player's movement and aim controls.",
@@ -209,8 +209,8 @@ const EDITOR_ENEMY_HELP = Object.freeze({
     use: "Keep a 3x3 tile area around it clear. It drops a weapon."
   },
   s: {
-    what: "A mini boss mirror. Nothing hurts it but its own slow orbs, which a sword swing sends back.",
-    use: "Only for a room with miniboss: true. Keep a 3x3 tile area around it clear and the room open."
+    what: "A boss mirror. Nothing hurts it but its own slow orbs, which a sword swing sends back.",
+    use: "For boss rooms. Keep a 3x3 tile area around it clear and the room open."
   }
 });
 

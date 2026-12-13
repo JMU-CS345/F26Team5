@@ -19,13 +19,14 @@
 //   O  Bomb Bat (flies in, stops and explodes)
 //   Q  Splash Jelly (freezes when hit with Ice; hit it frozen, or push it into a wall, and it shatters)
 //   H  Digger (wanders, then shovels a boulder at you; the boulder breaks on walls and in pits)
-//   R  Ballrog (a miniboss, 60x60; see wallSpikes and miniboss on his room)
-//   V  Guardener (a miniboss, 64x64; slams out radial shockwaves and summons radishes)
+//   R  Ballrog (a boss, 60x60; see wallSpikes on his room)
+//   V  Guardener (a boss, 64x64; slams out radial shockwaves and summons radishes)
 //   I  Radish (a fast summoned flier that moves like a Bat)
 //   X  Hypno Jelly (sends out a ring that reverses controls)
 //   m  Metal Jelly (slow, armored, and attacks with a jumping ground pound)
 //   u  Mummy (collapses into a pile when beaten and gets up again; only a sword blow on the pile kills it)
-//   s  Mirror Sprite (a mini boss, 32x32; see miniboss)
+//   s  Mirror Sprite (a boss, 32x32)
+//   s  Mirror Sprite (a boss, 32x32)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
 //   P  purple Shadow Wizard   Y  yellow Shadow Wizard   G  green Shadow Wizard (32x32)
@@ -64,9 +65,8 @@
 // mapColor: optional [r, g, b], the room's color on the dungeon map in place of the one its role gets
 // (boss rooms are red). The Moss Wyrm's room is green.
 // Size: 8 to 40 tiles wide and 8 to 25 tall. Every room needs at least one door.
-// miniboss: true marks a room the generator places exactly once per dungeon, in the second half of
-// the rooms between the start and the boss. Its template role stays "normal". Put it in a dungeon's
-// room list and it is used; it is never picked as an ordinary room.
+// A boss room is picked by the dungeon's bossPool (dungeon-definitions.js), not by chance: the boss
+// is chosen first, and then one of the rooms listed for it.
 // Patrols: a room can give its Blockettes a route. Add  patrols: [ [ { col, row }, ... ], ... ]  after
 // rows. Each route is a list of stops (the column and row of a floor tile, counting from 0 at the
 // top left corner of the drawing), starts on the tile of the L that walks it, and goes through the
@@ -1217,7 +1217,7 @@ const ROOM_TEMPLATES = [
   },
   {
     name: "guardener-garden",
-    role: "normal",
+    role: "boss",
     rows: [
       "###############++###############",
       "#..............................#",
@@ -1234,13 +1234,12 @@ const ROOM_TEMPLATES = [
       "#..............................#",
       "#..............................#",
       "#..............................#",
-      "###############++###############"
+      "###############>>###############"
     ]
   },
   {
     name: "ballrog-den",
-    role: "normal",
-    miniboss: true,
+    role: "boss",
     // Ballrog's room: an open floor with spikes along stretches of every wall.
     wallSpikes: [
       { side: "N", from: 4, to: 9 }, { side: "N", from: 20, to: 25 },
@@ -1266,7 +1265,7 @@ const ROOM_TEMPLATES = [
       "#............................#",
       "#............................#",
       "#............................#",
-      "##############++##############"
+      "##############>>##############"
     ]
   },
   {
@@ -1406,8 +1405,7 @@ const ROOM_TEMPLATES = [
   },
   {
     name: "mirror-hall",
-    role: "normal",
-    miniboss: true,
+    role: "boss",
     // The Mirror Sprite (s, 32x32: keep a 3x3 tile area around it clear). The four pillars stop its
     // orbs, so they are cover. Doors on every wall, shut until it is dead.
     rows: [
@@ -1429,7 +1427,7 @@ const ROOM_TEMPLATES = [
       "#.............................#",
       "#.............................#",
       "#.............................#",
-      "##############++###############"
+      "##############>>###############"
     ]
   },
   {
@@ -1519,5 +1517,140 @@ const ROOM_TEMPLATES = [
       "#......................#",
       "###########++###########"
     ]
-  }
+  },
+  {
+    name: "metal-peeper",
+    role: "normal",
+    rows: [
+      "########################",
+      "#E........!!!...!!....E#",
+      "#.........!!!...!!.....#",
+      "#......m..!!!...!!.....#",
+      "#.........!!!..m!!.....#",
+      "#.........!!!...!!.....#",
+      "+.........!!!...!!.....+",
+      "+.........!!!...!!.....+",
+      "#.........!!!...!!.....#",
+      "#.........!!!...!!.....#",
+      "#.........!!!...!!.....#",
+      "#..m......!!!...!!.....#",
+      "#.........!!!...!!.m...#",
+      "#E........!!!...!!....E#",
+      "###++###################"
+    ]
+  },
+  {
+    name: "splash-zone",
+    role: "normal",
+    rows: [
+      "########################",
+      "######Q...b...###...####",
+      "######........###.Q.####",
+      "######........###...####",
+      "#....b.................#",
+      "#......................#",
+      "+.........Q............+",
+      "+......................+",
+      "#......................#",
+      "#......................#",
+      "#.Q....###.......Q.....#",
+      "#......###...........b.#",
+      "#......###..C...########",
+      "#.b....###......########",
+      "########################"
+    ]
+  },
+  {
+    name: "chest-chamber",
+    role: "chest",
+    rows: [
+      "########################################",
+      "########oooooooooooooooooooooooo########",
+      "########oL.....................o########",
+      "########o......................o########",
+      "########o......................o########",
+      "#oooooooo......................oooooooo#",
+      "#..........xxxxxxxxxxxxxxxxxx..........#",
+      "#..........xxxxxxxxxxxxxxxxxx..........#",
+      "#..........xx..............xx..........#",
+      "#..........xx..............xx..........#",
+      "#..........xx..............xx..........#",
+      "+..........xx..............xx..........+",
+      "+..........xx......$.......xx..........+",
+      "#..........xx..............xx..........#",
+      "#..........xx..............xx..........#",
+      "#..........xx..............xx..........#",
+      "#..........xx..............xx..........#",
+      "#..........xxxxxxxx..xxxxxxxx..........#",
+      "#..........xxxxxxxx..xxxxxxxx..........#",
+      "#oooooooo......................oooooooo#",
+      "########o......................o########",
+      "########o......................o########",
+      "########o......................o########",
+      "########oooooooooooooooooooooooo########",
+      "########################################"
+    ],
+    patrols: [ [ { col: 9, row: 2 }, { col: 9, row: 3 }, { col: 9, row: 4 }, { col: 9, row: 5 }, { col: 9, row: 6 }, { col: 8, row: 6 }, { col: 7, row: 6 }, { col: 6, row: 6 }, { col: 5, row: 6 }, { col: 4, row: 6 }, { col: 3, row: 6 }, { col: 2, row: 6 }, { col: 1, row: 6 }, { col: 1, row: 7 }, { col: 1, row: 8 }, { col: 1, row: 9 }, { col: 1, row: 10 }, { col: 1, row: 11 }, { col: 1, row: 12 }, { col: 1, row: 13 }, { col: 1, row: 14 }, { col: 1, row: 15 }, { col: 1, row: 16 }, { col: 1, row: 17 }, { col: 1, row: 18 }, { col: 2, row: 18 }, { col: 3, row: 18 }, { col: 4, row: 18 }, { col: 5, row: 18 }, { col: 6, row: 18 }, { col: 7, row: 18 }, { col: 8, row: 18 }, { col: 9, row: 18 }, { col: 9, row: 19 }, { col: 9, row: 20 }, { col: 9, row: 21 }, { col: 9, row: 22 }, { col: 10, row: 22 }, { col: 11, row: 22 }, { col: 12, row: 22 }, { col: 13, row: 22 }, { col: 14, row: 22 }, { col: 15, row: 22 }, { col: 16, row: 22 }, { col: 17, row: 22 }, { col: 18, row: 22 }, { col: 19, row: 22 }, { col: 20, row: 22 }, { col: 21, row: 22 }, { col: 22, row: 22 }, { col: 23, row: 22 }, { col: 24, row: 22 }, { col: 25, row: 22 }, { col: 26, row: 22 }, { col: 27, row: 22 }, { col: 28, row: 22 }, { col: 29, row: 22 }, { col: 30, row: 22 }, { col: 30, row: 21 }, { col: 30, row: 20 }, { col: 30, row: 19 }, { col: 30, row: 18 }, { col: 31, row: 18 }, { col: 32, row: 18 }, { col: 33, row: 18 }, { col: 34, row: 18 }, { col: 35, row: 18 }, { col: 36, row: 18 }, { col: 37, row: 18 }, { col: 38, row: 18 }, { col: 38, row: 17 }, { col: 38, row: 16 }, { col: 38, row: 15 }, { col: 38, row: 14 }, { col: 38, row: 13 }, { col: 38, row: 12 }, { col: 38, row: 11 }, { col: 38, row: 10 }, { col: 38, row: 9 }, { col: 38, row: 8 }, { col: 38, row: 7 }, { col: 38, row: 6 }, { col: 37, row: 6 }, { col: 36, row: 6 }, { col: 35, row: 6 }, { col: 34, row: 6 }, { col: 33, row: 6 }, { col: 32, row: 6 }, { col: 31, row: 6 }, { col: 30, row: 6 }, { col: 30, row: 5 }, { col: 30, row: 4 }, { col: 30, row: 3 }, { col: 30, row: 2 }, { col: 29, row: 2 }, { col: 28, row: 2 }, { col: 27, row: 2 }, { col: 26, row: 2 }, { col: 25, row: 2 }, { col: 24, row: 2 }, { col: 23, row: 2 }, { col: 22, row: 2 }, { col: 21, row: 2 }, { col: 20, row: 2 }, { col: 19, row: 2 }, { col: 18, row: 2 }, { col: 17, row: 2 }, { col: 16, row: 2 }, { col: 15, row: 2 }, { col: 14, row: 2 }, { col: 13, row: 2 }, { col: 12, row: 2 }, { col: 11, row: 2 }, { col: 10, row: 2 } ] ]
+  },
+  {
+    name: "wizard-fort",
+    role: "chest",
+    rows: [
+      "##############################",
+      "#####........x...............#",
+      "#######......x...............#",
+      "#######......................#",
+      "#######.........P............#",
+      "#$#####......................#",
+      "#.#####xxxxxx..P........xxxxx#",
+      "#..........Y.................#",
+      "#..G.........................#",
+      "#..........Y.................+",
+      "#..G........Y................+",
+      "#............................#",
+      "#..........Y.................#",
+      "#.#####xxxxxx..P........xxxxx#",
+      "#.#####......................#",
+      "#######.........P............#",
+      "#######......................#",
+      "#######......x...............#",
+      "#####........x...............#",
+      "##############################"
+    ]
+  },
+  {
+    name: "big-jelly-bounce",
+    role: "key",
+    rows: [
+      "###########++##########",
+      "##...................##",
+      "#.....................#",
+      "#...M.............M...#",
+      "#.....................#",
+      "#.....................#",
+      "+..........k..........+",
+      "+.....................+",
+      "#.....................#",
+      "#...M.............M...#",
+      "#.....................#",
+      "#.....................#",
+      "##...................##",
+      "###########++##########"
+    ]
+  },
+  {
+    name: "hypno-cellar",
+    role: "normal",
+    // Two Hypno Jellies among kegs and barrels.
+    rows: [
+      "##############################",
+      "#......##.q...##...b.##......#",
+      "#.............##.............#",
+      "+...x.....X..............x...+",
+      "+...x..............X.....x...+",
+      "#.............##.............#",
+      "#......##.b...##...q.##......#",
+      "##############################"
+    ]
+  },
 ];
