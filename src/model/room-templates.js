@@ -18,12 +18,12 @@
 //   O  Bomb Bat (flies in, stops and explodes)
 //   Q  Splash Jelly (freezes when hit with Ice; hit it frozen, or push it into a wall, and it shatters)
 //   H  Digger (wanders, then shovels a boulder at you; the boulder breaks on walls and in pits)
-//   R  Ballrog (a miniboss, 60x60; see wallSpikes and miniboss on his room)
-//   V  Guardener (a miniboss, 64x64; slams out radial shockwaves and summons radishes)
+//   R  Ballrog (a boss, 60x60; see wallSpikes on his room)
+//   V  Guardener (a boss, 64x64; slams out radial shockwaves and summons radishes)
 //   I  Radish (a fast summoned flier that moves like a Bat)
 //   X  Hypno Jelly (sends out a ring that reverses controls)
 //   m  Metal Jelly (slow, armored, and attacks with a jumping ground pound)
-//   s  Mirror Sprite (a mini boss, 32x32; see miniboss)
+//   s  Mirror Sprite (a boss, 32x32)
 //   K  Bouncer (a knight, 32x32)   T  Spark Bark (a tree, a stationary turret)
 //   L  Blockette (patrols and blocks hits from the front; see patrols below)
 //   P  purple Shadow Wizard   Y  yellow Shadow Wizard   G  green Shadow Wizard (32x32)
@@ -59,9 +59,8 @@
 // of each as it has locked chests (dungeon-definitions.js), so dungeon 1 uses one chest room and one
 // key room, dungeon 2 two of each and dungeon 3 three.
 // Size: 8 to 40 tiles wide and 8 to 25 tall. Every room needs at least one door.
-// miniboss: true marks a room the generator places exactly once per dungeon, in the second half of
-// the rooms between the start and the boss. Its template role stays "normal". Put it in a dungeon's
-// room list and it is used; it is never picked as an ordinary room.
+// A boss room is picked by the dungeon's bossPool (dungeon-definitions.js), not by chance: the boss
+// is chosen first, and then one of the rooms listed for it.
 // Patrols: a room can give its Blockettes a route. Add  patrols: [ [ { col, row }, ... ], ... ]  after
 // rows. Each route is a list of stops (the column and row of a floor tile, counting from 0 at the
 // top left corner of the drawing), starts on the tile of the L that walks it, and goes through the
@@ -1229,7 +1228,7 @@ const ROOM_TEMPLATES = [
       "#..............................#",
       "#..............................#",
       "#..............................#",
-      "###############++###############"
+      "###############>>###############"
     ]
   },
   {
@@ -1260,7 +1259,7 @@ const ROOM_TEMPLATES = [
       "#............................#",
       "#............................#",
       "#............................#",
-      "##############++##############"
+      "##############>>##############"
     ]
   },
   {
@@ -1394,7 +1393,7 @@ const ROOM_TEMPLATES = [
       "#.............................#",
       "#.............................#",
       "#.............................#",
-      "##############++###############"
+      "##############>>###############"
     ]
   },
   {
@@ -1498,6 +1497,43 @@ const ROOM_TEMPLATES = [
       "#######......................#",
       "#######......x......^^^^^^^^^#",
       "#####........x......^^^^^^^^^#",
+      "##############################"
+    ]
+  },
+  {
+    name: "big-jelly-bounce",
+    role: "key",
+    // Add "big-jelly-bounce" to the rooms of a dungeon in dungeon-definitions.js to use it.
+    rows: [
+      "###########++##########",
+      "##...................##",
+      "#.....................#",
+      "#...M.............M...#",
+      "#.....................#",
+      "#.....................#",
+      "+..........k..........+",
+      "+.....................+",
+      "#.....................#",
+      "#...M.............M...#",
+      "#.....................#",
+      "#.....................#",
+      "##...................##",
+      "###########++##########"
+    ]
+  },
+  {
+    name: "hypno-cellar",
+    role: "normal",
+    // Two Hypno Jellies among kegs and barrels. It was a second room called "hypno-hall"; renamed so that
+    // every room name is unique, and listed in the rooms of dungeons 2 and 3 (STAGE_2_ROOMS).
+    rows: [
+      "##############################",
+      "#......##.q...##...b.##......#",
+      "#.............##.............#",
+      "+...x.....X..............x...+",
+      "+...x..............X.....x...+",
+      "#.............##.............#",
+      "#......##.b...##...q.##......#",
       "##############################"
     ]
   },

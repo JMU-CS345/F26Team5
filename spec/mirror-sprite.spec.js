@@ -1,7 +1,7 @@
-// The first dungeon of stage 2 (from seed up) that rolled the Mirror Sprite's room.
+// The third dungeon (from seed up) that rolled the Mirror Sprite's room.
 function findMirrorDungeon(seed) {
   for (let s = seed; s < seed + 200; s++) {
-    const dungeon = generateDungeonFor(2, { seed: s, screenX: 320, screenY: 160 });
+    const dungeon = generateDungeonFor(2, { seed: s, screenX: 320, screenY: 160 }); // the third dungeon's boss pool
     const room = dungeon.rooms.find((r) => r.template.name === "mirror-hall");
     if (room) {
       return { dungeon, room };
@@ -10,7 +10,7 @@ function findMirrorDungeon(seed) {
   throw new Error("no dungeon rolled the mirror-hall");
 }
 
-// Specs for the Mirror Sprite mini boss: only its own orbs, sent back, hurt it. Covers the orb, the
+// Specs for the Mirror Sprite boss: only its own orbs, sent back, hurt it. Covers the orb, the
 // reflect hook in Run, its phases, art, room, placement, reward, and whole fights run by bots.
 describe("Mirror Sprite", () => {
   const idle = { move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) };
@@ -43,12 +43,12 @@ describe("Mirror Sprite", () => {
   }
 
   describe("its data", () => {
-    it("has valid type and art tables and is a boss with mini boss loot", () => {
+    it("has valid type and art tables and is a boss with boss loot", () => {
       expect(validateEnemyTypes()).toEqual([]);
       expect(validateEnemyArt()).toEqual([]);
       expect(type.boss).toBe(true);
       expect(type.reflectOnly).toBe(true);
-      expect(type.lootTable).toBe("miniboss");
+      expect(type.lootTable).toBe("boss");
       expect(type.weakTo.length).toBeGreaterThan(0);
     });
 
@@ -450,17 +450,21 @@ describe("Mirror Sprite", () => {
   describe("its room", () => {
     const template = ROOM_TEMPLATES.find((t) => t.name === "mirror-hall");
 
-    it("is a valid miniboss room in every dungeon", () => {
-      expect(template.miniboss).toBe(true);
+    it("is a valid boss room, in the third dungeon's boss pool only", () => {
+      expect(template.role).toBe("boss");
       expect(validateRoomTemplates()).toEqual([]);
       expect(validateDungeonDefinitions()).toEqual([]);
-      DUNGEON_DEFINITIONS.forEach((definition) => expect(definition.rooms).toContain("mirror-hall"));
+      const poolRooms = (d) => d.bossPool.flatMap((entry) => entry.rooms);
+      expect(poolRooms(DUNGEON_DEFINITIONS[2])).toContain("mirror-hall");
+      expect(poolRooms(DUNGEON_DEFINITIONS[0])).not.toContain("mirror-hall");
+      expect(poolRooms(DUNGEON_DEFINITIONS[1])).not.toContain("mirror-hall");
     });
 
-    it("has a sprite, four pillars of cover and a door on every wall", () => {
+    it("has a sprite, four pillars of cover, entry doors on three walls and the way onward on the fourth", () => {
       const parsed = parseRoomTemplate(template);
       expect(parsed.spawns.map((s) => s.type)).toEqual(["MirrorSprite"]);
-      expect(parsed.doors.length).toBe(4);
+      expect(parsed.doors.length).toBe(3);
+      expect(parsed.onwardDoor).not.toBe(null);
       expect(parsed.grid.flat().filter((t) => t === TILE.INTERIOR_WALL).length).toBe(16);
     });
 
@@ -498,23 +502,19 @@ describe("Mirror Sprite", () => {
   });
 
   describe("where it is in the dungeon", () => {
-    it("is one of the minibosses a dungeon can roll: exactly one miniboss, in the second half, never first or last", () => {
-      const seen = new Set();
-      for (let stage = 0; stage < 3; stage++) {
-        for (let seed = 1; seed <= 30; seed++) {
-          const dungeon = generateDungeonFor(stage, { seed, screenX: 320, screenY: 160 });
-          const minis = dungeon.rooms.filter((r) => r.role === "miniboss");
-          expect(minis.length).toBe(1);
-          seen.add(minis[0].template.name);
-          expect(minis[0].id).toBeGreaterThan((dungeon.rooms.length - 2) / 2);
-          expect(minis[0]).not.toBe(dungeon.start);
-          expect(minis[0]).not.toBe(dungeon.boss);
-        }
+    it("is one of the bosses the third dungeon can end in, and is only ever its last room", () => {
+      const ends = new Set();
+      for (let seed = 1; seed <= 40; seed++) {
+        const dungeon = generateDungeonFor(2, { seed, screenX: 320, screenY: 160 });
+        ends.add(dungeon.boss.template.name);
+        expect(dungeon.rooms.filter((r) => r.template.name === "mirror-hall").length)
+          .toBe(dungeon.boss.template.name === "mirror-hall" ? 1 : 0);
+        expect(dungeon.boss).not.toBe(dungeon.start);
       }
-      expect(seen.has("mirror-hall")).toBe(true);
+      expect(ends.has("mirror-hall")).toBe(true);
     });
 
-    it("is never used as an ordinary room when nothing else can be placed", () => {
+    it("is never placed as an ordinary room, even when nothing else can be placed", () => {
       const dungeon = generateDungeon({ seed: 3, roomCount: 8, templates: [
         ROOM_TEMPLATES.find((t) => t.name === "start-hall"),
         ROOM_TEMPLATES.find((t) => t.name === "open-field"),

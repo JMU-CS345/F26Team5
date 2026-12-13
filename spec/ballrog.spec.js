@@ -125,13 +125,16 @@ describe("Ballrog", () => {
     expect(validateRoomTemplates([editor.toTemplate()])).toEqual([]);
   });
 
-  it("is one of the minibosses any dungeon can roll, never more than one room", () => {
-    for (let seed = 1; seed <= 20; seed++) {
-      [0, 1, 2].forEach((stage) => {
-        const rooms = generateDungeonFor(stage, { seed }).rooms;
-        expect(rooms.filter((r) => r.template.name === "ballrog-den").length).toBeLessThanOrEqual(1);
-      });
+  it("is one of the bosses the first two dungeons can end in, and is only ever its last room", () => {
+    const ends = new Set();
+    for (let seed = 1; seed <= 40; seed++) {
+      const dungeon = generateDungeonFor(0, { seed });
+      ends.add(dungeon.boss.template.name);
+      expect(dungeon.rooms.filter((r) => r.template.name === "ballrog-den").length)
+        .toBe(dungeon.boss.template.name === "ballrog-den" ? 1 : 0);
+      expect(generateDungeonFor(2, { seed }).rooms.some((r) => r.template.name === "ballrog-den")).toBe(false);
     }
+    expect(ends.has("ballrog-den")).toBe(true);
   });
 });
 

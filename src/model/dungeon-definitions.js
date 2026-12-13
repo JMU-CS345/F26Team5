@@ -16,6 +16,10 @@
 //                room-view.js and have drawTile use them for rooms of that dungeon.
 //   rooms        the names of the room templates the dungeon is built from. It needs at least one
 //                start room, one boss room and one normal room.
+//   bossPool     the bosses the dungeon can end in: a list of { type, rooms }, where type is a boss in
+//                ENEMY_TYPES and rooms are the boss rooms (in rooms, with the '>' door, holding exactly one
+//                of that boss) it can be fought in. Each run picks one entry and then one of its rooms; the
+//                last room of the dungeon is always that one. Every dungeon needs one.
 //   lockedChests optional: the colors (red, blue, green) of the locked chests of the dungeon, one
 //                each. The dungeon is built with a chest room (role "chest") for every color and a
 //                key room (role "key") for every color too, counted in its roomCount, and a key of
@@ -29,23 +33,22 @@
 // validateDungeonDefinitions() checks all of this, and the specs run it.
 
 // Each dungeon's rooms are the previous dungeon's plus a few harder ones, so they are built up in
-// layers instead of being listed three times.
+// layers instead of being listed three times. The layers hold no boss rooms: every dungeon lists its
+// own boss rooms next to its bossPool, so the boss room it ends in is always one of that pool's.
 const STAGE_1_ROOMS = Object.freeze([
       "start-hall", "start-cross", "open-field", "pillars", "pit-moat", "split", "zombie-den",
       "bat-cave", "skeleton-hall", "bouncer-court", "pit-bridge", "pit-checker", "pit-ring",
       "island-hop", "zigzag", "alcoves", "cross-blocks", "choke-point", "ruins", "corridor-wide",
       "corridor-tall", "dead-end-west", "dead-end-east", "dead-end-north", "dead-end-south",
-      "boss-demon", "boss-pits",
-  "key-hall", "key-pillars", "key-pit-ledge", "chest-vault", "splash-pool",
-  "ballrog-den", "mirror-hall" // the miniboss pool: a dungeon rolls one of these
+  "key-hall", "key-pillars", "key-pit-ledge", "chest-vault", "splash-pool"
 ]);
 const STAGE_2_ROOMS = Object.freeze([
-  ...STAGE_1_ROOMS, "guardener-garden", "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
-  "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars", "hypno-hall"
+  ...STAGE_1_ROOMS, "gauntlet", "turret-room", "shield-patrol", "wizard-gang", "bouncer-hall",
+  "spark-grove", "knight-and-bark", "pit-lanes", "chest-pillars", "hypno-hall", "hypno-cellar"
 ]);
 const STAGE_3_ROOMS = Object.freeze([
   ...STAGE_2_ROOMS, "metal-yard", "spark-crossfire", "bastion", "turret-gallery", "killing-floor", "shield-maze",
-  "boss-court", "boss-brass-widow", "chest-moat"
+  "chest-moat"
 ]);
 
 const DUNGEON_DEFINITIONS = Object.freeze([
@@ -60,7 +63,11 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     caveChance: 0.15,
     maxCaves: 1,
     caveEnemies: "JBSZQ",
-    rooms: [...STAGE_1_ROOMS], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
+    bossPool: [
+      { type: "Ballrog", rooms: ["ballrog-den"] },
+      { type: "Guardener", rooms: ["guardener-garden"] }
+    ],
+    rooms: [...STAGE_1_ROOMS, "ballrog-den", "guardener-garden"], // Enemies: Jelly, Bat, Skeleton, Ghoul, Bouncer, Spark Bark (easy rooms only)
   },
   {
     name: "Sunken Crypt",
@@ -73,13 +80,19 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     caveChance: 0.2,
     maxCaves: 1,
     caveEnemies: "JBSZTPYH",
-    rooms: [...STAGE_2_ROOMS, "racket-court", "bomb-roost", "dig-site", "dig-crew"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, turrets
+    bossPool: [
+      { type: "DemonKnight", rooms: ["boss-demon", "boss-pits"] },
+      { type: "Ballrog", rooms: ["ballrog-den"] }
+    ],
+    rooms: [...STAGE_2_ROOMS, "racket-court", "bomb-roost", "dig-site", "dig-crew",
+      "boss-demon", "boss-pits", "ballrog-den"], // Enemies: adds Bomb Bat, Rackette, SWMG Members, turrets
   },
   {
     name: "Ember Vault",
     bossPool: [
       { type: "DemonKnight", rooms: ["boss-demon", "boss-pits", "boss-court"] },
-      { type: "BrassWidow", rooms: ["boss-brass-widow"] }
+      { type: "BrassWidow", rooms: ["boss-brass-widow"] },
+      { type: "MirrorSprite", rooms: ["mirror-hall"] }
     ],
     roomCount: 16,
     healthScale: 1.5,
@@ -90,7 +103,7 @@ const DUNGEON_DEFINITIONS = Object.freeze([
     caveChance: 0.25,
     maxCaves: 1,
     caveEnemies: "JBSZTPYE",
-    rooms: [...STAGE_3_ROOMS], // Enemies: every room, including the turret and killing rooms
+    rooms: [...STAGE_3_ROOMS, "boss-demon", "boss-pits", "boss-court", "boss-brass-widow", "mirror-hall"], // Enemies: every room, including the turret and killing rooms
   }
 ]);
 
@@ -198,7 +211,9 @@ function validateDungeonDefinitions(definitions = DUNGEON_DEFINITIONS, templates
         pool.push(known.get(name));
       }
     }
-    if (d.bossPool !== undefined) {
+    if (d.bossPool === undefined) {
+      bad("needs a bossPool: the bosses it can end in");
+    } else {
       if (!Array.isArray(d.bossPool) || d.bossPool.length === 0) {
         bad("bossPool must be a non-empty list");
       } else {
@@ -221,6 +236,14 @@ function validateDungeonDefinitions(definitions = DUNGEON_DEFINITIONS, templates
               bad("bossPool room " + name + " must contain exactly one " + entry.type);
             }
           }
+        }
+      }
+    }
+    if (Array.isArray(d.bossPool)) {
+      const poolRooms = new Set(d.bossPool.flatMap((entry) => (entry && Array.isArray(entry.rooms) ? entry.rooms : [])));
+      for (const t of pool) {
+        if (t.role === "boss" && !poolRooms.has(t.name)) {
+          bad("the boss room " + t.name + " is in rooms but in no bossPool entry, so it would never be used");
         }
       }
     }

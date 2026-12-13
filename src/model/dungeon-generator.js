@@ -115,6 +115,8 @@ class Dungeon {
 //   caveChance   0..1, chance each new ordinary room is a cave (cave-generator.js) (default 0)
 //   maxCaves     the most caves one dungeon gets (default 1)
 //   caveEnemies  the enemy letters caves are filled with (default "JZSB")
+//   bossPool     a list of { type, rooms } (see dungeon-definitions.js): one entry is picked from the
+//                seed and the last room is one of its rooms. Without one, any boss room in templates is used.
 function generateDungeon(options = {}) {
   const {
     roomCount = 10,
@@ -144,15 +146,13 @@ function generateDungeon(options = {}) {
   // Pick a boss type once, independently of the number of compatible room templates and retries.
   const selectedBoss = bossPool && bossPool.length ? bossPool[Math.floor(createRng(seed ^ 0x9e3779b9)() * bossPool.length)] : null;
   const poolFor = (role) => {
-    const pool = library.filter((t) => t.role === role && !t.miniboss
+    const pool = library.filter((t) => t.role === role
       && (role !== "boss" || !selectedBoss || selectedBoss.rooms.includes(t.name)));
     if (role === "boss" && selectedBoss && pool.length === 0) throw new Error("No room for boss " + selectedBoss.type);
-    return pool.length > 0 ? pool : library.filter((t) => t.role === "normal" && !t.miniboss);
+    return pool.length > 0 ? pool : library.filter((t) => t.role === "normal");
   };
   // The chest rooms and the key rooms there are to pick from. A kind with none is simply not built.
   const lockPools = { chest: library.filter((t) => t.role === "chest"), key: library.filter((t) => t.role === "key") };
-
-  const minibosses = library.filter((t) => t.miniboss);
 
   // The roles of the rooms between the start and the boss, in the order they are placed: ordinary
   // rooms, and lockedRooms each of chest rooms and key rooms (fewer if the dungeon is too small or
@@ -225,16 +225,7 @@ function generateDungeon(options = {}) {
     const normals = poolFor("normal");
     const stuck = new Set(); // rooms where nothing fits any more
     let caves = 0;
-    let roles = slotRoles(normalCount);
-    // One miniboss room, somewhere in the second half of the dungeon.
-    if (minibosses.length > 0 && normalCount > 0) {
-      roles = roles || Array(normalCount).fill("normal");
-      let open = roles.map((r, i) => i).filter((i) => roles[i] === "normal" && i >= normalCount / 2);
-      if (open.length > 0) {
-        const choice = open[Math.floor(rng() * open.length)];
-        roles[choice] = "miniboss";
-      }
-    }
+    const roles = slotRoles(normalCount);
     while (placed.length - 1 < normalCount) {
       const choices = placed.filter((p) => !stuck.has(p.id) && openDoors(p).length > 0);
       if (choices.length === 0) {
@@ -256,7 +247,7 @@ function generateDungeon(options = {}) {
         }
       }
       if (!grown) {
-        grown = attach(a, role === "normal" ? normals : role === "miniboss" ? minibosses : lockPools[role], role);
+        grown = attach(a, role === "normal" ? normals : lockPools[role], role);
       }
       if (!grown) {
         stuck.add(a.id);
