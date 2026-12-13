@@ -68,6 +68,7 @@ class Enemy {
     this.detectionRange = type.detectionRange;
     this.contactDamage = type.contactDamage;
     this.frozenTimer = 0; // frames left frozen (only a type with freezes can be)
+    this.burnTick = 0; // what the burn took last frame, for the run to show
     this.downedTimer = 0; // frames left collapsed (only a type with revives can be): see goDownIfRevives
     this.slain = false; // true once a downed enemy was finished off, so it can never go down again
     this.slide = null; // the way a frozen enemy slides after a push, or null
@@ -147,6 +148,7 @@ class Enemy {
     this.downedTimer = this.type.revives.frames;
     this.health = 0;
     this.statuses = new StatusEffects(); // no burn keeps ticking on a pile of bandages
+    this.burnTick = 0; // and the run must not keep showing the last tick's number every frame
     this.knockbackTimer = 0;
     this.stunTimer = 0;
     this.recoverTimer = 0;
@@ -919,6 +921,7 @@ class Enemy {
       return;
     }
     if (this.isDowned()) {
+      this.burnTick = 0;
       this.age++;
       this.hurtTimer = Math.max(0, this.hurtTimer - 1);
       this.downedTimer--;

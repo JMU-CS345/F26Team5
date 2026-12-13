@@ -196,3 +196,15 @@ describe("the Mummy rooms", () => {
     }
   });
 });
+
+describe("Mummy burn numbers", () => {
+  it("stops reporting a burn tick once it is down, so no number is shown every frame", () => {
+    const m = createEnemy("Mummy", 100, 80);
+    m.burnTick = 0.5; // the last tick it took while burning
+    m.takeDamage(1000, new p5.Vector(1, 0));
+    expect(m.isDowned()).toBeTrue();
+    expect(m.burnTick).toBe(0);
+    m.update(new Player(10, 10, "Fire"), new NormalRoom(0, 0, 320, 160));
+    expect(m.burnTick).toBe(0);
+  });
+});
