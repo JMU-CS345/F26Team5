@@ -8,7 +8,7 @@ const CREDITS_TEAM = Object.freeze([
   "Prabesh Dhakal"
 ]);
 
-const CREDITS_COURSE = "JMU CS345, Fall 2026";
+const CREDITS_COURSE = "Built by Team 5, JMU CS345, Fall 2026";
 
 // One row per credit in assets/CREDITS.md. The game cannot read that file when it is opened from
 // disk, so keep this list in step with it by hand.
