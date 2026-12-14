@@ -431,6 +431,7 @@ async function setup() {
   }
   await loadPlayerSheets();
   await loadTileImages();
+  await loadOverworldImages();
   await loadEnemySheets();
   await loadMoneySprites();
   await loadItemSprites();
