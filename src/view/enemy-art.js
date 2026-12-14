@@ -571,6 +571,29 @@ const ENEMY_ART = Object.freeze({
       tail: [2, 3].map((col) => ({ sheet: MOSS_WYRM_SHEET, x: col * 16, y: 80, w: 16, h: 16 }))
     },
   },
+  Archmage: {
+    // The green shadow wizard drawn twice as big, to fill the 64x64 hitbox.
+    sprite: {
+      frameTime: 16,
+      scale: 2,
+      frames: [{ sheet: WIZARD_SHEET, x: 0, y: 336, w: 32, h: 32 }],
+      walk: wizardWalk(32, 32, 336, 464)
+    },
+    projectile: {
+      frameTime: 6,
+      rotate: true,
+      frames: [{ sheet: WIZARD_SHEET, x: 0, y: 96, w: 16, h: 16 }],
+      diagonalFrames: [{ sheet: WIZARD_SHEET, x: 0, y: 96, w: 16, h: 16 }]
+    },
+    strike: {
+      frameTime: 3,
+      body: [0, 1].map((i) => ({ sheet: WIZARD_SHEET, x: i * 16, y: 496, w: 16, h: 32 })),
+      impact: [
+        { sheet: WIZARD_SHEET, x: 0, y: 532, w: 32, h: 28, ax: 16, ay: 12 },
+        { sheet: WIZARD_SHEET, x: 32, y: 532, w: 32, h: 28, ax: 16, ay: 14 }
+      ]
+    }
+  },
   Blockette: {
     sprite: {
       frameTime: 12,
