@@ -1,5 +1,7 @@
 # Asset credits
 
+Mage Quest was built by JMU CS345 Fall 2026 Team 5: Enzo Hins, Prabesh Dhakal, Vincent Barr, Minhhai Quach and Nicolas Reiser. Minhhai Quach continues it in this fork.
+
 One line per asset we did not make ourselves: creator, source, license.
 
 | Asset | Creator | Source | License |
