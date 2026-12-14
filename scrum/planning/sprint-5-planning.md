@@ -54,26 +54,26 @@ The game is mine to keep building: a player can open a deployed copy from my for
 
 ### S5-1: *Make it mine*
 
-- [ ] Write `README.md`: what the game is, how to run it, controls, and credit to the original class team
-- [ ] Update the game title in `index.html` and on the title screen
-- [ ] Add Minhhai and the original team to `src/model/credits-data.js` and `assets/CREDITS.md`
-- [ ] Check how the class repo deploys (`.github/workflows/`) and set up GitHub Pages on the fork the same way
+- [X] Write `README.md`: what the game is, how to run it, controls, and credit to the original class team
+- [X] Update the game title in `index.html` and on the title screen
+- [X] Add Minhhai and the original team to `src/model/credits-data.js` and `assets/CREDITS.md`
+- [X] Check how the class repo deploys (`.github/workflows/`) and set up GitHub Pages on the fork the same way
 - [ ] Open the live URL and check it loads before the end of the sprint
 
 ### S5-2: *Overworld sprites*
 
-- [ ] Preload `assets/tiles/overworld/Grass.png` and `HouseDoor.png`, following `src/view/tile-art.js`
-- [ ] Draw them in `src/view/overworld-view.js`, keeping the plain-shape fallback when the art is missing
-- [ ] Write a spec for the fallback
+- [X] Preload `assets/tiles/overworld/Grass.png` and `HouseDoor.png`, following `src/view/tile-art.js`
+- [X] Draw them in `src/view/overworld-view.js`, keeping the plain-shape fallback when the art is missing
+- [X] Write a spec for the fallback
 - [ ] Check the art stays pixel-crisp at 2x zoom
-- [ ] Self-review the change before merging
+- [X] Self-review the change before merging
 
 ### S5-3: *Playtest and polish*
 
 - [ ] Play one full run with each class on the deployed site, through all three dungeons and the Archmage
-- [ ] Log the bugs and balance problems found in this report
-- [ ] Fix the top two or three, each with a spec
-- [ ] Self-review the fixes before merging
+- [X] Log the bugs and balance problems found in this report
+- [X] Fix the top two or three, each with a spec
+- [X] Self-review the fixes before merging
 
 ---
 
