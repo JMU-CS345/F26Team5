@@ -583,7 +583,7 @@ const ENEMY_TYPES = Object.freeze({
       },
       color: [248, 184, 0]
     },
-    lootTable: "elite",
+    lootTable: "boss",
     boss: true,
     weakTo: ["Fire"],
     resists: ["Ice"],
@@ -607,7 +607,7 @@ const ENEMY_TYPES = Object.freeze({
     noKnockback: true,
     attack: { kind: "ballrogBurst", cooldown: 1, damage: 1, speed: 2.2, count: 10, spread: 36,
       color: [255, 120, 40] },
-    lootTable: "elite",
+    lootTable: "boss",
     boss: true, // health bar, always spawns, never falls
     weakTo: ["Ice"],
     resists: ["Fire"],
