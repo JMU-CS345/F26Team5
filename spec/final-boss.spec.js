@@ -14,6 +14,14 @@ describe("final boss", () => {
     expect(validateEnemyArt()).toEqual([]);
   });
 
+  it("keeps the Archmage's own art entry (big wizard, bolt and strike)", () => {
+    const art = ENEMY_ART.Archmage;
+    expect(art).toBeDefined();
+    expect(art.sprite.scale).toBe(2);
+    expect(art.projectile).toBeDefined();
+    expect(art.strike).toBeDefined();
+  });
+
   it("puts the Archmage in the room once", () => {
     const { run, room } = finalRun();
     run.enterRoom(room); // a second visit adds nothing
