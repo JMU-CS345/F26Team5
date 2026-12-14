@@ -1,7 +1,27 @@
 // How the overworld's tiles (and the inside of its houses) look. Drawing only, never changes the
-// model. The dungeon has tile art in assets/; the overworld has none yet, so its tiles are drawn
-// with plain shapes (grass, trees, rock, a cave mouth, houses and wooden floors). To use art
-// instead, load it like tile-art.js does and draw it here.
+// model. Grass and house doors have tile art in assets/tiles/overworld/ (loaded by
+// loadOverworldImages in setup()). Everything else, and any tile whose art is missing or not
+// loaded yet, is drawn with plain shapes (grass, trees, rock, a cave mouth, houses and wooden
+// floors).
+
+// Overworld tile art, loaded once in setup(). A key stays unset if its file could not be loaded.
+const overworldImages = {};
+
+async function loadOverworldImages() {
+  const files = {
+    grass: "assets/tiles/overworld/Grass.png", // 4 variants of 16x16, side by side
+    houseDoor: "assets/tiles/overworld/HouseDoor.png" // top row: the left and right halves of a door
+  };
+  for (const [name, path] of Object.entries(files)) {
+    try {
+      overworldImages[name] = await loadImageFile(path);
+    } catch (err) {
+      console.warn(err.message); // not fatal: the plain shapes are drawn instead
+    }
+  }
+}
+
+const OVERWORLD_GRASS_VARIANTS = 4;
 
 const OVERWORLD_ROCK_DISTANCE = 5; // trees this close to a dungeon entrance are drawn as rock
 
@@ -44,6 +64,12 @@ function isNearEntrance(room, col, row) {
 }
 
 function drawGrass(g, x, y, ts, col, row, theme = OVERWORLD_THEMES.meadow) {
+  // The art is meadow green, so the other themes keep their drawn grass.
+  if (overworldImages.grass && theme === OVERWORLD_THEMES.meadow) {
+    const variant = tileNoise(col, row, OVERWORLD_GRASS_VARIANTS);
+    g.image(overworldImages.grass, x, y, ts, ts, variant * 16, 0, 16, 16);
+    return;
+  }
   const shade = (col + row) % 2 === 0 ? 0 : 6; // a faint checkerboard, so scrolling is visible
   g.fill(theme.grass[0] - shade, theme.grass[1] - shade, theme.grass[2] - shade);
   g.rect(x, y, ts, ts);
@@ -94,13 +120,20 @@ function drawOverworldTile(g, room, col, row) {
     drawHouseOutside(g, room, col, row, x, y, ts);
   } else if (type === TILE.HOUSE_DOOR) {
     drawGrass(g, x, y, ts, col, row, theme);
+    const isDoor = (c) => room.getTile(c, row) === TILE.HOUSE_DOOR;
+    if (overworldImages.houseDoor) {
+      // The art is a pair of door halves, left then right. A one-tile door gets the left half.
+      const half = isDoor(col - 1) && !isDoor(col + 1) ? 1 : 0;
+      g.image(overworldImages.houseDoor, x, y, ts, ts, half * 16, 0, 16, 16);
+      return;
+    }
     g.fill(70, 44, 26); // the door frame
     g.rect(x, y, ts, ts);
     g.fill(128, 84, 48); // the planks
     g.rect(x + 1, y + 1, ts - 2, ts - 1);
     g.fill(92, 60, 34);
     g.rect(x + 7, y + 1, 2, ts - 1);
-    if (room.getTile(col + 1, row) === TILE.HOUSE_DOOR && room.getTile(col - 1, row) !== TILE.HOUSE_DOOR) {
+    if (isDoor(col + 1) && !isDoor(col - 1)) {
       g.fill(236, 200, 90); // a knob, on the left-hand tile only
       g.rect(x + 12, y + 8, 2, 2);
     }
