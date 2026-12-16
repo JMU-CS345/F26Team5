@@ -268,6 +268,8 @@ function updateEditorTest() {
         fire: getFireDirection(keyIsDown, bindings, facing),
         melee: isAnyKeyDown(keyIsDown, bindings.keys.melee),
         strafe: isAnyKeyDown(keyIsDown, bindings.keys.strafe),
+        skill: isAnyKeyDown(keyIsDown, bindings.keys.elementalSkill),
+        burst: isAnyKeyDown(keyIsDown, bindings.keys.elementalBurst),
         frozen: false,
         halted: false
       }));

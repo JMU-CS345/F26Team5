@@ -8,7 +8,8 @@
 // last waypoint. It
 // draws nothing and reads no keys, so Jasmine can play it. The sketch tells it what the player is
 // doing each frame (update) and draws whatever it holds.
-// Load this after dungeon-generator.js, overworld.js, player.js, enemy.js and collision.js.
+// Load this after dungeon-generator.js, overworld.js, player.js, enemy.js, collision.js and
+// character-abilities.js.
 
 // The living enemy closest to a shot, or null. Seeking shots steer toward it.
 function nearestEnemy(enemies, shot) {
@@ -75,6 +76,10 @@ class Run {
     this.room = null;
     this.projectiles = []; // the player's shots
     this.enemyProjectiles = [];
+    this.abilityAreas = []; // skills and bursts still going on (character-abilities.js)
+    this.energyOrbs = [];
+    this.skillHeld = false; // so holding a key casts only once
+    this.burstHeld = false;
     // One dungeon seed per overworld, picked up front and kept in the save, so Continue gives the
     // same dungeons.
     this.dungeonSeeds = this.overworlds.map(() => Math.floor(Math.random() * 4294967296));
@@ -226,6 +231,8 @@ class Run {
     this.room = room;
     this.projectiles = [];
     this.enemyProjectiles = [];
+    this.abilityAreas = [];
+    this.energyOrbs = [];
     this.feel.clear(); // these belong to places in the old room
     this.effects.clear();
     if (this.player) {
@@ -491,10 +498,12 @@ class Run {
   //           weapon that way, whichever the party member who is out holds
   //   melee   true while the melee key is held: attacks the way the player faces
   //   strafe  true while the strafe key is held: walking does not turn the player
+  //   skill   true while the elemental skill key is held: casts once per press
+  //   burst   the same for the elemental burst
   //   frozen  true while something (a dialogue) has the player's attention: no walking or shooting
   //   halted  true while the whole world stands still (pause, dialogue): nothing moves at all
   // Returns the enemies that died this frame, so the view can play their death.
-  update({ move, fire, melee = false, strafe = false, frozen = false,
+  update({ move, fire, melee = false, strafe = false, skill = false, burst = false, frozen = false,
     halted = false }) {
     const player = this.player;
     this.sounds = [];
@@ -589,10 +598,19 @@ class Run {
         this.sounds.push("shoot");
         this.projectiles.push(...[].concat(shot)); // one shot, or a fan of them
       }
+      if (skill && !this.skillHeld) {
+        castSkill(this);
+      }
+      if (burst && !this.burstHeld) {
+        castBurst(this);
+      }
     }
+    this.skillHeld = skill;
+    this.burstHeld = burst;
     player.update(room);
     this.resolveSlash();
     this.resolveRam();
+    updateAbilityAreas(this);
     if (player.hasFinishedFalling() && !player.isDead()) {
       player.respawnAt(this.entrySpot.x, this.entrySpot.y); // back at the door they came in through
     }
@@ -611,6 +629,9 @@ class Run {
         const before = e.health;
         if (e.damageFromProjectile(p)) {
           this.recordHit(e, before - e.health, false, p.lifeSteal);
+          if (p.cast && before > e.health) {
+            dropEnergyOrbs(this, p.cast, e.getCenter());
+          }
         }
       }
     }
@@ -639,6 +660,7 @@ class Run {
     }
     this.enemyProjectiles = this.breakWithShots(this.enemyProjectiles);
     updateHazards(this); // traps, and kegs set off by other kegs
+    updateEnergyOrbs(this);
     if (player.lastReaction) {
       this.showReaction(player.getCenter(), player.lastReaction);
       player.lastReaction = null;

@@ -1,5 +1,6 @@
 // The party HUD, down the left: a card for each member with their portrait, element, health and
 // weapon, the one out lit up, and a sweep over the others while the swap key cannot be used yet.
+// Along the bottom, the skill and burst of the one out.
 // Reads the model, never changes it. Load after party-manager.js, player-view.js and item-view.js.
 
 const PARTY_HUD = Object.freeze({ x: 16, y: 56, w: 228, h: 68, gap: 8, portrait: 48 });
@@ -96,12 +97,25 @@ function drawPartyCard(player, index) {
     fill(220, 50, 50);
     rect(left, y + 30, barWidth * Math.min(1, member.health / member.maxHealth), 13);
   }
+  // energy for the burst, outlined once there is enough
+  const charged = member.energy >= member.maxEnergy;
+  fill(60);
+  rect(left, y + 45, barWidth, 5);
+  fill(...getElementColor(member.element));
+  rect(left, y + 45, barWidth * member.energy / member.maxEnergy, 5);
+  if (charged && !down) {
+    noFill();
+    stroke(255);
+    strokeWeight(1);
+    rect(left, y + 45, barWidth, 5);
+    noStroke();
+  }
   fill(down ? 150 : 225);
   textSize(13);
   const health = Math.round(member.health * 10) / 10; // healing and armor leave fractions
-  text(down ? "Down" : health + " / " + formatStat(member.maxHealth), left, y + 55);
+  text(down ? "Down" : health + " / " + formatStat(member.maxHealth), left, y + 59);
   if (member.aura.element !== null) {
-    drawElementIcon(member.aura.element, x + w - 18, y + 55, 11);
+    drawElementIcon(member.aura.element, x + w - 18, y + 59, 11);
   }
   pop();
 }
@@ -118,4 +132,50 @@ function drawPartyHud(player, swapKeyName) {
   textSize(14);
   text("[" + swapKeyName + "] Swap", PARTY_HUD.x, partyHudBottom(player.party) + 14);
   pop();
+}
+
+// The two boxes at the bottom middle: the skill, then the burst.
+// gap leaves room for the two names under the boxes, which are wider than the boxes are
+const ABILITY_HUD = Object.freeze({ size: 56, gap: 72, bottom: 26 });
+
+function abilityBoxBounds(index) {
+  const { size, gap, bottom } = ABILITY_HUD;
+  const left = CANVAS_WIDTH / 2 - size - gap / 2;
+  return { x: left + index * (size + gap), y: CANVAS_HEIGHT - bottom - size, w: size, h: size };
+}
+
+// One box: filled (0 to 1) is how ready it is, label what is written in it.
+function drawAbilityBox(bounds, element, filled, label, key, name) {
+  const { x, y, w, h } = bounds;
+  const ready = filled >= 1;
+  push();
+  fill(0, 0, 0, 200);
+  stroke(...(ready ? getElementColor(element) : [90, 90, 110]));
+  strokeWeight(ready ? 3 : 1);
+  rect(x, y, w, h, 8);
+  noStroke();
+  fill(...getElementColor(element), ready ? 120 : 60);
+  rect(x + 2, y + 2 + (h - 4) * (1 - filled), w - 4, (h - 4) * filled, 6);
+  drawElementIcon(element, x + w / 2, y + h / 2 - 8, 20);
+  noStroke();
+  fill(255);
+  textAlign(CENTER, CENTER);
+  textSize(13);
+  text(label, x + w / 2, y + h - 12);
+  textSize(12);
+  text("[" + key + "] " + name, x + w / 2, y + h + 12);
+  pop();
+}
+
+// The skill (dimmed, counting down while it cools) and the burst (filling with energy) of the
+// member who is out.
+function drawAbilityHud(player, skillKeyName, burstKeyName) {
+  const member = player.active;
+  const { skill, burst } = CHARACTER_ABILITIES[member.id];
+  const wait = member.skillCooldown;
+  drawAbilityBox(abilityBoxBounds(0), member.element, 1 - wait / skill.cooldown,
+    wait > 0 ? Math.ceil(wait / 60) + "s" : "Ready", skillKeyName, skill.name);
+  drawAbilityBox(abilityBoxBounds(1), member.element, Math.min(1, member.energy / burst.cost),
+    member.energy >= burst.cost ? "Ready" : Math.floor(member.energy) + "/" + burst.cost,
+    burstKeyName, burst.name);
 }

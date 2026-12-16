@@ -34,6 +34,8 @@ The default preset is twin-stick. Keys can be rebound in the settings.
 | Strafe | none | L |
 | Jump | Space | Space |
 | Swap character | Shift | Shift |
+| Elemental skill | E | E |
+| Elemental burst (needs energy) | Q | Q |
 | Interact / open | F | F |
 | Inventory | I | I |
 | Pause | Esc | Esc |

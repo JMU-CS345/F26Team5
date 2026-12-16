@@ -44,6 +44,7 @@ class Character {
     this.stacks = createEchoStacks();
     this.maxEnergy = def.maxEnergy;
     this.energy = 0;
+    this.skillCooldown = 0; // frames before their elemental skill can be cast again
     this._health = this.maxHealth;
   }
 
@@ -230,6 +231,7 @@ class PartyManager {
     for (const member of this.members) {
       member.aura.clear();
       member.stacks = createEchoStacks();
+      member.skillCooldown = 0;
     }
     this.buffs = new PartyBuffs();
     this.swapCooldown = 0;
@@ -257,6 +259,7 @@ class PartyManager {
     for (const member of this.members) {
       member.aura.update();
       member.stacks = tickEchoStacks(member.stacks);
+      member.skillCooldown = Math.max(0, member.skillCooldown - 1); // waiting members recover too
     }
   }
 }

@@ -13,6 +13,8 @@ describe("KeyBindings", function () {
     inventory: [73],
     pause: [27],
     swapCharacter: [16],
+    elementalSkill: [69],
+    elementalBurst: [81],
     jump: [32]
   };
 
@@ -51,10 +53,11 @@ describe("KeyBindings", function () {
     expect(new KeyBindings().getAction(999)).toBeNull();
   });
 
-  it("leaves E and R unbound in every preset", function () {
+  it("casts with E and Q in every preset, and leaves R unbound", function () {
     for (const preset of Object.keys(KEY_PRESETS)) {
       const bindings = new KeyBindings(preset);
-      expect(bindings.getAction(69)).toBeNull();
+      expect(bindings.getAction(69)).toBe("elementalSkill");
+      expect(bindings.getAction(81)).toBe("elementalBurst");
       expect(bindings.getAction(82)).toBeNull();
     }
   });

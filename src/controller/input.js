@@ -43,11 +43,12 @@ function getFireDirection(isDown, bindings = new KeyBindings(), facing = new p5.
   return new p5.Vector(0, 0);
 }
 
-// True while a movement or attack key is held.
+// True while a movement, attack or casting key is held.
 function isGameplayInputHeld(isDown, bindings = new KeyBindings()) {
   const actions = [
     "moveUp", "moveDown", "moveLeft", "moveRight",
-    "melee", "fire", "fireUp", "fireDown", "fireLeft", "fireRight"
+    "melee", "fire", "fireUp", "fireDown", "fireLeft", "fireRight",
+    "elementalSkill", "elementalBurst"
   ];
   return actions.some((action) => isAnyKeyDown(isDown, bindings.keys[action]));
 }

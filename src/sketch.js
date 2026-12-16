@@ -376,7 +376,9 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/elemental-system.js", exists: () => typeof ElementalSystem !== "undefined" },
   { file: "src/model/artifact-system.js", exists: () => typeof rollArtifact !== "undefined" },
   { file: "src/model/party-manager.js", exists: () => typeof PartyManager !== "undefined" },
-  { file: "src/view/party-hud-view.js", exists: () => typeof drawPartyHud !== "undefined" },
+  { file: "src/view/party-hud-view.js (the newest one)", exists: () => typeof drawAbilityHud !== "undefined" },
+  { file: "src/model/energy-orb.js", exists: () => typeof EnergyOrb !== "undefined" },
+  { file: "src/model/character-abilities.js", exists: () => typeof CHARACTER_ABILITIES !== "undefined" },
   { file: "src/model/shop.js", exists: () => typeof Shopkeeper !== "undefined" },
   { file: "src/model/shop-menu.js", exists: () => typeof ShopMenu !== "undefined" },
   { file: "src/controller/shop-input.js", exists: () => typeof getShopAction !== "undefined" },
@@ -588,6 +590,8 @@ function draw() {
       fire: inputBlocked || halted ? none : getFireDirection(keyIsDown, bindings, facing),
       melee: !inputBlocked && !halted && isAnyKeyDown(keyIsDown, bindings.keys.melee),
       strafe: !inputBlocked && !halted && isAnyKeyDown(keyIsDown, bindings.keys.strafe),
+      skill: !inputBlocked && !halted && isAnyKeyDown(keyIsDown, bindings.keys.elementalSkill),
+      burst: !inputBlocked && !halted && isAnyKeyDown(keyIsDown, bindings.keys.elementalBurst),
       frozen: debugMenu.open,
       halted
     });
@@ -680,6 +684,9 @@ function drawRunWorld(run, advanceDeathFades) {
   for (const drop of room.items) {
     drawItemDrop(drop);
   }
+  for (const area of run.abilityAreas) {
+    drawAbilityArea(area); // on the floor, under everyone
+  }
   for (const p of run.projectiles) {
     drawProjectile(p);
   }
@@ -734,6 +741,9 @@ function drawRunWorld(run, advanceDeathFades) {
     drawEffects(run.effects.list);
   }
   drawLighting(run);
+  for (const orb of run.energyOrbs) {
+    drawEnergyOrb(orb); // they glow, so over the dark
+  }
   drawShrinePrompt(room, player, interactKey);
   drawWaypointPrompt(room, player, interactKey);
   for (const npc of room.npcs) {
@@ -749,6 +759,8 @@ function drawRunWorld(run, advanceDeathFades) {
 function drawRunHud(run) {
   const { player, room } = run;
   drawPartyHud(player, bindings.getKeyName("swapCharacter"));
+  drawAbilityHud(player, bindings.getKeyName("elementalSkill"),
+    bindings.getKeyName("elementalBurst"));
   drawShrineBuff(player);
   drawGoldHud(player.inventory);
   drawXpHud(player);

@@ -16,6 +16,8 @@ const KEY_PRESETS = Object.freeze({
     inventory: [73],
     pause: [27],
     swapCharacter: [16], // Shift
+    elementalSkill: [69], // E
+    elementalBurst: [81], // Q
     jump: [32] // Space
   }),
   twinStick: Object.freeze({
@@ -31,6 +33,8 @@ const KEY_PRESETS = Object.freeze({
     inventory: [73],
     pause: [27],
     swapCharacter: [16], // Shift
+    elementalSkill: [69], // E
+    elementalBurst: [81], // Q
     jump: [32] // Space
   })
 });
