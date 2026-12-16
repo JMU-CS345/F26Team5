@@ -162,6 +162,15 @@ function drawOverworldTile(g, room, col, row) {
     g.fill(40, 28, 20);
     g.rect(x + 5, y + 6, 2, 3);
     g.rect(x + 9, y + 6, 2, 3);
+  } else if (type === TILE.SPIRE_ENTRANCE) {
+    g.fill(70, 62, 96); // a dark stone step with a violet rift in it
+    g.rect(x, y, ts, ts);
+    g.fill(32, 16, 52);
+    g.rect(x + 1, y + 1, ts - 2, ts - 2);
+    g.fill(168, 96, 232);
+    g.quad(x + 8, y + 2, x + 12, y + 8, x + 8, y + 14, x + 4, y + 8);
+    g.fill(232, 208, 255);
+    g.quad(x + 8, y + 5, x + 10, y + 8, x + 8, y + 11, x + 6, y + 8);
   } else if (type === TILE.WAYPOINT) {
     drawGrass(g, x, y, ts, col, row, theme);
     g.fill(112, 108, 120); // a stone ring set in the grass, with a glowing crystal on it

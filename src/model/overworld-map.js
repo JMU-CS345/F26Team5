@@ -10,6 +10,7 @@
 //   *  the waypoint (one): the interact key next to it travels to any unlocked region
 //   D  a dungeon entrance. Each touching group of D is one entrance; walking onto it goes in.
 //   S  the Skull Domain's entrance (skull-domain.js); walking onto it goes in.
+//   T  the Chaos Spire's entrance (chaos-spire.js); sealed until the Archmage is dead.
 //   h  the roof and walls of a house (solid)
 //   1-9  a house's door. Two side by side, in the house's bottom row. The digit says which house
 //      in the houses list below it opens, so the digit has to match that house's id.
@@ -215,8 +216,8 @@ const OVERWORLD_TEMPLATES = Object.freeze([
       "######...............xxx......hhhhhhh..x....x..................hhhhhhh.........xx......xx.....######",
       "######.......xxx.x............hhhhhhh.......................x..hhhhhhh.................xx.....######",
       "######.......xxx...x..xx.x....hhhhhhh..........................hhhhhhh............x...........######",
-      "######................xx......hh11hhh....................SS....hh22hhh........................######",
-      "######............x......................................SS......................xx...........######",
+      "######................xx......hh11hhh......TT............SS....hh22hhh........................######",
+      "######............x........................TT............SS......................xx...........######",
       "######....x..............x.......................................................xx..xx.......######",
       "#######...........................................*..................................xx......#######",
       "#######......................................................................................#######",

@@ -48,9 +48,9 @@ function drawPauseScreen(menu, message = "") {
 }
 
 function drawTravelScreen(menu) {
-  drawScreenHeading("Waypoint");
+  drawScreenHeading(menu.heading || "Waypoint"); // the Chaos Spire's floor list shares this screen
   drawMenu(menu, width / 2, 300);
-  drawScreenHint("Up/Down: choose   Enter: travel   Esc: stay");
+  drawScreenHint(menu.hint || "Up/Down: choose   Enter: travel   Esc: stay");
 }
 
 // The tab names across the top, the shown one in the highlight color.

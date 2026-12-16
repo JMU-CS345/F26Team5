@@ -41,6 +41,19 @@ function buildTravelMenu(regions, travel, close) {
   return new Menu([...rows, { label: "Stay", action: close }], close);
 }
 
+// The Chaos Spire's floors with the best stars of each (stars is one total per floor), then Leave.
+// climb(floor) starts one; floors count from 1.
+function buildSpireMenu(stars, climb, close) {
+  const rows = stars.map((best, i) => ({
+    label: "Floor " + (i + 1) + "   " + best + "/" + SPIRE_MAX_STARS + " stars",
+    action: () => climb(i + 1)
+  }));
+  const menu = new Menu([...rows, { label: "Leave", action: close }], close);
+  menu.heading = "Chaos Spire";
+  menu.hint = "Up/Down: choose   Enter: climb   Esc: leave";
+  return menu;
+}
+
 // A settings row. Left, right and confirm all change it, and the label shows the new value.
 function settingsRow(label, change, onChange) {
   const adjust = (step) => {

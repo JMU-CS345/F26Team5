@@ -256,6 +256,25 @@ function openTravelScreen() {
   }, close);
 }
 
+// Opens the Chaos Spire's floor list, which shares the travel menu's screen.
+function openSpireScreen() {
+  if (!game.openTravel()) {
+    return;
+  }
+  const close = () => {
+    if (game.closeTravel()) {
+      resumeInputBlocked = true;
+    }
+  };
+  const stars = SPIRE_FLOORS.map((def, i) => getSpireStars(run.storyProgress, i + 1));
+  travelMenu = buildSpireMenu(stars, (floor) => {
+    if (run.enterSpire(floor)) {
+      clearDyingEnemies();
+      close();
+    }
+  }, close);
+}
+
 // True when the NPC runs a shop.
 function isMerchant(npc) {
   return npc instanceof Shopkeeper;
@@ -315,6 +334,14 @@ function interact() {
   }
   if (run.inOverworld() && run.room.isPlayerNearWaypoint(run.player)) {
     openTravelScreen();
+    return true;
+  }
+  if (run.inOverworld() && run.room.isPlayerNearSpire(run.player)) {
+    if (run.storyProgress.mainRunCleared) {
+      openSpireScreen();
+    } else {
+      gameAudio.playSfx("menu"); // sealed: the sign over it says why
+    }
     return true;
   }
   return false;
@@ -377,6 +404,8 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/elemental-system.js", exists: () => typeof ElementalSystem !== "undefined" },
   { file: "src/model/artifact-system.js", exists: () => typeof rollArtifact !== "undefined" },
   { file: "src/model/skull-domain.js", exists: () => typeof createSkullDomain !== "undefined" },
+  { file: "src/model/chaos-spire.js", exists: () => typeof createSpireChamber !== "undefined" },
+  { file: "src/view/spire-view.js", exists: () => typeof drawSpireHud !== "undefined" },
   { file: "src/model/party-manager.js", exists: () => typeof PartyManager !== "undefined" },
   { file: "src/view/party-hud-view.js (the newest one)", exists: () => typeof drawAbilityHud !== "undefined" },
   { file: "src/model/energy-orb.js", exists: () => typeof EnergyOrb !== "undefined" },
@@ -749,6 +778,7 @@ function drawRunWorld(run, advanceDeathFades) {
   drawShrinePrompt(room, player, interactKey);
   drawWaypointPrompt(room, player, interactKey);
   drawDomainLabels(room);
+  drawSpireLabel(room, run.storyProgress, player, interactKey);
   for (const npc of room.npcs) {
     const verb = isMerchant(npc) ? "Shop" : "Talk";
     drawNpcLabel(npc, player, activeDialogue.isActive(), "[" + interactKey + "] " + verb);
@@ -769,6 +799,7 @@ function drawRunHud(run) {
   drawXpHud(player);
   drawFirstBossBar(room);
   drawWaveHud(room);
+  drawSpireHud(run.spire);
   if (run.dungeon) {
     drawMinimap(run.dungeon, room); // there is no dungeon map out in the overworld
   }

@@ -16,7 +16,8 @@ const TILE = Object.freeze({
   BARREL: 10, // breaks when hit, and sometimes drops gold (dungeon-hazards.js)
   KEG: 11, // a powder keg: blows up when hit, hurting everything near it
   WAYPOINT: 12, // overworld only: the interact key next to it travels between regions
-  DOMAIN_ENTRANCE: 13 // overworld only: walking onto it leads into the Skull Domain
+  DOMAIN_ENTRANCE: 13, // overworld only: walking onto it leads into the Skull Domain
+  SPIRE_ENTRANCE: 14 // overworld only: the interact key on it opens the Chaos Spire's floors
 });
 
 // solid: blocks walking, shots and sight.
@@ -37,6 +38,7 @@ const TILE_PROPERTIES = Object.freeze({
   [TILE.HOUSE_DOOR]: { solid: false, partOfWall: false },
   [TILE.WAYPOINT]: { solid: false, partOfWall: false },
   [TILE.DOMAIN_ENTRANCE]: { solid: false, partOfWall: false },
+  [TILE.SPIRE_ENTRANCE]: { solid: false, partOfWall: false },
   // set in the outer wall, like an open door
   [TILE.OVERWORLD_EXIT]: { solid: false, partOfWall: true },
   [TILE.BARREL]: { solid: true, partOfWall: false, breakable: true },

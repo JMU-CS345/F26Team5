@@ -13,11 +13,13 @@ const OVERWORLD_CHARS = Object.freeze({
   D: TILE.DUNGEON_ENTRANCE,
   h: TILE.HOUSE,
   "*": TILE.WAYPOINT,
-  S: TILE.DOMAIN_ENTRANCE
+  S: TILE.DOMAIN_ENTRANCE,
+  T: TILE.SPIRE_ENTRANCE
 });
 const ENTRANCE_CHAR = "D";
 const WAYPOINT_CHAR = "*";
 const DOMAIN_CHAR = "S";
+const SPIRE_CHAR = "T";
 const WAYPOINT_REACH = 28; // pixels between the middles of the player and the waypoint to use it
 const HOUSE_DOOR_CHARS = "123456789"; // each digit is the door of the house with that id
 
@@ -66,6 +68,7 @@ function groupTouchingTiles(text, wanted) {
 //   waypoint    { col, row } where * is, or null
 //   entrances   [{ id, tiles: [{ col, row }] }], one per touching group of D
 //   domains     like entrances, one per touching group of S (the Skull Domain)
+//   spires      the same for T (the Chaos Spire)
 //   houseDoors  { "1": [{ col, row }, ...], ... } the door tiles of each house, by its digit
 //   npcs        the template's npcs, as written
 //   houses      the template's houses, read by parseHouseTemplate
@@ -82,6 +85,7 @@ function parseOverworldTemplate(template) {
     waypoint: null,
     entrances: [],
     domains: [],
+    spires: [],
     houseDoors: {},
     npcs: template.npcs || [],
     houses: (template.houses || []).map(parseHouseTemplate)
@@ -110,6 +114,9 @@ function parseOverworldTemplate(template) {
   }
   for (const group of groupTouchingTiles(text, (ch) => ch === DOMAIN_CHAR)) {
     parsed.domains.push({ id: parsed.domains.length, tiles: group.tiles });
+  }
+  for (const group of groupTouchingTiles(text, (ch) => ch === SPIRE_CHAR)) {
+    parsed.spires.push({ id: parsed.spires.length, tiles: group.tiles });
   }
   return parsed;
 }
@@ -204,6 +211,9 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
   for (const domain of parsed.domains) {
     needsGrassBelow(domain.tiles, "the domain entrance at row " + domain.tiles[0].row);
   }
+  for (const spire of parsed.spires) {
+    needsGrassBelow(spire.tiles, "the spire entrance at row " + spire.tiles[0].row);
+  }
 
   // Houses: each one needs a valid drawing, a unique id and a door on the map, and each door
   // digit on the map needs a house.
@@ -237,7 +247,8 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
   // Every grass tile, every entrance, every house door and the start must be reachable from each
   // other.
   const passable = (c, r) => walkable(c, r) || template.rows[r][c] === ENTRANCE_CHAR ||
-    template.rows[r][c] === DOMAIN_CHAR || isHouseDoorChar(template.rows[r][c]);
+    template.rows[r][c] === DOMAIN_CHAR || template.rows[r][c] === SPIRE_CHAR
+    || isHouseDoorChar(template.rows[r][c]);
 
   // NPCs are solid: keep them off the start and away from the ways in and out.
   validateNpcList(template.npcs || [], walkable, bad, {
@@ -247,7 +258,7 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
     isDoor: (c, r) => {
       const ch = template.rows[r] && template.rows[r][c];
       return ch === ENTRANCE_CHAR || ch === PLAYER_START_CHAR || ch === WAYPOINT_CHAR
-        || ch === DOMAIN_CHAR || isHouseDoorChar(ch);
+        || ch === DOMAIN_CHAR || ch === SPIRE_CHAR || isHouseDoorChar(ch);
     }
   });
   let total = 0;
@@ -313,6 +324,7 @@ class Overworld extends Room {
     this.template = template;
     this.entrances = template.entrances;
     this.domains = template.domains;
+    this.spires = template.spires;
     // the screen area that interiors are centered in, for the houses and the domain
     this.screenX = options.screenX || 0;
     this.screenY = options.screenY || 0;
@@ -386,6 +398,14 @@ class Overworld extends Room {
     const col = Math.floor((px - this.x) / this.tileSize);
     const row = Math.floor((py - this.y) / this.tileSize);
     return this.domains.find((d) => d.tiles.some((t) => t.col === col && t.row === row)) || null;
+  }
+
+  // True when the player is standing at the Chaos Spire's way in.
+  isPlayerNearSpire(player) {
+    const center = player.getCenter();
+    return this.spires.some((spire) => spire.tiles.some((t) => Math.hypot(
+      center.x - (this.x + (t.col + 0.5) * this.tileSize),
+      center.y - (this.y + (t.row + 0.5) * this.tileSize)) <= WAYPOINT_REACH));
   }
 
   // The pixel at the middle of the top edge of a group of tiles.

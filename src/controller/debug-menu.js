@@ -307,6 +307,13 @@ function buildDebugCategories() {
       run: (ctx) => debugSpawnLockedChest(ctx, color)
     })),
     {
+      label: "Mark main run cleared",
+      run: (ctx) => {
+        ctx.run.storyProgress.mainRunCleared = true;
+        return "Main run cleared: the Chaos Spire is open";
+      }
+    },
+    {
       label: "Kill all enemies",
       run: (ctx) => {
         const alive = ctx.run.room.enemies.filter((enemy) => !enemy.isDead());

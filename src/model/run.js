@@ -8,7 +8,7 @@
 // last waypoint. It
 // draws nothing and reads no keys, so Jasmine can play it. The sketch tells it what the player is
 // doing each frame (update) and draws whatever it holds.
-// Load this after dungeon-generator.js, skull-domain.js, overworld.js, player.js, enemy.js,
+// Load this after dungeon-generator.js, skull-domain.js, chaos-spire.js, overworld.js, player.js, enemy.js,
 // collision.js and character-abilities.js.
 
 // The living enemy closest to a shot, or null. Seeking shots steer toward it.
@@ -94,6 +94,7 @@ class Run {
     this.waypoint = 0; // the region whose waypoint a wiped player comes back to
     this.autosavePending = false; // set on entering an overworld; the sketch saves and clears it
     this.completionPending = false; // the main run was just cleared and its screen is still to show
+    this.spire = null; // the Chaos Spire climb in progress (chaos-spire.js)
     this.enterRoom(this.overworld || dungeon.start);
     const spawn = this.room.getPlayerSpawn(); // the @ in the start room's (or overworld's) drawing
     this.player = new Player(
@@ -201,6 +202,10 @@ class Run {
       this.resetFinalFight();
     }
     this.reviveParty();
+    if (this.spire) {
+      this.leaveDungeon(); // back to the Spire's way in, to try again
+      return true;
+    }
     this.goToRegion(this.waypoint);
     return true;
   }
@@ -229,6 +234,7 @@ class Run {
   enterRoom(room) {
     if (this.player && this.player.isStunned()) this.player.clearStun();
     this.room = room;
+    if (this.spire && this.spire.room !== room) this.spire = null; // walked or sent out of it
     this.projectiles = [];
     this.enemyProjectiles = [];
     this.abilityAreas = [];
@@ -292,6 +298,30 @@ class Run {
     this.enterRoom(this.dungeon.start);
     this.placePlayer(this.room.getOverworldExitEntry());
     return true;
+  }
+
+  // Starts a climb of a Chaos Spire floor. Does nothing (and returns false) outside the overworld
+  // that has its way in, or while it is still sealed.
+  enterSpire(floor) {
+    const entrance = this.inOverworld() ? this.room.spires[0] : null;
+    if (!entrance || !this.storyProgress.mainRunCleared) {
+      return false;
+    }
+    this.overworldReturn = this.overworld.getEntranceLanding(entrance);
+    this.spire = new SpireAttempt(floor);
+    this.loadSpireChamber();
+    return true;
+  }
+
+  // Puts the party, at full health, in the climb's current chamber.
+  loadSpireChamber() {
+    this.dungeon = createSpireChamber(this.spire, this.overworld.screenX, this.overworld.screenY);
+    Object.assign(this.spire, {
+      room: this.dungeon.start, timeLeft: SPIRE_CHAMBER_FRAMES, result: null
+    });
+    this.enterRoom(this.dungeon.start);
+    this.placePlayer(this.room.getPlayerSpawn());
+    this.player.party.restore();
   }
 
   // Walks the player out of the dungeon and back onto the overworld, just outside the entrance
@@ -749,7 +779,7 @@ class Run {
       this.wasInVictoryPortal = inPortal;
       this.winFrames++;
     }
-    if (!player.isDead()) {
+    if (!player.isDead() && !this.spire?.result) {
       room.updateWaves(player);
     }
     if (!room.cleared && room.isBeaten()) {
@@ -761,6 +791,7 @@ class Run {
         this.stats.roomsCleared++; // rooms that never had enemies do not count
       }
     }
+    updateSpire(this);
     return dead;
   }
 }
