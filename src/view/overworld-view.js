@@ -10,7 +10,7 @@ const overworldImages = {};
 async function loadOverworldImages() {
   const files = {
     grass: "assets/tiles/overworld/Grass.png", // 4 variants of 16x16, side by side
-    houseDoor: "assets/tiles/overworld/HouseDoor.png" // top row: the left and right halves of a door
+    houseDoor: "assets/tiles/overworld/HouseDoor.png" // two whole 16x32 doors: closed, then ajar
   };
   for (const [name, path] of Object.entries(files)) {
     try {
@@ -122,9 +122,16 @@ function drawOverworldTile(g, room, col, row) {
     drawGrass(g, x, y, ts, col, row, theme);
     const isDoor = (c) => room.getTile(c, row) === TILE.HOUSE_DOOR;
     if (overworldImages.houseDoor) {
-      // The art is a pair of door halves, left then right. A one-tile door gets the left half.
-      const half = isDoor(col - 1) && !isDoor(col + 1) ? 1 : 0;
-      g.image(overworldImages.houseDoor, x, y, ts, ts, half * 16, 0, 16, 16);
+      // Each tile shows the whole closed door, which is two tiles tall, so it reaches into the
+      // wall above. The right-hand one is mirrored, so a pair of knobs meet in the middle.
+      const mirrored = isDoor(col - 1) && !isDoor(col + 1);
+      g.push();
+      if (mirrored) {
+        g.translate(2 * x + ts, 0);
+        g.scale(-1, 1);
+      }
+      g.image(overworldImages.houseDoor, x, y - ts, ts, 2 * ts, 0, 0, 16, 32);
+      g.pop();
       return;
     }
     g.fill(70, 44, 26); // the door frame
