@@ -195,11 +195,6 @@ function startEditorTest(template, loadout = null) {
     testRun.player.inventory.replaceEquipped(weapon);
     testRun.player.activeSlot = weapon instanceof MeleeWeapon ? "melee" : "projectile";
   }
-  if (loadout && loadout.allSkills) {
-    for (const skillId of SKILL_IDS) {
-      learnSkill(testRun.player.profile, skillId);
-    }
-  }
   if (template.role === "chest") {
     testRun.player.inventory.add(createKey("red")); // so the chest can be opened
   }
@@ -230,7 +225,7 @@ function endEditorTest() {
 }
 
 // The keys of Play Test: Esc goes back to the editor, Enter tries again after dying, and the weapon,
-// skill and jump keys work as in the game.
+// jump keys work as in the game.
 function editorTestKey(key, keyCode) {
   const testRun = editorTest.run;
   if (keyCode === ESCAPE) {
@@ -247,10 +242,6 @@ function editorTestKey(key, keyCode) {
   const action = bindings.getAction(keyCode);
   if (isWeaponSwitchKey(key, bindings)) {
     testRun.player.switchWeapon();
-  } else if (action === "skill") {
-    testRun.player.useSkill(testRun.room);
-  } else if (action === "switchSkill") {
-    testRun.player.switchSkill();
   } else if (action === "jump") {
     testRun.player.jump();
   } else {

@@ -462,7 +462,6 @@ class Run {
       this.bankedGold = player.inventory.gold; // out of the dungeon, everything carried is safe
     }
 
-    player.moveIntent.set(frozen ? 0 : move.x, frozen ? 0 : move.y); // the dash skill goes this way
     if (frozen) {
       player.walkFrames = 0;
     } else {
@@ -516,10 +515,6 @@ class Run {
       }
     }
     player.update(room);
-    if (player.basketballProjectile !== null
-      && !this.projectiles.includes(player.basketballProjectile)) {
-      this.projectiles.push(player.basketballProjectile);
-    }
     this.resolveSlash();
     this.resolveRam();
     if (player.hasFinishedFalling() && !player.isDead()) {

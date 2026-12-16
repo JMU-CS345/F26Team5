@@ -1278,7 +1278,7 @@ class Enemy {
 
   damagePlayer(player) {
     if (this.isDead() || player.isFalling() || this.isSpawning() || this.isWaking() || this.isStunned()
-        || this.isFrozen() || this.isDowned() || player.isUntouchable() || this.damageCooldown > 0) {
+        || this.isFrozen() || this.isDowned() || this.damageCooldown > 0) {
       return false;
     }
     if (!this.isTouching(player)) {
@@ -1305,8 +1305,7 @@ class Enemy {
   }
 
   canDeflect(projectile) {
-    return Boolean(this.type.deflects) && this.stunTimer === 0 && !this.statuses.isStunned()
-      && projectile.art !== "basketball";
+    return Boolean(this.type.deflects) && this.stunTimer === 0 && !this.statuses.isStunned();
   }
 
   deflect(projectile) {
@@ -1349,9 +1348,6 @@ class Enemy {
       projectile.hitEnemies.push(this);
     } else {
       projectile.alive = false;
-    }
-    if (hurt && typeof projectile.bounceOffEnemy === "function") {
-      projectile.bounceOffEnemy(this);
     }
     return true;
   }

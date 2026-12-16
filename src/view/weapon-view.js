@@ -233,7 +233,7 @@ function drawWeaponHud(player) {
   textSize(18);
   textAlign(LEFT, CENTER);
   const out = player.getActiveWeapon();
-  // above the slots: under them a long name runs into the skill key's label
+  // above the slots, so a long name has room
   text("[Q] " + (out === null ? "No weapon" : out.name), x, y - 16);
   pop();
 }

@@ -1,6 +1,6 @@
 # Mage Quest
 
-A top-down action RPG for the browser, written in plain JavaScript with [p5.js](https://p5js.org/). Pick a player model and a mage class, fight through dungeons full of enemies and bosses, collect weapons, armor, skills and money, and talk to the townsfolk in between.
+A top-down action RPG for the browser, written in plain JavaScript with [p5.js](https://p5js.org/). Pick a player model and a mage class, fight through dungeons full of enemies and bosses, collect weapons, armor and money, and talk to the townsfolk in between.
 
 ## Run it
 
@@ -29,8 +29,6 @@ The default preset is twin-stick. Keys can be rebound in the settings.
 | Melee | none | J |
 | Strafe | none | Shift |
 | Jump | Space | Space |
-| Use skill | E | E |
-| Next skill | Shift | R |
 | Switch weapon | Q | Q |
 | Interact / open | F | F |
 | Inventory | I | I |

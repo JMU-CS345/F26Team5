@@ -317,9 +317,8 @@ describe("Saved game", function () {
     expect(loaded.dungeonSeeds).toEqual(run.dungeonSeeds);
   });
 
-  it("continues with the skills in the profile", function () {
+  it("continues with the profile", function () {
     const profile = new Profile();
-    profile.unlockSkill("test-skill");
     const loaded = runFromSave(runToSave(makeRun()), createOverworlds(0, 0), null, null, profile);
     expect(loaded.player.profile).toBe(profile);
   });

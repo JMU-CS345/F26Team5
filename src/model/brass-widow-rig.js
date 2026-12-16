@@ -196,7 +196,7 @@ function unit(a,b){let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;return pt(dx
 function segmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
 const PLAYER_R=6;
 function hurt(attack){
- if(!nativePlayer||nativePlayer.isDead()||nativePlayer.isFalling()||nativePlayer.isUntouchable()||nativePlayer.z>=8)return false;
+ if(!nativePlayer||nativePlayer.isDead()||nativePlayer.isFalling()||nativePlayer.z>=8)return false;
  const before=nativePlayer.health;
  const dir=unit(body,player);
  nativePlayer.takeDamage(ATTACK_DAMAGE[attack],new p5.Vector(dir.x,dir.y),{bypassArmor:true,element:ATTACK_ELEMENT[attack]});

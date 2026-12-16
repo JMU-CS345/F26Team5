@@ -70,10 +70,6 @@ function getPlayerFrame(player) {
   if (player.isAirborne()) {
     return getJumpFrame(player.modelName, player.facing, player.getJumpProgress());
   }
-  if (player.isDrilling()) {
-    // Spinning down into the ground, or back up: the turning frame, as in a sword spin.
-    return { row: TURN_ROW, col: TURN_COLUMN[player.facing] };
-  }
   const phase = player.getSlashPhase();
   if (phase === "windup" || phase === "spin") {
     // The turning frame: before a swing, and for every quarter turn of a spin.
@@ -134,11 +130,6 @@ function drawPlayer(player) {
   const sw = model.spriteW;
   const sh = model.spriteH;
   const f = getPlayerFrame(player);
-  const depth = player.getDrillDepth();
-  if (depth >= 1) {
-    return; // fully buried: skill-view.js draws the dirt and the arrow
-  }
-
   const w = lerp(sw, 0, t);
   const h = lerp(sh, 0, t);
   // The hitbox is the bottom 16x16 of the sprite. The tall sprite starts a hitbox-height
@@ -146,40 +137,28 @@ function drawPlayer(player) {
   const left = player.pos.x + (sw - w) / 2;
   const top = player.pos.y - (sh - player.width) + (sh - h) / 2;
 
-  if (depth === 0) {
-    if (player.aura.element !== null) {
-      push();
-      stroke(0);
-      fill(...getElementColor(player.aura.element));
-      circle(player.getCenter().x, top - 3, 5);
-      pop();
-    }
-    const caught = player.isStunned();
-    drawPlayerSprite(player.modelName, player.appearance, f.col, f.row,
-      left + (caught ? Math.round(Math.sin(player.stunFrames * .77)) : 0),
-      top + (caught ? Math.round(Math.cos(player.stunFrames * .65)) : 0),
-      w, h, lerp(255, 0, deathT));
-    if (caught) {
-      push();noStroke();fill("#fff096");
-      const center=player.getCenter();
-      for(let i=0;i<3;i++){
-        const a=player.stunFrames*.15+i*Math.PI*2/3;
-        const x=Math.round(center.x+Math.cos(a)*7),y=Math.round(top-3+Math.sin(a)*2);
-        rect(x-1,y,3,1);rect(x,y-1,1,3);
-      }
-      pop();
-    }
-    return;
+  if (player.aura.element !== null) {
+    push();
+    stroke(0);
+    fill(...getElementColor(player.aura.element));
+    circle(player.getCenter().x, top - 3, 5);
+    pop();
   }
-  // Drilling: the player sinks into the ground, and only what is above their feet shows.
-  const feet = player.pos.y + player.width;
-  const clip = drawingContext;
-  clip.save();
-  clip.beginPath();
-  clip.rect(left - 8, top - 8, w + 16, feet - 2 - (top - 8));
-  clip.clip();
-  drawPlayerSprite(player.modelName, player.appearance, f.col, f.row, left, top + depth * sh, w, h);
-  clip.restore();
+  const caught = player.isStunned();
+  drawPlayerSprite(player.modelName, player.appearance, f.col, f.row,
+    left + (caught ? Math.round(Math.sin(player.stunFrames * .77)) : 0),
+    top + (caught ? Math.round(Math.cos(player.stunFrames * .65)) : 0),
+    w, h, lerp(255, 0, deathT));
+  if (caught) {
+    push();noStroke();fill("#fff096");
+    const center=player.getCenter();
+    for(let i=0;i<3;i++){
+      const a=player.stunFrames*.15+i*Math.PI*2/3;
+      const x=Math.round(center.x+Math.cos(a)*7),y=Math.round(top-3+Math.sin(a)*2);
+      rect(x-1,y,3,1);rect(x,y-1,1,3);
+    }
+    pop();
+  }
 }
 
 function drawHealthBar(player) {

@@ -286,18 +286,14 @@ describe("EditorSession", function () {
       expect(session.testLoadoutOpen).toBe(true);
       session.handleWidget("test-class:Ice");
       session.handleWidget("test-weapon:Freezer");
-      session.handleWidget("test-all-skills");
-      session.handleWidget("test-all-skills");
       expect(session.testClass).toBe("Ice");
       expect(session.testWeapon).toBe("Freezer");
-      expect(session.testAllSkills).toBe(true);
       session.handleWidget("test-loadout-close");
       expect(session.testLoadoutOpen).toBe(false);
       const effect = session.handleWidget("test");
       expect(effect.loadout).toEqual({
         mageClass: "Ice",
-        weapon: "Freezer",
-        allSkills: true
+        weapon: "Freezer"
       });
     });
 
@@ -340,8 +336,7 @@ describe("EditorSession", function () {
         template: session.editor.toTemplate(),
         loadout: jasmine.objectContaining({
           mageClass: "Fire",
-          weapon: "Fireballer",
-          allSkills: true
+          weapon: "Fireballer"
         })
       }));
       session.editor.paint(23, 6, "#");

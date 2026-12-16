@@ -48,7 +48,6 @@ let resumeInputBlocked = false;
 let activeDialogue;
 let activeTraining; // the training screen, open while the player is buying levels from a trainer (model/training-menu.js)
 let activeShop; // the shop screen, open while the player is buying from a shopkeeper (model/shop-menu.js)
-let activeSkillChoice; // the skill choice screen, open while the player picks a skill from a locked chest (model/skill-choice-menu.js)
 const debugMenu = new DebugMenu(); // F4 or ` (controller/debug-menu.js)
 let setupDone = false; // draw() waits for this, because setup() loads art with await
 //temp
@@ -165,7 +164,6 @@ function resetRunScreens() {
   activeDialogue.close();
   activeShop.close();
   activeTraining.close();
-  activeSkillChoice.close();
 }
 
 // Makes the title menu. Continue is greyed out unless there is a save to load, so this runs each
@@ -272,9 +270,8 @@ function openShopScreen(merchant) {
 }
 
 // Opens the chest within reach, if there is one. An ordinary chest throws out its loot. A locked
-// one needs a key of its color from the bag: with one it opens and its skills come up on the choice
-// screen, and without one the player is only told (by the prompt over it) what it needs. Returns
-// whether there was a chest to try.
+// one needs a key of its color from the bag, and without one the player is only told (by the prompt
+// over it) what it needs. Returns whether there was a chest to try.
 function openNearbyChest() {
   const chest = run.room.chests.find((c) => !c.opened && c.isPlayerNear(run.player));
   if (!chest) {
@@ -285,9 +282,6 @@ function openNearbyChest() {
     return true;
   }
   gameAudio.playSfx("chest");
-  if (chest.isOfferingSkills()) {
-    activeSkillChoice.open(chest, run.player.profile);
-  }
   return true;
 }
 
@@ -321,11 +315,6 @@ function interact() {
     return true;
   }
   return false;
-}
-
-// The names of the skill keys as the player has them, for prompts.
-function getSkillKeyNames() {
-  return { skill: bindings.getKeyName("skill"), switchSkill: bindings.getKeyName("switchSkill") };
 }
 
 // The interact key in a dialogue: shows the whole page, picks the highlighted choice or goes on.
@@ -390,13 +379,8 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/experience.js", exists: () => typeof xpForEnemy !== "undefined" },
   { file: "src/view/player-view.js (the newest one)", exists: () => typeof drawXpHud !== "undefined" },
   { file: "src/model/profile.js", exists: () => typeof Profile !== "undefined" },
-  { file: "src/model/skills.js", exists: () => typeof SKILL_DEFS !== "undefined" },
-  { file: "src/view/skill-view.js", exists: () => typeof drawSkillHud !== "undefined" },
   { file: "src/model/locks.js", exists: () => typeof createKey !== "undefined" },
   { file: "src/model/dungeon-locks.js", exists: () => typeof stockDungeonLocks !== "undefined" },
-  { file: "src/model/skill-choice-menu.js", exists: () => typeof SkillChoiceMenu !== "undefined" },
-  { file: "src/controller/skill-choice-input.js", exists: () => typeof getSkillChoiceAction !== "undefined" },
-  { file: "src/view/skill-choice-view.js", exists: () => typeof drawSkillChoiceMenu !== "undefined" },
   { file: "src/model/trainer.js", exists: () => typeof Trainer !== "undefined" },
   { file: "src/model/training-menu.js", exists: () => typeof TrainingMenu !== "undefined" },
   { file: "src/view/training-view.js", exists: () => typeof drawTrainingMenu !== "undefined" },
@@ -447,13 +431,12 @@ async function setup() {
   buildBackground();
   frameRate(60); // movement is pixels per frame, so keep the frame rate fixed
   game = new Game();
-  game.profile = loadProfile(getBrowserStorage()); // what the last visit left: experience, levels, skills
+  game.profile = loadProfile(getBrowserStorage()); // what the last visit left: experience and levels
   game.profile.onChange = saveCurrentProfile;
   bankedGold = loadBank();
   activeDialogue = new DialogueBox();
   activeShop = new ShopMenu();
   activeTraining = new TrainingMenu();
-  activeSkillChoice = new SkillChoiceMenu();
   settings = loadSettings(getBrowserStorage());
   bindings = new KeyBindings(settings.preset);
   gameAudio = new GameAudio(settings);
@@ -572,8 +555,7 @@ function draw() {
   // stops the whole room.
   const inputBlocked = heldInputBlocked || debugMenu.open;
   const none = new p5.Vector(0, 0);
-  const halted = activeDialogue.isActive() || activeShop.isActive() || activeTraining.isActive()
-    || activeSkillChoice.isActive();
+  const halted = activeDialogue.isActive() || activeShop.isActive() || activeTraining.isActive();
   activeDialogue.update(); // the typewriter runs while the world is halted
   const facing = run.player.facingVector();
   let dead = [];
@@ -594,7 +576,6 @@ function draw() {
     if (!halted) {
       worldFrame++;
       run.effects.update();
-      activeSkillChoice.update(); // the "Learned ..." notice counts down with the world
     }
   }
   if (!halted) {
@@ -627,7 +608,6 @@ function draw() {
     activeDialogue.close();
     activeShop.close();
     activeTraining.close();
-    activeSkillChoice.close();
     if (game.playerDied()) {
       goldLost = run.player.inventory.gold - run.goldAfterDeath();
       saveBank(run.goldAfterDeath());
@@ -727,7 +707,6 @@ function drawRunWorld(run, advanceDeathFades) {
   drawCaveStalagmiteTips(room); // over the player and enemies, so they can walk behind a stalagmite
   push();
   followGap();
-  drawSkillEffects(player); // the flash's ring and the drill's dirt, over what is on the ground
   if (player.isAirborne()) {
     drawPlayerWithWeapon(player); // in the air they are over everything, enemies they jump over too
   }
@@ -753,7 +732,6 @@ function drawRunHud(run) {
   drawShrineBuff(player);
   drawGoldHud(player.inventory);
   drawXpHud(player);
-  drawSkillHud(player, getSkillKeyNames());
   drawWeaponHud(player);
   drawFirstBossBar(room);
   drawClassLabel(player.mageClass);
@@ -777,7 +755,6 @@ function drawRunHud(run) {
   pop();
   drawShopMenu(activeShop, player.inventory, player); // over everything else, like the inventory screen
   drawTrainingMenu(activeTraining, player);
-  drawSkillChoiceMenu(activeSkillChoice);
 }
 
 function clearInventoryUiState() {
@@ -814,7 +791,7 @@ function keyPressed() {
   if (game.isEditor()) {
     return editorKeyPressed(key, keyCode) ? false : undefined;
   }
-  if (game.isPlaying() && !activeShop.isActive() && !activeTraining.isActive() && !activeSkillChoice.isActive()
+  if (game.isPlaying() && !activeShop.isActive() && !activeTraining.isActive()
       && isDebugMenuToggleKey(key, keyCode)) {
     debugMenu.toggle();
     resumeInputBlocked = !debugMenu.open; // keys still held when it closes do not move the player
@@ -842,14 +819,6 @@ function keyPressed() {
     performTrainingAction(activeTraining, run.player, getShopAction(key, keyCode));
     if (!activeTraining.isActive()) {
       resumeInputBlocked = true; // W or S may still be held from browsing; do not walk off with them
-    }
-    return false;
-  }
-  if (game.isPlaying() && activeSkillChoice.isActive()) {
-    // Like the shop screen: it takes every key while it is open, and the only way out is to pick.
-    performSkillChoiceAction(activeSkillChoice, getSkillChoiceAction(key, keyCode), getSkillKeyNames());
-    if (!activeSkillChoice.isActive()) {
-      resumeInputBlocked = true; // a key still held from choosing does not walk or attack
     }
     return false;
   }
@@ -941,20 +910,8 @@ function keyPressed() {
     if (action === "interact" && interact()) {
       return false;
     }
-    // Skills: one key uses the equipped one (or, for the drill, brings the player back up), another
-    // moves on to the next one the player knows. Not while talking: the world is halted then.
-    if (action === "skill") {
-      if (!activeDialogue.isActive()) {
-        run.player.useSkill(run.room);
-      }
-      return false;
-    }
-    if (action === "switchSkill") {
-      run.player.switchSkill();
-      return false;
-    }
     // Jump. Not while talking: the world is halted then, so the jump would hang in the air. (The
-    // shop, lessons and skill choice screens take every key before this point.)
+    // shop and lessons screens take every key before this point.)
     if (action === "jump") {
       if (!activeDialogue.isActive()) {
         run.player.jump();
@@ -1042,7 +999,7 @@ function mousePressed() {
     editorMousePressed();
     return false;
   }
-  if (debugMenu.open || activeShop.isActive() || activeTraining.isActive() || activeSkillChoice.isActive()) {
+  if (debugMenu.open || activeShop.isActive() || activeTraining.isActive()) {
     return false; // the menu is keyboard only; keep clicks off the HUD behind it
   }
   const pointer = canvasPointer();

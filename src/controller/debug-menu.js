@@ -304,21 +304,6 @@ function buildDebugCategories() {
         return "Added 500 XP";
       }
     },
-    ...SKILL_IDS.map((id) => ({
-      label: "Learn " + SKILL_DEFS[id].name,
-      run: (ctx) => {
-        return learnSkill(ctx.run.player.profile, id) ? "Learned " + SKILL_DEFS[id].name : "Already know " + SKILL_DEFS[id].name;
-      }
-    })),
-    {
-      label: "Forget all skills",
-      run: (ctx) => {
-        const profile = ctx.run.player.profile;
-        profile.unlockedSkills.splice(0);
-        profile.equipSkill(null);
-        return "Forgot every skill";
-      }
-    },
     ...LOCK_COLORS.map((color) => ({
       label: "Spawn " + LOCK_TYPES[color].name + " locked chest",
       run: (ctx) => debugSpawnLockedChest(ctx, color)

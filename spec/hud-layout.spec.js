@@ -51,40 +51,4 @@ describe("HUD and menu layout", () => {
     expect(texts[0].top).toBeGreaterThanOrEqual(counterBottom);
     rects.forEach((bar) => expect(bar.y).toBeGreaterThanOrEqual(counterBottom));
   });
-
-  it("keeps a long weapon name clear of the skill key's label", () => {
-    const player = new Player(0, 0, "Electric");
-    player.profile.unlockSkill("flash");
-
-    drawWeaponHud(player);
-    const weapon = texts.find((t) => t.words.startsWith("[Q]"));
-    drawSkillHud(player);
-    const skill = texts.filter((t) => t.words.startsWith("[E]") || t.words.startsWith("[Shift]"));
-
-    expect(skill.length).toBe(2);
-    skill.forEach((label) => {
-      expect(weapon.bottom <= label.top || weapon.top >= label.bottom).toBeTrue();
-    });
-  });
-
-  it("gives every skill's whole description room on its card", () => {
-    const measure = document.createElement("canvas").getContext("2d");
-    measure.font = "16px sans-serif"; // p5's default font, at the card's text size
-    const lineHeight = 20; // p5's default leading for 16px text
-
-    SKILL_IDS.forEach((id) => {
-      texts.length = 0;
-      rects.length = 0;
-      const def = SKILL_DEFS[id];
-      drawSkillCard({ id, name: def.name, description: def.description, cooldown: def.cooldown },
-        0, 0, false, [255, 255, 255]);
-      const body = texts.find((t) => t.words === def.description);
-      const recharge = texts.find((t) => t.words.startsWith("Recharge"));
-      const lines = wrapDialogueText(def.description, body.w, (s) => measure.measureText(s).width);
-
-      expect(lines.length * lineHeight).withContext(id).toBeLessThanOrEqual(body.h);
-      expect(body.y + body.h).withContext(id).toBeLessThanOrEqual(recharge.y - recharge.size);
-      expect(rects[0].h).withContext(id).toBeGreaterThanOrEqual(recharge.y);
-    });
-  });
 });

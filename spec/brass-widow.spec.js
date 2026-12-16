@@ -112,7 +112,6 @@ describe("Brass Widow", function () {
     player.move(new p5.Vector(1,0),room);
     expect(player.pos.x).toBe(old.x);
     expect(player.fire(new p5.Vector(1,0))).toBeNull();
-    expect(player.dash(new p5.Vector(1,0))).toBeFalse();
     expect(player.jump()).toBeFalse();
     boss.stun(10);
     expect(player.isStunned()).toBeFalse();

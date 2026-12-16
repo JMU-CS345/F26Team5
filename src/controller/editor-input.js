@@ -103,7 +103,6 @@ class EditorSession {
     this.testLoadoutOpen = false;
     this.testClass = "Fire";
     this.testWeapon = "Fireballer";
-    this.testAllSkills = true;
   }
 
   // Starts working on a room. savedName is the name it has in the library, or null if it is not there.
@@ -519,10 +518,6 @@ class EditorSession {
     return true;
   }
 
-  toggleTestAllSkills() {
-    this.testAllSkills = !this.testAllSkills;
-  }
-
   openTestLoadout() {
     this.testLoadoutOpen = true;
   }
@@ -561,8 +556,6 @@ class EditorSession {
       this.setTestClass(id.slice(11));
     } else if (id.startsWith("test-weapon:")) {
       this.setTestWeapon(id.slice(12));
-    } else if (id === "test-all-skills") {
-      this.toggleTestAllSkills();
     } else if (id === "name") {
       this.focusName();
     } else if (id.startsWith("role:")) {
@@ -620,8 +613,7 @@ class EditorSession {
         template: this.editor.toTemplate(),
         loadout: {
           mageClass: this.testClass,
-          weapon: this.testWeapon,
-          allSkills: this.testAllSkills
+          weapon: this.testWeapon
         }
       };
     }
@@ -767,8 +759,6 @@ function editorLayout(session) {
         modalY + 150 + Math.floor(i / 2) * 44,
         298, 36, weaponLabel, { on: session.testWeapon === weaponName });
     });
-    add("test-all-skills", modalX + 24, modalY + 338, 298, 36, "Give all skills",
-      { checkbox: true, on: session.testAllSkills });
   }
 
   const area = EDITOR_GRID_AREA;

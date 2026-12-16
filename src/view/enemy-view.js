@@ -593,3 +593,25 @@ function drawEnemyDebug(enemy, room, player) {
   text(enemy.typeName + " " + enemy.health + "/" + enemy.maxHealth, center.x, enemy.pos.y - 2);
   pop();
 }
+
+// Stars going round over a stunned enemy's head. Drawn in the same space as the enemy.
+function drawStunStars(enemy) {
+  const middle = enemy.pos.x + enemy.length / 2;
+  const top = enemy.pos.y - 6;
+  push();
+  noStroke();
+  fill(255, 230, 80);
+  for (let i = 0; i < 3; i++) {
+    const angle = frameCount * 0.12 + (i * Math.PI * 2) / 3;
+    const sx = middle + Math.cos(angle) * 12;
+    const sy = top + Math.sin(angle) * 4;
+    beginShape();
+    for (let p = 0; p < 8; p++) {
+      const r = p % 2 === 0 ? 4 : 1.6;
+      const a = (p * Math.PI) / 4 - Math.PI / 2;
+      vertex(sx + Math.cos(a) * r, sy + Math.sin(a) * r);
+    }
+    endShape(CLOSE);
+  }
+  pop();
+}

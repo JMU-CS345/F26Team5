@@ -35,7 +35,7 @@
 //   k  a key, lying on the floor (key rooms only, exactly one). It opens a locked chest in the same
 //      dungeon. Its color is given when the dungeon is built, so the same room can hold any color.
 //   $  a locked chest, on floor (chest rooms only, exactly one). It opens only for a key of its color
-//      and offers a choice of skills. Its color is given when the dungeon is built, and the matching
+//      and holds better treasure. Its color is given when the dungeon is built, and the matching
 //      key is left lying in one of the dungeon's key rooms (see model/dungeon-locks.js).
 //
 // Walls can also stick out of the outer wall into the room, drawn with more #. They have wall

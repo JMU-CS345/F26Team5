@@ -418,7 +418,7 @@ function drawEditorTestLoadout(session, layout, pointer) {
   const x = 300;
   const y = 170;
   const w = 680;
-  const h = 392;
+  const h = 338;
   fill(PALETTE.panel);
   stroke(PALETTE.slate);
   strokeWeight(2);
@@ -438,8 +438,7 @@ function drawEditorTestLoadout(session, layout, pointer) {
     widgets: layout.widgets.filter((widget) =>
       widget.id === "test-loadout-close"
       || widget.id.startsWith("test-class:")
-      || widget.id.startsWith("test-weapon:")
-      || widget.id === "test-all-skills")
+      || widget.id.startsWith("test-weapon:"))
   }, pointer);
   pop();
 }

@@ -123,7 +123,6 @@ class BrassWidow extends Enemy {
     const hurt=this.applyLocatedHit(hit,projectile.damage,projectile.element,{duration:projectile.statusBonus,statusElement:projectile.statusElement===undefined?projectile.element:projectile.statusElement});
     if(hurt&&projectile.pierce>0){projectile.pierce--;projectile.hitEnemies.push(this);}
     else projectile.alive=false;
-    if(hurt&&typeof projectile.bounceOffEnemy==="function")projectile.bounceOffEnemy(this);
     return true;
   }
   getHomingTarget(){

@@ -61,7 +61,7 @@ const EDITOR_ITEM_HELP = Object.freeze({
   },
   [LOCKED_CHEST_CHAR]: {
     title: "Locked chest",
-    what: "A chest that only opens for a key of its color, and offers a choice of skills. The dungeon gives it its color when it is built, and leaves the matching key in one of its key rooms. Shown red here.",
+    what: "A chest that only opens for a key of its color, and holds better treasure. The dungeon gives it its color when it is built, and leaves the matching key in one of its key rooms. Shown red here.",
     use: "Chest rooms only, exactly one. Placing it again moves it. Put it on open floor with plain floor below it, and guard it with enemies. Each dungeon uses as many chest rooms as it has locked chests: one, two and three."
   },
   b: {
@@ -322,9 +322,8 @@ function editorWidgetHelp(id) {
     clear: ["Clear", "Empty the room down to bare floor. The doors and the pieces its kind needs stay. You can undo it."],
     library: ["Library", "Open a room you saved, or copy one of the game's rooms to change. The game's own rooms are never changed."],
     new: ["New", "Start a new empty room. If this one has unsaved changes it asks you to press again first."],
-    "test-loadout": ["Test Loadout", "Choose the class, starting weapon and skills used for this room's throwaway Play Test. These choices do not change your saved profile or run."],
+    "test-loadout": ["Test Loadout", "Choose the class and starting weapon used for this room's throwaway Play Test. These choices do not change your saved profile or run."],
     "test-loadout-close": ["Close", "Close the test loadout panel and return to the room editor."],
-    "test-all-skills": ["All skills", "Give every skill to the throwaway Play Test player. Turn this off for a plain player with only the dash skill."],
     back: ["Back to title", "Leave the editor. If this room has unsaved changes it asks you to press again first."]
   };
   if (fixed[id]) {

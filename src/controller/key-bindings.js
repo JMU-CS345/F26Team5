@@ -16,8 +16,6 @@ const KEY_PRESETS = Object.freeze({
     inventory: [73],
     pause: [27],
     switchWeapon: [81], // Q
-    skill: [69], // E, uses the equipped skill
-    switchSkill: [82], // R, moves on to the next skill the player knows. Not Shift: that strafes here
     jump: [32] // Space
   }),
   twinStick: Object.freeze({
@@ -33,8 +31,6 @@ const KEY_PRESETS = Object.freeze({
     inventory: [73],
     pause: [27],
     switchWeapon: [81], // Q
-    skill: [69], // E
-    switchSkill: [16], // Shift, which nothing else uses in this preset
     jump: [32] // Space
   })
 });
