@@ -82,7 +82,8 @@ describe("overworld tile art", function () {
       for (const col of [0, 1]) {
         const g = fakeGraphics();
         drawOverworldTile(g, room, col, 0);
-        const door = g.calls.find((c) => c.name === "image" && c.args[0] === overworldImages.houseDoor);
+        const door = g.calls.find(
+          (c) => c.name === "image" && c.args[0] === overworldImages.houseDoor);
         const [, , y, w, h, sx, sy, sw, sh] = door.args;
         expect([y, w, h]).toEqual([-16, 16, 32]);
         expect([sx, sy, sw, sh]).toEqual([0, 0, 16, 32]);

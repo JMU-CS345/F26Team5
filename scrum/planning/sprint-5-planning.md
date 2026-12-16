@@ -65,12 +65,13 @@ The game is mine to keep building: a player can open a deployed copy from my for
 - [X] Preload `assets/tiles/overworld/Grass.png` and `HouseDoor.png`, following `src/view/tile-art.js`
 - [X] Draw them in `src/view/overworld-view.js`, keeping the plain-shape fallback when the art is missing
 - [X] Write a spec for the fallback
-- [ ] Check the art stays pixel-crisp at 2x zoom
+- [X] Check the art stays pixel-crisp at 2x zoom
 - [X] Self-review the change before merging
 
 ### S5-3: *Playtest and polish*
 
 - [ ] Play one full run with each class on the deployed site, through all three dungeons and the Archmage
+  - Done locally on 12/16 with a scripted player (invulnerable, some enemies force-killed). Still to do by hand on the deployed site.
 - [X] Log the bugs and balance problems found in this report
 - [X] Fix the top two or three, each with a spec
 - [X] Self-review the fixes before merging
@@ -119,4 +120,4 @@ There is no Sprint 4 retrospective yet, so this carries forward the Sprint 3 act
 - [X] Every story has an owner
 - [ ] Board updated: n/a, issues are turned off on the fork and stories are tracked here
 - [X] Commitment compared to velocity
-- [ ] Report committed to `scrum/planning/` via pull request
+- [X] Report committed to `scrum/planning/` via pull request
