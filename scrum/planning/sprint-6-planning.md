@@ -64,19 +64,26 @@ Each story's acceptance criteria are its bullet in Section 5.
 
 ## 5. Task Breakdown
 
-- [ ] **S6-1:** Mind becomes Electric. Melt (2x), Reverse Melt (1.5x), Overload and Superconduct
+- [X] **S6-1:** Mind becomes Electric. Melt (2x), Reverse Melt (1.5x), Overload and Superconduct
   (with a party Physical buff) work on enemies and players, and have specs.
-- [ ] **S6-2:** A wipe returns the party to a waypoint with full HP and nothing lost. Regions stay
+- [X] **S6-2:** A wipe returns the party to a waypoint with full HP and nothing lost. Regions stay
   open, the Archmage clear is remembered, and save and Continue restore it all.
-- [ ] **S6-3:** Dash, Drill, Flash, Mend and the chest skill choices are gone.
-- [ ] **S6-4:** Pyra (Fire, staff), Frost (Ice, melee) and Volt (Electric, staff). Shift swaps them,
+- [X] **S6-3:** Dash, Drill, Flash, Mend and the chest skill choices are gone.
+- [X] **S6-4:** Pyra (Fire, staff), Frost (Ice, melee) and Volt (Electric, staff). Keys 1, 2 and 3 swap them,
   a left-side HUD shows all three, and melee attacks deal Physical damage.
-- [ ] **S6-5:** E casts a skill whose hits drop energy orbs. Q casts a burst when energy is full.
-- [ ] **S6-6:** Four Ancient Skull artifacts per character, +0 to +20, with substats from ATK, DEF
+- [X] **S6-5:** E casts a skill whose hits drop energy orbs. Q casts a burst when energy is full.
+- [X] **S6-6:** Four Ancient Skull artifacts per character, +0 to +20, with substats from ATK, DEF
   and HP (flat and percent) and 2-piece and 4-piece bonuses.
-- [ ] **S6-7:** A replayable domain in the overworld rewards artifacts.
-- [ ] **S6-8:** A bottom hotbar and a Tab/Esc menu with Inventory, Party, Map and System tabs.
-- [ ] **S6-9:** Three floors of timed chambers with one to three stars, unlocked by the main run.
+- [X] **S6-7:** A replayable domain in the overworld rewards artifacts.
+- [X] **S6-8:** A bottom hotbar and a Tab/Esc menu with Inventory, Party, Map and System tabs.
+- [X] **S6-9:** Three floors of timed chambers with one to three stars, unlocked by the main run.
+
+Merged on 12/16 in PRs #6 to #16. Every story passes its specs in CI and was checked with a scripted
+browser, not played by hand. Still open:
+
+- [ ] Play the deployed build by hand, including the Archmage, the Skull Domain and Spire floors 2-3.
+- [ ] Balance: Skull Domain rewards, Spire difficulty, no dodge since Dash was removed, and instant
+  healing from the quick slots.
 
 ---
 
