@@ -54,7 +54,7 @@ describe("burn numbers", function () {
     enemy.statuses.apply("Fire");
     let total = 0;
     for (let i = 0; i < BURN_INTERVAL; i++) {
-      enemy.update(new Player(0, 0, "Fire"), new NormalRoom(0, 0, 640, 400));
+      enemy.update(new Player(0, 0), new NormalRoom(0, 0, 640, 400));
       total += enemy.burnTick;
     }
     expect(total).toBe(BURN_DAMAGE);

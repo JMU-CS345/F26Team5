@@ -1,4 +1,4 @@
-// Drawing code for the player, health bar and death screen.
+// Drawing code for the player, the counters and the defeat fade.
 // Reads the model, never changes it.
 
 // Walking rows on every sheet. The weapon rows are the same order, 4 rows lower.
@@ -145,7 +145,8 @@ function drawPlayer(player) {
     pop();
   }
   const caught = player.isStunned();
-  drawPlayerSprite(player.modelName, player.appearance, f.col, f.row,
+  drawPlayerSprite(player.modelName, getCharacterAppearance(player.appearance, player.active.color),
+    f.col, f.row,
     left + (caught ? Math.round(Math.sin(player.stunFrames * .77)) : 0),
     top + (caught ? Math.round(Math.cos(player.stunFrames * .65)) : 0),
     w, h, lerp(255, 0, deathT));
@@ -159,19 +160,6 @@ function drawPlayer(player) {
     }
     pop();
   }
-}
-
-function drawHealthBar(player) {
-  noStroke();
-  fill(60);
-  rect(20, 20, 240, 28);
-  fill(220, 50, 50);
-  rect(20, 20, map(player.health, 0, player.maxHealth, 0, 240), 28);
-  fill(255);
-  textSize(24);
-  textAlign(LEFT, CENTER);
-  const shown = Math.round(player.health * 10) / 10; // healing and armor leave fractions
-  text(shown + " / " + player.maxHealth, 276, 34);
 }
 
 function goldHudText(inventory) {
@@ -188,7 +176,7 @@ function drawXpHud(player) {
   fill(255);
   textSize(24);
   textAlign(LEFT, CENTER);
-  text(xpHudText(player), 560, 34);
+  text(xpHudText(player), 180, 30);
 }
 
 function drawGoldHud(inventory) {
@@ -196,7 +184,7 @@ function drawGoldHud(inventory) {
   fill(255);
   textSize(24);
   textAlign(LEFT, CENTER);
-  text(goldHudText(inventory), 400, 34);
+  text(goldHudText(inventory), 20, 30);
 }
 
 function drawInventoryHudButton(active = false) {

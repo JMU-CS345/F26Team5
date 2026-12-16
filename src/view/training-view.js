@@ -35,7 +35,7 @@ function drawTrainingMenu(menu, player) {
   fill(190, 200, 225);
   textAlign(LEFT, TOP);
   textSize(18);
-  text("Level " + player.profile.totalLevels, x + 30, y + 70);
+  text("Level " + player.profile.totalLevels + "  (levels count for the whole party)", x + 30, y + 70);
 
   stroke(100, 110, 140, 180);
   strokeWeight(1);
@@ -57,7 +57,7 @@ function drawTrainingMenu(menu, player) {
   pop();
 }
 
-// The five stats, with the level of each and what the next level would cost.
+// The stats, with the level of each and what the next level would cost.
 function drawTrainingRows(rows, highlighted, xp, x, y) {
   const listWidth = 450;
   for (let i = 0; i < rows.length; i++) {

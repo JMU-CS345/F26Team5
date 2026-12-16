@@ -14,7 +14,7 @@ const EDITOR_PALETTE_TOP = EDITOR_CATEGORY_TOP + 2 * EDITOR_CATEGORY_ROW_STEP + 
 const EDITOR_LIBRARY_ROWS = 14; // rooms shown at once in the library
 const EDITOR_LIBRARY_ROW_HEIGHT = 34;
 const EDITOR_LIBRARY_AREA = Object.freeze({ x: 184, y: 112, w: 856 });
-const EDITOR_TEST_CLASSES = Object.freeze(["Fire", "Ice", "Electric"]);
+const EDITOR_TEST_CHARACTERS = Object.freeze(["pyra", "frost", "volt"]); // see CHARACTER_DEFS
 
 const EDITOR_PALETTE_CATEGORIES = Object.freeze([
   Object.freeze({ id: "terrain", label: "Terrain", chars: Object.freeze(["#", ".", "o", "x"]) }),
@@ -101,7 +101,7 @@ class EditorSession {
     this.hoverFrames = 0;
     this.open(new RoomEditor(), [false, false, false], null);
     this.testLoadoutOpen = false;
-    this.testClass = "Fire";
+    this.testCharacter = EDITOR_TEST_CHARACTERS[0];
     this.testWeapon = "Fireballer";
   }
 
@@ -502,11 +502,11 @@ class EditorSession {
     this.stages[index] = !this.stages[index];
   }
 
-  setTestClass(mageClass) {
-    if (!EDITOR_TEST_CLASSES.includes(mageClass)) {
+  setTestCharacter(id) {
+    if (!EDITOR_TEST_CHARACTERS.includes(id)) {
       return false;
     }
-    this.testClass = mageClass;
+    this.testCharacter = id;
     return true;
   }
 
@@ -552,8 +552,8 @@ class EditorSession {
       this.openTestLoadout();
     } else if (id === "test-loadout-close") {
       this.closeTestLoadout();
-    } else if (id.startsWith("test-class:")) {
-      this.setTestClass(id.slice(11));
+    } else if (id.startsWith("test-character:")) {
+      this.setTestCharacter(id.slice(15));
     } else if (id.startsWith("test-weapon:")) {
       this.setTestWeapon(id.slice(12));
     } else if (id === "name") {
@@ -612,7 +612,7 @@ class EditorSession {
         type: "test",
         template: this.editor.toTemplate(),
         loadout: {
-          mageClass: this.testClass,
+          character: this.testCharacter,
           weapon: this.testWeapon
         }
       };
@@ -748,9 +748,10 @@ function editorLayout(session) {
     const modalX = 300;
     const modalY = 170;
     add("test-loadout-close", modalX + 548, modalY + 12, 88, 32, "Close");
-    EDITOR_TEST_CLASSES.forEach((mageClass, i) => {
-      add("test-class:" + mageClass, modalX + 24 + i * 108, modalY + 82, 100, 36, mageClass,
-        { on: session.testClass === mageClass });
+    EDITOR_TEST_CHARACTERS.forEach((id, i) => {
+      const name = CHARACTER_DEFS.find((def) => def.id === id).name;
+      add("test-character:" + id, modalX + 24 + i * 108, modalY + 82, 100, 36, name,
+        { on: session.testCharacter === id });
     });
     Object.keys(WEAPON_DEFS).forEach((weaponName, i) => {
       const weaponLabel = WEAPON_DEFS[weaponName].options.name;

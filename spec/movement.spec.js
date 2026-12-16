@@ -139,7 +139,7 @@ describe("projectileHitsPlayer", function () {
   let player;
 
   beforeEach(function () {
-    player = new Player(100, 100);
+    player = noDefense(new Player(100, 100));
   });
 
   it("hurts the player and uses up the projectile on a hit", function () {
@@ -166,6 +166,7 @@ describe("projectileHitsPlayer", function () {
   });
 
   it("does not hurt a dead player", function () {
+    loneMember(player);
     player.takeDamage(player.maxHealth);
     const center = player.getCenter();
     const shot = new Projectile(center.x, center.y, new p5.Vector(1, 0));
@@ -185,7 +186,7 @@ describe("pickupItemDrops", function () {
 
   it("collects one of each supported item type on contact", function () {
     const weapon = new ProjectileWeapon({ id: "wand", name: "Wand" });
-    const armor = new ChestArmor({ id: "robe", name: "Robe" });
+    const armor = createCatalogItem("RelicBrush");
     const potion = new Consumable({ id: "potion", name: "Potion" });
     room.items = [
       new ItemDrop(52, 52, weapon),

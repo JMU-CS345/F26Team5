@@ -6,7 +6,7 @@ function lockedRun(stage = 0) {
     room: new NormalRoom(0, 0, 640, 400),
     stage,
     chestsSinceRare: 0,
-    player: new Player(100, 100, "Fire")
+    player: new Player(100, 100)
   };
 }
 
@@ -60,9 +60,9 @@ describe("Key", function () {
     expect(() => new Key({ id: "x", name: "X" })).toThrowError(TypeError);
   });
 
-  it("is not a weapon, armor or something to drink", function () {
+  it("is not a weapon, artifact or something to drink", function () {
     const key = createKey("red");
-    expect(key instanceof Weapon || key instanceof Armor || key instanceof Consumable).toBe(false);
+    expect(key instanceof Weapon || key instanceof ArtifactItem || key instanceof Consumable).toBe(false);
   });
 
   it("stacks with keys of its color only", function () {
@@ -105,7 +105,7 @@ describe("hasKey and takeKey", function () {
 
   it("are picked up by walking over a key lying on the floor", function () {
     const room = new NormalRoom(0, 0, 320, 320);
-    const player = new Player(100, 100, "Fire");
+    const player = new Player(100, 100);
     room.items = [new ItemDrop(102, 102, createKey("red"))];
     expect(pickupItemDrops(player, room).length).toBe(1);
     expect(hasKey(player.inventory, "red")).toBe(true);
@@ -118,7 +118,7 @@ describe("a locked chest", function () {
     const plain = new Chest(10, 10);
     expect(plain.lockColor).toBe(null);
     expect(plain.isLocked()).toBe(false);
-    expect(plain.canBeOpenedBy(new Player(0, 0, "Fire"))).toBe(true);
+    expect(plain.canBeOpenedBy(new Player(0, 0))).toBe(true);
     expect(() => new Chest(10, 10, "purple")).toThrowError(TypeError);
     for (const color of LOCK_COLORS) {
       const chest = new Chest(10, 10, color);
@@ -198,8 +198,8 @@ describe("a locked chest", function () {
 
   it("can be opened only from close by, like any chest", function () {
     const chest = new Chest(100, 100, "red");
-    expect(chest.isPlayerNear(new Player(110, 100, "Fire"))).toBe(true);
-    expect(chest.isPlayerNear(new Player(200, 100, "Fire"))).toBe(false);
+    expect(chest.isPlayerNear(new Player(110, 100))).toBe(true);
+    expect(chest.isPlayerNear(new Player(200, 100))).toBe(false);
   });
 });
 
@@ -431,7 +431,7 @@ describe("a dungeon's locked chests and keys", function () {
     const dungeon = generateDungeonFor(1, { seed: 6 });
     const [{ room, drop }] = keyDropsOf(dungeon);
     const { chest } = lockedChestsOf(dungeon).find((f) => f.chest.lockColor === drop.item.color);
-    const player = new Player(drop.x, drop.y, "Fire");
+    const player = new Player(drop.x, drop.y);
     expect(pickupItemDrops(player, room).length).toBe(1);
     const run = { room, stage: 1, chestsSinceRare: 0, player };
     expect(chest.open(run, createRng(1))).toBe(true);

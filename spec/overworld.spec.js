@@ -350,7 +350,7 @@ describe("Run in the overworld", function () {
     overworld = new Overworld(0, 0, { screenX: 320, screenY: 160 });
     dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
     factoryCalls = [];
-    run = new Run(null, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), overworld, (entrance) => {
+    run = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), overworld, (entrance) => {
       factoryCalls.push(entrance);
       return dungeon;
     });
@@ -411,7 +411,7 @@ describe("Run in the overworld", function () {
   });
 
   it("stays put on an entrance when the run has no way to make a dungeon", function () {
-    const bare = new Run(null, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), overworld);
+    const bare = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), overworld);
     standOn(bare, entranceMiddle(overworld.entrances[0]));
     frame(bare);
     expect(bare.inOverworld()).toBe(true);
@@ -507,7 +507,7 @@ describe("Run in the overworld", function () {
 
   it("cannot leave a dungeon it is not in, or a run that has no overworld", function () {
     expect(run.leaveDungeon()).toBe(false); // already out in the overworld
-    const plain = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    const plain = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
     expect(plain.inOverworld()).toBe(false);
     expect(plain.leaveDungeon()).toBe(false);
   });
@@ -545,7 +545,7 @@ describe("Run with houses", function () {
   beforeEach(function () {
     overworld = new Overworld(0, 0, { screenX: 320, screenY: 160 });
     dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    run = new Run(null, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), overworld, () => dungeon);
+    run = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), overworld, () => dungeon);
     house = overworld.houses[0];
   });
 
@@ -1289,7 +1289,7 @@ describe("a run through all of it", function () {
     worlds = createOverworlds(320, 160);
     finalRoom = new FinalRoom(320, 160);
     factoryCalls = [];
-    run = new Run(null, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), worlds, (entrance, overworld) => {
+    run = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), worlds, (entrance, overworld) => {
       factoryCalls.push(overworld.index);
       return generateDungeonFor(overworld.index, { seed: 20 + overworld.index, screenX: 320, screenY: 160 });
     }, finalRoom);
@@ -1396,7 +1396,7 @@ describe("a run through all of it", function () {
 
   it("ignores advancing when not in a boss room, or in a run with nowhere to go", function () {
     expect(run.advance()).toBe(false); // in the overworld
-    const single = new Run(generateDungeonFor(0, { seed: 3, screenX: 320, screenY: 160 }), "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    const single = new Run(generateDungeonFor(0, { seed: 3, screenX: 320, screenY: 160 }), PLAYER_MODEL_NAMES[0], makeAppearance());
     single.enterRoom(single.dungeon.boss);
     expect(single.advance()).toBe(false); // no overworld, no final room
     expect(single.dungeon).not.toBe(null);

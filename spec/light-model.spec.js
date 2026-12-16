@@ -346,7 +346,7 @@ describe("Light model", () => {
       room.torches = [{ col: 5, row: 0 }];
       room.traps = [];
       room.getPlayerSpawn = () => ({ x: 40, y: 40 });
-      const run = new Run({ start: room }, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+      const run = new Run({ start: room }, PLAYER_MODEL_NAMES[0], makeAppearance());
       return { room, run };
     }
 

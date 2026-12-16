@@ -21,14 +21,14 @@ describe("Profile", function () {
     expect(profile.xp).toBe(0);
     expect(profile.wins).toBe(0);
     expect(profile.totalLevels).toBe(0);
-    expect(Object.keys(profile.statLevels)).toEqual(Object.keys(BASE_STATS));
+    expect(Object.keys(profile.statLevels)).toEqual(STAT_NAMES);
     expect(Object.values(profile.statLevels).every((level) => level === 0)).toBe(true);
   });
 
   it("is not shared between profiles", function () {
-    profile.raiseStat("resolve");
+    profile.raiseStat("atk");
     const other = new Profile();
-    expect(other.statLevels.resolve).toBe(0);
+    expect(other.statLevels.atk).toBe(0);
   });
 
   describe("experience", function () {
@@ -58,10 +58,10 @@ describe("Profile", function () {
 
   describe("stat levels", function () {
     it("go up one at a time and add up to the overall level", function () {
-      expect(profile.raiseStat("resolve")).toBe(1);
-      expect(profile.raiseStat("resolve")).toBe(2);
-      expect(profile.raiseStat("health")).toBe(1);
-      expect(profile.statLevels.resolve).toBe(2);
+      expect(profile.raiseStat("atk")).toBe(1);
+      expect(profile.raiseStat("atk")).toBe(2);
+      expect(profile.raiseStat("hp")).toBe(1);
+      expect(profile.statLevels.atk).toBe(2);
       expect(profile.totalLevels).toBe(3);
     });
 
@@ -99,8 +99,8 @@ describe("Profile", function () {
   describe("reset", function () {
     beforeEach(function () {
       profile.gainXp(120);
-      profile.raiseStat("resolve");
-      profile.raiseStat("health");
+      profile.raiseStat("atk");
+      profile.raiseStat("hp");
     });
 
     it("wipes experience and levels, keeping the count of wins", function () {
@@ -113,7 +113,7 @@ describe("Profile", function () {
 
     it("leaves the profile working afterwards", function () {
       profile.reset();
-      expect(profile.raiseStat("resolve")).toBe(1);
+      expect(profile.raiseStat("atk")).toBe(1);
     });
   });
 });
@@ -122,13 +122,13 @@ describe("Profile saving", function () {
   function busyProfile() {
     const profile = new Profile();
     profile.gainXp(250);
-    profile.raiseStat("resolve");
-    profile.raiseStat("resolve");
+    profile.raiseStat("atk");
+    profile.raiseStat("atk");
     profile.raiseStat("speed");
     profile.wins = 1;
     profile.reset();
     profile.gainXp(75);
-    profile.raiseStat("health");
+    profile.raiseStat("hp");
     return profile;
   }
 
@@ -138,7 +138,7 @@ describe("Profile saving", function () {
     expect(copy.toJSON()).toEqual(original.toJSON());
     expect(copy.xp).toBe(75);
     expect(copy.wins).toBe(1);
-    expect(copy.statLevels.health).toBe(1);
+    expect(copy.statLevels.hp).toBe(1);
   });
 
   it("does not put the onChange function in the saved data", function () {
@@ -179,8 +179,8 @@ describe("Profile saving", function () {
     profile.onChange = () => saveProfile(profile, storage);
     profile.gainXp(40);
     expect(loadProfile(storage).xp).toBe(40);
-    profile.raiseStat("health");
-    expect(loadProfile(storage).statLevels.health).toBe(1);
+    profile.raiseStat("hp");
+    expect(loadProfile(storage).statLevels.hp).toBe(1);
   });
 
   describe("reading damaged data", function () {
@@ -193,12 +193,12 @@ describe("Profile saving", function () {
     it("replaces a wrong number with 0 and keeps the rest", function () {
       const profile = Profile.fromJSON({
         xp: -5, wins: "many",
-        statLevels: { resolve: 3, health: -1, speed: "fast", luck: 9 }
+        statLevels: { atk: 3, hp: -1, speed: "fast", luck: 9 }
       });
       expect(profile.xp).toBe(0);
       expect(profile.wins).toBe(0);
-      expect(profile.statLevels.resolve).toBe(3);
-      expect(profile.statLevels.health).toBe(0);
+      expect(profile.statLevels.atk).toBe(3);
+      expect(profile.statLevels.hp).toBe(0);
       expect(profile.statLevels.speed).toBe(0);
       expect(Object.keys(profile.statLevels)).not.toContain("luck");
     });
@@ -206,7 +206,7 @@ describe("Profile saving", function () {
     it("fills in whatever is missing", function () {
       const profile = Profile.fromJSON({ xp: 12 });
       expect(profile.xp).toBe(12);
-      expect(profile.statLevels.resolve).toBe(0);
+      expect(profile.statLevels.atk).toBe(0);
     });
 
     it("ignores the skill fields of a version 1 profile", function () {
@@ -219,37 +219,10 @@ describe("Profile saving", function () {
   });
 });
 
-describe("applyStatLevels", function () {
-  const base = { health: 5, speed: 2, resolve: 3, constitution: 1, intelligence: 1 };
-
-  it("adds each stat's level times its bonus per level", function () {
-    const result = applyStatLevels(base, { health: 2, speed: 3, resolve: 1, constitution: 0, intelligence: 4 });
-    expect(result.health).toBe(5 + 2 * STAT_LEVEL_BONUS.health);
-    expect(result.speed).toBeCloseTo(2 + 3 * STAT_LEVEL_BONUS.speed);
-    expect(result.resolve).toBe(3 + STAT_LEVEL_BONUS.resolve);
-    expect(result.constitution).toBe(1);
-    expect(result.intelligence).toBe(1 + 4 * STAT_LEVEL_BONUS.intelligence);
-  });
-
-  it("leaves the stats it was given alone, and skips a stat that does not exist", function () {
-    const result = applyStatLevels(base, { luck: 5, resolve: 1 });
-    expect(base.resolve).toBe(3);
-    expect(Object.keys(result)).not.toContain("luck");
-  });
-
-  it("has a bonus for every stat", function () {
-    expect(Object.keys(STAT_LEVEL_BONUS).sort()).toEqual(Object.keys(BASE_STATS).sort());
-  });
-
-  it("gives speed small steps, so a few levels do not change how the game plays", function () {
-    expect(STAT_LEVEL_BONUS.speed).toBeLessThanOrEqual(0.2);
-  });
-});
-
 describe("a Player with a profile", function () {
   it("has its own new profile when it is not given one", function () {
-    const a = new Player(0, 0, "Fire");
-    const b = new Player(0, 0, "Fire");
+    const a = new Player(0, 0);
+    const b = new Player(0, 0);
     a.gainXp(5);
     expect(b.xp).toBe(0);
     expect(a.profile).not.toBe(b.profile);
@@ -257,67 +230,63 @@ describe("a Player with a profile", function () {
 
   it("keeps its experience in the profile", function () {
     const profile = new Profile();
-    const player = new Player(0, 0, "Fire", "Tall", undefined, profile);
+    const player = new Player(0, 0, "Tall", undefined, profile);
     player.gainXp(30);
     expect(profile.xp).toBe(30);
     expect(player.xp).toBe(30);
   });
 
-  it("is stronger for the levels in the profile: class, plus levels, plus armor", function () {
+  it("is stronger for the levels in the profile", function () {
     const profile = new Profile();
-    profile.raiseStat("resolve");
-    profile.raiseStat("resolve");
-    const player = new Player(0, 0, "Fire", "Tall", undefined, profile);
-    expect(player.baseStats.resolve).toBe(3); // the class alone
-    expect(player.stats.resolve).toBe(3 + 2 * STAT_LEVEL_BONUS.resolve + 3); // plus levels, plus the set
+    profile.raiseStat("atk");
+    profile.raiseStat("atk");
+    const player = new Player(0, 0, "Tall", undefined, profile);
+    expect(player.stats.atk).toBe(player.active.base.atk + 2 * STAT_LEVEL_BONUS.atk);
   });
 
   it("scales damage with a level bought", function () {
     const profile = new Profile();
-    const player = new Player(0, 0, "Fire", "Tall", undefined, profile);
+    const player = new Player(0, 0, "Tall", undefined, profile);
     const before = player.getDamage(1, "Fire");
-    profile.raiseStat("resolve");
-    expect(player.getDamage(1, "Fire")).toBeCloseTo(
-      before + DAMAGE_PER_STAT_POINT * STAT_LEVEL_BONUS.resolve * CLASS_DAMAGE_BONUS
-    );
+    profile.raiseStat("atk");
+    expect(player.getDamage(1, "Fire")).toBeCloseTo(before + STAT_LEVEL_BONUS.atk / ATK_BASE);
   });
 
   it("has more health and walks faster as those levels are bought", function () {
     const profile = new Profile();
-    const player = new Player(0, 0, "Fire", "Tall", undefined, profile);
+    const player = new Player(0, 0, "Tall", undefined, profile);
     const health = player.maxHealth;
     const speed = player.speed;
-    profile.raiseStat("health");
+    profile.raiseStat("hp");
     profile.raiseStat("speed");
-    expect(player.maxHealth).toBe(health + STAT_LEVEL_BONUS.health);
+    expect(player.maxHealth).toBe(health + STAT_LEVEL_BONUS.hp);
     expect(player.speed).toBeCloseTo(speed + STAT_LEVEL_BONUS.speed);
   });
 
   it("starts at full health, counting the health levels already bought", function () {
     const profile = new Profile();
-    profile.raiseStat("health");
-    profile.raiseStat("health");
-    const player = new Player(0, 0, "Fire", "Tall", undefined, profile);
-    expect(player.maxHealth).toBe(BASE_STATS.health + 2 * STAT_LEVEL_BONUS.health);
+    profile.raiseStat("hp");
+    profile.raiseStat("hp");
+    const player = new Player(0, 0, "Tall", undefined, profile);
+    expect(player.maxHealth).toBe(player.active.base.hp + 2 * STAT_LEVEL_BONUS.hp);
     expect(player.health).toBe(player.maxHealth);
   });
 
   it("is a new body with the same profile: a second player keeps what the first earned", function () {
     const profile = new Profile();
-    const first = new Player(0, 0, "Fire", "Tall", undefined, profile);
+    const first = new Player(0, 0, "Tall", undefined, profile);
     first.gainXp(80);
-    profile.raiseStat("intelligence");
-    const second = new Player(0, 0, "Ice", "Short", undefined, profile);
+    profile.raiseStat("def");
+    const second = new Player(0, 0, "Short", undefined, profile);
     expect(second.xp).toBe(80);
-    expect(second.stats.intelligence).toBe(1 + STAT_LEVEL_BONUS.intelligence);
+    expect(second.stats.def).toBe(second.active.base.def + STAT_LEVEL_BONUS.def);
   });
 });
 
 describe("a Run with a profile", function () {
   const none = () => new p5.Vector(0, 0);
   const makeRun = (profile) => new Run(
-    generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 }),
-    "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, profile
+    generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 }), PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, profile
   );
 
   it("gives its player the profile it was given", function () {
@@ -348,12 +317,12 @@ describe("a Run with a profile", function () {
     const profile = new Profile();
     const first = makeRun(profile);
     first.player.gainXp(60);
-    profile.raiseStat("resolve");
+    profile.raiseStat("atk");
     first.player.inventory.add(new Gold(), 200);
     first.player.inventory.add(createCatalogItem("HealthPotion"));
     const second = makeRun(profile);
     expect(second.player.xp).toBe(60);
-    expect(second.player.profile.statLevels.resolve).toBe(1);
+    expect(second.player.profile.statLevels.atk).toBe(1);
     expect(second.player.inventory.gold).toBe(0);
     expect(second.player.inventory.quantityOf("health-potion")).toBe(0);
   });

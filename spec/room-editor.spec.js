@@ -449,8 +449,7 @@ describe("RoomEditor", function () {
       editor.paint(10, 5, "J");
       editor.paint(12, 9, "Z");
       const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
-      const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() },
-        "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
+      const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() }, PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
       expect(room.enemies.length).toBe(2);
       for (let frame = 0; frame < 120; frame++) {
         run.update(idle());
@@ -466,8 +465,7 @@ describe("RoomEditor", function () {
         const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
         expect(room.area).toBeNull();
         expect(room.traps.map((trap) => trap.kind).sort()).toEqual(["fire", "spikes"]);
-        const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() },
-          "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
+        const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() }, PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
         const before = run.player.health;
         let hurt = false;
         for (let frame = 0; frame < TRAP_CYCLE + 10 && !hurt; frame++) {
@@ -485,8 +483,7 @@ describe("RoomEditor", function () {
       editor.paint(8, 8, "q");
       editor.paint(9, 8, "q");
       const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
-      const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() },
-        "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
+      const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() }, PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
       breakTile(run, 8, 8);
       expect(room.pendingBlasts.length).toBe(1);
       for (let frame = 0; frame < KEG_CHAIN_DELAY + 2; frame++) {
@@ -499,8 +496,7 @@ describe("RoomEditor", function () {
       expect(editorPaletteItem("M")).toEqual(jasmine.objectContaining({ label: "Big Jelly" }));
       editor.paint(10, 5, "M");
       const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
-      new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() },
-        "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
+      new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() }, PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
       expect(room.enemies.some((enemy) => enemy.typeName === "BigJelly")).toBe(true);
     });
 
@@ -538,8 +534,7 @@ describe("RoomEditor", function () {
       const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
       expect(room.chests.length).toBe(1);
       expect(room.chests[0].lockColor).toBe("red");
-      const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() },
-        "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
+      const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() }, PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
       run.player.inventory.add(createKey("red"));
       const chest = room.chests[0];
       run.player.pos.x = chest.x;
@@ -550,8 +545,7 @@ describe("RoomEditor", function () {
     it("lets a boss room be played to the end without anywhere to go on to", function () {
       editor.setRole("boss");
       const room = buildEditorTestRoom(editor.toTemplate(), 0, 0);
-      const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() },
-        "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
+      const run = new Run({ start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn() }, PLAYER_MODEL_NAMES[0], makeAppearance(), null, null, null, new Profile(), 0);
       expect(run.advance()).toBe(false);
       expect(run.leaveDungeon()).toBe(false);
       expect(run.room).toBe(room);

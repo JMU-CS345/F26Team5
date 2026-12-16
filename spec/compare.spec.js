@@ -6,7 +6,7 @@ describe("Compare and collect", function () {
   let spear;
 
   beforeEach(function () {
-    player = new Player(100, 100, "Fire");
+    player = new Player(100, 100);
     room = new NormalRoom(0, 0, 640, 400);
     spear = makeGeneratedWeapon(createRng(1), WEAPON_BASES[2], RARITIES[0]);
     room.items = [makeChoiceDrop(100, 100, spear)];
@@ -20,7 +20,7 @@ describe("Compare and collect", function () {
   });
 
   it("marks each stat better, worse or the same", function () {
-    const sword = player.getMeleeWeapon();
+    const sword = player.party.member("frost").weapon;
     const candidate = createWeapon("DefaultSword");
     candidate.damage = sword.damage + 1;
     candidate.swing = { ...sword.swing, recover: sword.swing.recover + 5 };
@@ -47,17 +47,13 @@ describe("Compare and collect", function () {
   });
 
   describe("damage as the player would deal it", function () {
-    it("compares what each weapon does in the player's hands, not its raw number", function () {
-      // A Fire mage's Fireballer is boosted by class and stats; a weapon with no element is not.
+    it("compares what each weapon does in the hands of whoever would hold it", function () {
       const fireballer = player.getRangedWeapon();
-      const plain = createWeapon("Fireballer");
-      plain.element = null;
-      plain.damage = fireballer.damage + 1; // looks better on paper
-      expect(compareWeapons(plain, fireballer)[0].change).toBe(1);
-      expect(compareWeapons(plain, fireballer, player)[0].change).toBe(-1);
-      expect(compareWeapons(plain, fireballer, player)[0].value).toBe(plain.damage);
-      expect(compareWeapons(fireballer, fireballer, player)[0].value)
-        .toBe(player.getDamage(fireballer.damage, fireballer.element));
+      const rows = compareWeapons(fireballer, fireballer, player);
+      expect(rows[0].value).toBe(player.getWeaponDamage(fireballer));
+      const sword = createWeapon("DefaultSword");
+      expect(compareWeapons(sword, sword, player)[0].value)
+        .toBe(player.getWeaponDamage(sword, player.party.member("frost")));
     });
 
     it("adds damage a second, which counts shots and the time between them", function () {
@@ -96,17 +92,11 @@ describe("Compare and collect", function () {
   describe("the item info for a weapon", function () {
     it("shows the damage the player would deal, with the base beside it", function () {
       const fireballer = player.getRangedWeapon();
-      const dealt = formatStat(player.getDamage(fireballer.damage, fireballer.element));
+      const dealt = formatStat(player.getWeaponDamage(fireballer));
       expect(dealt).not.toBe(formatStat(fireballer.damage)); // training makes the number differ
       const lines = inventoryItemInformation(fireballer, player);
       expect(lines).toContain("Damage: " + dealt + " (base " + formatStat(fireballer.damage) + ")");
       expect(lines.some((line) => line.startsWith("Damage/sec: "))).toBe(true);
-    });
-
-    it("leaves out the brackets when the player changes nothing", function () {
-      const plain = createWeapon("Fireballer");
-      plain.element = null;
-      expect(inventoryItemInformation(plain, player)).toContain("Damage: " + formatStat(plain.damage));
     });
 
     it("shows only the base damage without a player", function () {
@@ -116,6 +106,7 @@ describe("Compare and collect", function () {
   });
 
   it("stores the weapon in the bag without changing equipped gear", function () {
+    useMember(player, "frost");
     const old = player.getMeleeWeapon();
     const drop = room.items[0];
     expect(storeChoiceDrop(player, room, drop)).toBe(true);
@@ -132,7 +123,7 @@ describe("Compare and collect", function () {
     const drop = room.items[0];
     expect(storeChoiceDrop(player, room, drop)).toBe(false);
     expect(room.items).toEqual([drop]);
-    expect(player.getMeleeWeapon()).not.toBe(spear);
+    expect(player.party.member("frost").weapon).not.toBe(spear);
   });
 
   it("drops a generated weapon from the inventory as a choice drop", function () {

@@ -1,13 +1,13 @@
 describe("Taking weapons away and a full bag", function () {
   let player;
   beforeEach(function () {
-    player = new Player(100, 100, "Fire");
+    player = swordPlayer(100, 100);
   });
 
-  it("drops a sword charge when the sword is removed", function () {
+  it("drops a sword charge when the sword is changed", function () {
     player.swordCharge = 10;
     player.slashFrames = 3;
-    player.inventory.removeEquipped("melee");
+    player.active.equip(createWeapon("IceSpike"));
     player.move(new p5.Vector(0, 0), null);
     expect(player.isCharging()).toBe(false);
     expect(player.isSlashing()).toBe(false);
@@ -15,12 +15,13 @@ describe("Taking weapons away and a full bag", function () {
 
   it("holds 16 stacks and still swaps weapons when full", function () {
     for (let i = 0; i < PLAYER_BAG_SIZE; i++) {
-      player.inventory.add(createWeapon("Freezer"));
+      player.inventory.add(createWeapon("IceSpike"));
     }
-    expect(player.inventory.canAdd(createWeapon("Freezer"))).toBe(false);
-    const old = player.getRangedWeapon();
-    const found = createWeapon("Dreamcatcher");
-    expect(player.inventory.replaceEquipped(found)).toBe(old);
-    expect(player.getRangedWeapon()).toBe(found);
+    expect(player.inventory.canAdd(createWeapon("IceSpike"))).toBe(false);
+    const old = player.getMeleeWeapon();
+    const found = player.inventory.findById("ice-spike")[0].item;
+    player.inventory.equip(found, player.active);
+    expect(player.getMeleeWeapon()).toBe(found);
+    expect(player.inventory.quantityOf(old)).toBe(1);
   });
 });

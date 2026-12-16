@@ -71,7 +71,7 @@ describe("hopArc", function () {
 describe("Player jumping", function () {
   let player;
   beforeEach(function () {
-    player = new Player(50, 50, "Fire");
+    player = new Player(50, 50);
   });
 
   it("starts on the ground", function () {
@@ -103,19 +103,19 @@ describe("Player jumping", function () {
   });
 
   it("cannot jump when dead, falling, shoved or swinging the sword", function () {
-    const dead = new Player(0, 0, "Fire");
+    const dead = loneMember(new Player(0, 0));
     dead.health = 0;
     expect(dead.jump()).toBe(false);
 
-    const falling = new Player(0, 0, "Fire");
+    const falling = new Player(0, 0);
     falling.startFall();
     expect(falling.jump()).toBe(false);
 
-    const shoved = new Player(0, 0, "Fire");
+    const shoved = new Player(0, 0);
     shoved.takeDamage(1, new p5.Vector(1, 0));
     expect(shoved.jump()).toBe(false);
 
-    const swinging = new Player(0, 0, "Fire");
+    const swinging = swordPlayer(0, 0);
     swinging.startSlash();
     expect(swinging.isSlashing()).toBe(true);
     expect(swinging.jump()).toBe(false);
@@ -172,7 +172,7 @@ describe("Player jumping", function () {
 
 describe("Jumping over enemies", function () {
   function touching(typeName, height) {
-    const player = new Player(40, 40, "Fire");
+    const player = new Player(40, 40);
     const enemy = new Enemy(40, 40, typeName);
     enemy.spawnTimer = 0;
     enemy.wakeTimer = 0;
@@ -279,7 +279,7 @@ describe("Enemies that hop", function () {
 
   it("keeps enemy z up to date as the enemy updates", function () {
     const room = new NormalRoom(0, 0, 320, 320);
-    const player = new Player(200, 200, "Fire");
+    const player = new Player(200, 200);
     const jelly = new Enemy(100, 100, "Jelly");
     jelly.spawnTimer = 0;
     jelly.wakeTimer = 0;
@@ -404,7 +404,7 @@ describe("Jumping animation", function () {
   });
 
   it("follows the player's jump: progress 0 at takeoff, rising, under 1, and 0 again after landing", function () {
-    const player = new Player(0, 0, "Fire");
+    const player = new Player(0, 0);
     expect(player.getJumpProgress()).toBe(0);
     player.jump();
     let last = -1;
@@ -427,7 +427,7 @@ describe("No attacking in the air", function () {
   const right = () => new p5.Vector(1, 0);
   let player;
   beforeEach(function () {
-    player = new Player(50, 50, "Fire");
+    player = new Player(50, 50);
   });
 
   function takeOff() {
@@ -453,9 +453,7 @@ describe("No attacking in the air", function () {
   });
 
   it("does not swing or spin the sword in the air", function () {
-    if (!player.isMeleeActive()) {
-      player.switchWeapon();
-    }
+    useMember(player, "frost");
     takeOff();
     expect(player.startSlash()).toBe(false);
     expect(player.startSpin()).toBe(false);
@@ -520,8 +518,8 @@ describe("overlapsInHeight", function () {
 
 describe("Player height", function () {
   it("is 32 for the tall model and 16 for the short one", function () {
-    expect(new Player(0, 0, "Fire", "Tall").height).toBe(32);
-    expect(new Player(0, 0, "Fire", "Short").height).toBe(16);
+    expect(new Player(0, 0, "Tall").height).toBe(32);
+    expect(new Player(0, 0, "Short").height).toBe(16);
   });
 
   it("has a height for every playermodel", function () {
@@ -531,7 +529,7 @@ describe("Player height", function () {
   });
 
   it("is not changed by jumping", function () {
-    const player = new Player(0, 0, "Fire", "Short");
+    const player = new Player(0, 0, "Short");
     player.jump();
     player.update(null);
     expect(player.height).toBe(16);
@@ -543,7 +541,7 @@ describe("Player height", function () {
   });
 
   it("makes a hopping Jelly too high to jump over at the top of its hop", function () {
-    const player = new Player(40, 40, "Fire", "Short");
+    const player = new Player(40, 40, "Short");
     const jelly = new Enemy(40, 40, "Jelly");
     jelly.spawnTimer = 0;
     jelly.wakeTimer = 0;
@@ -571,12 +569,12 @@ describe("Projectile height", function () {
   });
 
   it("hurts a player standing in it", function () {
-    const player = new Player(50, 50, "Fire");
+    const player = new Player(50, 50);
     expect(projectileHitsPlayer(shotAtPlayer(player), player)).toBe(true);
   });
 
   it("goes under a player jumping above it", function () {
-    const player = new Player(50, 50, "Fire");
+    const player = new Player(50, 50);
     player.z = PROJECTILE_HEIGHT + 1;
     player.vz = 1;
     const shot = shotAtPlayer(player);
@@ -586,21 +584,21 @@ describe("Projectile height", function () {
   });
 
   it("still hits a player who is only just off the ground", function () {
-    const player = new Player(50, 50, "Fire");
+    const player = new Player(50, 50);
     player.z = PROJECTILE_HEIGHT - 1;
     player.vz = 1;
     expect(projectileHitsPlayer(shotAtPlayer(player), player)).toBe(true);
   });
 
   it("hits a player at the top of a jump when the shot is tall", function () {
-    const player = new Player(50, 50, "Fire");
+    const player = new Player(50, 50);
     player.z = JUMP_PEAK;
     player.vz = 0.1;
     expect(projectileHitsPlayer(shotAtPlayer(player, { height: 40 }), player)).toBe(true);
   });
 
   it("hits again once the player has landed", function () {
-    const player = new Player(50, 50, "Fire");
+    const player = new Player(50, 50);
     player.z = 10;
     player.vz = 1;
     const shot = shotAtPlayer(player);
@@ -613,7 +611,7 @@ describe("Projectile height", function () {
   it("cannot be jumped over when it is a bolt of lightning", function () {
     const bolt = new LightningStrike(60, 60, 1, 0, 10);
     expect(bolt.height).toBe(Infinity);
-    const player = new Player(52, 52, "Fire");
+    const player = new Player(52, 52);
     player.z = JUMP_PEAK;
     player.vz = 0.1;
     bolt.age = 1; // striking
@@ -652,13 +650,13 @@ describe("Item drops and height", function () {
 
   it("are picked up by a player standing on them", function () {
     const drop = new ItemDrop(50, 50, createCatalogItem("HealthPotion"));
-    const player = new Player(50, 50, "Fire");
+    const player = new Player(50, 50);
     expect(pickupItemDrops(player, roomWith(drop)).length).toBe(1);
   });
 
   it("are not picked up by a player jumping over them", function () {
     const drop = new ItemDrop(50, 50, createCatalogItem("HealthPotion"));
-    const player = new Player(50, 50, "Fire");
+    const player = new Player(50, 50);
     player.z = drop.height + 1;
     player.vz = 1;
     const room = roomWith(drop);
@@ -668,7 +666,7 @@ describe("Item drops and height", function () {
 
   it("are picked up when the player comes down on them", function () {
     const drop = new ItemDrop(50, 50, createCatalogItem("HealthPotion"));
-    const player = new Player(50, 50, "Fire");
+    const player = new Player(50, 50);
     player.jump();
     for (let i = 0; i < 60; i++) {
       player.update(null);
@@ -752,7 +750,7 @@ describe("Money and the z-axis", function () {
 
   it("is not picked up in the air, nor by a player jumping over it once it has landed", function () {
     const coin = new MoneyDrop(50, 50, "coin", { vx: 0, vy: 0, z: 20 });
-    const player = new Player(50, 50, "Fire");
+    const player = new Player(50, 50);
     const floor = room();
     floor.items = [coin];
     expect(pickupItemDrops(player, floor).length).toBe(0); // still falling

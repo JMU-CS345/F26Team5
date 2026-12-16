@@ -322,7 +322,7 @@ function editorWidgetHelp(id) {
     clear: ["Clear", "Empty the room down to bare floor. The doors and the pieces its kind needs stay. You can undo it."],
     library: ["Library", "Open a room you saved, or copy one of the game's rooms to change. The game's own rooms are never changed."],
     new: ["New", "Start a new empty room. If this one has unsaved changes it asks you to press again first."],
-    "test-loadout": ["Test Loadout", "Choose the class and starting weapon used for this room's throwaway Play Test. These choices do not change your saved profile or run."],
+    "test-loadout": ["Test Loadout", "Choose the character and weapon used for this room's throwaway Play Test. These choices do not change your saved profile or run."],
     "test-loadout-close": ["Close", "Close the test loadout panel and return to the room editor."],
     back: ["Back to title", "Leave the editor. If this room has unsaved changes it asks you to press again first."]
   };
@@ -345,11 +345,11 @@ function editorWidgetHelp(id) {
       text: "Let " + definition.name + " pick this room when it builds a run. A room with problems is never used, whatever is ticked."
     };
   }
-  if (id.startsWith("test-class:")) {
-    const mageClass = id.slice(11);
+  if (id.startsWith("test-character:")) {
+    const def = CHARACTER_DEFS.find((entry) => entry.id === id.slice(15));
     return {
-      title: mageClass + " mage",
-      text: "Use " + mageClass + " stats and armor in the throwaway Play Test."
+      title: def.name,
+      text: def.name + " (" + def.element + ", " + def.weaponType + ") starts out in the throwaway Play Test."
     };
   }
   if (id.startsWith("test-weapon:")) {

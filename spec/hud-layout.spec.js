@@ -40,7 +40,7 @@ describe("HUD and menu layout", () => {
   });
 
   it("keeps the boss health bar and its name clear of the gold and XP counters", () => {
-    const player = new Player(0, 0, "Fire");
+    const player = new Player(0, 0);
     drawGoldHud(player.inventory);
     drawXpHud(player);
     const counters = texts.splice(0);

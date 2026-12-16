@@ -19,6 +19,7 @@ let travelMenu; // the waypoint's list of regions
 let settingsMenu;
 let pauseMessage = ""; // how the last Save Game went, or why it cannot be chosen
 let inventoryCursor = 0; // the slot the keyboard is on in the inventory
+let inventoryMember = 0; // whose gear the inventory screen shows
 let worldFrame = 0; // frames the world has moved, so animations stop with it
 let inventoryDrag = null;
 let inventorySelection = null;
@@ -103,14 +104,13 @@ function autosave() {
   }
 }
 
-// Starts a new run with the class, model and look picked on the menus. It begins in the first
+// Starts a new run with the model and look picked on the menus. It begins in the first
 // overworld; each dungeon is made when the player first walks into it.
 function startRun() {
   releaseRoomGraphics(null); // free the old run's pictures
   overworlds = createOverworlds(ROOM_X, ROOM_Y); // houses sit where a dungeon room would
   run = new Run(
-    null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, makeFinalRoom(),
-    game.profile
+    null, game.selectedModel, game.appearance, overworlds, makeDungeon, makeFinalRoom(), game.profile
   );
   resetRunScreens();
 }
@@ -165,7 +165,7 @@ function showTitleMenu() {
   });
 }
 
-// A key on the playermodel or class screen: move the highlight, pick it, or go back.
+// A key on the playermodel screen: move the highlight, pick it, or go back.
 // Returns true when the key was one of those, so the page does not scroll on Space.
 function handleMenuKey(key) {
   const action = getMenuAction(key);
@@ -374,6 +374,9 @@ function getScreenMenu() {
 // and the page says which.
 const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/elemental-system.js", exists: () => typeof ElementalSystem !== "undefined" },
+  { file: "src/model/artifact-system.js", exists: () => typeof rollArtifact !== "undefined" },
+  { file: "src/model/party-manager.js", exists: () => typeof PartyManager !== "undefined" },
+  { file: "src/view/party-hud-view.js", exists: () => typeof drawPartyHud !== "undefined" },
   { file: "src/model/shop.js", exists: () => typeof Shopkeeper !== "undefined" },
   { file: "src/model/shop-menu.js", exists: () => typeof ShopMenu !== "undefined" },
   { file: "src/controller/shop-input.js", exists: () => typeof getShopAction !== "undefined" },
@@ -518,10 +521,6 @@ function draw() {
     drawModelMenu(game);
     return;
   }
-  if (game.isMenu()) {
-    drawClassMenu(game);
-    return;
-  }
   if (game.isCustomizing()) {
     drawCustomizeMenu(game);
     return;
@@ -546,7 +545,7 @@ function draw() {
   }
   if (game.isComplete()) {
     drawRunScene(run); // the world holds still behind the screen
-    drawCompletionScreen(completionFrame, run.stats, run.player.mageClass,
+    drawCompletionScreen(completionFrame, run.stats, run.player.element,
       run.player.inventory.gold);
     completionFrame++;
     return;
@@ -563,7 +562,8 @@ function draw() {
       inventoryInfoLines,
       pointer.x,
       pointer.y,
-      inventoryCursorSlot(run.player.inventory, inventoryCursor)
+      inventoryCursorSlot(run.player.inventory, shownMember(), inventoryCursor),
+      shownMember()
     );
     drawInventoryHudButton(true);
     return;
@@ -748,13 +748,11 @@ function drawRunWorld(run, advanceDeathFades) {
 // Draws the HUD, which stays fixed on the screen however the camera moves.
 function drawRunHud(run) {
   const { player, room } = run;
-  drawHealthBar(player);
+  drawPartyHud(player, bindings.getKeyName("swapCharacter"));
   drawShrineBuff(player);
   drawGoldHud(player.inventory);
   drawXpHud(player);
-  drawWeaponHud(player);
   drawFirstBossBar(room);
-  drawClassLabel(player.mageClass);
   if (run.dungeon) {
     drawMinimap(run.dungeon, room); // there is no dungeon map out in the overworld
   }
@@ -763,8 +761,8 @@ function drawRunHud(run) {
   }
   const choice = findChoiceDrop(player, room);
   if (choice && game.isPlaying() && !player.isDead() && !activeDialogue.isActive()) {
-    const slot = equipSlotName(choice.item);
-    drawCompareCard(choice.item, player.inventory.getEquipped(slot),
+    const wielder = player.party.wielderFor(choice.item);
+    drawCompareCard(choice.item, wielder.gear[wielder.slotFor(choice.item)],
       bindings.getKeyName("interact"), player);
   }
   // zoomed like the world, so the text is big enough to read
@@ -789,10 +787,25 @@ function toggleInventoryMenu() {
     return false;
   }
   clearInventoryUiState();
+  if (!wasInventoryOpen) {
+    inventoryMember = run.player.party.activeIndex; // it opens on whoever is out
+  }
   if (wasInventoryOpen) {
     resumeInputBlocked = true;
   }
   return true;
+}
+
+// The member whose gear the inventory screen shows.
+function shownMember() {
+  return run.player.party.members[inventoryMember];
+}
+
+// Shows another member's gear.
+function showMember(index) {
+  inventoryMember = index;
+  clearInventoryUiState();
+  gameAudio.playSfx("menu");
 }
 
 // Only one boss bar shows, even if several bosses are alive.
@@ -826,8 +839,8 @@ function keyPressed() {
     }
   }
   if (game.isPlaying() && activeShop.isActive()) {
-    // The shop screen takes every key while it is open, so the player stays put and Q, I and the
-    // like do nothing behind it.
+    // The shop screen takes every key while it is open, so the player stays put and Shift, I and
+    // the like do nothing behind it.
     performShopAction(activeShop, run.player.inventory, getShopAction(key, keyCode));
     if (!activeShop.isActive()) {
       resumeInputBlocked = true; // W or S may still be held from browsing; do not walk off with them
@@ -863,7 +876,7 @@ function keyPressed() {
     }
     return false;
   }
-  if (game.isModelSelect() || game.isMenu()) {
+  if (game.isModelSelect()) {
     if (handleMenuKey(key)) {
       return false; // Space would scroll the page
     }
@@ -923,8 +936,10 @@ function keyPressed() {
       pauseGame();
       return false;
     }
-    if (isWeaponSwitchKey(key, bindings)) {
-      run.player.switchWeapon();
+    if (action === "swapCharacter") {
+      if (run.player.swapCharacter()) {
+        gameAudio.playSfx("menu");
+      }
       return false;
     }
     if (action === "interact" && interact()) {
@@ -968,22 +983,26 @@ function handleInventoryKey(keyCode) {
     return;
   }
   const inventory = run.player.inventory;
-  if (action.type === "move") {
-    inventoryCursor = moveInventoryCursor(inventory, inventoryCursor, action.dx, action.dy);
+  const member = shownMember();
+  if (action.type === "member") {
+    showMember((inventoryMember + 1) % run.player.party.members.length);
+  } else if (action.type === "move") {
+    inventoryCursor = moveInventoryCursor(inventory, member, inventoryCursor, action.dx, action.dy);
     gameAudio.playSfx("menu");
   } else if (action.type === "use") {
-    useInventorySlot(inventory, run.player, inventoryCursorSlot(inventory, inventoryCursor));
+    useInventorySlot(inventory, run.player, inventoryCursorSlot(inventory, member, inventoryCursor),
+      member);
   } else {
     dropInventorySlot(inventory, run.player, run.room,
-      inventoryCursorSlot(inventory, inventoryCursor));
+      inventoryCursorSlot(inventory, member, inventoryCursor), member);
   }
   // the keyboard takes over from the mouse, and the box describes the item under the cursor
   inventorySelection = null;
   inventoryDrag = null;
   inventoryInfoLines = [];
-  const item = inventoryCursorSlot(inventory, inventoryCursor).item;
+  const item = inventoryCursorSlot(inventory, shownMember(), inventoryCursor).item;
   if (item !== null) {
-    inventoryInfoLines = inventoryItemInformation(item, run.player);
+    inventoryInfoLines = inventoryItemInformation(item, run.player, shownMember());
   }
 }
 
@@ -1023,19 +1042,27 @@ function mousePressed() {
     return;
   }
 
+  const tab = inventoryMemberTabAt(run.player.party, pointer.x, pointer.y);
+  if (tab !== -1) {
+    showMember(tab);
+    return false;
+  }
+
   const contextAction = inventoryContextActionAt(
     run.player.inventory,
     run.player,
     inventorySelection,
     pointer.x,
-    pointer.y
+    pointer.y,
+    shownMember()
   );
   if (contextAction !== null) {
     const result = performInventoryContextAction(
       run.player.inventory,
       run.player,
       inventorySelection,
-      contextAction.id
+      contextAction.id,
+      shownMember()
     );
     inventoryInfoLines = result.infoLines;
     if (result.success && contextAction.id !== "view") {
@@ -1045,11 +1072,11 @@ function mousePressed() {
     return false;
   }
 
-  if (inventorySelectionAt(run.player.inventory, pointer.x, pointer.y) === null) {
+  if (inventorySelectionAt(run.player.inventory, shownMember(), pointer.x, pointer.y) === null) {
     inventorySelection = null;
     inventoryInfoLines = [];
   }
-  inventoryDrag = beginInventoryDrag(run.player.inventory, pointer.x, pointer.y);
+  inventoryDrag = beginInventoryDrag(run.player.inventory, shownMember(), pointer.x, pointer.y);
   return false;
 }
 
@@ -1071,12 +1098,13 @@ function mouseReleased() {
   }
   const pointer = canvasPointer();
   if (inventoryDragMoved(inventoryDrag, pointer.x, pointer.y)) {
-    finishInventoryDrag(run.player.inventory, inventoryDrag, pointer.x, pointer.y);
+    finishInventoryDrag(run.player.inventory, shownMember(), inventoryDrag, pointer.x, pointer.y);
     inventorySelection = null;
     inventoryInfoLines = [];
   } else {
     inventorySelection = inventorySelectionAt(
       run.player.inventory,
+      shownMember(),
       inventoryDrag.startX,
       inventoryDrag.startY
     );

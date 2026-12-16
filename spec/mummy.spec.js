@@ -50,7 +50,7 @@ describe("Mummy", () => {
     expect(m.takeDamage(2, null, null, { hazard: "fire" })).toBeFalse();
     expect(m.isDowned()).toBeTrue();
     expect(m.isDead()).toBeFalse();
-    m.update(new Player(10, 10, "Fire"), room());
+    m.update(new Player(10, 10), room());
     expect(m.isDowned()).toBeTrue();
   });
 
@@ -99,7 +99,7 @@ describe("Mummy", () => {
 
   it("gets back up after type.revives.frames, with its health", () => {
     const r = room();
-    const player = new Player(10, 10, "Fire");
+    const player = new Player(10, 10);
     const m = mummy();
     knockDown(m);
     const frames = ENEMY_TYPES.Mummy.revives.frames;
@@ -114,7 +114,7 @@ describe("Mummy", () => {
   });
 
   it("gets back up with the health a dungeon scaled it to", () => {
-    const player = new Player(10, 10, "Fire");
+    const player = new Player(10, 10);
     const m = mummy();
     m.maxHealth = 30;
     m.health = 30;
@@ -127,7 +127,7 @@ describe("Mummy", () => {
 
   it("does not move or hurt the player while it is down", () => {
     const r = room();
-    const player = new Player(100, 80, "Fire");
+    const player = new Player(100, 80);
     const m = mummy(100, 80);
     knockDown(m);
     const at = m.pos.copy();
@@ -204,7 +204,7 @@ describe("Mummy burn numbers", () => {
     m.takeDamage(1000, new p5.Vector(1, 0));
     expect(m.isDowned()).toBeTrue();
     expect(m.burnTick).toBe(0);
-    m.update(new Player(10, 10, "Fire"), new NormalRoom(0, 0, 320, 160));
+    m.update(new Player(10, 10), new NormalRoom(0, 0, 320, 160));
     expect(m.burnTick).toBe(0);
   });
 });

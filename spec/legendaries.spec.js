@@ -8,14 +8,14 @@ describe("Legendaries", function () {
   beforeEach(function () {
     const room = new NormalRoom(0, 0, 640, 400);
     run = { room, projectiles: [] };
-    player = new Player(100, 100, "Fire");
+    player = new Player(100, 100);
     run.player = player;
   });
 
   function equip(id) {
     const weapon = createLegendary(id);
-    player.inventory.add(weapon);
-    player.inventory.equip(weapon);
+    useMember(player, weapon instanceof MeleeWeapon ? "frost" : "pyra");
+    player.active.equip(weapon);
     return weapon;
   }
 

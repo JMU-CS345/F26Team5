@@ -6,7 +6,8 @@ describe("Brass Widow", function () {
     room.healthScale = 1.5;
     room.spawnEnemies();
     boss = room.enemies[0];
-    player = new Player(room.x + 190, room.y + 200, "Fire");
+    player = noDefense(new Player(room.x + 190, room.y + 200));
+    player.active.base = { ...player.active.base, def: 3 }; // takes 3 off each tick of a grab
     for(let i=0;i<200&&boss.rig.ai.state==="startup";i++)boss.update(player,room);
     boss.rig.ai.time=0;
     boss.rig.ai.elapsed=0;
@@ -91,7 +92,7 @@ describe("Brass Widow", function () {
     expect(boss.statuses.aura.element).toBeNull();
   });
   it("feeds 0 and actual part damage through the existing damage-number pipeline", function () {
-    const run=new Run({start:room},"Fire");
+    const run=new Run({start:room});
     boss.wakeTimer=0;
     const center=boss.getCenter();
     slashAt(center,5);
@@ -225,7 +226,7 @@ describe("Brass Widow", function () {
   });
 
   it("resolves a normal projectile against parts through Run.update, rewards one kill and clears the room", function () {
-    const run=new Run({start:room},"Fire");
+    const run=new Run({start:room});
     boss.wakeTimer=0;
     run.player.pos.set(room.x+100,room.y+80);
     run.player.invulnFrames=1000;
@@ -720,7 +721,7 @@ describe("Brass Widow", function () {
 
   it("takes no damage over a full run with repeated dashes, trails and fire bursts and no player attacks", function () {
     breakBoth();
-    const run=new Run({start:room},"Ice"),s=boss.rig.viewState();
+    const run=new Run({start:room}),s=boss.rig.viewState();
     boss.wakeTimer=0;run.player.invulnFrames=100000;
     const hp=boss.health;
     let trailFrames=0,overlapFrames=0,fireFrames=0;

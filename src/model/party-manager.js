@@ -1,0 +1,262 @@
+// The party: Pyra, Frost and Volt. Each has their own health, weapon, artifacts, aura, energy and
+// Ancestral Echo stacks; one of them at a time is out, and the Player (player.js) is their body.
+// Model code: no p5 drawing calls. Load after items.js, weapons.js, artifact-system.js,
+// elemental-system.js and player-stats.js.
+
+const SWAP_COOLDOWN = 60; // frames between swaps
+const ENERGY_BENCH_SHARE = 0.6; // the share of energy those waiting get when the one out gets some
+
+// weaponType is "melee" or "staff": a character only holds that kind. color tints their shirt.
+// maxEnergy is what their burst needs. weapon (a WEAPON_DEFS name) is what they start with.
+const CHARACTER_DEFS = Object.freeze([
+  Object.freeze({
+    id: "pyra", name: "Pyra", element: "Fire", weaponType: "staff", weapon: "Fireballer",
+    color: "#ff8c28", maxEnergy: 60,
+    base: Object.freeze({ hp: 8, atk: 11, def: 4, speed: BASE_SPEED })
+  }),
+  Object.freeze({
+    id: "frost", name: "Frost", element: "Ice", weaponType: "melee", weapon: "DefaultSword",
+    color: "#78d2ff", maxEnergy: 60,
+    base: Object.freeze({ hp: 10, atk: 10, def: 6, speed: BASE_SPEED })
+  }),
+  Object.freeze({
+    id: "volt", name: "Volt", element: "Electric", weaponType: "staff", weapon: "Dreamcatcher",
+    color: "#be82ff", maxEnergy: 80,
+    base: Object.freeze({ hp: 8, atk: 10, def: 5, speed: BASE_SPEED })
+  })
+]);
+
+const GEAR_SLOTS = Object.freeze(["weapon", ...ARTIFACT_SLOTS]);
+
+class Character {
+  constructor(def, profile) {
+    this.id = def.id;
+    this.name = def.name;
+    this.element = def.element;
+    this.weaponType = def.weaponType;
+    this.color = def.color;
+    this.base = def.base;
+    this.profile = profile; // the stat levels bought count for every member
+    // The items worn: a Weapon, and an ArtifactItem in each artifact slot, or null.
+    this.gear = Object.fromEntries(GEAR_SLOTS.map((slot) => [slot, null]));
+    this.gear.weapon = createWeapon(def.weapon);
+    this.aura = new ElementalAura();
+    this.stacks = createEchoStacks();
+    this.maxEnergy = def.maxEnergy;
+    this.energy = 0;
+    this._health = this.maxHealth;
+  }
+
+  get weapon() {
+    return this.gear.weapon;
+  }
+
+  // The artifacts worn, as artifact-system.js takes them.
+  get loadout() {
+    return Object.fromEntries(ARTIFACT_SLOTS.map(
+      (slot) => [slot, this.gear[slot] === null ? null : this.gear[slot].artifact]));
+  }
+
+  // { hp, atk, def, speed }: the character's own, plus levels bought, artifacts and stacks.
+  get stats() {
+    const leveled = applyStatLevels(this.base, this.profile.statLevels);
+    return computeStats(leveled, this.loadout, this.stacks);
+  }
+
+  get maxHealth() {
+    return this.stats.hp;
+  }
+
+  // Health never shows above max health: taking off an HP artifact trims it down.
+  get health() {
+    if (this._health > this.maxHealth) {
+      this._health = this.maxHealth;
+    }
+    return this._health;
+  }
+
+  set health(value) {
+    this._health = value;
+  }
+
+  isDown() {
+    return this.health <= 0;
+  }
+
+  // What elemental and Physical damage is multiplied by: the set's Ancestral Echo.
+  getDamageMultiplier() {
+    return getDamageMultiplier(this.loadout, this.stacks);
+  }
+
+  // The gear slot an item goes in, or null for something nobody wears.
+  slotFor(item) {
+    if (item instanceof Weapon) {
+      return "weapon";
+    }
+    return item instanceof ArtifactItem ? item.artifact.slot : null;
+  }
+
+  canEquip(item) {
+    if (item instanceof Weapon) {
+      return item instanceof (this.weaponType === "melee" ? MeleeWeapon : ProjectileWeapon);
+    }
+    return item instanceof ArtifactItem;
+  }
+
+  // Puts an item on and hands back what was in its slot (or null). The bag is not involved; see
+  // PlayerInventory.equip for that. Throws for something this character cannot wear.
+  equip(item) {
+    if (!this.canEquip(item)) {
+      throw new TypeError(this.name + " cannot equip " + (item ? item.name : item));
+    }
+    const slot = this.slotFor(item);
+    const previous = this.gear[slot];
+    this.gear[slot] = item;
+    return previous;
+  }
+
+  // Takes an artifact off and returns it, or null. A weapon only comes off for another one, so
+  // nobody is ever unarmed.
+  unequip(slot) {
+    if (!ARTIFACT_SLOTS.includes(slot)) {
+      return null;
+    }
+    const item = this.gear[slot];
+    this.gear[slot] = null;
+    return item;
+  }
+
+  // The dead stay dead.
+  heal(amount) {
+    if (!this.isDown() && amount > 0) {
+      this.health = Math.min(this.maxHealth, this.health + amount);
+    }
+  }
+
+  gainEnergy(amount) {
+    this.energy = Math.min(this.maxEnergy, this.energy + Math.max(0, amount));
+  }
+
+  // Takes energy for a burst. Returns false, and takes nothing, when there is not enough.
+  spendEnergy(cost) {
+    if (cost > this.energy) {
+      return false;
+    }
+    this.energy -= cost;
+    return true;
+  }
+}
+
+class PartyManager {
+  constructor(profile = new Profile()) {
+    this.members = CHARACTER_DEFS.map((def) => new Character(def, profile));
+    this.activeIndex = 0;
+    this.swapCooldown = 0; // frames before the next swap
+    this.buffs = new PartyBuffs(); // Superconduct's, shared by everyone
+  }
+
+  active() {
+    return this.members[this.activeIndex];
+  }
+
+  member(id) {
+    return this.members.find((m) => m.id === id) || null;
+  }
+
+  // Who holds (or would hold) an item: the one out when they can, or else the first who can.
+  wielderFor(item) {
+    if (this.active().canEquip(item)) {
+      return this.active();
+    }
+    return this.members.find((m) => m.canEquip(item)) || null;
+  }
+
+  // The next member after the one out who is still standing, or -1.
+  nextLivingIndex() {
+    const count = this.members.length;
+    for (let step = 1; step < count; step++) {
+      const index = (this.activeIndex + step) % count;
+      if (!this.members[index].isDown()) {
+        return index;
+      }
+    }
+    return -1;
+  }
+
+  // Brings out the next living member. Returns false during the cooldown or with nobody to swap to.
+  swap() {
+    const next = this.nextLivingIndex();
+    if (this.swapCooldown > 0 || next === -1) {
+      return false;
+    }
+    this.activeIndex = next;
+    this.swapCooldown = SWAP_COOLDOWN;
+    return true;
+  }
+
+  // When the one out has been downed, brings out the next living member, cooldown or not. Returns
+  // the member who fell, or null when nobody changed.
+  leaveDowned() {
+    const fallen = this.active();
+    const next = this.nextLivingIndex();
+    if (!fallen.isDown() || next === -1) {
+      return null;
+    }
+    fallen.aura.clear();
+    fallen.stacks = createEchoStacks();
+    this.activeIndex = next;
+    this.swapCooldown = SWAP_COOLDOWN;
+    return fallen;
+  }
+
+  // True once everyone is down.
+  isWiped() {
+    return this.members.every((m) => m.isDown());
+  }
+
+  totalHealth() {
+    return this.members.reduce((sum, m) => sum + m.health, 0);
+  }
+
+  // Everyone on their feet at full health.
+  restore() {
+    for (const member of this.members) {
+      member.health = member.maxHealth;
+    }
+  }
+
+  // Drops what only lasts a fight.
+  clearEffects() {
+    for (const member of this.members) {
+      member.aura.clear();
+      member.stacks = createEchoStacks();
+    }
+    this.buffs = new PartyBuffs();
+    this.swapCooldown = 0;
+  }
+
+  // Energy for the one out, and a share of it for each of the others.
+  gainEnergy(amount, benchShare = ENERGY_BENCH_SHARE) {
+    this.members.forEach((member, index) => {
+      member.gainEnergy(index === this.activeIndex ? amount : amount * benchShare);
+    });
+  }
+
+  // A reaction or kill by the one out (see addEchoStack in artifact-system.js).
+  addEchoStack() {
+    const member = this.active();
+    member.stacks = addEchoStack(member.stacks, member.loadout);
+  }
+
+  // Call once per frame.
+  update() {
+    if (this.swapCooldown > 0) {
+      this.swapCooldown--;
+    }
+    this.buffs.update();
+    for (const member of this.members) {
+      member.aura.update();
+      member.stacks = tickEchoStacks(member.stacks);
+    }
+  }
+}

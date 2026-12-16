@@ -42,8 +42,8 @@ describe("Chest", function () {
 
   it("can be opened only from close by", function () {
     const chest = new Chest(100, 100);
-    expect(chest.isPlayerNear(new Player(110, 100, "Fire"))).toBe(true);
-    expect(chest.isPlayerNear(new Player(200, 100, "Fire"))).toBe(false);
+    expect(chest.isPlayerNear(new Player(110, 100))).toBe(true);
+    expect(chest.isPlayerNear(new Player(200, 100))).toBe(false);
   });
 
   it("rolls varied weapons", function () {
@@ -56,13 +56,11 @@ describe("Chest", function () {
   });
 });
 
-describe("Gear from chests", function () {
-  it("rolls a rarity, stays modest and survives a save", function () {
-    for (let seed = 1; seed < 200; seed++) {
-      const gear = generateArmor(createRng(seed), { depth: 3 });
-      expect(gear instanceof Armor).toBeTrue();
-      expect(gear.defense).toBeLessThanOrEqual(3);
-      expect(itemFromSave(itemToSave(gear)).rarity).toBe(gear.rarity);
+describe("Artifacts from chests", function () {
+  it("survive a save", function () {
+    for (let seed = 1; seed < 50; seed++) {
+      const gear = new ArtifactItem(rollArtifact(createRng(seed)));
+      expect(itemFromSave(itemToSave(gear)).artifact).toEqual(gear.artifact);
     }
   });
 });

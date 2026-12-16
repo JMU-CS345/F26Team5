@@ -9,7 +9,7 @@ describe("Ghoul wandering (wanderChase)", function () {
   beforeEach(function () {
     room = new NormalRoom(0, 0, 320, 320);
     zombie = createEnemy("Ghoul", 160, 160);
-    player = new Player(288, 16); // about 190 px away, outside the Ghoul's 160 range
+    player = noDefense(new Player(288, 16)); // about 190 px away, outside the Ghoul's 160 range
   });
 
   it("starts out of sight of the player", function () {
@@ -126,7 +126,7 @@ describe("Skeleton keeping its distance (keepDistance)", function () {
   beforeEach(function () {
     room = new NormalRoom(0, 0, 640, 320);
     skeleton = createEnemy("Skeleton", 160, 160);
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
   });
 
   it("walks toward a player who is far away but in range", function () {
@@ -172,7 +172,7 @@ describe("Bat zigzag (erratic)", function () {
   beforeEach(function () {
     room = new NormalRoom(0, 0, 640, 320);
     bat = createEnemy("Bat", 100, 150);
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
     placePlayerRightOf(bat, player, 200);
   });
 
@@ -218,7 +218,7 @@ describe("Shooting (shoot attack)", function () {
 
   beforeEach(function () {
     skeleton = createEnemy("Skeleton", 100, 100);
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
     skeleton.attackTimer = 0;
   });
 
@@ -315,7 +315,7 @@ describe("PeeperJr turret (none)", function () {
   it("never moves but still shoots", function () {
     const room = new NormalRoom(0, 0, 640, 320);
     const eye = createEnemy("PeeperJr", 100, 100);
-    const player = new Player(0, 0);
+    const player = noDefense(new Player(0, 0));
     placePlayerRightOf(eye, player, 150);
     for (let i = 0; i < ENEMY_TYPES.PeeperJr.attack.cooldown; i++) {
       eye.update(player, room);
@@ -347,7 +347,7 @@ describe("Enemy state", function () {
 
   it("counts the timer down each update and stops at zero", function () {
     const enemy = new Enemy(100, 100);
-    const player = new Player(600, 350); // out of sight
+    const player = noDefense(new Player(600, 350)); // out of sight
     enemy.setState("recover", 2);
     enemy.update(player, room);
     expect(enemy.stateTimer).toBe(1);
@@ -375,7 +375,7 @@ describe("Hop move", function () {
     enemy = new Enemy(100, 100);
     enemy.type = { ...ENEMY_TYPES.Jelly, move: "hop", hopRest: 40, hopFrames: 14, hopSpeed: 2.2 };
     enemy.rng = makeRng(7);
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
     placePlayerRightOf(enemy, player, 150);
   });
 
@@ -442,7 +442,7 @@ describe("Melee attack and bounce", function () {
     enemy = new Enemy(100, 100);
     enemy.type = swingType;
     enemy.rng = makeRng(3);
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
   });
 
   it("winds up when the player is in reach, with no damage until the attack", function () {
@@ -506,8 +506,8 @@ describe("Melee attack and bounce", function () {
   it("swings up and down too, matching the four way art", function () {
     const reach = enemy.getAttack().reach;
     const c = enemy.getCenter();
-    const above = new Player(c.x - player.length / 2, c.y - reach + 2 - player.width / 2);
-    const below = new Player(c.x - player.length / 2, c.y + reach - 2 - player.width / 2);
+    const above = noDefense(new Player(c.x - player.length / 2, c.y - reach + 2 - player.width / 2));
+    const below = noDefense(new Player(c.x - player.length / 2, c.y + reach - 2 - player.width / 2));
     enemy.setState("attack", 5);
     enemy.facingDir = "up";
     expect(enemy.meleeHit(below)).toBe(false);
@@ -557,7 +557,7 @@ describe("Bouncer wall movement", function () {
     const bouncer = createEnemy("Bouncer", 288, 352);
     bouncer.detectionRange = 500;
     bouncer.attackTimer = 10000;
-    const player = new Player(400, 368);
+    const player = noDefense(new Player(400, 368));
 
     for (let frame = 0; frame < 700 && bouncer.pos.x <= 320; frame++) {
       bouncer.update(player, room);
@@ -646,7 +646,7 @@ describe("Every melee enemy type", function () {
 
       it("hurts a player in reach exactly once per swing", function () {
         const enemy = createEnemy(name, 100, 100);
-        const player = new Player(0, 0);
+        const player = noDefense(new Player(0, 0));
         const center = enemy.getCenter();
         player.pos.set(center.x + 4, center.y - player.width / 2);
         const before = player.health;
@@ -677,7 +677,7 @@ describe("Enemy facing", function () {
   beforeEach(function () {
     room = new NormalRoom(0, 0, 640, 400);
     enemy = new Enemy(300, 200, "PeeperJr"); // stands still
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
   });
 
   it("starts facing down", function () {
@@ -728,7 +728,7 @@ describe("Melee swing", function () {
     room = new NormalRoom(0, 0, 640, 400);
     enemy = new Enemy(100, 100);
     enemy.type = SWING_TYPE;
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
     placePlayerRightOf(enemy, player, 20);
   });
 
@@ -910,7 +910,7 @@ describe("Walking the tiles", function () {
 
   beforeEach(function () {
     room = new NormalRoom(0, 0, 640, 400);
-    player = new Player(480, 80);
+    player = noDefense(new Player(480, 80));
   });
 
   function walker(name, x, y) {
@@ -976,7 +976,7 @@ describe("Hoppers ignore walls", function () {
   beforeEach(function () {
     room = new NormalRoom(0, 0, 640, 400);
     wallWithGap(room, []); // a solid wall down column 20
-    player = new Player(352, 192); // right behind it
+    player = noDefense(new Player(352, 192)); // right behind it
   });
 
   describe("Jumping enemies stay inside room boundaries", function () {
@@ -1027,7 +1027,7 @@ describe("Skeleton stopping for a shot", function () {
     room = new NormalRoom(0, 0, 640, 400);
     skeleton = createEnemy("Skeleton", 320, 192);
     skeleton.spawnTimer = 0;
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
   });
 
   it("stands still through the whole windup, then moves on after firing", function () {
@@ -1081,7 +1081,7 @@ describe("Ghoul sight speed", function () {
     room = new NormalRoom(0, 0, 640, 400);
     zombie = createEnemy("Ghoul", 256, 96);
     zombie.spawnTimer = 0;
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
   });
 
   it("runs as fast to where it saw the player as it did while it saw them", function () {
@@ -1151,7 +1151,7 @@ describe("Ghoul line vision", function () {
     zombie = createEnemy("Ghoul", 96, 96); // on the grid, row 6
     zombie.spawnTimer = 0;
     zombie.rng = () => 0; // when it ambles, it ambles right
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
   });
 
   it("sees the player in the row it faces, ahead of it", function () {
@@ -1255,7 +1255,7 @@ describe("Enemies and pits", function () {
   beforeEach(function () {
     room = new NormalRoom(0, 0, 640, 400);
     room.setTile(10, 5, TILE.PIT); // pixels x 160 to 175, y 80 to 95
-    player = new Player(500, 300);
+    player = noDefense(new Player(500, 300));
   });
 
   it("keeps a walking enemy out of a pit", function () {

@@ -43,13 +43,6 @@ function getFireDirection(isDown, bindings = new KeyBindings(), facing = new p5.
   return new p5.Vector(0, 0);
 }
 
-// The weapon switch key swaps between the melee weapon and the projectile weapon. It is a key
-// press, not a held key. A letter's key code is the code of its capital.
-function isWeaponSwitchKey(key, bindings = new KeyBindings()) {
-  return typeof key === "string" && key.length === 1
-    && bindings.getAction(key.toUpperCase().charCodeAt(0)) === "switchWeapon";
-}
-
 // True while a movement or attack key is held.
 function isGameplayInputHeld(isDown, bindings = new KeyBindings()) {
   const actions = [

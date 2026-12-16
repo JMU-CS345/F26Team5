@@ -1117,7 +1117,7 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     for (const key of ["weakTo", "resists"]) {
       const list = type[key];
       if (list !== undefined
-          && (!Array.isArray(list) || list.some((e) => !Object.keys(ELEMENT_STAT).includes(e)))) {
+          && (!Array.isArray(list) || list.some((e) => !ELEMENTS.includes(e)))) {
         bad(key + " must be a list of elements (Fire, Ice or Electric) or left out");
       }
     }

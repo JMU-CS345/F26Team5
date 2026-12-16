@@ -30,7 +30,7 @@ describe("Guardener", function () {
 
   it("walks only during the step portion of each cycle", function () {
     const enemy = createEnemy("Guardener", 100, 100);
-    const player = new Player(150, 150, "Fire");
+    const player = new Player(150, 150);
     const room = openRoom();
     enemy.moveAlongTiles = jasmine.createSpy("moveAlongTiles");
     enemy.age = 1;
@@ -44,7 +44,7 @@ describe("Guardener", function () {
 
   it("winds up, releases one expanding ground ring, and summons radishes", function () {
     const enemy = createEnemy("Guardener", 200, 200);
-    const player = new Player(300, 200, "Fire");
+    const player = new Player(300, 200);
     const room = openRoom();
     room.enemies = [enemy];
     enemy.rng = function () { return 0; };
@@ -75,7 +75,7 @@ describe("Guardener", function () {
 
   it("creates a jumpable low shockwave", function () {
     const wave = new GuardenerShockwave(100, 100, 1);
-    const player = new Player(100, 100, "Fire");
+    const player = new Player(100, 100);
     player.z = GUARDENER_SHOCKWAVE_HEIGHT + 1;
     wave.update();
     expect(wave.radius).toBe(2.5);
@@ -86,15 +86,15 @@ describe("Guardener", function () {
   it("hits players only as the expanding ring crosses them", function () {
     const wave = new GuardenerShockwave(100, 100, 1);
     wave.radius = 40;
-    const playerAtRing = new Player(140, 100, "Fire");
-    const playerInsideRing = new Player(100, 100, "Fire");
+    const playerAtRing = new Player(140, 100);
+    const playerInsideRing = new Player(100, 100);
     expect(wave.hitsPlayer(playerAtRing)).toBeTrue();
     expect(wave.hitsPlayer(playerInsideRing)).toBeFalse();
   });
 
   it("holds the slam pose until the wave and radishes finish", function () {
     const enemy = createEnemy("Guardener", 200, 200);
-    const player = new Player(300, 200, "Fire");
+    const player = new Player(300, 200);
     const room = openRoom();
     room.enemies = [enemy];
     enemy.attackTimer = 0;
@@ -111,7 +111,7 @@ describe("Guardener", function () {
 
   it("drops summoned radishes through pseudo-Z before they scurry", function () {
     const enemy = createEnemy("Guardener", 200, 200);
-    const player = new Player(300, 200, "Fire");
+    const player = new Player(300, 200);
     const room = openRoom();
     room.enemies = [enemy];
     enemy.attackTimer = 0;
@@ -148,7 +148,7 @@ describe("Guardener", function () {
 
   it("keeps ground-level player attacks from hitting radishes above them", function () {
     const radish = createEnemy("Radish", 100, 100);
-    const player = new Player(100, 100, "Fire");
+    const player = new Player(100, 100);
     const dir = new p5.Vector(1, 0);
     const bounds = radish.getBounds();
     const shot = new Projectile(radish.getCenter().x, radish.getCenter().y, dir);

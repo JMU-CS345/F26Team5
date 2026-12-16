@@ -6,6 +6,8 @@
 // "body" tints the playermodel's own sprite sheet. The other three are layers drawn on top, in the
 // order given by APPEARANCE_LAYER_ORDER in view/player-art.js.
 const APPEARANCE_PARTS = Object.freeze(["body", "eyes", "shirt", "pants"]);
+// The parts the creator offers. Each party member's shirt is their element's colour.
+const CUSTOMIZE_PARTS = Object.freeze(["body", "eyes", "pants"]);
 
 // Every part is a hex color like "#f0d0b0". The color picker and the hex box both produce these.
 const DEFAULT_APPEARANCE = Object.freeze({
@@ -86,6 +88,11 @@ function setAppearanceColor(appearance, part, hex) {
   }
   result[part] = color;
   return result;
+}
+
+// The look of one party member: the party's shared look with their color as the shirt.
+function getCharacterAppearance(appearance, color) {
+  return setAppearanceColor(appearance, "shirt", color);
 }
 
 // RGB color of one part, as [r, g, b].

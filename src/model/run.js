@@ -61,7 +61,8 @@ class Run {
   // when the player walks onto an entrance (see enterDungeon). overworld can also be a list of
   // overworlds, in the order the player reaches them; the run starts in the first. finalRoom is
   // where the boss room of the last overworld's dungeon leads (see advance).
-  constructor(dungeon, mageClass, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null, profile = null) {
+  constructor(dungeon, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null,
+    profile = null) {
     this.dungeon = dungeon;
     this.overworlds = Array.isArray(overworld) ? overworld : overworld ? [overworld] : [];
     this.stage = 0; // which of the overworlds the player is on (or has just come out of)
@@ -93,7 +94,6 @@ class Run {
     this.player = new Player(
       spawn.x - PLAYER_LENGTH / 2,
       spawn.y - PLAYER_WIDTH / 2,
-      mageClass,
       modelName,
       appearance,
       profile || undefined // the profile the game keeps between runs, or a new one
@@ -175,15 +175,15 @@ class Run {
     return this.player.showDeathScreen();
   }
 
-  // Stands the fallen back up at full health. A new Player drops everything that only lasts a
-  // fight (stun, shove, swing, buffs); the bag, the gear and the profile carry over.
+  // Stands the party back up at full health. A new Player drops everything that only lasts a
+  // fight (stun, shove, swing, buffs); the party, the bag and the profile carry over.
   reviveParty() {
     const fallen = this.player;
-    this.player = new Player(fallen.pos.x, fallen.pos.y, fallen.mageClass, fallen.modelName,
-      fallen.appearance, fallen.profile);
+    fallen.party.clearEffects();
+    fallen.party.restore();
+    this.player = new Player(fallen.pos.x, fallen.pos.y, fallen.modelName,
+      fallen.appearance, fallen.profile, fallen.party);
     this.player.inventory = fallen.inventory;
-    this.player.activeSlot = fallen.activeSlot;
-    this.player.health = this.player.maxHealth;
   }
 
   // After a wipe: back to the last waypoint with nothing lost. Dungeons stay as they were left, but
@@ -308,7 +308,7 @@ class Run {
       this.dungeon = null;
       this.enterRoom(this.finalRoom);
       this.placePlayer(this.finalRoom.getEntryPoint());
-      this.player.heal(this.player.maxHealth); // the last fight starts at full health
+      this.player.party.restore(); // the last fight starts with everyone at full health
       return true;
     }
     return false;
@@ -364,6 +364,7 @@ class Run {
     if (!enemy.rig) this.effects.add("spark", center.x, center.y);
     this.player.heal(dealt * lifeSteal);
     if (reaction) {
+      this.player.party.addEchoStack();
       this.showReaction(center, reaction);
       this.burstReaction(enemy.getCenter(), reaction);
     }
@@ -420,9 +421,9 @@ class Run {
       dir: player.facingVector(),
       damage: player.getSlashDamage(),
       knockback: player.getSlashKnockback(),
-      element: sword.element,
-      statusElement: player.matchesClass(sword.element) ? sword.element : null,
-      duration: player.getStatusBonus(sword.element),
+      element: null, // melee hits are Physical
+      statusElement: null,
+      duration: 1,
       onHit: null
     });
     if (sword.onHit) {
@@ -447,9 +448,8 @@ class Run {
     let bounced = false;
     for (const e of this.room.enemies) {
       const before = e.health;
-      if (e.damageFromRam(hitbox, player.getRamDamage(), dir, sword.element, sword.ram.cooldown,
-        player.getStatusBonus(sword.element),
-        player.matchesClass(sword.element) ? sword.element : null, player)) {
+      if (e.damageFromRam(hitbox, player.getRamDamage(), dir, null, sword.ram.cooldown,
+        1, null, player)) {
         bounced = true;
         this.recordHit(e, before - e.health, true, sword.lifeSteal);
       }
@@ -488,8 +488,8 @@ class Run {
   // Plays one frame. input is what the player is doing:
   //   move    p5.Vector, the direction to walk
   //   fire    p5.Vector, the direction to attack: shoots the projectile weapon or swings the melee
-  //           weapon that way, whichever the player has out (see Player.switchWeapon)
-  //   melee   true while the melee key is held: swings the sword whichever weapon is out
+  //           weapon that way, whichever the party member who is out holds
+  //   melee   true while the melee key is held: attacks the way the player faces
   //   strafe  true while the strafe key is held: walking does not turn the player
   //   frozen  true while something (a dialogue) has the player's attention: no walking or shooting
   //   halted  true while the whole world stands still (pause, dialogue): nothing moves at all
@@ -498,7 +498,7 @@ class Run {
     halted = false }) {
     const player = this.player;
     this.sounds = [];
-    const healthBefore = player.health;
+    const healthBefore = player.party.totalHealth();
     if (halted) {
       player.walkFrames = 0;
       return [];
@@ -535,7 +535,7 @@ class Run {
     }
     const room = this.room;
     if (!player.isDead() && (this.inOverworld() || this.inHouse())) {
-      player.heal(player.maxHealth); // the overworld is safe: a trip starts at full health
+      player.party.restore(); // the overworld is safe: a trip starts with everyone at full health
     }
 
     if (frozen) {
@@ -644,8 +644,14 @@ class Run {
       player.lastReaction = null;
     }
 
-    if (player.health < healthBefore) {
+    if (player.party.totalHealth() < healthBefore) {
       this.sounds.push("hurt");
+    }
+    if (player.lastDowned) {
+      const center = player.getCenter();
+      this.feel.addLabel(center.x, center.y - 12, player.lastDowned.name + " is down",
+        player.lastDowned.element);
+      player.lastDowned = null;
     }
 
     // Consume multipart boss cues after combat so claw breaks and the final death
@@ -657,6 +663,9 @@ class Run {
     for (const enemy of dead) {
       if (!enemy.summoned && !enemy.selfDestructed) {
         this.stats.kills++;
+      }
+      if (!enemy.selfDestructed) {
+        player.party.addEchoStack();
       }
       spawnSplitEnemies(enemy, room);
       if (enemy.shattered) {

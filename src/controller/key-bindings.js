@@ -11,11 +11,11 @@ const KEY_PRESETS = Object.freeze({
     moveRight: [68],
     melee: [74], // J
     fire: [75], // K, shoots the way the player faces
-    strafe: [16],
+    strafe: [76], // L
     interact: [70], // F
     inventory: [73],
     pause: [27],
-    switchWeapon: [81], // Q
+    swapCharacter: [16], // Shift
     jump: [32] // Space
   }),
   twinStick: Object.freeze({
@@ -30,7 +30,7 @@ const KEY_PRESETS = Object.freeze({
     interact: [70], // F
     inventory: [73],
     pause: [27],
-    switchWeapon: [81], // Q
+    swapCharacter: [16], // Shift
     jump: [32] // Space
   })
 });

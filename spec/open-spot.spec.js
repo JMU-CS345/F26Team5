@@ -12,7 +12,7 @@ describe("findOpenSpot", function () {
   it("finds the nearest spot clear of walls and pits, and leaves the entity where it was", function () {
     const room = roomWithWall();
     room.setTile(3, 3, TILE.PIT); // the open floor just left of the wall, in one row
-    const player = new Player(98, 100, "Fire");
+    const player = new Player(98, 100);
     const spot = findOpenSpot(room, player);
     expect([player.pos.x, player.pos.y]).toEqual([98, 100]);
     player.pos.set(spot.x, spot.y);
@@ -28,6 +28,6 @@ describe("findOpenSpot", function () {
         room.setTile(col, row, TILE.WALL);
       }
     }
-    expect(findOpenSpot(room, new Player(24, 24, "Fire"))).toBeNull();
+    expect(findOpenSpot(room, new Player(24, 24))).toBeNull();
   });
 });

@@ -15,7 +15,7 @@ describe("Persistent world", function () {
     frame();
   };
   const die = () => {
-    run.player.takeDamage(run.player.maxHealth + 100);
+    loneMember(run.player).takeDamage(run.player.maxHealth + 100);
     for (let i = 0; i < DEATH_FRAMES; i++) run.player.update();
   };
   const memoryStorage = () => {
@@ -31,7 +31,7 @@ describe("Persistent world", function () {
   beforeEach(function () {
     worlds = createOverworlds(320, 160);
     finalRoom = new FinalRoom(320, 160);
-    run = new Run(null, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(), worlds,
+    run = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), worlds,
       (entrance, overworld) => generateDungeonFor(overworld.index,
         { seed: 20 + overworld.index, screenX: 320, screenY: 160 }),
       finalRoom);
@@ -123,7 +123,7 @@ describe("Persistent world", function () {
 
   describe("a wipe", function () {
     it("is only over once the death animation has played", function () {
-      run.player.takeDamage(999);
+      loneMember(run.player).takeDamage(999);
       expect(run.isWiped()).toBe(false);
       for (let i = 0; i < DEATH_FRAMES; i++) run.player.update();
       expect(run.isWiped()).toBe(true);

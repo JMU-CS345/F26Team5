@@ -6,7 +6,7 @@
 // Load after player-stats.js, and before game.js runs (the Game makes a Profile).
 
 const PROFILE_STORAGE_KEY = "mage-quest-profile"; // the name it is saved under in the browser
-const PROFILE_VERSION = 2; // goes in the saved data, in case its shape ever has to change
+const PROFILE_VERSION = 3; // goes in the saved data, in case its shape ever has to change
 
 // A whole number of 0 or more, or 0 for anything else. Used when reading saved data, which could
 // have been edited or damaged, so that a bad value never gets into the game.
@@ -18,7 +18,7 @@ class Profile {
   constructor() {
     this.xp = 0; // experience points not spent yet
     this.statLevels = {}; // levels bought in each stat, by stat name. Starts at 0 for every stat
-    for (const statName of Object.keys(BASE_STATS)) {
+    for (const statName of STAT_NAMES) {
       this.statLevels[statName] = 0;
     }
     this.wins = 0; // wins counted before the world was persistent: kept, though nothing adds to it

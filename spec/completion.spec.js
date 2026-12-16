@@ -5,7 +5,6 @@ describe("Completion screen", function () {
     const game = new Game();
     game.startNewRun();
     game.selectModel("Tall");
-    game.selectClass("Fire");
     game.finishCustomization();
     return game;
   }
@@ -34,13 +33,13 @@ describe("Completion screen", function () {
     expect(game.isDead()).toBe(true);
   });
 
-  it("goes back to the world when closed, with the same character", function () {
+  it("goes back to the world when closed, with the same model and look", function () {
     const game = gameInRun();
     const look = { ...game.appearance };
     game.completeRun();
     expect(game.closeCompletion()).toBe(true);
     expect(game.isPlaying()).toBe(true);
-    expect(game.selectedClass).toBe("Fire");
+    expect(game.selectedModel).toBe("Tall");
     expect(game.appearance).toEqual(look);
   });
 
@@ -56,7 +55,7 @@ describe("Winning the run", function () {
 
   function finalRun() {
     const room = new FinalRoom(0, 0);
-    const run = new Run({ start: room }, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(),
+    const run = new Run({ start: room }, PLAYER_MODEL_NAMES[0], makeAppearance(),
       null, null, room);
     run.enterRoom(room);
     run.placePlayer(room.getEntryPoint());
@@ -89,7 +88,6 @@ describe("Winning the run", function () {
     const game = new Game();
     game.startNewRun();
     game.selectModel("Tall");
-    game.selectClass("Fire");
     game.finishCustomization();
     waitForPortal(run, room);
     expect(run.hasWon()).toBe(false);
@@ -137,7 +135,7 @@ describe("Winning the run", function () {
   it("does not let a dead player activate the portal", function () {
     const { run, room } = finalRun();
     waitForPortal(run, room);
-    run.player.health = 0;
+    loneMember(run.player).health = 0;
     run.placePlayer(portalCenter(room));
     run.update(idle);
     expect(run.isVictoryPortalActive()).toBe(true);
@@ -162,17 +160,17 @@ describe("Winning the run", function () {
 describe("Completion screen intro", function () {
   const T = COMPLETION_TIMING;
 
-  it("has its own colour, line and particles for each class", function () {
-    const kinds = MAGE_CLASSES.map((c) => getCompletionTheme(c).particles);
+  it("has its own colour, line and particles for each element", function () {
+    const kinds = ["Fire", "Ice", "Electric"].map((c) => getCompletionTheme(c).particles);
     expect(kinds).toEqual(["embers", "snow", "runes"]);
-    for (const mageClass of MAGE_CLASSES) {
+    for (const mageClass of ["Fire", "Ice", "Electric"]) {
       const theme = getCompletionTheme(mageClass);
       expect(theme.color.length).toBe(3);
       expect(theme.line).toContain(mageClass + " King");
     }
   });
 
-  it("falls back to a default theme for an unknown class", function () {
+  it("falls back to a default theme for an unknown element", function () {
     expect(getCompletionTheme(null)).toBe(COMPLETION_DEFAULT_THEME);
   });
 

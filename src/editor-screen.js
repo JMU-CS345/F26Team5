@@ -184,16 +184,22 @@ function startEditorTest(template, loadout = null) {
     freeEditorTestPicture(editorTest.room);
   }
   const room = buildEditorTestRoom(template, ROOM_X, ROOM_Y);
-  const mageClass = loadout && EDITOR_TEST_CLASSES.includes(loadout.mageClass) ? loadout.mageClass : "Fire";
   const testRun = new Run(
     { start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn(), name: "Play Test" },
-    mageClass, game.selectedModel || PLAYER_MODEL_NAMES[0], game.appearance || makeAppearance(),
+    game.selectedModel || PLAYER_MODEL_NAMES[0], game.appearance || makeAppearance(),
     null, null, null, new Profile()
   );
+  const party = testRun.player.party;
+  if (loadout && party.member(loadout.character)) {
+    party.activeIndex = party.members.indexOf(party.member(loadout.character));
+  }
   if (loadout && Object.hasOwn(WEAPON_DEFS, loadout.weapon)) {
+    // The weapon goes to the chosen character, or to one who can use it, who then steps out.
     const weapon = createWeapon(loadout.weapon);
-    testRun.player.inventory.replaceEquipped(weapon);
-    testRun.player.activeSlot = weapon instanceof MeleeWeapon ? "melee" : "projectile";
+    const wielder = party.wielderFor(weapon);
+    wielder.equip(weapon);
+    party.activeIndex = party.members.indexOf(wielder);
+    testRun.player.resetAttack();
   }
   if (template.role === "chest") {
     testRun.player.inventory.add(createKey("red")); // so the chest can be opened
@@ -224,8 +230,8 @@ function endEditorTest() {
   clearDyingEnemies();
 }
 
-// The keys of Play Test: Esc goes back to the editor, Enter tries again after dying, and the weapon,
-// jump keys work as in the game.
+// The keys of Play Test: Esc goes back to the editor, Enter tries again after dying, and the swap
+// and jump keys work as in the game.
 function editorTestKey(key, keyCode) {
   const testRun = editorTest.run;
   if (keyCode === ESCAPE) {
@@ -240,8 +246,8 @@ function editorTestKey(key, keyCode) {
     return false;
   }
   const action = bindings.getAction(keyCode);
-  if (isWeaponSwitchKey(key, bindings)) {
-    testRun.player.switchWeapon();
+  if (action === "swapCharacter") {
+    testRun.player.swapCharacter();
   } else if (action === "jump") {
     testRun.player.jump();
   } else {

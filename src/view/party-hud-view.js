@@ -1,0 +1,121 @@
+// The party HUD, down the left: a card for each member with their portrait, element, health and
+// weapon, the one out lit up, and a sweep over the others while the swap key cannot be used yet.
+// Reads the model, never changes it. Load after party-manager.js, player-view.js and item-view.js.
+
+const PARTY_HUD = Object.freeze({ x: 16, y: 56, w: 228, h: 68, gap: 8, portrait: 48 });
+
+// Where the card of the member at an index sits.
+function partyCardBounds(index) {
+  const { x, y, w, h, gap } = PARTY_HUD;
+  return { x, y: y + index * (h + gap), w, h };
+}
+
+// The bottom of the last card, so things can be laid out under the party.
+function partyHudBottom(party) {
+  const last = partyCardBounds(party.members.length - 1);
+  return last.y + last.h;
+}
+
+// A small picture for an element, about size pixels across: a flame, a snow crystal or a bolt.
+function drawElementIcon(element, x, y, size) {
+  const r = size / 2;
+  push();
+  stroke(...getElementColor(element));
+  strokeWeight(2);
+  fill(...getElementColor(element));
+  if (element === "Fire") {
+    triangle(x, y - r, x + r * 0.8, y + r * 0.3, x - r * 0.8, y + r * 0.3);
+    circle(x, y + r * 0.3, r * 1.5);
+  } else if (element === "Ice") {
+    line(x - r, y, x + r, y);
+    line(x - r * 0.5, y - r * 0.87, x + r * 0.5, y + r * 0.87);
+    line(x + r * 0.5, y - r * 0.87, x - r * 0.5, y + r * 0.87);
+  } else {
+    triangle(x + r * 0.6, y - r, x - r * 0.6, y + r * 0.15, x + r * 0.1, y + r * 0.15);
+    triangle(x - r * 0.6, y + r, x + r * 0.6, y - r * 0.15, x - r * 0.1, y - r * 0.15);
+  }
+  pop();
+}
+
+function drawPartyCard(player, index) {
+  const party = player.party;
+  const member = party.members[index];
+  const { x, y, w, h } = partyCardBounds(index);
+  const out = index === party.activeIndex;
+  const down = member.isDown();
+  const size = PARTY_HUD.portrait;
+  push();
+  fill(0, 0, 0, out ? 215 : 150);
+  stroke(...(out ? getElementColor(member.element) : [90, 90, 110]));
+  strokeWeight(out ? 3 : 1);
+  rect(x, y, w, h, 6);
+
+  // the portrait: the shared sprite standing, in the member's colour
+  noStroke();
+  fill(...PALETTE.night);
+  const px = x + 8;
+  const py = y + (h - size) / 2;
+  rect(px, py, size, size, 4);
+  const model = PLAYER_ART[player.modelName];
+  if (playerSheets[player.modelName]) {
+    // head and shoulders: drawn big and cut off at the frame, so the colour reads at a glance
+    const scale = model.spriteH > 16 ? 2 : 3;
+    const sw = model.spriteW * scale;
+    const sh = model.spriteH * scale;
+    const look = getCharacterAppearance(player.appearance, member.color);
+    drawingContext.save();
+    drawingContext.beginPath();
+    drawingContext.rect(px, py, size, size);
+    drawingContext.clip();
+    drawPlayerSprite(player.modelName, look, 0, 0, px + (size - sw) / 2, py + 2, sw, sh,
+      down ? 70 : 255);
+    drawingContext.restore();
+  }
+  // the sweep: how much of the swap cooldown is left, over everyone who could step in
+  if (!out && !down && party.swapCooldown > 0) {
+    fill(0, 0, 0, 170);
+    arc(px + size / 2, py + size / 2, size, size, -HALF_PI,
+      -HALF_PI + TWO_PI * (party.swapCooldown / SWAP_COOLDOWN), PIE);
+  }
+
+  const left = px + size + 10;
+  drawElementIcon(member.element, left + 7, y + 15, 14);
+  noStroke();
+  fill(down ? 130 : 255);
+  textAlign(LEFT, CENTER);
+  textSize(17);
+  text(member.name, left + 22, y + 16);
+  if (member.weapon !== null) {
+    drawItemSprite(member.weapon, x + w - 30, y + 5, 22);
+  }
+
+  const barWidth = x + w - 10 - left;
+  fill(60);
+  rect(left, y + 30, barWidth, 13);
+  if (!down) {
+    fill(220, 50, 50);
+    rect(left, y + 30, barWidth * Math.min(1, member.health / member.maxHealth), 13);
+  }
+  fill(down ? 150 : 225);
+  textSize(13);
+  const health = Math.round(member.health * 10) / 10; // healing and armor leave fractions
+  text(down ? "Down" : health + " / " + formatStat(member.maxHealth), left, y + 55);
+  if (member.aura.element !== null) {
+    drawElementIcon(member.aura.element, x + w - 18, y + 55, 11);
+  }
+  pop();
+}
+
+// The whole party, and the key that swaps.
+function drawPartyHud(player, swapKeyName) {
+  for (let i = 0; i < player.party.members.length; i++) {
+    drawPartyCard(player, i);
+  }
+  push();
+  noStroke();
+  fill(225);
+  textAlign(LEFT, CENTER);
+  textSize(14);
+  text("[" + swapKeyName + "] Swap", PARTY_HUD.x, partyHudBottom(player.party) + 14);
+  pop();
+}

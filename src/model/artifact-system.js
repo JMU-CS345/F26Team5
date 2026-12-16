@@ -33,6 +33,9 @@ const ARTIFACT_SUBSTAT_ROLLS = Object.freeze({
   hpPercent: Object.freeze([3, 4, 5])
 });
 const ARTIFACT_SUBSTATS = Object.freeze(Object.keys(ARTIFACT_SUBSTAT_ROLLS));
+const ARTIFACT_STAT_LABELS = Object.freeze({
+  atk: "ATK", atkPercent: "ATK%", def: "DEF", defPercent: "DEF%", hp: "HP", hpPercent: "HP%"
+});
 
 // ARTIFACT_LEVEL_COST[level] is the gold to go from level to level + 1.
 const ARTIFACT_LEVEL_COST = Object.freeze(

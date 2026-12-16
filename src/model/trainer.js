@@ -1,4 +1,4 @@
-// Trainers: NPCs that sell levels in the five stats for experience points (XP), the Dark Souls
+// Trainers: NPCs that sell levels in the four stats, which count for the whole party, for experience points (XP), the Dark Souls
 // way. Every level costs more than the one before it, whichever stat it goes in, so the cost
 // depends on the player's overall level (the levels in every stat added up). The levels live in
 // the Profile, so they carry over between runs; nothing is charged but XP.
@@ -20,36 +20,37 @@ function levelUpCost(totalLevels) {
 
 // How a stat is shown to the player.
 const STAT_LABELS = Object.freeze({
-  health: "Health",
-  speed: "Speed",
-  resolve: "Resolve",
-  constitution: "Constitution",
-  intelligence: "Intelligence"
+  hp: "HP",
+  atk: "ATK",
+  def: "DEF",
+  speed: "Speed"
 });
 
-// What one level in a stat does, in words: "+1 max health", "+15% Fire damage".
+// What one level in a stat does, in words: "+1 max HP", "+10% damage".
 function describeStatLevel(statName) {
   const bonus = STAT_LEVEL_BONUS[statName];
-  if (statName === "health") {
-    return "+" + bonus + " max health";
+  if (statName === "hp") {
+    return "+" + bonus + " max HP";
+  }
+  if (statName === "atk") {
+    return "+" + bonus + " ATK (+" + Math.round((bonus / ATK_BASE) * 100) + "% damage)";
   }
   if (statName === "speed") {
-    return "+" + Math.round((bonus / BASE_STATS.speed) * 100) + "% walking speed";
+    return "+" + Math.round((bonus / BASE_SPEED) * 100) + "% walking speed";
   }
-  const element = Object.keys(ELEMENT_STAT).find((name) => ELEMENT_STAT[name] === statName);
-  return "+" + Math.round(bonus * DAMAGE_PER_STAT_POINT * 100) + "% " + element + " damage";
+  return "+" + bonus + " DEF (less damage taken)";
 }
 
 class Trainer extends Npc {
   // What there is to buy, one row per stat, in the order the stats are listed:
   // { stat, label, level, cap, maxed, cost, current, next, effect }. cost is what the next level
-  // costs, the same for every stat, and null when the stat is at its cap. current is the stat now
-  // (counting armor) and next what it would be after one more level.
+  // costs, the same for every stat, and null when the stat is at its cap. current is the stat of
+  // the member who is out now (counting artifacts) and next what it would be after one more level.
   getRows(player) {
     const profile = player.profile;
     const stats = player.stats;
     const cost = levelUpCost(profile.totalLevels);
-    return Object.keys(BASE_STATS).map((stat) => {
+    return STAT_NAMES.map((stat) => {
       const level = profile.statLevels[stat];
       const maxed = level >= STAT_LEVEL_CAP[stat];
       return {

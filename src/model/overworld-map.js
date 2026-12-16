@@ -366,7 +366,7 @@ const OVERWORLD_TEMPLATES = Object.freeze([
           { name: "Trader", col: 6, row: 3,
             dialogue: {
               first: [
-                "Welcome! Potions and plain robes, all fairly priced.",
+                "Welcome! Potions and old relics, all fairly priced.",
                 "Gold only. The monsters carry plenty, and I have stopped asking where they get it."
               ],
               repeat: [
@@ -377,9 +377,9 @@ const OVERWORLD_TEMPLATES = Object.freeze([
               stock: [
                 { item: "HealthPotion", quantity: 5 },
                 { item: "NormalPotion", quantity: 5 },
-                { item: "ApprenticeHood" },
-                { item: "ApprenticeRobe" },
-                { item: "ApprenticeTrousers" }
+                { item: "RelicTrowel" },
+                { item: "RelicBrush" },
+                { item: "RelicLantern" }
               ]
             } },
           { name: "Customer", col: 11, row: 7,
@@ -905,9 +905,9 @@ const OVERWORLD_TEMPLATES = Object.freeze([
               stock: [
                 { item: "HealthPotion", quantity: 8, price: 175 },
                 { item: "NormalPotion", quantity: 8, price: 275 },
-                { item: "ApprenticeHood", price: 250 },
-                { item: "ApprenticeRobe", price: 375 },
-                { item: "ApprenticeTrousers", price: 300 },
+                { item: "RelicTrowel", price: 500 },
+                { item: "RelicBrush", price: 450 },
+                { item: "RelicSkull", price: 600 },
                 { item: "Fireballer", price: 900, chance: 0.5 },
                 { item: "Freezer", price: 900, chance: 0.5 },
                 { item: "Dreamcatcher", price: 900, chance: 0.5 },

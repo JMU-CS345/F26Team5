@@ -56,11 +56,10 @@ describe("Saved items", function () {
     expectSameItem(createCatalogItem("Freezer"));
   });
 
-  it("keeps armor and potions, the shop's and the debug menu's", function () {
+  it("keeps artifacts and potions, the shop's and the debug menu's", function () {
     for (const name of Object.keys(ITEM_CATALOG)) {
       expectSameItem(createCatalogItem(name));
     }
-    expectSameItem(new Helmet({ id: "iron-helm", name: "Iron Helm", defense: 3 }));
   });
 
   it("keeps a key of every color", function () {
@@ -88,8 +87,8 @@ describe("Saved items", function () {
       { kind: "generated", base: "wand", rarity: "rare",
         stats: { damage: 1, cooldown: 25, projectileSpeed: 6, range: 220 }, affixes: ["Sparkly"] },
       { kind: "generated", base: "wand", rarity: "rare", stats: null, affixes: [] },
-      { kind: "armor", slot: "feet", id: "boots", name: "Boots", defense: 1 },
-      { kind: "armor", slot: "head", id: "cap", name: "Cap", defense: -1 },
+      { kind: "armor", slot: "head", id: "cap", name: "Cap", defense: 1 },
+      { kind: "artifact", slot: "boots", level: 0, main: "atk", subs: [] },
       { kind: "consumable", id: "", name: "Potion", healthRestore: 2 }
     ];
     for (const entry of bad) {
@@ -117,7 +116,7 @@ describe("Saved game", function () {
   function makeRun(options = {}) {
     const overworlds = createOverworlds(320, 160);
     const factory = () => generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    return new Run(null, options.mageClass || "Ice", PLAYER_MODEL_NAMES[1],
+    return new Run(null, PLAYER_MODEL_NAMES[1],
       setAppearanceColor(makeAppearance(), "shirt", "#123456"), overworlds, factory);
   }
 
@@ -137,12 +136,15 @@ describe("Saved game", function () {
     });
   }
 
-  function equipmentOf(someRun) {
-    const ids = {};
-    for (const [name, worn] of Object.entries(someRun.player.inventory.equipment)) {
-      ids[name] = worn === null ? null : worn.item.id;
-    }
-    return ids;
+  // What each member wears and how they are.
+  function partyOf(someRun) {
+    return someRun.player.party.members.map((member) => ({
+      id: member.id,
+      health: member.health,
+      energy: member.energy,
+      weapon: member.weapon.id,
+      artifacts: member.loadout
+    }));
   }
 
   function talkedOf(someRun) {
@@ -171,7 +173,11 @@ describe("Saved game", function () {
     player.pos.set(run.room.x + 500, run.room.y + 420);
     run.entrySpot = { x: run.room.x + 300, y: run.room.y + 300 };
     player.facing = "left";
-    player.activeSlot = "melee";
+    player.party.member("volt").equip(createWeapon("Freezer"));
+    player.party.member("frost").equip(createCatalogItem("RelicSkull"));
+    player.party.member("volt").health = 0;
+    player.party.member("pyra").gainEnergy(12);
+    player.swapCharacter();
     player.health = player.maxHealth - 1;
     run.stats.kills = 4;
     run.stats.roomsCleared = 2;
@@ -185,9 +191,9 @@ describe("Saved game", function () {
     expect(loaded.player.pos.y).toBe(player.pos.y);
     expect(loaded.entrySpot).toEqual(run.entrySpot);
     expect(loaded.player.facing).toBe("left");
-    expect(loaded.player.activeSlot).toBe("melee");
+    expect(loaded.player.active.id).toBe("frost");
+    expect(partyOf(loaded)).toEqual(partyOf(run));
     expect(loaded.player.health).toBe(player.maxHealth - 1);
-    expect(loaded.player.mageClass).toBe("Ice");
     expect(loaded.player.modelName).toBe(PLAYER_MODEL_NAMES[1]);
     expect(loaded.player.appearance).toEqual(player.appearance);
     expect(loaded.stats.kills).toBe(4);
@@ -195,34 +201,31 @@ describe("Saved game", function () {
     expect(loaded.chestsSinceRare).toBe(3);
   });
 
-  it("will not load a version 1 save", function () {
-    const data = goodSave();
-    data.version = 1;
-    storage.setItem(SAVE_KEY, JSON.stringify(data));
-    expect(loadSave(storage)).toBeNull();
-    expect(runFromSave(data, createOverworlds(320, 160))).toBeNull();
+  it("will not load an older save", function () {
+    for (const version of [1, 2]) {
+      const data = goodSave();
+      data.version = version;
+      storage.setItem(SAVE_KEY, JSON.stringify(data));
+      expect(loadSave(storage)).toBeNull();
+      expect(runFromSave(data, createOverworlds(320, 160))).toBeNull();
+    }
   });
 
-  it("keeps the bag slot by slot, the equipment and the gold, with no extra starting weapons", function () {
+  it("keeps the bag slot by slot and the gold", function () {
     const inventory = run.player.inventory;
     const rolled = generateWeapon(createRng(5), { depth: 3, source: "chest" });
     inventory.add(createCatalogItem("HealthPotion"), 3);
-    const hood = createCatalogItem("ApprenticeHood");
-    inventory.add(hood);
-    const hoodIndex = inventory.slots.findIndex((slot) => {
-      const held = slot.inspect();
-      return held !== null && held.item.id === hood.id;
-    });
+    const relic = createCatalogItem("RelicTrowel");
+    inventory.add(relic);
     inventory.add(rolled);
-    inventory.equip(hood.id); // replacing the starting hat returns it to the bag
-    inventory.remove("frost-hat"); // leave a real gap before the rolled weapon
-    expect(bagOf(run)[hoodIndex]).toBeNull();
+    inventory.remove(relic); // leave a real gap before the rolled weapon
+    expect(bagOf(run)[1]).toBeNull();
     inventory.add(new Gold(), 75);
     run.stats.bestItem = rolled;
 
     const loaded = saveAndLoad();
     expect(bagOf(loaded)).toEqual(bagOf(run));
-    expect(equipmentOf(loaded)).toEqual(equipmentOf(run));
+    expect(partyOf(loaded)).toEqual(partyOf(run));
     expect(loaded.player.inventory.gold).toBe(75);
     const copy = loaded.player.inventory.findById(rolled.id)[0].item;
     expect(copy.name).toBe(rolled.name);
@@ -318,7 +321,7 @@ describe("Saved game", function () {
     expect(storage.data[SAVE_KEY]).toBeUndefined();
 
     run = makeRun();
-    run.player.health = 0;
+    loneMember(run.player).health = 0;
     expect(saveGame(storage, run)).toBe(false);
     expect(hasSave(storage)).toBe(false);
   });
@@ -347,9 +350,15 @@ describe("Saved game", function () {
       (d) => { d.stage = "0"; },
       (d) => { d.house = "99"; },
       (d) => { d.player.facing = "sideways"; },
-      (d) => { d.player.activeSlot = "shield"; },
-      (d) => { d.player.health = 0; },
-      (d) => { d.player.mageClass = "Wind"; },
+      (d) => { d.party = null; },
+      (d) => { d.party.active = 3; },
+      (d) => { d.party.members.pop(); },
+      (d) => { d.party.members[0].id = "frost"; },
+      (d) => { d.party.members[0].health = 0; },
+      (d) => { d.party.members[1].health = -1; },
+      (d) => { d.party.members[1].weapon = { kind: "weapon", name: "Freezer" }; },
+      (d) => { d.party.members[2].weapon = null; },
+      (d) => { d.party.members[2].artifacts.skull = { slot: "brush" }; },
       (d) => { d.player.modelName = "Robot"; },
       (d) => { d.player.x = "left"; },
       (d) => { d.entrySpot = null; },
@@ -361,8 +370,6 @@ describe("Saved game", function () {
       (d) => { d.bag[2] = { item: { kind: "weapon", name: "Excalibur" }, quantity: 1 }; },
       (d) => { d.bag[2] = { item: itemToSave(createCatalogItem("HealthPotion")), quantity: 9 }; },
       (d) => { d.bag = new Array(PLAYER_BAG_SIZE + 1).fill(null); },
-      (d) => { d.equipment.head = { kind: "weapon", name: "DefaultSword" }; },
-      (d) => { d.equipment.feet = null; d.equipment.boots = itemToSave(createCatalogItem("ApprenticeTrousers")); },
       (d) => { delete d.player; }
     ];
     for (const breakIt of breaks) {

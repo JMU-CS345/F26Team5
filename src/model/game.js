@@ -1,6 +1,6 @@
 // Game state model. No p5 drawing calls, so Jasmine can test it without a canvas.
-// Tracks which screen the game is on, and the playermodel, mage class and appearance the
-// player picked.
+// Tracks which screen the game is on, and the playermodel and appearance the player picked for
+// the party.
 
 const GAME_STATES = Object.freeze({
   TITLE: "title", // the first screen
@@ -9,8 +9,7 @@ const GAME_STATES = Object.freeze({
   EDITOR: "editor", // the room editor, opened from the title
   PAUSED: "paused", // a run that is on hold
   MODEL: "model", // character creator, step 1: pick a playermodel
-  MENU: "menu", // character creator, step 2: pick a class
-  CUSTOMIZE: "customize", // character creator, step 3: pick the look (#23)
+  CUSTOMIZE: "customize", // character creator, step 2: pick the look (#23)
   PLAYING: "playing",
   INVENTORY: "inventory",
   DEAD: "dead", // the party is down: a short fade, then back to the last waypoint
@@ -21,35 +20,28 @@ const GAME_STATES = Object.freeze({
 // How long the "party defeated" fade lasts. The player respawns halfway, while the screen is dark.
 const DEFEAT_FADE_FRAMES = 90;
 
-// Order matters: it is the order shown on the menu, left to right.
-const MAGE_CLASSES = Object.freeze(["Fire", "Ice", "Electric"]);
-
 class Game {
   constructor() {
     this.state = GAME_STATES.TITLE;
     this.settingsReturn = GAME_STATES.TITLE; // the screen Settings goes back to
     this.creditsScroll = 0; // the first line of the credits on screen
     this.selectedModel = null;
-    this.selectedClass = null;
-    this.menuIndex = 0; // which choice is highlighted on the playermodel or class screen
+    this.menuIndex = 0; // which choice is highlighted on the playermodel screen or in the creator
     this.defeatFrames = 0; // frames into the "party defeated" fade
     this.hexBuffer = null; // the hex digits typed so far in the character creator, or null when not typing one
     this.appearance = makeAppearance(); // kept between runs, so it starts as last time's look
     this.profile = new Profile(); // experience and levels, kept between runs (profile.js)
   }
 
-  // The choices on the current menu screen: the playermodels (left to right) on the model screen, the
-  // classes on the class menu, and the parts of the look (top to bottom) in the character creator.
+  // The choices on the current menu screen: the playermodels (left to right) on the model screen
+  // and the parts of the look (top to bottom) in the character creator.
   // Empty on every other screen.
   getMenuChoices() {
     if (this.isModelSelect()) {
       return PLAYER_MODEL_NAMES;
     }
-    if (this.isMenu()) {
-      return MAGE_CLASSES;
-    }
     if (this.isCustomizing()) {
-      return APPEARANCE_PARTS; // the rows of the character creator, top to bottom
+      return CUSTOMIZE_PARTS; // the rows of the character creator, top to bottom
     }
     return [];
   }
@@ -71,14 +63,10 @@ class Game {
     return true;
   }
 
-  // Picks the highlighted choice: the model on the model screen, the class on the class menu.
-  // Returns false when there is nothing to pick.
+  // Picks the highlighted model on the model screen. Returns false when there is nothing to pick.
   confirmMenuChoice() {
     if (this.isModelSelect()) {
       return this.selectModel(this.getHighlightedChoice());
-    }
-    if (this.isMenu()) {
-      return this.selectClass(this.getHighlightedChoice());
     }
     return false;
   }
@@ -135,36 +123,30 @@ class Game {
     return true;
   }
 
-  // Continue on the title screen: takes the model, class and look from a saved game (loadSave in
+  // Continue on the title screen: takes the model and look from a saved game (loadSave in
   // save-game.js) and goes straight to playing. The sketch makes the run. Restart Run then starts a
   // new run with the same choices.
   continueRun(save) {
     if (!this.isTitle() || save === null || typeof save !== "object" || !save.player) {
       return false;
     }
-    const { modelName, mageClass, appearance } = save.player;
-    if (!PLAYER_MODEL_NAMES.includes(modelName) || !MAGE_CLASSES.includes(mageClass)) {
+    const { modelName, appearance } = save.player;
+    if (!PLAYER_MODEL_NAMES.includes(modelName)) {
       return false;
     }
     this.resetChoices();
     this.selectedModel = modelName;
-    this.selectedClass = mageClass;
     this.appearance = makeAppearance(appearance);
     this.state = GAME_STATES.PLAYING;
     return true;
   }
 
-  // Back (Esc) in the character creator: the class menu goes to the model screen, and the model
-  // screen to the title. Returns false anywhere else.
+  // Back (Esc) on the model screen goes to the title. Returns false anywhere else.
   menuBack() {
-    if (this.isModelSelect()) {
-      this.state = GAME_STATES.TITLE;
-    } else if (this.isMenu()) {
-      this.state = GAME_STATES.MODEL;
-      this.selectedModel = null;
-    } else {
+    if (!this.isModelSelect()) {
       return false;
     }
+    this.state = GAME_STATES.TITLE;
     this.menuIndex = 0;
     return true;
   }
@@ -242,11 +224,6 @@ class Game {
     return this.state === GAME_STATES.MODEL;
   }
 
-  // The class menu, the second step of the character creator.
-  isMenu() {
-    return this.state === GAME_STATES.MENU;
-  }
-
   // The customization screen, the last step of the character creator.
   isCustomizing() {
     return this.state === GAME_STATES.CUSTOMIZE;
@@ -290,25 +267,13 @@ class Game {
     return false;
   }
 
-  // Picks a playermodel and moves on to the class menu. Only works on the model
-  // screen, and only for a real model.
+  // Picks a playermodel and moves on to the customization screen. Only works on the model screen,
+  // and only for a real model, so a stray key press cannot change it mid-game.
   selectModel(modelName) {
     if (!this.isModelSelect() || !PLAYER_MODEL_NAMES.includes(modelName)) {
       return false;
     }
     this.selectedModel = modelName;
-    this.state = GAME_STATES.MENU;
-    this.menuIndex = 0;
-    return true;
-  }
-
-  // Picks a class and moves on to the customization screen. Only works from the class
-  // menu, and only for a real class, so a stray key press cannot change it mid-game.
-  selectClass(mageClass) {
-    if (!this.isMenu() || !MAGE_CLASSES.includes(mageClass)) {
-      return false;
-    }
-    this.selectedClass = mageClass;
     this.state = GAME_STATES.CUSTOMIZE;
     this.menuIndex = 0;
     return true;
@@ -481,7 +446,6 @@ class Game {
   // starts on the last look.
   resetChoices() {
     this.selectedModel = null;
-    this.selectedClass = null;
     this.menuIndex = 0;
     this.hexBuffer = null;
   }

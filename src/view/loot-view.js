@@ -96,8 +96,9 @@ function drawCompareCard(item, equipped, keyName, player) {
   const x = 980;
   const y = 200;
   const w = 280;
-  const isGear = item instanceof Armor;
-  const rows = isGear ? compareArmor(item, equipped) : compareWeapons(item, equipped, player);
+  const isRelic = item instanceof ArtifactItem;
+  const rows = isRelic ? compareArtifacts(item, equipped) : compareWeapons(item, equipped, player);
+  const wielder = player.party.wielderFor(item);
   let equippedName = "nothing";
   if (equipped !== null) {
     equippedName = equipped.name;
@@ -114,8 +115,9 @@ function drawCompareCard(item, equipped, keyName, player) {
   text(item.name, x + 14, y + 12, w - 28, 48);
   fill(PALETTE.lightGrey);
   textSize(13);
-  text((item.rarity || "common") + (isGear ? " gear" : ", " + (item.element || "no") + " element"), x + 14, y + 62);
-  text("vs " + equippedName, x + 14, y + 80, w - 28, 18);
+  text((item.rarity || "common") + (isRelic ? " relic" : item instanceof MeleeWeapon ? " melee" : " staff"),
+    x + 14, y + 62);
+  text("for " + wielder.name + ", vs " + equippedName, x + 14, y + 80, w - 28, 18);
   textSize(15);
   rows.forEach((row, i) => {
     const rowY = y + 108 + i * 24;
@@ -135,6 +137,6 @@ function drawCompareCard(item, equipped, keyName, player) {
   textSize(13);
   text(item.description, x + 14, y + 284, w - 28, 40);
   fill(PALETTE.prompt);
-  text("[" + keyName + "] Swap", x + 14, y + 334);
+  text("[" + keyName + "] Put in bag", x + 14, y + 334);
   pop();
 }

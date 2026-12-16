@@ -147,7 +147,7 @@ describe("Elemental reactions", function () {
     beforeEach(function () {
       const room = new NormalRoom(0, 0, 640, 320);
       room.getPlayerSpawn = () => ({ x: 40, y: 40 });
-      run = new Run({ start: room, rooms: [room] }, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+      run = new Run({ start: room, rooms: [room] }, PLAYER_MODEL_NAMES[0], makeAppearance());
       target = dummy(200, 100);
       room.enemies = [target];
     });
@@ -210,7 +210,7 @@ describe("Elemental reactions", function () {
     }
 
     beforeEach(function () {
-      player = new Player(0, 0, "Fire");
+      player = new Player(0, 0);
     });
 
     it("leaves an aura that fades", function () {
@@ -232,7 +232,7 @@ describe("Elemental reactions", function () {
       hit("Ice");
       const before = player.health;
       hit("Fire");
-      const plain = new Player(0, 0, "Fire");
+      const plain = new Player(0, 0);
       plain.takeDamage(2);
       expect(before - player.health).toBeCloseTo(plain.maxHealth - plain.health);
     });

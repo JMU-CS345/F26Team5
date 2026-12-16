@@ -12,13 +12,13 @@ describe("KeyBindings", function () {
     interact: [70],
     inventory: [73],
     pause: [27],
-    switchWeapon: [81],
+    swapCharacter: [16],
     jump: [32]
   };
 
   it("has the Classic keys", function () {
     expect(new KeyBindings("classic").keys).toEqual({
-      ...shared, melee: [74], fire: [75], strafe: [16]
+      ...shared, melee: [74], fire: [75], strafe: [76]
     });
   });
 
@@ -63,7 +63,8 @@ describe("KeyBindings", function () {
     const classic = new KeyBindings("classic");
     expect(classic.getKeyName("interact")).toBe("F");
     expect(classic.getKeyName("jump")).toBe("Space");
-    expect(classic.getKeyName("strafe")).toBe("Shift");
+    expect(classic.getKeyName("strafe")).toBe("L");
+    expect(classic.getKeyName("swapCharacter")).toBe("Shift");
     expect(new KeyBindings().getKeyName("pause")).toBe("Esc");
     expect(new KeyBindings().getKeyName("fireUp")).toBe("Up");
   });

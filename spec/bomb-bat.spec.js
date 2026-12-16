@@ -48,7 +48,7 @@ describe("Bomb Bat in a run", () => {
 
   const setUp = () => {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    const run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
     const center = run.player.getCenter();
     const bat = new Enemy(center.x + 10, center.y - 8, "BombBat");
     run.room.enemies = [bat];

@@ -284,15 +284,15 @@ describe("EditorSession", function () {
     it("configures a throwaway Play Test loadout", function () {
       session.handleWidget("test-loadout");
       expect(session.testLoadoutOpen).toBe(true);
-      session.handleWidget("test-class:Ice");
+      session.handleWidget("test-character:frost");
       session.handleWidget("test-weapon:Freezer");
-      expect(session.testClass).toBe("Ice");
+      expect(session.testCharacter).toBe("frost");
       expect(session.testWeapon).toBe("Freezer");
       session.handleWidget("test-loadout-close");
       expect(session.testLoadoutOpen).toBe(false);
       const effect = session.handleWidget("test");
       expect(effect.loadout).toEqual({
-        mageClass: "Ice",
+        character: "frost",
         weapon: "Freezer"
       });
     });
@@ -335,7 +335,7 @@ describe("EditorSession", function () {
         type: "test",
         template: session.editor.toTemplate(),
         loadout: jasmine.objectContaining({
-          mageClass: "Fire",
+          character: "pyra",
           weapon: "Fireballer"
         })
       }));

@@ -185,19 +185,17 @@ function debugSpawnLockedChest(ctx, color) {
   return "Spawned a " + color + " locked chest";
 }
 
-// Armor and potions for the menu, from the item catalog (model/item-catalog.js). make() builds a
+// Potions and artifacts for the menu, from the item catalog (model/item-catalog.js). make() builds a
 // fresh item each time it is used.
 const DEBUG_ITEMS = Object.freeze([
   { label: "Small Health Potion", quantity: 1, make: () => createCatalogItem("HealthPotion") },
   { label: "Small Health Potion x5", quantity: 5, make: () => createCatalogItem("HealthPotion") },
   { label: "Health Potion", quantity: 1, make: () => createCatalogItem("NormalPotion") },
   { label: "Health Potion x5", quantity: 5, make: () => createCatalogItem("NormalPotion") },
-  { label: "Apprentice Hood", quantity: 1, make: () => createCatalogItem("ApprenticeHood") },
-  { label: "Apprentice Robe", quantity: 1, make: () => createCatalogItem("ApprenticeRobe") },
-  { label: "Apprentice Trousers", quantity: 1, make: () => createCatalogItem("ApprenticeTrousers") },
-  { label: "Iron Helm", quantity: 1, make: () => createCatalogItem("IronHelm") },
-  { label: "Iron Chestplate", quantity: 1, make: () => createCatalogItem("IronChestplate") },
-  { label: "Iron Greaves", quantity: 1, make: () => createCatalogItem("IronGreaves") }
+  { label: "Relic Trowel", quantity: 1, make: () => createCatalogItem("RelicTrowel") },
+  { label: "Relic Brush", quantity: 1, make: () => createCatalogItem("RelicBrush") },
+  { label: "Relic Lantern", quantity: 1, make: () => createCatalogItem("RelicLantern") },
+  { label: "Relic Skull", quantity: 1, make: () => createCatalogItem("RelicSkull") }
 ]);
 
 // New rooms to try out from the debug menu: the room's name in room-templates.js, and the dungeon
@@ -272,7 +270,7 @@ function buildDebugCategories() {
     {
       label: "Heal to full",
       run: (ctx) => {
-        ctx.run.player.health = ctx.run.player.maxHealth;
+        ctx.run.player.party.restore();
         return "Health is full";
       }
     },

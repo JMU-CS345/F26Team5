@@ -29,11 +29,10 @@ describe("Input through key bindings", function () {
 
   it("can swing the sword and shoot under both presets", function () {
     for (const [bindings, code] of [[classic, 75], [twinStick, 40]]) {
-      const player = new Player(50, 50, "Fire");
+      const player = new Player(50, 50);
       const dir = () => getFireDirection(held(code), bindings, player.facingVector());
       expect(player.fire(dir())).toBeInstanceOf(Projectile);
-      expect(isWeaponSwitchKey("q", bindings)).toBe(true);
-      player.switchWeapon();
+      expect(player.swapCharacter()).toBe(true); // to Frost, who has the sword
       player.fire(dir());
       expect(player.isSlashing()).toBe(true);
     }

@@ -6,7 +6,7 @@ describe("Run stats", function () {
 
   beforeEach(function () {
     dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
   });
 
   it("starts a new run at nothing", function () {
@@ -33,7 +33,7 @@ describe("Run stats", function () {
   });
 
   it("keeps the best item picked up, and ignores money", function () {
-    const robe = new ChestArmor({ id: "robe", name: "Robe", defense: 1 });
+    const robe = createCatalogItem("RelicBrush");
     const center = run.player.getCenter();
     run.room.items = [new ItemDrop(center.x - 4, center.y - 4, robe)];
     frame();

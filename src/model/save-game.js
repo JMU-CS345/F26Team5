@@ -1,5 +1,6 @@
 // The saved game: one slot, kept in localStorage under SAVE_KEY as JSON. Model code: no p5 drawing
-// calls. Load after items.js, locks.js, weapons.js, weapon-gen.js, legendaries.js, overworld.js and run.js.
+// calls. Load after items.js, locks.js, weapons.js, weapon-gen.js, legendaries.js, artifact-system.js,
+// overworld.js and run.js.
 //
 // Save Game on the pause menu saves, but only out in the overworld or inside a house (canSaveRun):
 // dungeons are random and made new, so a save never holds one. Continue on the title screen loads
@@ -12,12 +13,15 @@
 //                   format changes.
 //   stage           which overworld (an index into OVERWORLD_TEMPLATES)
 //   house           the id of the house the player is in (from overworld-map.js), or null
-//   player          { x, y, facing, activeSlot, health, mageClass, modelName, appearance }. x and y
-//                   are the top-left of the player; a spot outside the room falls back to entrySpot.
+//   player          { x, y, facing, modelName, appearance }. x and y are the top-left of the
+//                   player; a spot outside the room falls back to entrySpot.
+//   party           { active, members }: active is the index of the member who is out, and members
+//                   has one { id, health, energy, weapon, artifacts } for each of CHARACTER_DEFS in
+//                   order. weapon is an item (below); artifacts is { trowel, brush, lantern, skull },
+//                   each an artifact entry or null.
 //   entrySpot       { x, y }, where a fall into a pit puts the player back
 //   houseReturn     { x, y }, where the player comes out of the house, or null
 //   bag             one entry per bag slot, in order: null, or { item, quantity }
-//   equipment       { melee, projectile, head, body, legs }: an item each, or null
 //   gold            all the gold carried
 //   dungeonSeeds    one seed per overworld, so its dungeon is laid out the same
 //   storyProgress   { bossesBeaten, mainRunCleared, spire }: the stages whose boss is dead, whether
@@ -40,12 +44,10 @@
 //   { kind: "generated", base, rarity, stats, affixes }
 //                                            a rolled weapon: its base id, rarity id, the stats it
 //                                            rolled and its affix names, built with no rolling
-//   { kind: "armor", slot, id, name, value, defense, description, statBonuses, rarity }
+//   { kind: "artifact", slot, level, main, subs }   see artifactToSave (artifact-system.js)
 //   { kind: "consumable", id, name, value, maxStackSize, healthRestore, description }
 //   { kind: "key", color }                    a key for a locked chest, made by createKey (locks.js)
-// Armor and potions are plain data, so their fields are kept as they are.
-
-const SAVE_ARMOR_TYPES = Object.freeze({ head: Helmet, body: ChestArmor, legs: LegArmor });
+// Potions are plain data, so their fields are kept as they are.
 
 // The plain object a save keeps for an item, or null for an item a save cannot hold (gold is kept
 // as a number instead, see runToSave).
@@ -56,14 +58,8 @@ function itemToSave(item) {
   if (item instanceof Weapon) {
     return weaponToSave(item);
   }
-  if (item instanceof Armor) {
-    const slot = Object.keys(SAVE_ARMOR_TYPES).find((s) => item.constructor === SAVE_ARMOR_TYPES[s]);
-    if (slot === undefined) {
-      return null;
-    }
-    const { id, name, value, defense, description, statBonuses } = item;
-    return { kind: "armor", slot, id, name, value, defense, description, statBonuses: { ...statBonuses },
-      rarity: item.rarity };
+  if (item instanceof ArtifactItem) {
+    return artifactToSave(item.artifact);
   }
   if (item instanceof Consumable && Number.isFinite(item.maxStackSize)) {
     const { id, name, value, maxStackSize, healthRestore, description } = item;
@@ -105,17 +101,9 @@ function itemFromSave(entry) {
         return LEGENDARIES.some((l) => l.id === entry.id) ? createLegendary(entry.id) : null;
       case "generated":
         return generatedWeaponFromSave(entry);
-      case "armor": {
-        const type = Object.hasOwn(SAVE_ARMOR_TYPES, entry.slot) ? SAVE_ARMOR_TYPES[entry.slot] : null;
-        if (type === null) {
-          return null;
-        }
-        const { id, name, value, defense, description, statBonuses } = entry;
-        const piece = new type({ id, name, value, defense, description, statBonuses });
-        if (RARITIES.some((r) => r.id === entry.rarity)) {
-          piece.rarity = entry.rarity; // gear from a chest
-        }
-        return piece;
+      case "artifact": {
+        const artifact = artifactFromSave(entry);
+        return artifact === null ? null : new ArtifactItem(artifact);
       }
       case "consumable": {
         const { id, name, value, maxStackSize, healthRestore, description } = entry;
@@ -152,9 +140,8 @@ function generatedWeaponFromSave(entry) {
 }
 
 const SAVE_KEY = "mageQuest.save";
-const SAVE_VERSION = 2; // version 2 added the story progress, the unlocked regions and the waypoint
+const SAVE_VERSION = 3; // version 3 replaced the one mage and their armor with the party
 const SAVE_FACINGS = Object.freeze(["down", "up", "left", "right"]);
-const SAVE_ACTIVE_SLOTS = Object.freeze(["projectile", "melee"]);
 
 // True when the run is somewhere it can be saved: out in the overworld or inside a house, alive.
 // Dungeons are made new each run, so a save never holds one.
@@ -192,10 +179,13 @@ function runToSave(run) {
     const held = slot.inspect();
     return held === null ? null : { item: keep(held.item), quantity: held.quantity };
   });
-  const equipment = {};
-  for (const [name, worn] of Object.entries(inventory.equipment)) {
-    equipment[name] = worn === null ? null : keep(worn.item);
-  }
+  const members = player.party.members.map((member) => ({
+    id: member.id,
+    health: member.health,
+    energy: member.energy,
+    weapon: keep(member.weapon),
+    artifacts: loadoutToSave(member.loadout)
+  }));
   if (lost) {
     return null;
   }
@@ -214,16 +204,13 @@ function runToSave(run) {
       x: player.pos.x,
       y: player.pos.y,
       facing: player.facing,
-      activeSlot: player.activeSlot,
-      health: player.health,
-      mageClass: player.mageClass,
       modelName: player.modelName,
       appearance: { ...player.appearance }
     },
+    party: { active: player.party.activeIndex, members },
     entrySpot: { x: run.entrySpot.x, y: run.entrySpot.y },
     houseReturn: run.inHouse() && run.houseReturn ? { x: run.houseReturn.x, y: run.houseReturn.y } : null,
     bag,
-    equipment,
     gold: inventory.gold,
     dungeonSeeds: run.dungeonSeeds.slice(),
     storyProgress: {
@@ -245,9 +232,7 @@ function runToSave(run) {
 
 // The player's inventory as the save had it, built new, or null when any of it is bad.
 function inventoryFromSave(data) {
-  if (!Array.isArray(data.bag) || data.bag.length > PLAYER_BAG_SIZE
-      || data.equipment === null || typeof data.equipment !== "object"
-      || !isWholeNumber(data.gold)) {
+  if (!Array.isArray(data.bag) || data.bag.length > PLAYER_BAG_SIZE || !isWholeNumber(data.gold)) {
     return null;
   }
   const inventory = new PlayerInventory(PLAYER_BAG_SIZE);
@@ -262,16 +247,6 @@ function inventoryFromSave(data) {
       }
       inventory.placeInSlot(index, item, held.quantity);
     });
-    for (const [name, entry] of Object.entries(data.equipment)) {
-      if (entry === null) {
-        continue;
-      }
-      const item = itemFromSave(entry);
-      if (item === null) {
-        throw new TypeError("bad item");
-      }
-      inventory.placeEquipped(name, item);
-    }
     if (data.gold > 0) {
       inventory.add(new Gold(), data.gold);
     }
@@ -279,6 +254,42 @@ function inventoryFromSave(data) {
     return null; // a bad item, slot or amount: the inventory refuses it
   }
   return inventory;
+}
+
+// The party as the save had it, built new, or null when any of it is bad. The member who is out
+// has to be standing. The profile gives the stat levels, which raise the most health a member holds.
+function partyFromSave(data, profile = new Profile()) {
+  const saved = data.party;
+  if (saved === null || typeof saved !== "object" || !Array.isArray(saved.members)
+      || saved.members.length !== CHARACTER_DEFS.length
+      || !isWholeNumber(saved.active) || saved.active >= CHARACTER_DEFS.length) {
+    return null;
+  }
+  const party = new PartyManager(profile);
+  for (let i = 0; i < party.members.length; i++) {
+    const member = party.members[i];
+    const entry = saved.members[i];
+    if (entry === null || typeof entry !== "object" || entry.id !== member.id
+        || !Number.isFinite(entry.health) || entry.health < 0
+        || !Number.isFinite(entry.energy) || entry.energy < 0) {
+      return null;
+    }
+    const weapon = itemFromSave(entry.weapon);
+    const loadout = loadoutFromSave(entry.artifacts);
+    if (!(weapon instanceof Weapon) || !member.canEquip(weapon) || loadout === null) {
+      return null;
+    }
+    member.equip(weapon);
+    for (const artifact of Object.values(loadout)) {
+      if (artifact !== null) {
+        member.equip(new ArtifactItem(artifact));
+      }
+    }
+    member.health = Math.min(member.maxHealth, entry.health);
+    member.gainEnergy(entry.energy);
+  }
+  party.activeIndex = saved.active;
+  return party.active().isDown() ? null : party;
 }
 
 function isWholeNumber(value) {
@@ -323,9 +334,6 @@ function validateSave(data) {
   }
   const player = data.player;
   if (!isPoint(player) || !SAVE_FACINGS.includes(player.facing)
-      || !SAVE_ACTIVE_SLOTS.includes(player.activeSlot)
-      || !Number.isFinite(player.health) || player.health <= 0
-      || !MAGE_CLASSES.includes(player.mageClass)
       || !PLAYER_MODEL_NAMES.includes(player.modelName)
       || player.appearance === null || typeof player.appearance !== "object") {
     return false;
@@ -346,7 +354,7 @@ function validateSave(data) {
   if (!Array.isArray(data.talked) || !data.talked.every((key) => typeof key === "string")) {
     return false;
   }
-  return inventoryFromSave(data) !== null;
+  return inventoryFromSave(data) !== null && partyFromSave(data) !== null;
 }
 
 // A new run, put back where the save left it, or null when the save is not one that can be loaded.
@@ -365,7 +373,7 @@ function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null, 
     }
   }
   const saved = data.player;
-  const run = new Run(null, saved.mageClass, saved.modelName, saved.appearance, overworlds,
+  const run = new Run(null, saved.modelName, saved.appearance, overworlds,
     dungeonFactory, finalRoom, profile);
   const player = run.player;
   run.stage = data.stage;
@@ -381,9 +389,9 @@ function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null, 
     player.pos.set(saved.x, saved.y);
   }
   player.facing = saved.facing;
-  player.activeSlot = saved.activeSlot;
   player.inventory = inventoryFromSave(data);
-  player.health = Math.min(player.maxHealth, saved.health);
+  player.party = partyFromSave(data, player.profile);
+  player.resetAttack();
   run.stats = {
     roomsCleared: data.stats.roomsCleared,
     kills: data.stats.kills,

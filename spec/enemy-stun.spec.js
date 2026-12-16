@@ -11,7 +11,7 @@ function readyEnemy(x, y, typeName = "Jelly") {
 describe("Enemy stun", function () {
   it("is a timer that counts down and ends", function () {
     const enemy = readyEnemy(40, 40);
-    const player = new Player(200, 200, "Fire");
+    const player = new Player(200, 200);
     const floor = new NormalRoom(0, 0, 320, 320);
     expect(enemy.isStunned()).toBe(false);
     enemy.stun(30);
@@ -26,7 +26,7 @@ describe("Enemy stun", function () {
 
   it("keeps an enemy where it is, which would otherwise come for the player", function () {
     const floor = new NormalRoom(0, 0, 320, 320);
-    const player = new Player(200, 200, "Fire");
+    const player = new Player(200, 200);
     const free = readyEnemy(100, 200);
     const stunned = readyEnemy(100, 200);
     stunned.stun(200);
@@ -41,7 +41,7 @@ describe("Enemy stun", function () {
 
   it("goes on again when the stun is over", function () {
     const floor = new NormalRoom(0, 0, 320, 320);
-    const player = new Player(200, 200, "Fire");
+    const player = new Player(200, 200);
     const enemy = readyEnemy(100, 200);
     enemy.stun(20);
     for (let i = 0; i < 20; i++) {
@@ -55,7 +55,7 @@ describe("Enemy stun", function () {
   });
 
   it("stops an enemy hurting the player by touch", function () {
-    const player = new Player(40, 40, "Fire");
+    const player = new Player(40, 40);
     const enemy = readyEnemy(40, 40);
     enemy.stun(60);
     expect(enemy.damagePlayer(player)).toBe(false);
@@ -67,7 +67,7 @@ describe("Enemy stun", function () {
   it("stops an enemy attacking", function () {
     const shooterName = ENEMY_TYPE_NAMES.find((name) => ENEMY_TYPES[name].attack && ENEMY_TYPES[name].attack.kind === "shoot");
     const floor = new NormalRoom(0, 0, 320, 320);
-    const player = new Player(200, 100, "Fire");
+    const player = new Player(200, 100);
     const enemy = readyEnemy(100, 100, shooterName);
     enemy.stun(100);
     expect(enemy.tryAttack(player, floor)).toEqual([]);
@@ -82,7 +82,7 @@ describe("Enemy stun", function () {
 
   it("does not stop an enemy being hurt or shoved", function () {
     const floor = new NormalRoom(0, 0, 320, 320);
-    const player = new Player(250, 250, "Fire");
+    const player = new Player(250, 250);
     const enemy = readyEnemy(100, 100);
     enemy.stun(100);
     const health = enemy.health;
@@ -124,7 +124,7 @@ describe("Enemy stun", function () {
 
   it("makes a hopping Jelly land and stay down", function () {
     const floor = new NormalRoom(0, 0, 320, 320);
-    const player = new Player(250, 250, "Fire");
+    const player = new Player(250, 250);
     const jelly = readyEnemy(100, 100, "Jelly");
     for (let i = 0; i < 400 && jelly.z === 0; i++) {
       jelly.update(player, floor); // until it is in the air

@@ -97,7 +97,7 @@ class Shopkeeper extends Npc {
       this.inventory.add(first, quantity);
       return;
     }
-    // Things that do not stack (weapons, armor) are one object each, so make one per copy.
+    // Things that do not stack (weapons, artifacts) are one object each, so make one per copy.
     this.inventory.add(first);
     for (let i = 1; i < quantity; i++) {
       this.inventory.add(makeShopStockItem(entry, rng));

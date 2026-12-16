@@ -1,6 +1,10 @@
 # Mage Quest
 
-A top-down action RPG for the browser, written in plain JavaScript with [p5.js](https://p5js.org/). Pick a player model and a mage class, fight through dungeons full of enemies and bosses, collect weapons, armor and money, and talk to the townsfolk in between.
+A top-down action RPG for the browser, written in plain JavaScript with [p5.js](https://p5js.org/). Pick a player model and a look, then lead a party of three through dungeons full of enemies and bosses, collect weapons, relics and money, and talk to the townsfolk in between.
+
+## The party
+
+Pyra (Fire, staff), Frost (Ice, sword) and Volt (Electric, staff) share the bag and the gold. One is out at a time; each keeps their own health, weapon and relics. Swapping has a one second cooldown, a downed member is replaced at once, and the party wipes only when all three are down. Sword hits are Physical; staff shots carry the caster's element.
 
 ## Run it
 
@@ -26,10 +30,10 @@ The default preset is twin-stick. Keys can be rebound in the settings.
 |---|---|---|
 | Move | W A S D | W A S D |
 | Shoot | Arrow keys (aim and fire) | K (the way you face) |
-| Melee | none | J |
-| Strafe | none | Shift |
+| Melee (attack the way you face) | none | J |
+| Strafe | none | L |
 | Jump | Space | Space |
-| Switch weapon | Q | Q |
+| Swap character | Shift | Shift |
 | Interact / open | F | F |
 | Inventory | I | I |
 | Pause | Esc | Esc |

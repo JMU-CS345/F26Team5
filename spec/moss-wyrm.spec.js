@@ -215,7 +215,7 @@ describe("Moss Wyrm room in the first dungeon", function () {
     const dungeon = dungeonWithWyrm();
     expect(dungeon).not.toBeNull();
     const bossRoom = wyrmRooms(dungeon)[0];
-    const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    const run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
     run.enterRoom(bossRoom);
     run.placePlayer(bossRoom.getPlayerSpawn());
     const wyrm = bossRoom.enemies.find((e) => e.typeName === "MossWyrm");

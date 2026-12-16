@@ -1,7 +1,7 @@
 // A treasure chest standing in a room (a C in its template). It opens once, throwing out gold and
-// a weapon and a piece of gear. A locked chest (a red, blue or green one: 1, 2 or 3 in a template) opens only for a key
+// a weapon and an artifact. A locked chest (a red, blue or green one: 1, 2 or 3 in a template) opens only for a key
 // of its color from the player's bag, uses the key up, and holds better treasure. No p5 drawing calls.
-// Load after money.js, weapon-gen.js, armor-gen.js, compare.js and locks.js.
+// Load after money.js, weapon-gen.js, artifact-system.js, compare.js and locks.js.
 
 const CHEST_SIZE = 14; // pixels, the size of its art
 const CHEST_REACH = 28; // pixels between middles within which the player can open it
@@ -97,8 +97,8 @@ class Chest {
       y = this.y;
     }
     run.room.items.push(makeChoiceDrop(x, y, weapon));
-    // Gear is rolled with the same odds and lands beside the weapon, or on it if there is no room.
-    const gear = generateArmor(rng, { depth, source: "chest" });
+    // An artifact lands beside the weapon, or on it if there is no room.
+    const gear = new ArtifactItem(rollArtifact(rng));
     let gearX = x + ITEM_DROP_SIZE + 4;
     if (!moneyFitsAt(run.room, gearX, y, ITEM_DROP_SIZE, ITEM_DROP_SIZE)) {
       gearX = x - ITEM_DROP_SIZE - 4;

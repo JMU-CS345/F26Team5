@@ -43,7 +43,7 @@ describe("Enemy drops", function () {
   it("puts the weapon in the room when the run removes a dead elite", function () {
     const room = new NormalRoom(0, 0, 640, 400);
     room.getPlayerSpawn = () => ({ x: 300, y: 200 });
-    const run = new Run({ start: room }, "Fire");
+    const run = new Run({ start: room });
     const elite = createEnemy("Bouncer", 100, 100);
     elite.health = 0;
     room.enemies = [elite];

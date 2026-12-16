@@ -174,11 +174,11 @@ describe("debug menu spawning", function () {
     expect(run.room.items.reduce((sum, drop) => sum + drop.quantity, 0)).toBe(DEBUG_SHOWER_GOLD);
   });
 
-  it("gives weapons and armor to the player's bag", function () {
+  it("gives weapons and relics to the player's bag", function () {
     entryNamed(menu, "Items", "Freezer").run(ctx);
-    entryNamed(menu, "Items", "Iron Helm").run(ctx);
+    entryNamed(menu, "Items", "Relic Trowel").run(ctx);
     expect(run.player.inventory.quantityOf("freezer")).toBe(1);
-    expect(run.player.inventory.quantityOf("iron-helm")).toBe(1);
+    expect(run.player.inventory.quantityOf("artifact-trowel")).toBe(1);
     expect(run.room.items).toEqual([]);
   });
 
@@ -260,11 +260,11 @@ describe("debug menu player and room entries", function () {
 
   it("goes to the cave, or says why it cannot", function () {
     const entry = entryNamed(menu, "Player & Room", "Go to cave");
-    const caveRun = new Run(generateDungeon({ seed: 5, caveChance: 1 }), "Fire", PLAYER_MODEL_NAMES[0],
+    const caveRun = new Run(generateDungeon({ seed: 5, caveChance: 1 }), PLAYER_MODEL_NAMES[0],
       makeAppearance());
     expect(entry.run({ run: caveRun, dialogue: ctx.dialogue })).toBe("Went to the cave");
     expect(caveRun.room.isCave).toBe(true);
-    const plainRun = new Run(generateDungeon({ seed: 5 }), "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    const plainRun = new Run(generateDungeon({ seed: 5 }), PLAYER_MODEL_NAMES[0], makeAppearance());
     expect(entry.run({ run: plainRun, dialogue: ctx.dialogue })).toBe("This dungeon has no cave");
   });
 
