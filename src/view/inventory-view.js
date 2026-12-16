@@ -155,7 +155,7 @@ function drawInventoryMenu(
   text("Inventory", panelX + 40, panelY + 28);
   textSize(18);
   fill(255);
-  text("Arrows/WASD: move   Enter: equip or use   X: drop   U: level relic   Shift: next member   I or Esc: close",
+  text("Arrows/WASD: move   Enter: equip or use   X: drop   U: level relic   1-3: member   I or Esc: close",
     panelX + 40, panelY + 82);
 
   fill(255);

@@ -81,13 +81,14 @@ describe("Keyboard inventory", function () {
     expect(pickupItemDrops(player, room).length).toBe(1);
   });
 
-  it("reads the movement keys, arrows, Enter, X, Shift and Esc", function () {
+  it("reads the movement keys, arrows, Enter, X, 1 to 3 and Esc", function () {
     const keys = new KeyBindings("classic");
     expect(getInventoryKeyAction(87, keys)).toEqual({ type: "move", dx: 0, dy: -1 });
     expect(getInventoryKeyAction(39, keys)).toEqual({ type: "move", dx: 1, dy: 0 });
     expect(getInventoryKeyAction(13, keys)).toEqual({ type: "use" });
     expect(getInventoryKeyAction(88, keys)).toEqual({ type: "drop" });
-    expect(getInventoryKeyAction(16, keys)).toEqual({ type: "member" });
+    expect(getInventoryKeyAction(50, keys)).toEqual({ type: "member", index: 1 });
+    expect(getInventoryKeyAction(16, keys)).toBeNull();
     expect(getInventoryKeyAction(27, keys)).toEqual({ type: "close" });
     expect(getInventoryKeyAction(75, keys)).toBeNull();
   });

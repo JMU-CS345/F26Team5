@@ -12,7 +12,9 @@ describe("KeyBindings", function () {
     interact: [70],
     inventory: [73],
     pause: [27],
-    swapCharacter: [16],
+    member1: [49],
+    member2: [50],
+    member3: [51],
     elementalSkill: [69],
     elementalBurst: [81],
     jump: [32]
@@ -67,7 +69,7 @@ describe("KeyBindings", function () {
     expect(classic.getKeyName("interact")).toBe("F");
     expect(classic.getKeyName("jump")).toBe("Space");
     expect(classic.getKeyName("strafe")).toBe("L");
-    expect(classic.getKeyName("swapCharacter")).toBe("Shift");
+    expect(classic.getKeyName("member1")).toBe("1");
     expect(new KeyBindings().getKeyName("pause")).toBe("Esc");
     expect(new KeyBindings().getKeyName("fireUp")).toBe("Up");
   });

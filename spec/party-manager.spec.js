@@ -26,31 +26,28 @@ describe("PartyManager", function () {
     expect(party.active().id).toBe("pyra");
   });
 
-  it("swaps to the next member in turn and then waits out the cooldown", function () {
-    expect(party.swap()).toBe(true);
-    expect(party.active().id).toBe("frost");
-    expect(party.swap()).toBe(false);
-    wait(SWAP_COOLDOWN - 1);
-    expect(party.swap()).toBe(false);
-    wait(1);
-    expect(party.swap()).toBe(true);
+  it("brings out the member asked for and then waits out the cooldown", function () {
+    expect(party.swapTo(2)).toBe(true);
     expect(party.active().id).toBe("volt");
-    wait(SWAP_COOLDOWN);
-    party.swap();
+    expect(party.swapTo(0)).toBe(false);
+    wait(SWAP_COOLDOWN - 1);
+    expect(party.swapTo(0)).toBe(false);
+    wait(1);
+    expect(party.swapTo(0)).toBe(true);
     expect(party.active().id).toBe("pyra");
   });
 
-  it("skips a downed member and will not swap when nobody else stands", function () {
+  it("will not swap to a downed member, the one already out or nobody", function () {
     party.member("frost").health = 0;
-    party.swap();
-    expect(party.active().id).toBe("volt");
-    wait(SWAP_COOLDOWN);
-    party.member("pyra").health = 0;
-    expect(party.swap()).toBe(false);
+    expect(party.swapTo(1)).toBe(false);
+    expect(party.swapTo(0)).toBe(false);
+    expect(party.swapTo(3)).toBe(false);
+    expect(party.active().id).toBe("pyra");
+    expect(party.swapCooldown).toBe(0);
   });
 
   it("brings the next one out when the one out is downed, cooldown or not", function () {
-    party.swap();
+    party.swapTo(1);
     party.active().health = 0;
     expect(party.leaveDowned().id).toBe("frost");
     expect(party.active().id).toBe("volt");
@@ -113,7 +110,7 @@ describe("PartyManager", function () {
     it("keeps position and velocity across a swap, and drops the attack", function () {
       player.vel.set(1, 2);
       player.fire(new p5.Vector(1, 0));
-      expect(player.swapCharacter()).toBe(true);
+      expect(player.swapCharacter(1)).toBe(true);
       expect([player.pos.x, player.pos.y, player.vel.x, player.vel.y]).toEqual([100, 100, 1, 2]);
       expect(player.fireCooldown).toBe(0);
       expect(player.element).toBe("Ice");
@@ -125,7 +122,7 @@ describe("PartyManager", function () {
       const hurt = player.health;
       expect(hurt).toBeLessThan(8);
       expect(player.aura.element).toBe("Electric");
-      player.swapCharacter();
+      player.swapCharacter(1);
       expect(player.health).toBe(10);
       expect(player.aura.element).toBeNull();
       expect(player.party.member("pyra").health).toBe(hurt);
@@ -190,7 +187,7 @@ describe("PartyManager", function () {
     }
     party.addEchoStack();
     expect(party.active().getDamageMultiplier()).toBeGreaterThan(1);
-    party.swap();
+    party.swapTo(1);
     party.addEchoStack();
     expect(party.active().getDamageMultiplier()).toBe(1);
   });

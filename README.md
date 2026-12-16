@@ -37,7 +37,7 @@ The default preset is twin-stick. Keys can be rebound in the settings.
 | Melee (attack the way you face) | none | J |
 | Strafe | none | L |
 | Jump | Space | Space |
-| Swap character | Shift | Shift |
+| Swap character | 1, 2, 3 | 1, 2, 3 |
 | Elemental skill | E | E |
 | Elemental burst (needs energy) | Q | Q |
 | Interact / open | F | F |

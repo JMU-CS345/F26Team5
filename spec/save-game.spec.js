@@ -177,7 +177,7 @@ describe("Saved game", function () {
     player.party.member("frost").equip(createCatalogItem("RelicSkull"));
     player.party.member("volt").health = 0;
     player.party.member("pyra").gainEnergy(12);
-    player.swapCharacter();
+    player.swapCharacter(1);
     player.health = player.maxHealth - 1;
     run.stats.kills = 4;
     run.stats.roomsCleared = 2;

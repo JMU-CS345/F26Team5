@@ -184,13 +184,14 @@ class PartyManager {
     return -1;
   }
 
-  // Brings out the next living member. Returns false during the cooldown or with nobody to swap to.
-  swap() {
-    const next = this.nextLivingIndex();
-    if (this.swapCooldown > 0 || next === -1) {
+  // Brings out the member at index. Returns false during the cooldown, or when there is no such
+  // member, they are down or they are already out.
+  swapTo(index) {
+    const member = this.members[index];
+    if (this.swapCooldown > 0 || !member || member.isDown() || index === this.activeIndex) {
       return false;
     }
-    this.activeIndex = next;
+    this.activeIndex = index;
     this.swapCooldown = SWAP_COOLDOWN;
     return true;
   }

@@ -761,7 +761,7 @@ function drawRunWorld(run, advanceDeathFades) {
 // Draws the HUD, which stays fixed on the screen however the camera moves.
 function drawRunHud(run) {
   const { player, room } = run;
-  drawPartyHud(player, bindings.getKeyName("swapCharacter"));
+  drawPartyHud(player, MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)));
   drawAbilityHud(player, bindings.getKeyName("elementalSkill"),
     bindings.getKeyName("elementalBurst"));
   drawShrineBuff(player);
@@ -952,8 +952,8 @@ function keyPressed() {
       pauseGame();
       return false;
     }
-    if (action === "swapCharacter") {
-      if (run.player.swapCharacter()) {
+    if (MEMBER_ACTIONS.includes(action)) {
+      if (run.player.swapCharacter(MEMBER_ACTIONS.indexOf(action))) {
         gameAudio.playSfx("menu");
       }
       return false;
@@ -1001,7 +1001,7 @@ function handleInventoryKey(keyCode) {
   const inventory = run.player.inventory;
   const member = shownMember();
   if (action.type === "member") {
-    showMember((inventoryMember + 1) % run.player.party.members.length);
+    showMember(action.index);
   } else if (action.type === "move") {
     inventoryCursor = moveInventoryCursor(inventory, member, inventoryCursor, action.dx, action.dy);
     gameAudio.playSfx("menu");

@@ -798,7 +798,7 @@ describe("Charging a shot", function () {
     };
     expect(broken((p) => p.takeDamage(1, right()))).toBe(false);
     expect(broken((p) => p.startFall())).toBe(false);
-    expect(broken((p) => p.swapCharacter())).toBe(false);
+    expect(broken((p) => p.swapCharacter(1))).toBe(false);
     expect(broken((p) => p.takeDamage(999))).toBe(false);
   });
 
@@ -1194,7 +1194,7 @@ describe("Spin attack", function () {
     player.takeDamage(1, right());
     expect(player.isCharging()).toBe(false);
     chargeToFull();
-    player.swapCharacter();
+    player.swapCharacter(0);
     expect(player.isCharging()).toBe(false);
   });
 

@@ -317,8 +317,9 @@ function inventoryContextActionAt(inventory, player, selection, x, y, member) {
 }
 
 // A key while the inventory is open: movement keys or arrows move the cursor, Enter uses the item,
-// X drops it, U levels a relic up, the swap key (Shift) shows the next member and Escape closes. Returns
-// { type: "move", dx, dy }, { type: "use" | "drop" | "level" | "member" | "close" }, or null.
+// X drops it, U levels a relic up, 1 to 3 show that member and Escape closes. Returns
+// { type: "move", dx, dy }, { type: "member", index }, { type: "use" | "drop" | "level" | "close" },
+// or null.
 function getInventoryKeyAction(keyCode, bindings) {
   const action = bindings.getAction(keyCode);
   if (keyCode === 38 || action === "moveUp") {
@@ -342,8 +343,8 @@ function getInventoryKeyAction(keyCode, bindings) {
   if (keyCode === 85) {
     return { type: "level" };
   }
-  if (action === "swapCharacter") {
-    return { type: "member" };
+  if (MEMBER_ACTIONS.includes(action)) {
+    return { type: "member", index: MEMBER_ACTIONS.indexOf(action) };
   }
   if (action === "pause") {
     return { type: "close" };

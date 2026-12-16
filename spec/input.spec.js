@@ -32,7 +32,7 @@ describe("Input through key bindings", function () {
       const player = new Player(50, 50);
       const dir = () => getFireDirection(held(code), bindings, player.facingVector());
       expect(player.fire(dir())).toBeInstanceOf(Projectile);
-      expect(player.swapCharacter()).toBe(true); // to Frost, who has the sword
+      expect(player.swapCharacter(1)).toBe(true); // to Frost, who has the sword
       player.fire(dir());
       expect(player.isSlashing()).toBe(true);
     }

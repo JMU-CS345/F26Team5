@@ -109,10 +109,10 @@ class Player {
     return this.active.weapon;
   }
 
-  // Brings out the next living party member, where this one stands and moving as they were.
+  // Brings out the party member at index, where this one stands and moving as they were.
   // Returns false while dead, falling, held or during the swap cooldown.
-  swapCharacter() {
-    if (this.isDead() || this.isFalling() || this.isStunned() || !this.party.swap()) {
+  swapCharacter(index) {
+    if (this.isDead() || this.isFalling() || this.isStunned() || !this.party.swapTo(index)) {
       return false;
     }
     this.resetAttack();

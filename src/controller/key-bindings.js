@@ -15,7 +15,9 @@ const KEY_PRESETS = Object.freeze({
     interact: [70], // F
     inventory: [73],
     pause: [27],
-    swapCharacter: [16], // Shift
+    member1: [49], // 1
+    member2: [50], // 2
+    member3: [51], // 3
     elementalSkill: [69], // E
     elementalBurst: [81], // Q
     jump: [32] // Space
@@ -32,12 +34,17 @@ const KEY_PRESETS = Object.freeze({
     interact: [70], // F
     inventory: [73],
     pause: [27],
-    swapCharacter: [16], // Shift
+    member1: [49], // 1
+    member2: [50], // 2
+    member3: [51], // 3
     elementalSkill: [69], // E
     elementalBurst: [81], // Q
     jump: [32] // Space
   })
 });
+
+// The party actions, in the order of the party: member1 brings out the first member.
+const MEMBER_ACTIONS = Object.freeze(["member1", "member2", "member3"]);
 
 // How a key that is not a letter is named in a prompt.
 const KEY_NAMES = Object.freeze({

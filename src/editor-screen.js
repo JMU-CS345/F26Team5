@@ -246,8 +246,8 @@ function editorTestKey(key, keyCode) {
     return false;
   }
   const action = bindings.getAction(keyCode);
-  if (action === "swapCharacter") {
-    testRun.player.swapCharacter();
+  if (MEMBER_ACTIONS.includes(action)) {
+    testRun.player.swapCharacter(MEMBER_ACTIONS.indexOf(action));
   } else if (action === "jump") {
     testRun.player.jump();
   } else {

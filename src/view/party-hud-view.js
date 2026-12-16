@@ -120,17 +120,27 @@ function drawPartyCard(player, index) {
   pop();
 }
 
-// The whole party, and the key that swaps.
-function drawPartyHud(player, swapKeyName) {
+// The whole party, each card tagged with the key that brings that member out.
+function drawPartyHud(player, keyNames) {
   for (let i = 0; i < player.party.members.length; i++) {
     drawPartyCard(player, i);
+    const card = partyCardBounds(i);
+    push();
+    noStroke();
+    fill(0, 0, 0, 220);
+    rect(card.x + 4, card.y + 3, 14, 15, 3);
+    fill(255);
+    textAlign(CENTER, CENTER);
+    textSize(11);
+    text(keyNames[i], card.x + 11, card.y + 11);
+    pop();
   }
   push();
   noStroke();
   fill(225);
   textAlign(LEFT, CENTER);
   textSize(14);
-  text("[" + swapKeyName + "] Swap", PARTY_HUD.x, partyHudBottom(player.party) + 14);
+  text("[" + keyNames.join(" ") + "] Swap", PARTY_HUD.x, partyHudBottom(player.party) + 14);
   pop();
 }
 
