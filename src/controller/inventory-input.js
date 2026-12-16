@@ -186,7 +186,9 @@ function inventoryContextActions(inventory, player, selection, member = player.p
       enabled: true
     });
   } else if (item instanceof Consumable) {
-    actions.push({ id: "consume", label: "Consume", enabled: item.canUse(player) });
+    const wait = Math.ceil((player.potionCooldown || 0) / 60);
+    actions.push({ id: "consume", label: wait > 0 ? "Consume (" + wait + "s)" : "Consume",
+      enabled: wait === 0 && item.canUse(player) });
     actions.push({ id: "view", label: "View description", enabled: true });
   } else {
     actions.push({ id: "view", label: "View item info", enabled: true });

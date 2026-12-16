@@ -181,7 +181,7 @@ class PlayerInventory extends Inventory {
       return false;
     }
     const item = matchingSlot._stack.item;
-    if (!item.canUse(target)) {
+    if (!item.canUse(target) || target.potionCooldown > 0) {
       return false;
     }
 
@@ -191,6 +191,9 @@ class PlayerInventory extends Inventory {
       super.remove(item, 1);
       if (!item.applyTo(target)) {
         throw new Error("the consumable effect could not be applied");
+      }
+      if (target.potionCooldown !== undefined) {
+        target.potionCooldown = BALANCE.potionCooldown;
       }
       return true;
     } catch (error) {

@@ -167,10 +167,10 @@ function enemyPower(type, maxHealth = type.maxHealth) {
 }
 
 // The gold one dead enemy pays. rng is a function giving 0 up to 1, so specs can fix the roll.
-function rollGoldDrop(enemy, rng = Math.random) {
+function rollGoldDrop(enemy, rng = Math.random, scale = 1) {
   const table = LOOT_TABLES[enemy.type.lootTable];
   const multiplier = table ? table.goldMultiplier : 1;
-  const base = enemyPower(enemy.type, enemy.maxHealth) * GOLD_PER_POWER * multiplier;
+  const base = enemyPower(enemy.type, enemy.maxHealth) * GOLD_PER_POWER * multiplier * scale;
   const varied = base * (1 - GOLD_VARIANCE + rng() * 2 * GOLD_VARIANCE);
   let amount = Math.max(GOLD_ROUNDING, Math.round(varied / GOLD_ROUNDING) * GOLD_ROUNDING);
   // 5 and 15 cannot be made out of coins (10) and ingots (25): pay the next amount up instead.
@@ -209,7 +209,8 @@ function dropMoneyFor(enemy, room, rng = Math.random) {
   if (enemy.fell) {
     return [];
   }
-  const pieces = makeChange(rollGoldDrop(enemy, rng));
+  const scale = room?.rewardScale ?? 1; // the Skull Domain pays less
+  const pieces = makeChange(rollGoldDrop(enemy, rng, scale));
   const center = dropPoint(enemy, room);
   // The money comes out of the middle of the enemy's body, however tall it is.
   const startHeight = Math.max(MONEY_START_HEIGHT, enemy.z + enemy.height / 2);

@@ -62,7 +62,8 @@ describe("HUD and menu layout", () => {
 
   it("keeps the hotbar on screen and its slots apart", () => {
     const layout = hotbarLayout();
-    const slots = [layout.weapon, layout.skill, layout.burst, ...layout.party, ...layout.quick];
+    const slots = [layout.weapon, layout.skill, layout.burst, ...layout.party, ...layout.quick,
+      layout.dodge];
 
     expect(inside(layout.panel, screen)).toBe(true);
     slots.forEach((slot) => expect(inside(slot, layout.panel)).toBe(true));

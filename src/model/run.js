@@ -317,7 +317,7 @@ class Run {
   loadSpireChamber() {
     this.dungeon = createSpireChamber(this.spire, this.overworld.screenX, this.overworld.screenY);
     Object.assign(this.spire, {
-      room: this.dungeon.start, timeLeft: SPIRE_CHAMBER_FRAMES, result: null
+      room: this.dungeon.start, timeLeft: this.spire.total, result: null
     });
     this.enterRoom(this.dungeon.start);
     this.placePlayer(this.room.getPlayerSpawn());
@@ -752,7 +752,7 @@ class Run {
         continue; // summoned enemies and enemies that blew themselves up do not give rewards
       }
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
-      player.gainXp(xpForEnemy(enemy)); // experience goes straight to the player
+      player.gainXp(xpForEnemy(enemy, room.rewardScale)); // experience goes straight to the player
       room.items.push(...dropGearFor(enemy, this.stage + 1, Math.random, room)); // elites and bosses
     }
     const inFinalRoom = this.inFinalRoom();

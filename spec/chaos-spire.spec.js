@@ -63,18 +63,25 @@ describe("Chaos Spire", function () {
     run.enterSpire(3);
     sitOut(run, WAVE_PAUSE_FRAMES + 1);
     const enemy = run.room.enemies[0];
-    expect(enemy.health).toBe(3 * ENEMY_TYPES[enemy.typeName].maxHealth);
+    expect(enemy.health).toBe(Math.round(2.5 * ENEMY_TYPES[enemy.typeName].maxHealth));
   });
 
   it("gives stars by the time left", function () {
-    const total = SPIRE_CHAMBER_FRAMES;
-    expect(spireStarsForTime(total)).toBe(3);
-    expect(spireStarsForTime(total * 0.6)).toBe(3);
-    expect(spireStarsForTime(total * 0.6 - 1)).toBe(2);
-    expect(spireStarsForTime(total * 0.3)).toBe(2);
-    expect(spireStarsForTime(total * 0.3 - 1)).toBe(1);
-    expect(spireStarsForTime(1)).toBe(1);
-    expect(spireStarsForTime(0)).toBe(0);
+    const total = 100 * 60;
+    expect(spireStarsForTime(total, total)).toBe(3);
+    expect(spireStarsForTime(total * 0.6, total)).toBe(3);
+    expect(spireStarsForTime(total * 0.6 - 1, total)).toBe(2);
+    expect(spireStarsForTime(total * 0.3, total)).toBe(2);
+    expect(spireStarsForTime(total * 0.3 - 1, total)).toBe(1);
+    expect(spireStarsForTime(1, total)).toBe(1);
+    expect(spireStarsForTime(0, total)).toBe(0);
+  });
+
+  it("gives each floor its own clock", function () {
+    expect([1, 2, 3].map(getSpireFrames)).toEqual([5400, 6600, 7800]);
+    const run = makeRun();
+    run.enterSpire(3);
+    expect(run.spire.timeLeft).toBe(7800);
   });
 
   it("keeps only the best total, and hands out each tier once", function () {
@@ -132,7 +139,7 @@ describe("Chaos Spire", function () {
     expect(run.spire).toBeNull();
     expect(run.storyProgress.spire[1]).toBe(3);
     expect(run.enterSpire(1)).toBe(true);
-    expect(run.spire.timeLeft).toBe(SPIRE_CHAMBER_FRAMES);
+    expect(run.spire.timeLeft).toBe(getSpireFrames(run.spire.floor));
   });
 
   it("sends a wiped party back to the entrance", function () {

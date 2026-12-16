@@ -1,5 +1,6 @@
 // The wooden hotbar along the bottom middle: the weapon, skill and burst of the one out, the three
-// party keys and the consumable quick slots. Also the wood boxes the game menu is built from.
+// party keys, the consumable quick slots and the dodge. Also the wood boxes the game menu is built
+// from.
 // Reads the model, never changes it. Load after ui-manager.js, party-hud-view.js and item-view.js.
 
 // A framed wooden box. lit gives it the highlight frame, for what is picked or ready.
@@ -16,12 +17,13 @@ function drawWoodBox(box, lit, fillColor = PALETTE.woodDark) {
 function drawKeycap(box, key) {
   push();
   noStroke();
+  textSize(11);
+  const w = Math.max(15, textWidth(key) + 6); // "Shift" needs more room than a letter
   fill(...PALETTE.parchment);
-  rect(box.x + 2, box.y + 2, 15, 15, 3);
+  rect(box.x + 2, box.y + 2, w, 15, 3);
   fill(...PALETTE.woodDark);
   textAlign(CENTER, CENTER);
-  textSize(11);
-  text(key, box.x + 9.5, box.y + 10);
+  text(key, box.x + 2 + w / 2, box.y + 10);
   pop();
 }
 
@@ -115,7 +117,22 @@ function drawHotbarMember(box, party, index, key) {
   drawKeycap(box, key);
 }
 
-function drawHotbarQuickSlot(box, slot, key) {
+function drawHotbarDodge(box, player, key) {
+  const wait = player.dodgeCooldown;
+  drawWoodBox(box, wait === 0);
+  drawCooldownSweep(box, wait / BALANCE.dodge.cooldown);
+  push();
+  noStroke();
+  fill(255);
+  textAlign(CENTER, CENTER);
+  textSize(12);
+  text("Dodge", box.x + box.w / 2, box.y + box.h / 2 + 8);
+  pop();
+  drawKeycap(box, key);
+}
+
+// potionWait is the frames until the party can drink again.
+function drawHotbarQuickSlot(box, slot, key, potionWait) {
   drawWoodBox(box, false);
   if (slot !== null) {
     drawItemSprite(slot.item, box.x + 9, box.y + 12, 30);
@@ -126,11 +143,21 @@ function drawHotbarQuickSlot(box, slot, key) {
     textSize(14);
     text(slot.quantity, box.x + box.w - 4, box.y + box.h - 3);
     pop();
+    if (potionWait > 0) {
+      drawCooldownSweep(box, potionWait / BALANCE.potionCooldown);
+      push();
+      noStroke();
+      fill(255);
+      textAlign(CENTER, CENTER);
+      textSize(16);
+      text(Math.ceil(potionWait / 60) + "s", box.x + box.w / 2, box.y + box.h / 2);
+      pop();
+    }
   }
   drawKeycap(box, key);
 }
 
-// keys is { members: [..], skill, burst, quick: [..] }, the names to put on the keycaps.
+// keys is { members: [..], skill, burst, dodge, quick: [..] }, the names to put on the keycaps.
 function drawHotbar(player, keys) {
   const layout = hotbarLayout();
   const member = player.active;
@@ -140,5 +167,7 @@ function drawHotbar(player, keys) {
   drawHotbarBurst(layout.burst, member, keys.burst);
   layout.party.forEach((box, i) => drawHotbarMember(box, player.party, i, keys.members[i]));
   const quick = getQuickSlots(player.inventory);
-  layout.quick.forEach((box, i) => drawHotbarQuickSlot(box, quick[i], keys.quick[i]));
+  layout.quick.forEach((box, i) =>
+    drawHotbarQuickSlot(box, quick[i], keys.quick[i], player.potionCooldown));
+  drawHotbarDodge(layout.dodge, player, keys.dodge);
 }

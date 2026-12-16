@@ -65,7 +65,10 @@ class Player {
     this.invulnFrames = 0; // frames left in which hits do nothing
     this.shrineBuff = null; // { kind, frames } while a shrine's boost lasts (dungeon-hazards.js)
     this.dashFrames = 0; // frames left of the Burn Ball charge (the fire sword's dash)
-    this.dashVel = new p5.Vector(0, 0); // pixels per frame while charging
+    this.dashVel = new p5.Vector(0, 0); // pixels per frame while charging or dodging
+    this.dodgeFrames = 0; // frames left in which a dodge keeps every hit off
+    this.dodgeCooldown = 0; // frames until the player can dodge again
+    this.potionCooldown = 0; // frames until anyone in the party can drink again
     this.burnBallAttack = false;
     this.burnBallDashDuration = 0;
     this.burnBallCooldown = 0;
@@ -386,6 +389,43 @@ class Player {
 
   isDashing() {
     return this.dashFrames > 0;
+  }
+
+  isDodging() {
+    return this.dodgeFrames > 0;
+  }
+
+  // A quick move toward dir (the way the player faces when dir is zero) that no hit can touch. It
+  // breaks off a swing or a charge. Returns false while it is cooling down, while already dashing,
+  // or while the player is stunned, shoved, in the air, dead or falling.
+  dodge(dir) {
+    if (this.dodgeCooldown > 0 || this.isDashing() || this.isStunned() || this.isDead()
+        || this.isFalling() || this.isAirborne() || this.isKnockedBack()) {
+      return false;
+    }
+    if (this.isSpinning()) {
+      this.facing = this.spinStart;
+    }
+    const { speed, frames, iframes, cooldown } = BALANCE.dodge;
+    if (dir.magSq() > 0) {
+      // hypnosis reverses this key as it does the walk keys
+      const way = this.isHypnotized() ? dir.copy().mult(-1) : dir.copy();
+      this.faceToward(way);
+      this.dashVel = way.setMag(speed);
+    } else {
+      this.dashVel = this.facingVector().mult(speed);
+    }
+    this.dashFrames = frames;
+    this.dodgeFrames = iframes;
+    this.dodgeCooldown = cooldown;
+    this.invulnFrames = Math.max(this.invulnFrames, iframes);
+    this.burnBallAttack = false;
+    this.slashFrames = 0;
+    this.swingBuffer = 0;
+    this.comboTimer = 0;
+    this.swordCharge = 0;
+    this.cancelCharge();
+    return true;
   }
 
   // Sets facing from a direction vector. On an exact diagonal, faces up/down.
@@ -805,7 +845,7 @@ class Player {
   // in the middle of a sword swing.
   canJump() {
     return !this.isStunned() && !this.isDead() && !this.isFalling() && !this.isKnockedBack()
-      && !this.isSlashing() && !this.isAirborne();
+      && !this.isSlashing() && !this.isAirborne() && !this.isDodging();
   }
 
   // Starts a jump. Returns false when the player cannot jump right now.
@@ -829,6 +869,7 @@ class Player {
     this.swordCharge = 0;
     this.swingBuffer = 0;
     this.dashFrames = 0;
+    this.dodgeFrames = 0;
     this.burnBallAttack = false;
     this.fallFrames = 1;
     this.z = 0;
@@ -883,6 +924,15 @@ class Player {
     }
     if (this.burnBallCooldown > 0) {
       this.burnBallCooldown--;
+    }
+    if (this.dodgeFrames > 0) {
+      this.dodgeFrames--;
+    }
+    if (this.dodgeCooldown > 0) {
+      this.dodgeCooldown--;
+    }
+    if (this.potionCooldown > 0) {
+      this.potionCooldown--;
     }
     if (this.dashFrames > 0) {
       if (room) {

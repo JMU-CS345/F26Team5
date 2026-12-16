@@ -230,8 +230,8 @@ function endEditorTest() {
   clearDyingEnemies();
 }
 
-// The keys of Play Test: Esc goes back to the editor, Enter tries again after dying, and the swap
-// and jump keys work as in the game.
+// The keys of Play Test: Esc goes back to the editor, Enter tries again after dying, and the swap,
+// jump and dodge keys work as in the game.
 function editorTestKey(key, keyCode) {
   const testRun = editorTest.run;
   if (keyCode === 9) {
@@ -253,6 +253,8 @@ function editorTestKey(key, keyCode) {
     testRun.player.swapCharacter(MEMBER_ACTIONS.indexOf(action));
   } else if (action === "jump") {
     testRun.player.jump();
+  } else if (action === "dodge") {
+    testRun.player.dodge(getMoveDirection(keyIsDown, bindings));
   } else {
     return false;
   }

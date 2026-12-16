@@ -4,7 +4,6 @@
 // reward once. No p5 drawing calls.
 // Load after wave-system.js, artifact-system.js and dungeon-generator.js.
 
-const SPIRE_CHAMBER_FRAMES = 90 * 60;
 const SPIRE_CHAMBERS = 3; // on every floor
 const SPIRE_RESULT_FRAMES = 180; // how long a chamber's result stays up
 const SPIRE_MAX_STARS = SPIRE_CHAMBERS * 3;
@@ -21,7 +20,8 @@ const SPIRE_TIERS = Object.freeze([
 // Each floor: how tough its enemies are, and the three waves of each of its chambers.
 const SPIRE_FLOORS = Object.freeze([
   {
-    healthScale: 1.5,
+    healthScale: BALANCE.spire[0].healthScale,
+    seconds: BALANCE.spire[0].seconds,
     chambers: [
       [["Jelly", "Jelly", "Jelly"], ["Ghoul", "Ghoul", "Bat", "Bat"],
         ["Ghoul", "Ghoul", "Skeleton", "Skeleton"]],
@@ -32,7 +32,8 @@ const SPIRE_FLOORS = Object.freeze([
     ]
   },
   {
-    healthScale: 2.25,
+    healthScale: BALANCE.spire[1].healthScale,
+    seconds: BALANCE.spire[1].seconds,
     chambers: [
       [["Ghoul", "Ghoul", "Ghoul"], ["MetalJelly", "MetalJelly", "Bat", "Bat", "Bat"],
         ["PeeperJr", "PeeperJr", "Skeleton", "Skeleton"]],
@@ -43,7 +44,8 @@ const SPIRE_FLOORS = Object.freeze([
     ]
   },
   {
-    healthScale: 3,
+    healthScale: BALANCE.spire[2].healthScale,
+    seconds: BALANCE.spire[2].seconds,
     chambers: [
       [["Skeleton", "Skeleton", "SparkBark", "SparkBark"],
         ["ShadowWizardPurple", "ShadowWizardPurple", "Ghoul", "Ghoul"],
@@ -97,15 +99,21 @@ class SpireAttempt {
     this.chamber = 0; // 0 up
     this.stars = 0; // won so far in this climb
     this.room = null;
-    this.timeLeft = SPIRE_CHAMBER_FRAMES;
+    this.total = getSpireFrames(floor); // each chamber's clock
+    this.timeLeft = this.total;
     this.result = null; // { stars, reward } once the chamber is over; 0 stars means time ran out
     this.resultTimer = 0;
   }
 }
 
+// How long each chamber of a floor allows, in frames.
+function getSpireFrames(floor) {
+  return SPIRE_FLOORS[floor - 1].seconds * 60;
+}
+
 // The stars for beating a chamber with this long to go: 3 with 60% of the time left, 2 with 30%,
 // 1 with any at all.
-function spireStarsForTime(framesLeft, total = SPIRE_CHAMBER_FRAMES) {
+function spireStarsForTime(framesLeft, total) {
   if (framesLeft <= 0) {
     return 0;
   }
@@ -193,7 +201,7 @@ function updateSpire(run) {
     return;
   }
   if (attempt.room.isBeaten()) {
-    const stars = spireStarsForTime(attempt.timeLeft);
+    const stars = spireStarsForTime(attempt.timeLeft, attempt.total);
     attempt.stars += stars;
     const tiers = recordSpireStars(run.storyProgress, attempt.floor, attempt.stars);
     attempt.result = { stars, reward: paySpireRewards(run, attempt.floor, tiers) };

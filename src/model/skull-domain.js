@@ -142,6 +142,7 @@ class SkullRoom extends WaveRoom {
   constructor(x, y, def) {
     super(x, y, parseRoomTemplate(def.template), def.waves, def.spots);
     this.healthScale = def.healthScale;
+    this.rewardScale = BALANCE.skullRewardScale;
     this.tileTint = SKULL_TINT;
     this.chestSpot = def.chest || null;
   }

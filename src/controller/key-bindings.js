@@ -23,7 +23,8 @@ const KEY_PRESETS = Object.freeze({
     quick3: [54], // 6
     elementalSkill: [69], // E
     elementalBurst: [81], // Q
-    jump: [32] // Space
+    jump: [32], // Space
+    dodge: [16] // Shift
   }),
   twinStick: Object.freeze({
     moveUp: [87],
@@ -45,7 +46,8 @@ const KEY_PRESETS = Object.freeze({
     quick3: [54], // 6
     elementalSkill: [69], // E
     elementalBurst: [81], // Q
-    jump: [32] // Space
+    jump: [32], // Space
+    dodge: [16] // Shift
   })
 });
 

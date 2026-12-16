@@ -8,6 +8,9 @@ function projectileHitsPlayer(projectile, player) {
   if (player.isDead() || player.isFalling() || !projectile.alive) {
     return false;
   }
+  if (player.isDodging()) {
+    return false; // shots fly on past a dodge, hypnosis rings too
+  }
   if (typeof projectile.canHurt === "function" && !projectile.canHurt()) {
     return false; // a lightning strike that is only warning yet
   }

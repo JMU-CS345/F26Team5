@@ -816,6 +816,7 @@ function drawRunHud(run) {
       members: MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)),
       skill: bindings.getKeyName("elementalSkill"),
       burst: bindings.getKeyName("elementalBurst"),
+      dodge: bindings.getKeyName("dodge"),
       quick: QUICK_ACTIONS.map((a) => bindings.getKeyName(a))
     });
     pop();
@@ -1009,6 +1010,12 @@ function keyPressed() {
     if (action === "jump") {
       if (!activeDialogue.isActive()) {
         run.player.jump();
+      }
+      return false;
+    }
+    if (action === "dodge") {
+      if (!activeDialogue.isActive() && run.player.dodge(getMoveDirection(keyIsDown, bindings))) {
+        gameAudio.playSfx("swing");
       }
       return false;
     }
