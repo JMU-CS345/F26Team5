@@ -94,11 +94,14 @@ function saveCurrentProfile() {
   saveProfile(game.profile, getBrowserStorage());
 }
 
-// Saves after the player has walked into an overworld (see Run.autosavePending).
+// Saves when the run asks for it (see Run.autosavePending). It waits while the party is down.
 function autosave() {
-  if (run.autosavePending) {
-    run.autosavePending = false;
-    saveGame(getBrowserStorage(), run);
+  if (!run.autosavePending || run.player.isDead()) {
+    return;
+  }
+  run.autosavePending = false;
+  saveGame(getBrowserStorage(), run);
+  if (run.inOverworld()) {
     releaseRoomGraphics(overworlds); // the domain is built new each time, so drop its old pictures
   }
 }
@@ -202,7 +205,7 @@ function openGameMenu(tab) {
   debugMenu.close();
   clearInventoryUiState();
   const canSave = canSaveRun(run);
-  pauseMessage = canSave ? "" : "You can save in the overworld or in a house.";
+  pauseMessage = canSave ? "" : "The game saves by itself in here.";
   pauseMenu = buildPauseMenu({
     resume: closeGameMenu,
     save: () => {
@@ -304,7 +307,7 @@ function openNearbyChest() {
   if (!chest) {
     return false;
   }
-  if (!chest.open(run)) {
+  if (!run.openChest(chest)) {
     gameAudio.playSfx("menu"); // locked, and no key for it
     return true;
   }
@@ -338,6 +341,7 @@ function interact() {
       return true;
     }
     recordFoundItem(run.stats, drop.item);
+    run.autosavePending = true;
     gameAudio.playSfx("pickup");
     return true;
   }
@@ -1088,7 +1092,10 @@ function handleInventoryKey(keyCode) {
     useInventorySlot(inventory, run.player, inventoryCursorSlot(inventory, member, ui.cursor),
       member);
   } else if (action.type === "level") {
-    inventory.levelArtifact(inventoryCursorSlot(inventory, member, ui.cursor).item, member);
+    if (inventory.levelArtifact(inventoryCursorSlot(inventory, member, ui.cursor).item, member)) {
+      run.autosavePending = true;
+      autosave(); // now, because the world is on hold in the menu
+    }
   } else {
     dropInventorySlot(inventory, run.player, run.room,
       inventoryCursorSlot(inventory, member, ui.cursor), member);
@@ -1186,6 +1193,10 @@ function mousePressed() {
       shownMember()
     );
     inventoryInfoLines = result.infoLines;
+    if (result.success && contextAction.id === "level") {
+      run.autosavePending = true;
+      autosave();
+    }
     if (result.success && contextAction.id !== "view") {
       inventorySelection = null;
     }

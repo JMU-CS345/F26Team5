@@ -30,6 +30,7 @@ function nearestEnemy(enemies, shot) {
 }
 
 const RUN_WIN_DELAY = 150; // frames between the Archmage dying and the portal opening
+const RESTORED_CHEST_FRAMES = 1000000; // far past a chest's opening animation
 
 // Creates the children of an enemy that splits on death. Hopping minions leap away from the spot
 // where it fell; other minions use the regular harmless spawn-in.
@@ -92,7 +93,9 @@ class Run {
     this.storyProgress = { bossesBeaten: [], mainRunCleared: false, spire: {} };
     this.unlockedRegions = [0]; // the overworlds the waypoints can travel to, by index
     this.waypoint = 0; // the region whose waypoint a wiped player comes back to
-    this.autosavePending = false; // set on entering an overworld; the sketch saves and clears it
+    this.autosavePending = false; // set when something worth keeping happens; the sketch saves
+    this.openedChests = []; // chests the save says are opened, by name (see lastingRooms)
+    this.takenKeys = []; // keys picked up off dungeon floors, by name, so a load does not remake them
     this.completionPending = false; // the main run was just cleared and its screen is still to show
     this.spire = null; // the Chaos Spire climb in progress (chaos-spire.js)
     this.enterRoom(this.overworld || dungeon.start);
@@ -145,6 +148,98 @@ class Run {
       this.storyProgress.bossesBeaten.push(region);
     }
     this.unlockRegion(region + 1);
+  }
+
+  // The rooms that last as long as the run, as [name, room]: the overworlds, their houses and
+  // every dungeon walked into. A room has the same name after a load, so a save can point at it.
+  lastingRooms() {
+    const rooms = [];
+    for (const overworld of this.overworlds) {
+      rooms.push([overworld.id, overworld]);
+      for (const house of overworld.houses) {
+        rooms.push([overworld.id + "/" + house.id, house]);
+      }
+    }
+    for (const [key, dungeon] of this.dungeons) {
+      rooms.push(...dungeon.rooms.map((room) => [key + "/" + room.id, room]));
+    }
+    return rooms;
+  }
+
+  // The names of every chest that has been opened, before the last load or since.
+  spentChests() {
+    const names = new Set(this.openedChests);
+    for (const [name, room] of this.lastingRooms()) {
+      room.chests.forEach((chest, i) => {
+        if (chest.opened) {
+          names.add(name + "#" + i);
+        }
+      });
+    }
+    return [...names];
+  }
+
+  // Puts a freshly built room back the way the save left it: opened chests stay open, and a key
+  // already picked up is not there again.
+  restoreRoom(name, room) {
+    room.chests.forEach((chest, i) => {
+      if (this.openedChests.includes(name + "#" + i)) {
+        chest.opened = true;
+        chest.openFrames = RESTORED_CHEST_FRAMES;
+      }
+    });
+    for (const drop of room.items) {
+      if (drop.item instanceof Key) {
+        drop.keyName = name + ":" + drop.item.color;
+      }
+    }
+    room.items = room.items.filter((drop) => !this.takenKeys.includes(drop.keyName));
+  }
+
+  // A dungeon built for the first time since the run started or was loaded. A boss beaten before
+  // the load stays dead, so its loot cannot be had again, and the door onward is open.
+  restoreDungeon(key, dungeon) {
+    for (const room of dungeon.rooms) {
+      this.restoreRoom(key + "/" + room.id, room);
+    }
+    if (dungeon.boss && this.storyProgress.bossesBeaten.includes(this.stage)) {
+      dungeon.boss.spawned = true;
+      dungeon.boss.bossDefeated = true;
+      dungeon.boss.onClear();
+    }
+  }
+
+  // The rewards lying on the floor, which a load would otherwise lose: gold, gear from chests and
+  // bosses, and keys thrown down. Gear the player threw down stays thrown away.
+  unclaimedLoot() {
+    const rooms = new Set(this.lastingRooms().map(([, room]) => room));
+    for (const room of [this.finalRoom, ...(this.dungeon ? this.dungeon.rooms : [])]) {
+      if (room) {
+        rooms.add(room);
+      }
+    }
+    let gold = 0;
+    const items = [];
+    for (const room of rooms) {
+      for (const drop of room.items) {
+        if (drop.item instanceof Gold) {
+          gold += drop.quantity;
+        } else if (drop.item instanceof Key ? drop.discarded
+          : drop.collectible === false && !drop.discarded) {
+          items.push(drop.item);
+        }
+      }
+    }
+    return { gold, items };
+  }
+
+  // Opens a chest, when the player can. Returns whether it opened.
+  openChest(chest) {
+    if (!chest.open(this)) {
+      return false;
+    }
+    this.autosavePending = true;
+    return true;
   }
 
   // One row per region, for the waypoint's travel menu.
@@ -246,10 +341,10 @@ class Run {
     }
     room.onEnter();
     room.startEnemyDelay(); // enemies by the door hold still a moment, so they cannot hit on arrival
+    this.autosavePending = true;
     if (room.isOverworld) {
       this.unlockRegion(room.index);
       this.waypoint = room.index; // the last waypoint is the one of the last region walked into
-      this.autosavePending = true;
     }
   }
 
@@ -279,6 +374,7 @@ class Run {
       }
       dungeon = this.dungeonFactory(entrance, this.overworld, this.dungeonSeeds[this.stage]);
       this.dungeons.set(key, dungeon);
+      this.restoreDungeon(key, dungeon);
     }
     this.overworldReturn = this.overworld.getEntranceLanding(entrance);
     this.dungeon = dungeon;
@@ -607,6 +703,10 @@ class Run {
     for (const drop of pickupItemDrops(player, room)) {
       recordFoundItem(this.stats, drop.item);
       this.sounds.push("pickup");
+      if (drop.keyName) {
+        this.takenKeys.push(drop.keyName);
+      }
+      this.autosavePending = true;
     }
 
     if (!player.isDead()) {
@@ -756,8 +856,15 @@ class Run {
       room.items.push(...dropGearFor(enemy, this.stage + 1, Math.random, room)); // elites and bosses
     }
     const inFinalRoom = this.inFinalRoom();
-    if (findDeadBosses(dead).some((boss) => !inFinalRoom || boss.typeName === FINAL_BOSS_TYPE)) {
+    const deadBosses = findDeadBosses(dead);
+    // Recorded on the kill, not on the way through the door, so quitting here keeps it.
+    if (deadBosses.length > 0 && this.dungeon !== null && room.role === "boss"
+        && !room.enemies.some((e) => e.type.boss && !e.isDead())) {
+      this.recordBossBeaten(this.stage);
+    }
+    if (deadBosses.some((boss) => !inFinalRoom || boss.typeName === FINAL_BOSS_TYPE)) {
       room.bossDefeated = true;
+      this.autosavePending = true;
       if (inFinalRoom) {
         if (!this.storyProgress.mainRunCleared) {
           this.storyProgress.mainRunCleared = true;
@@ -791,7 +898,11 @@ class Run {
         this.stats.roomsCleared++; // rooms that never had enemies do not count
       }
     }
+    const spireResult = this.spire?.result;
     updateSpire(this);
+    if (this.spire?.result && !spireResult) {
+      this.autosavePending = true; // the chamber's stars and rewards
+    }
     return dead;
   }
 }

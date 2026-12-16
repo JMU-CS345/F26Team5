@@ -43,11 +43,12 @@ describe("Persistent world", function () {
     expect(run.storyProgress).toEqual({ bossesBeaten: [], mainRunCleared: false, spire: {} });
   });
 
-  it("asks for an autosave on walking into an overworld, not into a dungeon", function () {
+  it("asks for an autosave on every change of room", function () {
     expect(run.autosavePending).toBe(true);
     run.autosavePending = false;
     run.enterDungeon(worlds[0].entrances[0]);
-    expect(run.autosavePending).toBe(false);
+    expect(run.autosavePending).toBe(true);
+    run.autosavePending = false;
     run.leaveDungeon();
     expect(run.autosavePending).toBe(true);
   });

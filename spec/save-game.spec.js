@@ -314,13 +314,19 @@ describe("Saved game", function () {
     expect(() => deleteSave(null)).not.toThrow();
   });
 
-  it("will not save in a dungeon, or once the player is dead", function () {
+  it("saves in a dungeon at the last waypoint, though not from the pause menu", function () {
     run.enterDungeon(run.overworld.entrances[0]);
     expect(canSaveRun(run)).toBe(false);
-    expect(saveGame(storage, run)).toBe(false);
-    expect(storage.data[SAVE_KEY]).toBeUndefined();
 
-    run = makeRun();
+    const loaded = saveAndLoad();
+    expect(loaded.inOverworld()).toBe(true);
+    const spot = loaded.overworld.getWaypointSpot();
+    expect(loaded.player.getCenter().x).toBeCloseTo(spot.x);
+    expect(loaded.player.getCenter().y).toBeCloseTo(spot.y);
+    expect(loaded.entrySpot).toEqual(spot);
+  });
+
+  it("will not save once the player is dead", function () {
     loneMember(run.player).health = 0;
     expect(saveGame(storage, run)).toBe(false);
     expect(hasSave(storage)).toBe(false);
@@ -381,5 +387,337 @@ describe("Saved game", function () {
     storage.setItem(SAVE_KEY, "{nope");
     expect(loadSave(storage)).toBeNull();
     expect(hasSave(storage)).toBe(false);
+  });
+});
+
+// What is kept from the moment it happens, not only on reaching the overworld, and how older saves
+// are converted.
+describe("Saving everything", function () {
+  let storage;
+  let run;
+
+  const idle = { move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) };
+  const frame = () => run.update(idle);
+  const factory = (entrance, overworld, seed) =>
+    generateDungeonFor(overworld.index, { seed, screenX: 320, screenY: 160 });
+
+  // A version 3 save exactly as the game before version 4 wrote it.
+  const VERSION_3_SAVE = [
+    '{"version":3,"stage":0,"house":null,"player":{"x":800,"y":960,"facing":"down",',
+    '"modelName":"Tall","appearance":{"body":"#f0d0b0","eyes":"#0078f8","shirt":"#0058f8",',
+    '"pants":"#503000"}},"party":{"active":0,"members":[{"id":"pyra","health":8,"energy":0,',
+    '"weapon":{"kind":"weapon","name":"Fireballer"},"artifacts":{"trowel":null,"brush":null,',
+    '"lantern":null,"skull":null}},{"id":"frost","health":10,"energy":0,',
+    '"weapon":{"kind":"weapon","name":"DefaultSword"},"artifacts":{"trowel":null,"brush":null,',
+    '"lantern":null,"skull":null}},{"id":"volt","health":8,"energy":0,',
+    '"weapon":{"kind":"weapon","name":"Dreamcatcher"},"artifacts":{"trowel":null,"brush":null,',
+    '"lantern":null,"skull":null}}]},"entrySpot":{"x":808,"y":968},"houseReturn":null,',
+    '"bag":[{"item":{"kind":"consumable","id":"health-potion","name":"Small Health Potion",',
+    '"value":0,"maxStackSize":5,"healthRestore":2,"description":"A small restorative potion."},',
+    '"quantity":2},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],',
+    '"gold":120,"dungeonSeeds":[1878366266,4160515083,1786934273],',
+    '"storyProgress":{"bossesBeaten":[0],"mainRunCleared":false,"spire":{}},',
+    '"unlockedRegions":[0,1],"waypoint":0,"chestsSinceRare":0,"stats":{"roomsCleared":0,',
+    '"kills":7,"bestItem":null},"talked":[]}'
+  ].join("");
+
+  function makeStorage() {
+    const data = {};
+    return {
+      data,
+      getItem: (key) => (Object.hasOwn(data, key) ? data[key] : null),
+      setItem: (key, value) => {
+        data[key] = value;
+      }
+    };
+  }
+
+  const reload = () => runFromSave(loadSave(storage), createOverworlds(320, 160), factory);
+
+  // Saves, "quits" and continues.
+  function quitAndContinue() {
+    expect(saveGame(storage, run)).toBe(true);
+    run = reload();
+    expect(run).not.toBeNull();
+  }
+
+  function enterFirstDungeon() {
+    expect(run.enterDungeon(run.overworld.entrances[0])).toBe(true);
+    return run.dungeon;
+  }
+
+  function goTo(room) {
+    run.enterRoom(room);
+    run.placePlayer(room.getPlayerSpawn());
+  }
+
+  // A room of the dungeon with a chest, and the chest, with its key in the bag if it needs one.
+  function findChest(dungeon) {
+    const room = dungeon.rooms.find((r) => r.chests.length > 0);
+    const chest = room.chests[0];
+    if (chest.isLocked()) {
+      run.player.inventory.add(createKey(chest.lockColor));
+    }
+    return { room, chest };
+  }
+
+  function findKey(dungeon) {
+    const room = dungeon.rooms.find((r) => r.items.some((d) => d.item instanceof Key));
+    const drop = room && room.items.find((d) => d.item instanceof Key);
+    return { room, drop };
+  }
+
+  const keysHeld = () => run.player.inventory.slots.filter(
+    (slot) => !slot.empty && slot.inspect().item instanceof Key).length;
+
+  // Walks the player onto a key lying in the current room.
+  function pickUp(drop) {
+    run.player.pos.set(drop.x, drop.y);
+    pickupOnly(drop);
+  }
+
+  // One frame with no enemies to get in the way.
+  function pickupOnly() {
+    run.room.enemies = [];
+    frame();
+  }
+
+  beforeEach(function () {
+    storage = makeStorage();
+    run = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), createOverworlds(320, 160),
+      factory, new FinalRoom(320, 160));
+    run.dungeonSeeds = [20, 21, 22]; // the same dungeons every time
+  });
+
+  function killBoss() {
+    const dungeon = enterFirstDungeon();
+    goTo(dungeon.boss);
+    run.autosavePending = false;
+    for (const enemy of dungeon.boss.enemies.filter((e) => e.type.boss)) {
+      enemy.health = 0;
+    }
+    frame();
+  }
+
+  it("records a boss on the kill and asks for a save, before the onward door", function () {
+    killBoss();
+    expect(run.storyProgress.bossesBeaten).toEqual([0]);
+    expect(run.unlockedRegions).toEqual([0, 1]);
+    expect(run.autosavePending).toBe(true);
+  });
+
+  it("keeps a boss beaten after a quit, with the next region and the door open", function () {
+    killBoss();
+    quitAndContinue();
+    expect(run.storyProgress.bossesBeaten).toEqual([0]);
+
+    const dungeon = enterFirstDungeon();
+    goTo(dungeon.boss);
+    expect(dungeon.boss.enemies.length).toBe(0);
+    expect(dungeon.boss.cleared).toBe(true);
+    expect(run.advance()).toBe(true);
+    expect(run.stage).toBe(1);
+
+    quitAndContinue();
+    expect(run.travelTo(0)).toBe(true);
+    expect(run.travelTo(1)).toBe(true);
+  });
+
+  // Opened chests and taken keys are named by room and place, so this has to hold.
+  it("builds the same chests and keys from the same seed", function () {
+    const contents = (stage) => generateDungeonFor(stage, { seed: 20, screenX: 320, screenY: 160 })
+      .rooms.map((room) => ({
+        chests: room.chests.map((c) => [c.x, c.y, c.lockColor]),
+        keys: room.items.filter((d) => d.item instanceof Key).map((d) => [d.x, d.y, d.item.color])
+      }));
+    for (let stage = 0; stage < DUNGEON_DEFINITIONS.length; stage++) {
+      expect(contents(stage)).toEqual(contents(stage));
+    }
+  });
+
+  it("keeps a chest shut for good once opened, and the loot left on the floor", function () {
+    const { room, chest } = findChest(enterFirstDungeon());
+    goTo(room);
+    run.autosavePending = false;
+    expect(run.openChest(chest)).toBe(true);
+    expect(run.autosavePending).toBe(true);
+    const gear = room.items.filter((d) => !(d.item instanceof Gold)).map((d) => d.item.name);
+    const gold = room.items.filter((d) => d.item instanceof Gold)
+      .reduce((sum, d) => sum + d.quantity, 0);
+    expect(gear.length).toBe(2);
+    expect(gold).toBeGreaterThan(0);
+
+    quitAndContinue();
+    expect(run.player.inventory.gold).toBe(gold);
+    const bag = run.player.inventory.slots.filter((s) => !s.empty)
+      .map((s) => s.inspect().item.name);
+    expect(bag.sort()).toEqual(gear.sort());
+
+    const again = findChestAt(enterFirstDungeon(), room.id);
+    expect(again.opened).toBe(true);
+    expect(again.open(run)).toBe(false);
+
+    // and again, after another quit, with nothing doubled
+    quitAndContinue();
+    expect(run.player.inventory.gold).toBe(gold);
+    expect(run.player.inventory.slots.filter((s) => !s.empty).length).toBe(2);
+    expect(findChestAt(enterFirstDungeon(), room.id).opened).toBe(true);
+  });
+
+  function findChestAt(dungeon, roomId) {
+    return dungeon.rooms[roomId].chests[0];
+  }
+
+  it("keeps a chest opened after the party has walked out and reloaded", function () {
+    const { room, chest } = findChest(enterFirstDungeon());
+    goTo(room);
+    run.openChest(chest);
+    run.leaveDungeon();
+    quitAndContinue();
+    expect(findChestAt(enterFirstDungeon(), room.id).opened).toBe(true);
+  });
+
+  it("does not leave a key that was picked up there again", function () {
+    const { room, drop } = findKey(enterFirstDungeon());
+    goTo(room);
+    run.autosavePending = false;
+    pickUp(drop);
+    expect(keysHeld()).toBe(1);
+    expect(run.autosavePending).toBe(true);
+
+    quitAndContinue();
+    expect(keysHeld()).toBe(1);
+    expect(findKey(enterFirstDungeon()).drop).toBeUndefined();
+  });
+
+  it("gives back a key thrown down in a dungeon", function () {
+    const { room, drop } = findKey(enterFirstDungeon());
+    goTo(room);
+    pickUp(drop);
+    const inventory = run.player.inventory;
+    const slot = inventory.slots.map((s) => s.inspect())
+      .find((held) => held && held.item instanceof Key);
+    dropInventorySlot(inventory, run.player, run.room,
+      { item: slot.item, quantity: 1, kind: "bag" });
+    expect(keysHeld()).toBe(0);
+
+    quitAndContinue();
+    expect(keysHeld()).toBe(1);
+  });
+
+  it("does not give back gear the player threw down", function () {
+    const inventory = run.player.inventory;
+    const rolled = generateWeapon(createRng(5), { depth: 3, source: "chest" });
+    inventory.add(rolled);
+    dropInventorySlot(inventory, run.player, run.room, { item: rolled, quantity: 1, kind: "bag" });
+    quitAndContinue();
+    expect(run.player.inventory.slots.every((s) => s.empty)).toBe(true);
+  });
+
+  it("leaves loot at the player's feet when the bag is full, and keeps it", function () {
+    const { room, chest } = findChest(enterFirstDungeon());
+    goTo(room);
+    run.openChest(chest);
+    for (let i = 0; i < PLAYER_BAG_SIZE; i++) {
+      run.player.inventory.add(createCatalogItem("RelicSkull"));
+    }
+    quitAndContinue();
+    const waiting = () => run.room.items.filter((d) => !(d.item instanceof Gold));
+    expect(waiting().length).toBe(2);
+    quitAndContinue();
+    expect(waiting().length).toBe(2);
+  });
+
+  it("keeps money and pickups from the frame they are picked up", function () {
+    enterFirstDungeon();
+    goTo(run.dungeon.start);
+    run.autosavePending = false;
+    const center = run.player.getCenter();
+    run.room.items.push(new MoneyDrop(center.x - 4, center.y - 4, "coin"));
+    frame();
+    expect(run.player.inventory.gold).toBe(10);
+    expect(run.autosavePending).toBe(true);
+    quitAndContinue();
+    expect(run.player.inventory.gold).toBe(10);
+  });
+
+  it("asks for a save when a Spire chamber is beaten", function () {
+    run.storyProgress.mainRunCleared = true;
+    expect(run.enterSpire(1)).toBe(true);
+    run.autosavePending = false;
+    run.spire.room.enemies = [];
+    run.spire.room.isBeaten = () => true;
+    frame();
+    expect(run.spire.result).not.toBeNull();
+    expect(run.autosavePending).toBe(true);
+    quitAndContinue();
+    expect(getSpireStars(run.storyProgress, 1)).toBeGreaterThan(0);
+  });
+
+  it("remembers that the completion screen is still to come", function () {
+    run.storyProgress.mainRunCleared = true;
+    run.completionPending = true;
+    quitAndContinue();
+    expect(run.completionPending).toBe(true);
+  });
+
+  it("never writes over a good save with one that would not load", function () {
+    expect(saveGame(storage, run)).toBe(true);
+    const good = storage.data[SAVE_KEY];
+    run.chestsSinceRare = -1;
+    expect(saveGame(storage, run)).toBe(false);
+    expect(storage.data[SAVE_KEY]).toBe(good);
+  });
+
+  it("stamps the time it was written", function () {
+    const before = Date.now();
+    expect(saveGame(storage, run)).toBe(true);
+    expect(loadSave(storage).updatedAt).toBeGreaterThanOrEqual(before);
+    expect(runToSave(run, 1234).updatedAt).toBe(1234);
+  });
+
+  it("tells listeners about each save that was written, and only those", function () {
+    const heard = [];
+    spyOn(console, "warn");
+    const stopBad = onGameSaved(() => {
+      throw new Error("offline");
+    });
+    const stop = onGameSaved((data) => heard.push(data));
+    expect(saveGame(storage, run)).toBe(true);
+    expect(heard).toEqual([JSON.parse(storage.data[SAVE_KEY])]);
+    expect(saveGame(null, run)).toBe(false);
+    loneMember(run.player).health = 0;
+    expect(saveGame(storage, run)).toBe(false);
+    expect(heard.length).toBe(1);
+    stop();
+    stopBad();
+    run.player.party.restore();
+    saveGame(storage, run);
+    expect(heard.length).toBe(1);
+  });
+
+  it("converts a version 3 save, without changing the one given", function () {
+    const old = JSON.parse(VERSION_3_SAVE);
+    const converted = migrateSave(old);
+    expect(converted.version).toBe(SAVE_VERSION);
+    expect(converted.updatedAt).toBe(0);
+    expect(old).toEqual(JSON.parse(VERSION_3_SAVE));
+    expect(validateSave(converted)).toBe(true);
+
+    storage.setItem(SAVE_KEY, VERSION_3_SAVE);
+    expect(hasSave(storage)).toBe(true);
+    run = reload();
+    expect(run.player.inventory.gold).toBe(120);
+    expect(run.stats.kills).toBe(7);
+    expect(run.storyProgress.bossesBeaten).toEqual([0]);
+    expect(run.travelTo(1)).toBe(true);
+    expect(runFromSave(old, createOverworlds(320, 160))).not.toBeNull();
+  });
+
+  it("has no way to convert what is not a save, or one from a newer game", function () {
+    for (const data of [null, 3, [], {}, { version: 2 }, { version: "3" },
+      { version: SAVE_VERSION + 1 }]) {
+      expect(migrateSave(data)).withContext(JSON.stringify(data)).toBeNull();
+    }
   });
 });

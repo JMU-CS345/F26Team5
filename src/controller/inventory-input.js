@@ -430,6 +430,7 @@ function dropInventorySlot(inventory, player, room, slot, member = player.party.
     quantity
   );
   drop.heldBack = true; // or it would be picked straight back up
+  drop.discarded = true; // a save does not take thrown away gear back (see Run.unclaimedLoot)
   if (item.rarity !== undefined) {
     drop.collectible = false; // generated weapons and relics are picked up by choice (see compare.js)
   }

@@ -2,15 +2,18 @@
 // calls. Load after items.js, locks.js, weapons.js, weapon-gen.js, legendaries.js, artifact-system.js,
 // overworld.js and run.js.
 //
-// Save Game on the pause menu saves, but only out in the overworld or inside a house (canSaveRun):
-// dungeons are random and made new, so a save never holds one. Continue on the title screen loads
-// it into a new run (runFromSave). The game also saves by itself on every walk into an overworld
-// (Run.autosavePending). Saving writes over the last save; a wipe and quitting leave it alone. Only
-// New Run erases it (deleteSave).
+// The game saves by itself (Run.autosavePending): on every change of room, a boss kill, a chest, a
+// pickup, a relic level and a Spire chamber. Save Game on the pause menu saves too, out in the
+// overworld or inside a house (canSaveRun). Every write goes through saveGame, and onGameSaved
+// hears of it. Dungeons are made new, so a save never holds one: a save made in a dungeon, the
+// Spire or the final room puts the party at the last waypoint. Continue on the title screen loads
+// it into a new run (runFromSave). Saving writes over the last save; a wipe and quitting leave it
+// alone. Only New Run erases it (deleteSave).
 //
 // What a save holds
-//   version         SAVE_VERSION. Older saves cannot be loaded; change this comment whenever the
-//                   format changes.
+//   version         SAVE_VERSION. Older saves are converted (migrateSave): when the format changes,
+//                   raise it, add a step to SAVE_MIGRATIONS and change this comment.
+//   updatedAt       when it was written, in milliseconds since 1970 (0 for one converted from 3)
 //   stage           which overworld (an index into OVERWORLD_TEMPLATES)
 //   house           the id of the house the player is in (from overworld-map.js), or null
 //   player          { x, y, facing, modelName, appearance }. x and y are the top-left of the
@@ -30,6 +33,11 @@
 //   waypoint        the overworld whose waypoint a wiped player comes back to
 //   chestsSinceRare bad-luck protection (chest.js)
 //   stats           { roomsCleared, kills, bestItem } for the completion screen
+//   openedChests    names of the chests opened, so a dungeon made again keeps them shut for good
+//   takenKeys       names of the dungeon keys picked up, so they are not left there again
+//   loot            reward items still on the floor when it was saved; a load puts them in the bag
+//                   (or at the player's feet when it is full). Their gold is already in gold.
+//   completionPending  the Archmage is dead but the completion screen has not been shown
 //   talked          the NPCs the player has heard out, as "overworld-1:Wanderer" or
 //                   "overworld-2/house-1:Healer". House ids repeat between overworlds, so the key
 //                   starts with the overworld's id.
@@ -140,11 +148,32 @@ function generatedWeaponFromSave(entry) {
 }
 
 const SAVE_KEY = "mageQuest.save";
-const SAVE_VERSION = 3; // version 3 replaced the one mage and their armor with the party
+const SAVE_VERSION = 4; // 3 brought the party; 4 added updatedAt and what dungeons remember
 const SAVE_FACINGS = Object.freeze(["down", "up", "left", "right"]);
 
-// True when the run is somewhere it can be saved: out in the overworld or inside a house, alive.
-// Dungeons are made new each run, so a save never holds one.
+// One step per old version: takes a save of that version and returns one of the next.
+const SAVE_MIGRATIONS = Object.freeze({
+  3: (data) => ({
+    ...data, version: 4, updatedAt: 0, openedChests: [], takenKeys: [], loot: [],
+    completionPending: false
+  })
+});
+
+// The save brought up to SAVE_VERSION (the one passed in is not changed), or null when there is no
+// way there: not a save, older than version 3 or from a newer game. It does not check the fields.
+function migrateSave(data) {
+  let save = data;
+  while (isPlainObject(save) && save.version !== SAVE_VERSION) {
+    if (!Number.isInteger(save.version) || !Object.hasOwn(SAVE_MIGRATIONS, save.version)) {
+      return null;
+    }
+    save = SAVE_MIGRATIONS[save.version](save);
+  }
+  return isPlainObject(save) ? save : null;
+}
+
+// True when Save Game on the pause menu can be chosen: out in the overworld or inside a house,
+// alive. (saveGame itself also saves from anywhere else, at the last waypoint.)
 function canSaveRun(run) {
   return run !== null && run !== undefined && !run.player.isDead()
     && (run.inOverworld() || run.inHouse());
@@ -164,11 +193,44 @@ function forEachSavedNpc(overworlds, visit) {
   }
 }
 
-// Everything a save keeps about the run, as plain data for JSON. Null when the run holds an item a
-// save cannot keep.
-function runToSave(run) {
+// Where a load should put the player: { stage, house, pos, entrySpot, houseReturn }, pos being the
+// top-left of the player. Out in the overworld or in a house it is where they are; anywhere else it
+// is the last waypoint. Null when the run has no waypoint to go back to.
+function saveSpot(run) {
+  const player = run.player;
+  const topLeft = (spot) => ({ x: spot.x - player.length / 2, y: spot.y - player.width / 2 });
+  if (run.inOverworld() || run.inHouse()) {
+    // Mid-jump or mid-fall the player may be over a wall or a pit, so use the safe spot.
+    const midAir = player.isAirborne() || player.isFalling();
+    return {
+      stage: run.stage,
+      house: run.inHouse() ? run.room.template.id : null, // null for out in the overworld
+      pos: midAir ? topLeft(run.entrySpot) : { x: player.pos.x, y: player.pos.y },
+      entrySpot: { x: run.entrySpot.x, y: run.entrySpot.y },
+      houseReturn: run.inHouse() && run.houseReturn
+        ? { x: run.houseReturn.x, y: run.houseReturn.y } : null
+    };
+  }
+  const overworld = run.overworlds[run.waypoint];
+  if (!overworld) {
+    return null;
+  }
+  const spot = overworld.getWaypointSpot();
+  return {
+    stage: run.waypoint, house: null, pos: topLeft(spot),
+    entrySpot: { x: spot.x, y: spot.y }, houseReturn: null
+  };
+}
+
+// Everything a save keeps about the run, as plain data for JSON. now is the time it is written.
+// Null when the run holds an item a save cannot keep, or has nowhere to be loaded to.
+function runToSave(run, now = Date.now()) {
   const player = run.player;
   const inventory = player.inventory;
+  const spot = saveSpot(run);
+  if (spot === null) {
+    return null;
+  }
   let lost = false;
   const keep = (item) => {
     const entry = itemToSave(item);
@@ -186,6 +248,8 @@ function runToSave(run) {
     weapon: keep(member.weapon),
     artifacts: loadoutToSave(member.loadout)
   }));
+  const floor = run.unclaimedLoot();
+  const loot = floor.items.map(keep);
   if (lost) {
     return null;
   }
@@ -198,20 +262,25 @@ function runToSave(run) {
   const best = run.stats.bestItem;
   return {
     version: SAVE_VERSION,
-    stage: run.stage,
-    house: run.inHouse() ? run.room.template.id : null, // null for out in the overworld
+    updatedAt: now,
+    stage: spot.stage,
+    house: spot.house,
     player: {
-      x: player.pos.x,
-      y: player.pos.y,
+      x: spot.pos.x,
+      y: spot.pos.y,
       facing: player.facing,
       modelName: player.modelName,
       appearance: { ...player.appearance }
     },
     party: { active: player.party.activeIndex, members },
-    entrySpot: { x: run.entrySpot.x, y: run.entrySpot.y },
-    houseReturn: run.inHouse() && run.houseReturn ? { x: run.houseReturn.x, y: run.houseReturn.y } : null,
+    entrySpot: spot.entrySpot,
+    houseReturn: spot.houseReturn,
     bag,
-    gold: inventory.gold,
+    gold: inventory.gold + floor.gold,
+    loot,
+    openedChests: run.spentChests(),
+    takenKeys: run.takenKeys.slice(),
+    completionPending: run.completionPending,
     dungeonSeeds: run.dungeonSeeds.slice(),
     storyProgress: {
       bossesBeaten: run.storyProgress.bossesBeaten.slice(),
@@ -305,6 +374,10 @@ function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
+function isTextList(value) {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
+}
+
 function isRegionList(value) {
   return Array.isArray(value)
     && value.every((region) => isWholeNumber(region) && region < OVERWORLD_TEMPLATES.length);
@@ -319,8 +392,8 @@ function isValidWorld(data) {
     && data.unlockedRegions.includes(data.waypoint);
 }
 
-// True when data is a save this version of the game can load: every field there and sensible,
-// every item one it can build, and the area and house still in the game.
+// True when data is a save of SAVE_VERSION (see migrateSave) that the game can load: every field
+// there and sensible, every item one it can build, and the area and house still in the game.
 function validateSave(data) {
   if (data === null || typeof data !== "object" || data.version !== SAVE_VERSION) {
     return false;
@@ -351,7 +424,10 @@ function validateSave(data) {
       || !isValidWorld(data)) {
     return false;
   }
-  if (!Array.isArray(data.talked) || !data.talked.every((key) => typeof key === "string")) {
+  if (!isTextList(data.talked) || !isTextList(data.openedChests) || !isTextList(data.takenKeys)
+      || !Number.isFinite(data.updatedAt) || data.updatedAt < 0
+      || typeof data.completionPending !== "boolean" || !Array.isArray(data.loot)
+      || data.loot.some((entry) => itemFromSave(entry) === null)) {
     return false;
   }
   return inventoryFromSave(data) !== null && partyFromSave(data) !== null;
@@ -360,7 +436,9 @@ function validateSave(data) {
 // A new run, put back where the save left it, or null when the save is not one that can be loaded.
 // overworlds, dungeonFactory, finalRoom and profile are what a new run gets (see startRun in
 // sketch.js).
-function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null, profile = null) {
+function runFromSave(saveData, overworlds, dungeonFactory = null, finalRoom = null,
+  profile = null) {
+  const data = migrateSave(saveData);
   if (!validateSave(data) || overworlds[data.stage] === undefined) {
     return null;
   }
@@ -406,6 +484,13 @@ function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null, 
   };
   run.unlockedRegions = data.unlockedRegions.slice();
   run.waypoint = data.waypoint;
+  run.completionPending = data.completionPending;
+  run.openedChests = data.openedChests.slice();
+  run.takenKeys = data.takenKeys.slice();
+  for (const [name, lasting] of run.lastingRooms()) {
+    run.restoreRoom(name, lasting);
+  }
+  claimSavedLoot(run, data.loot);
   run.autosavePending = false; // nothing has changed since this was saved
   const talked = new Set(data.talked);
   forEachSavedNpc(overworlds, (key, npc) => {
@@ -416,20 +501,53 @@ function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null, 
   return run;
 }
 
-// Saves the run in the one slot, over any save there. Returns false when the run cannot be saved
-// here or now, or storage refused (full, or blocked by the browser).
+// Puts the loot that was lying on the floor in the bag, or at the player's feet when it is full.
+function claimSavedLoot(run, loot) {
+  const player = run.player;
+  for (const entry of loot) {
+    const item = itemFromSave(entry);
+    if (player.inventory.canAdd(item, 1)) {
+      player.inventory.add(item, 1);
+      continue;
+    }
+    const drop = new ItemDrop(player.pos.x, player.pos.y, item);
+    drop.collectible = item instanceof Key; // gear is picked up by choice (see compare.js)
+    drop.discarded = item instanceof Key; // so the next save still counts it
+    run.room.items.push(drop);
+  }
+}
+
+const gameSavedListeners = new Set();
+
+// Calls listener(data) after every save that reached storage, data being what was written. Returns
+// a function that stops it.
+function onGameSaved(listener) {
+  gameSavedListeners.add(listener);
+  return () => gameSavedListeners.delete(listener);
+}
+
+// Saves the run in the one slot, over any save there, and tells the onGameSaved listeners. Returns
+// false when it did not: the party is down, the run cannot be made into a save that loads (the last
+// good one is left alone), or storage refused (full, or blocked by the browser).
 function saveGame(storage, run) {
-  if (!storage || !canSaveRun(run)) {
+  if (!storage || !run || run.player.isDead()) {
     return false;
   }
   const data = runToSave(run);
-  if (data === null) {
+  if (data === null || !validateSave(data)) {
     return false;
   }
   try {
     storage.setItem(SAVE_KEY, JSON.stringify(data));
   } catch (error) {
     return false;
+  }
+  for (const listener of gameSavedListeners) {
+    try {
+      listener(data);
+    } catch (error) {
+      console.warn("A save listener failed:", error);
+    }
   }
   return true;
 }
@@ -445,13 +563,14 @@ function deleteSave(storage) {
   }
 }
 
-// The saved game, checked, or null when there is none or it cannot be loaded. Never throws.
+// The saved game, converted and checked, or null when there is none or it cannot be loaded. Never
+// throws.
 function loadSave(storage) {
   if (!storage) {
     return null;
   }
   try {
-    const data = JSON.parse(storage.getItem(SAVE_KEY));
+    const data = migrateSave(JSON.parse(storage.getItem(SAVE_KEY)));
     return validateSave(data) ? data : null;
   } catch (error) {
     return null;
