@@ -4,15 +4,68 @@
 const VOLUME_STEP = 0.1;
 
 // actions is { continueRun, canContinue, newRun, settings, editor, credits }. Continue loads the saved
-// game, and is greyed out unless canContinue is true.
+// game, and is greyed out unless canContinue is true. busy greys out Continue and New Run while the
+// cloud is checked, and accountRows are added at the end (see getAccountRows).
 function buildTitleMenu(actions) {
+  const busy = actions.busy === true;
   return new Menu([
-    { label: "Continue", action: actions.continueRun, disabled: actions.canContinue !== true },
-    { label: "New Run", action: actions.newRun },
+    { label: "Continue", action: actions.continueRun, disabled: busy || actions.canContinue !== true },
+    { label: "New Run", action: actions.newRun, disabled: busy },
     { label: "Settings", action: actions.settings },
     { label: "Room Editor", action: actions.editor },
-    { label: "Credits", action: actions.credits }
+    { label: "Credits", action: actions.credits },
+    ...(actions.accountRows || [])
   ]);
+}
+
+// The words for why the player is being asked (see decideSync).
+function getCloudQuestionText(reason) {
+  const texts = {
+    "different": "This browser and your account hold different progress.",
+    "other-account": "This browser's progress is from another account.",
+    "signed-out": "This browser was played after you signed out.",
+    "deleted": "Your cloud data was deleted since this browser last synced."
+  };
+  return texts[reason] || texts.different;
+}
+
+// The lines the chooser shows for one side (CloudSync.describe), or for no cloud document.
+function getCloudSideLines(side) {
+  if (side === null) {
+    return ["Nothing saved yet"];
+  }
+  if (side.unreadable) {
+    return ["A save this version cannot read"];
+  }
+  const date = side.savedAt === null ? "Date unknown" : new Date(side.savedAt).toLocaleString();
+  const bosses = "Bosses beaten: " + side.bosses + (side.archmage ? " (Archmage too)" : "");
+  return [
+    date,
+    side.hasSave ? bosses : "No saved game",
+    "Stat levels: " + side.level + "   XP: " + side.xp,
+    "Gold: " + side.gold
+  ];
+}
+
+// The chooser's rows. answer(choice) is CloudSync.answer, and signOut leaves both sides as they
+// are. The harmless row comes first, so a key already on its way down cannot replace anything.
+function buildCloudMenu(question, answer, signOut) {
+  const later = () => answer("later");
+  const rows = [{ label: "Decide later", action: later }];
+  const emptyCloud = question.cloud === null;
+  if (!question.local.unreadable) {
+    rows.push({
+      label: emptyCloud ? "Upload this browser's progress" : "Keep this browser's progress",
+      action: () => answer("browser")
+    });
+  }
+  if (!emptyCloud) {
+    rows.push({ label: "Keep your account's progress", action: () => answer("cloud") });
+  } else if (question.reason === "other-account") {
+    rows.push({ label: "Start this account fresh", action: () => answer("cloud") });
+  }
+  rows.push({ label: "Sign out", action: signOut });
+  return new Menu(rows, later);
 }
 
 // actions is { resume, save, canSave, settings, quit }. Save Game is greyed out unless
@@ -130,7 +183,7 @@ function graphicsPresetRow(settings, onChange) {
 
 // Changes settings in place, then calls onChange so the sketch can save and apply them. A new menu
 // opens on the General tab. Q, E or Tab switch tabs.
-function buildSettingsMenu(settings, onChange, onBack) {
+function buildSettingsMenu(settings, onChange, onBack, accountRows = []) {
   const names = { classic: "Classic", twinStick: "Twin-stick" };
   const controls = settingsRow(
     () => "Controls: " + names[settings.preset],
@@ -151,6 +204,7 @@ function buildSettingsMenu(settings, onChange, onBack) {
     volumeRow(settings, "sfxVolume", "Sound volume", onChange),
     toggleRow(settings, "shake", "Screen shake", onChange),
     toggleRow(settings, "damageNumbers", "Damage numbers", onChange),
+    ...accountRows,
     back
   ], onBack);
   const graphics = new Menu([

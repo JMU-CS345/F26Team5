@@ -163,8 +163,38 @@ function showTitleMenu() {
     newRun: () => game.startNewRun(),
     settings: openSettingsScreen,
     editor: openRoomEditor,
-    credits: () => game.openCredits()
+    credits: () => game.openCredits(),
+    busy: isCloudHolding(),
+    accountRows: getAccountRows()
   });
+}
+
+// What cloud saves need from the game (see startCloud).
+function cloudHooks() {
+  return {
+    // only the title screen holds nothing of the old data in memory
+    canApply: () => game.isTitle(),
+    onApplied: () => {
+      game.profile = loadProfile(getBrowserStorage());
+      game.profile.onChange = saveCurrentProfile;
+      Object.assign(settings, loadSettings(getBrowserStorage())); // gameAudio holds this object
+      bindings = new KeyBindings(settings.preset);
+      gameAudio.applyVolume();
+    },
+    refresh: refreshTitleMenu
+  };
+}
+
+// Rebuilds the title menu after the account or the saved game changes, keeping the highlight.
+function refreshTitleMenu() {
+  const picked = titleMenu.getSelected();
+  const wasHeld = titleMenu.items[1].disabled; // New Run is only greyed out while waiting
+  showTitleMenu();
+  // by name: a row that turned into something else (Sign in to Sign out) does not keep it
+  const index = titleMenu.items.findIndex((item) => picked && item.label === picked.label);
+  if (!wasHeld && index !== -1 && !titleMenu.items[index].disabled) {
+    titleMenu.selected = index;
+  }
 }
 
 // A key on the playermodel screen: move the highlight, pick it, or go back.
@@ -210,6 +240,9 @@ function openGameMenu(tab) {
     resume: closeGameMenu,
     save: () => {
       pauseMessage = saveGame(getBrowserStorage(), run) ? "Game saved." : "Could not save.";
+      if (cloud !== null && cloud.user !== null) {
+        pauseMessage += " " + cloud.statusText();
+      }
     },
     canSave,
     settings: openSettingsScreen,
@@ -220,6 +253,9 @@ function openGameMenu(tab) {
       }
     }
   });
+  if (cloud !== null && cloud.status === "waiting") {
+    pauseMessage = cloud.statusText();
+  }
   return true;
 }
 
@@ -239,7 +275,8 @@ function pauseGame() {
 
 function openSettingsScreen() {
   if (game.openSettings()) {
-    settingsMenu = buildSettingsMenu(settings, applySettings, () => game.closeSettings());
+    settingsMenu = buildSettingsMenu(settings, applySettings, () => game.closeSettings(),
+      getCloudSettingsRows());
   }
 }
 
@@ -395,7 +432,8 @@ function handleDialogueKey(action, keyCode) {
 // The menu of the screen being shown, or null on a screen without one.
 function getScreenMenu() {
   if (game.isTitle()) {
-    return titleMenu;
+    const prompt = getCloudPrompt();
+    return prompt === null ? titleMenu : prompt.menu;
   }
   if (game.isSettings()) {
     return settingsMenu;
@@ -444,7 +482,11 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/editor-help.js", exists: () => typeof editorItemHelp !== "undefined" },
   { file: "src/controller/editor-input.js", exists: () => typeof EditorSession !== "undefined" },
   { file: "src/view/editor-view.js", exists: () => typeof drawEditorScreen !== "undefined" },
-  { file: "src/editor-screen.js", exists: () => typeof openRoomEditor !== "undefined" }
+  { file: "src/editor-screen.js", exists: () => typeof openRoomEditor !== "undefined" },
+  { file: "src/model/cloud-sync.js", exists: () => typeof CloudSync !== "undefined" },
+  { file: "src/controller/firebase-adapter.js", exists: () => typeof createFirebaseAdapter !== "undefined" },
+  { file: "src/controller/cloud-ui.js", exists: () => typeof startCloud !== "undefined" },
+  { file: "src/view/cloud-view.js", exists: () => typeof drawCloudChooser !== "undefined" }
 ];
 
 // The files that look missing or old, as a list (empty when all is well).
@@ -494,6 +536,7 @@ async function setup() {
   bindings = new KeyBindings(settings.preset);
   gameAudio = new GameAudio(settings);
   showTitleMenu();
+  startCloud(cloudHooks());
   window.addEventListener("blur", pauseGame); // switching away from the window pauses a run
   // The room editor erases with the right mouse button, so the browser's menu stays shut there.
   document.addEventListener("contextmenu", (event) => {
@@ -540,7 +583,13 @@ function draw() {
     debugMenu.close();
   }
   if (game.isTitle()) {
-    drawTitleScreen(titleMenu);
+    const prompt = getCloudPrompt();
+    if (prompt !== null) {
+      drawCloudChooser(prompt);
+    } else {
+      drawTitleScreen(titleMenu);
+      drawCloudStatusLine(getCloudStatusLine());
+    }
     return;
   }
   if (game.isCredits()) {
