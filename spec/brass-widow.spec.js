@@ -78,6 +78,18 @@ describe("Brass Widow", function () {
     expect(removeDeadEnemies(room)).toEqual([boss]);
     expect(room.enemies.length).toBe(0);
   });
+  it("reacts on the exposed core, and leaves the aura alone on armor", function () {
+    boss.statuses.apply("Ice");
+    slashAt(boss.getCenter(), 10, "Fire");
+    expect(boss.statuses.aura.element).toBe("Ice");
+    breakBoth();
+    const before = boss.health;
+    expect(slashAt(boss.getCenter(), 10, "Fire")).toBeTrue();
+    // resisted Fire (half) and Melt (double)
+    expect(before - boss.health).toBe(10);
+    expect(boss.lastReaction.reaction).toBe("melt");
+    expect(boss.statuses.aura.element).toBeNull();
+  });
   it("feeds 0 and actual part damage through the existing damage-number pipeline", function () {
     const run=new Run({start:room},"Fire");
     boss.wakeTimer=0;
@@ -329,6 +341,7 @@ describe("Brass Widow", function () {
     const leg=boss.rig.legs.find(l=>l.row===2),p=expose(leg);
     expect(slashAt(p,6,"Fire")).toBeTrue();
     expect(leg.hp).toBe(21);
+    boss.statuses.aura.clear(); // so the Fire just dealt sets off no reaction
     expect(slashAt(p,6,"Ice")).toBeTrue();
     expect(leg.hp).toBe(9);
   });

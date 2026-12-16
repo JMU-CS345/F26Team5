@@ -28,7 +28,7 @@ describe("Weapon bases", function () {
     )).toEqual([
       ["IceSpike", "Ice"],
       ["BurnBall", "Fire"],
-      ["BrainstormFist", "Mind"]
+      ["BrainstormFist", "Electric"]
     ]);
   });
 

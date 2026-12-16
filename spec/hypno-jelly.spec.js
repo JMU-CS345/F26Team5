@@ -2,11 +2,11 @@ describe("Hypno Jelly", () => {
   const open = () => new NormalRoom(0, 0, 320, 160);
   const noInput = () => ({ move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) });
 
-  it("hops like a Jelly, resists Mind, and keeps sending rings through its attack", () => {
+  it("hops like a Jelly, resists Electric, and keeps sending rings through its attack", () => {
     const type = ENEMY_TYPES.HypnoJelly;
     expect(type.move).toBe("hop");
     expect(type.attack.kind).toBe("hypnosis");
-    expect(type.resists).toContain("Mind");
+    expect(type.resists).toContain("Electric");
     expect(type.weakTo.length).toBeGreaterThan(0);
     expect(type.attack.recover - HYPNO_REVERSE_FRAMES).toBeGreaterThan(type.attack.interval * 2);
   });

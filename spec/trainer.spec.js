@@ -53,7 +53,7 @@ describe("stat levels: caps, labels and effects", function () {
     expect(describeStatLevel("speed")).toBe("+5% walking speed");
     expect(describeStatLevel("resolve")).toBe("+15% Fire damage");
     expect(describeStatLevel("constitution")).toBe("+15% Ice damage");
-    expect(describeStatLevel("intelligence")).toBe("+15% Mind damage");
+    expect(describeStatLevel("intelligence")).toBe("+15% Electric damage");
   });
 });
 

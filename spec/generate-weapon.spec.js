@@ -73,7 +73,7 @@ describe("generateWeapon", function () {
       expect(weapon.element).toBe(base.element);
       expect(weapon.affixes).not.toContain("Blazing");
       expect(weapon.affixes).not.toContain("Frozen");
-      expect(weapon.affixes).not.toContain("Psychic");
+      expect(weapon.affixes).not.toContain("Shocking");
       expect(weapon.art).toBe(createWeapon(base.specialWeapon).art);
     }
     expect(found).toEqual(new Set(["IceSpike", "BurnBall", "BrainstormFist"]));

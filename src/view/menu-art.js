@@ -3,7 +3,7 @@
 const CLASS_COLORS = {
   Fire: [230, 90, 40],
   Ice: [90, 180, 240],
-  Mind: [170, 110, 230]
+  Electric: [170, 110, 230]
 };
 const MENU_ACCENT = [100, 112, 148]; // a neutral slate for the arrows, cards and title on the playermodel screen: no class yet
 const MENU_CARD_BASE = Object.freeze([16, 16, 32]); // the dark a card is before it takes on the accent colour

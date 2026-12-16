@@ -90,7 +90,7 @@ const STORY_MAGE_TOPICS = [
   },
   {
     id: "seals-end",
-    text: "Break all three and you will reach him. Fire, ice or mind, a steady hand beats a strong spell.",
+    text: "Break all three and you will reach him. Fire, ice or lightning, a steady hand beats a strong spell.",
     choices: STORY_BACK
   },
   {
@@ -144,7 +144,7 @@ const STORY_HERMIT_TOPICS = [
   },
   {
     id: "beat",
-    text: "His ice is the coldest in the world, so do not answer it with more. Mind magic gets through. He never could guard his own thoughts.",
+    text: "His ice is the coldest in the world, so do not answer it with more. Lightning gets through. He never could ground himself.",
     choices: STORY_BACK
   },
   {

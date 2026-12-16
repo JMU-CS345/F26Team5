@@ -147,6 +147,13 @@ function drawPlayer(player) {
   const top = player.pos.y - (sh - player.width) + (sh - h) / 2;
 
   if (depth === 0) {
+    if (player.aura.element !== null) {
+      push();
+      stroke(0);
+      fill(...getElementColor(player.aura.element));
+      circle(player.getCenter().x, top - 3, 5);
+      pop();
+    }
     const caught = player.isStunned();
     drawPlayerSprite(player.modelName, player.appearance, f.col, f.row,
       left + (caught ? Math.round(Math.sin(player.stunFrames * .77)) : 0),

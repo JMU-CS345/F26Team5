@@ -5,7 +5,7 @@
 const ELEMENT_STAT = Object.freeze({
   Fire: "resolve",
   Ice: "constitution",
-  Mind: "intelligence"
+  Electric: "intelligence"
 });
 
 // A damage stat of 1 means no bonus. Each extra point adds this fraction of base damage.
@@ -24,7 +24,7 @@ const BASE_STATS = Object.freeze({
 const CLASS_STAT_BONUSES = Object.freeze({
   Fire: { resolve: 2 },
   Ice: { constitution: 2 },
-  Mind: { intelligence: 2 }
+  Electric: { intelligence: 2 }
 });
 
 // Returns a fresh stats object for a class (or the plain base when class is null).

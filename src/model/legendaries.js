@@ -61,7 +61,7 @@ const LEGENDARIES = Object.freeze([
     onHit: (run) => {
       run.player.heal(THORN_HEAL);
     } },
-  { id: "echo-tome", name: "Echo Tome", base: "tome", element: "Mind",
+  { id: "echo-tome", name: "Echo Tome", base: "tome", element: "Electric",
     stats: { damage: 1.4, cooldown: 34, projectileSpeed: 5, range: 180 },
     description: "Shots pass through enemies and come back.",
     onFire: (shots) => {
@@ -90,7 +90,7 @@ const LEGENDARIES = Object.freeze([
     onFire: (shots, player, dir, weapon) => {
       shots.push(player.makeShot(p5.Vector.mult(dir, -1), weapon));
     } },
-  { id: "starseeker", name: "Starseeker", base: "wand", element: "Mind",
+  { id: "starseeker", name: "Starseeker", base: "wand", element: "Electric",
     stats: { damage: 1, cooldown: 22, projectileSpeed: 5, range: 320 },
     description: "Shots curve toward enemies.",
     onFire: (shots) => {

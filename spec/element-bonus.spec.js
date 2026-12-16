@@ -13,7 +13,7 @@ describe("Class-match bonus", function () {
   });
 
   it("gives a mismatched or plain weapon nothing", function () {
-    for (const element of ["Ice", "Mind", null]) {
+    for (const element of ["Ice", "Electric", null]) {
       expect(fire.getDamage(2, element)).toBeCloseTo(plain(element));
       expect(fire.getStatusBonus(element)).toBe(1);
     }
@@ -21,7 +21,7 @@ describe("Class-match bonus", function () {
   });
 
   it("applies each elemental status effect only for a matching mage", function () {
-    const weapons = { Fire: "Fireballer", Ice: "Freezer", Mind: "Dreamcatcher" };
+    const weapons = { Fire: "Fireballer", Ice: "Freezer", Electric: "Dreamcatcher" };
     for (const element of Object.keys(weapons)) {
       const player = new Player(100, 100, element);
       const shot = player.makeShot(new p5.Vector(1, 0), createWeapon(weapons[element]));
@@ -32,8 +32,8 @@ describe("Class-match bonus", function () {
 
     for (const [mageClass, element, weaponName] of [
       ["Fire", "Ice", "Freezer"],
-      ["Ice", "Mind", "Dreamcatcher"],
-      ["Mind", "Fire", "Fireballer"]
+      ["Ice", "Electric", "Dreamcatcher"],
+      ["Electric", "Fire", "Fireballer"]
     ]) {
       const player = new Player(100, 100, mageClass);
       const shot = player.makeShot(new p5.Vector(1, 0), createWeapon(weaponName));

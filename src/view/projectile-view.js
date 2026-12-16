@@ -6,7 +6,7 @@
 const TRAIL_STYLES = Object.freeze({
   Fire: Object.freeze({ sway: 1.5, rise: 6, spin: 0 }), // flames lick upward
   Ice: Object.freeze({ sway: 0.5, rise: -2, spin: 0.2 }), // shards tumble and settle
-  Mind: Object.freeze({ sway: 4, rise: 0, spin: 0.1 }) // a wave
+  Electric: Object.freeze({ sway: 4, rise: 0, spin: 0.1 }) // a wave
 });
 
 // A fading, shrinking tail behind a shot, and a pulsing glow around it. Everything follows the

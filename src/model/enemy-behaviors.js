@@ -776,6 +776,7 @@ function fireShots(enemy, aim, attack) {
       shot = new Projectile(center.x, center.y, dir, attack.damage, attack.speed);
     }
     shot.color = attack.color.slice(); // a copy, so the table is never shared
+    shot.element = attack.element || null;
     shot.shooter = enemy.typeName; // the view looks up this type's shot art, and animates it from shot.age
     if (attack.shotHeight !== undefined) {
       shot.height = attack.shotHeight; // taller than the player can jump, or lower

@@ -379,6 +379,7 @@ function getScreenMenu() {
 // update added and the file it lives in. Any that are missing mean some files are out of date,
 // and the page says which.
 const FILES_ADDED_BY_UPDATES = [
+  { file: "src/model/elemental-system.js", exists: () => typeof ElementalSystem !== "undefined" },
   { file: "src/model/shop.js", exists: () => typeof Shopkeeper !== "undefined" },
   { file: "src/model/shop-menu.js", exists: () => typeof ShopMenu !== "undefined" },
   { file: "src/controller/shop-input.js", exists: () => typeof getShopAction !== "undefined" },

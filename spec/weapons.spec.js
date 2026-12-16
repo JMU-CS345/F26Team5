@@ -201,7 +201,7 @@ describe("Elemental melee weapons", function () {
   });
 
   it("repeats Brainstorm Fist punches while attack remains held", function () {
-    const player = new Player(100, 100, "Mind");
+    const player = new Player(100, 100, "Electric");
     const fist = equipMelee(player, "BrainstormFist");
     const swordDamage = player.getDamage(createWeapon("DefaultSword").damage, null);
     player.fire(right());
@@ -219,7 +219,7 @@ describe("Elemental melee weapons", function () {
     for (const modelName of PLAYER_MODEL_NAMES) {
       for (const facing of ["down", "up", "right", "left"]) {
         for (const weaponName of ["DefaultSword", "IceSpike", "BurnBall", "BrainstormFist"]) {
-          const player = new Player(100, 100, "Mind", modelName);
+          const player = new Player(100, 100, "Electric", modelName);
           equipMelee(player, weaponName);
           player.facing = facing;
           if (weaponName === "BurnBall") {
@@ -272,7 +272,7 @@ describe("Elemental melee weapons", function () {
 });
 
 describe("Starting weapons", function () {
-  const expected = { Fire: "fireballer", Ice: "freezer", Mind: "dreamcatcher" };
+  const expected = { Fire: "fireballer", Ice: "freezer", Electric: "dreamcatcher" };
 
   for (const [mageClass, id] of Object.entries(expected)) {
     it(`gives the ${mageClass} mage the default sword and a ${id}`, function () {
@@ -309,7 +309,7 @@ describe("Firing the equipped weapon", function () {
   });
 
   it("uses the weapon's cooldown", function () {
-    const player = new Player(0, 0, "Mind");
+    const player = new Player(0, 0, "Electric");
     shootTap(player, new p5.Vector(1, 0));
     expect(player.fireCooldown).toBe(player.getRangedWeapon().cooldown);
   });
@@ -643,7 +643,7 @@ describe("Holding two weapons", function () {
   const right = () => new p5.Vector(1, 0);
 
   beforeEach(function () {
-    player = new Player(100, 100, "Mind");
+    player = new Player(100, 100, "Electric");
   });
 
   it("starts with the projectile weapon out", function () {
@@ -689,7 +689,7 @@ describe("Holding two weapons", function () {
   it("raises the weapon arm while the attack key is held, and lowers it for the sword when let go", function () {
     player.fire(right());
     expect(player.isArmUp()).toBe(true);
-    const sword = new Player(0, 0, "Mind");
+    const sword = new Player(0, 0, "Electric");
     sword.switchWeapon();
     sword.fire(right());
     expect(sword.isArmUp()).toBe(true); // the sword stays out while the key is held on
@@ -737,7 +737,7 @@ describe("Elemental weak spots", function () {
 
   it("does normal damage for other elements and for neutral hits", function () {
     const mind = jelly();
-    mind.takeDamage(1, null, "Mind");
+    mind.takeDamage(1, null, "Electric");
     const neutral = jelly();
     neutral.takeDamage(1);
     expect(mind.health).toBe(mind.type.maxHealth - 1);
@@ -796,7 +796,7 @@ describe("Charging a shot", function () {
   });
 
   it("gives all three starter weapons a charge, a delay and a longer cooldown than before", function () {
-    for (const mageClass of ["Fire", "Ice", "Mind"]) {
+    for (const mageClass of ["Fire", "Ice", "Electric"]) {
       const weapon = new Player(0, 0, mageClass).getRangedWeapon();
       expect(weapon.charge).not.toBeNull();
       expect(weapon.charge.delay).toBeGreaterThan(0);
@@ -806,7 +806,7 @@ describe("Charging a shot", function () {
   });
 
   it("gives each starter weapon its own effect", function () {
-    const effects = ["Fire", "Ice", "Mind"].map((c) => new Player(0, 0, c).getRangedWeapon().charge.effect);
+    const effects = ["Fire", "Ice", "Electric"].map((c) => new Player(0, 0, c).getRangedWeapon().charge.effect);
     expect(new Set(effects).size).toBe(3);
   });
 
@@ -1025,7 +1025,7 @@ describe("Charge effects", function () {
 
   it("a run steers a seeking shot toward an enemy", function () {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(dungeon, "Mind", PLAYER_MODEL_NAMES[0], makeAppearance());
+    const run = new Run(dungeon, "Electric", PLAYER_MODEL_NAMES[0], makeAppearance());
     const shot = new Projectile(run.player.pos.x, run.player.pos.y, new p5.Vector(1, 0), 1, 3);
     shot.homing = 0.05;
     run.projectiles = [shot];

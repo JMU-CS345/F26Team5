@@ -549,7 +549,9 @@ function drawDamageNumbers(numbers) {
   strokeWeight(2);
   for (const number of numbers) {
     fill(...(number.blocked ? [172, 210, 255] : number.element ? getElementColor(number.element) : [255, 255, 255]));
-    text(number.blocked ? "BLOCKED" : Math.round(number.amount * 10) / 10, number.x, number.y - 8 - number.age * 0.5);
+    const shown = number.blocked ? "BLOCKED" : number.label || Math.round(number.amount * 10) / 10;
+    const lift = number.label ? 20 : 8; // a label sits above the damage number of the same hit
+    text(shown, number.x, number.y - lift - number.age * 0.5);
   }
   pop();
 }

@@ -53,7 +53,7 @@ describe("HUD and menu layout", () => {
   });
 
   it("keeps a long weapon name clear of the skill key's label", () => {
-    const player = new Player(0, 0, "Mind");
+    const player = new Player(0, 0, "Electric");
     player.profile.unlockSkill("flash");
 
     drawWeaponHud(player);

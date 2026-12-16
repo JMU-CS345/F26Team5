@@ -29,7 +29,7 @@ function projectileHitsPlayer(projectile, player) {
   }
   // The shot shoves the player along its path (a strike shoves them away from its middle).
   const shove = typeof projectile.hitDirection === "function" ? projectile.hitDirection(player) : projectile.vel;
-  player.takeDamage(projectile.damage, shove);
+  player.takeDamage(projectile.damage, shove, { element: projectile.element });
   if (typeof projectile.onHit === "function") {
     projectile.onHit();
   } else {

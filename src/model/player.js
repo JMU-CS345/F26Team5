@@ -24,11 +24,15 @@ const CLASS_DAMAGE_BONUS = 1.25; // a weapon of the player's own element hits ha
 const CLASS_DURATION_BONUS = 1.25; // and its effect lasts longer
 
 class Player {
-  // mageClass is "Fire", "Ice" or "Mind". It picks the starting stats (see player-stats.js).
+  // mageClass is "Fire", "Ice" or "Electric". It picks the starting stats (see player-stats.js).
   // appearance is the look from the customization screen (see appearance.js). Cosmetic only.
   constructor(x, y, mageClass = null, modelName = "Tall", appearance = DEFAULT_APPEARANCE, profile = new Profile()) {
     this.pos = new p5.Vector(x, y);
     this.mageClass = mageClass;
+    // Both belong to the party once there is one: the aura to each member, the buffs to all.
+    this.aura = new ElementalAura();
+    this.partyBuffs = new PartyBuffs();
+    this.lastReaction = null; // a reaction on the player that the run has not shown yet
     this.modelName = modelName;
     this.appearance = makeAppearance(appearance);
     this.length = PLAYER_LENGTH;
@@ -656,7 +660,10 @@ class Player {
 
   // Damage is scaled by the matching stat, with a bonus for the player's own element.
   getDamage(baseDamage, element) {
-    const damage = scaleDamage(baseDamage, element, this.stats) * this.shrineFactor("damage");
+    let damage = scaleDamage(baseDamage, element, this.stats) * this.shrineFactor("damage");
+    if (!element) {
+      damage *= this.partyBuffs.getPhysicalMultiplier(); // no element is Physical damage
+    }
     if (this.matchesClass(element)) {
       return damage * CLASS_DAMAGE_BONUS;
     }
@@ -701,12 +708,23 @@ class Player {
   // Enemies and hazards should call this instead of changing health directly.
   // fromDir is the direction the hit travels. Leave it out for damage with no shove.
   // Armor lowers the damage, and after a hit the player cannot be hit again for a short while.
+  // options.element is the element of an elemental hit, which leaves an aura or sets off a reaction.
   takeDamage(amount, fromDir, options = {}) {
     if (this.isUntouchable()) {
       return; // underground
     }
     if (amount <= 0 || this.invulnFrames > 0 || this.isDead()) {
       return;
+    }
+    const reaction = this.aura.apply(options.element);
+    let knockback = 1;
+    if (reaction.reaction !== null) {
+      amount *= reaction.multiplier;
+      if (reaction.aoe !== null) {
+        amount += reaction.aoe.playerDamage;
+        knockback = reaction.aoe.knockback;
+      }
+      this.lastReaction = reaction; // the run shows it
     }
     const bypassArmor = options.bypassArmor === true;
     const reduced = bypassArmor
@@ -717,7 +735,7 @@ class Player {
     this.invulnFrames = PLAYER_IFRAMES;
     this.cancelCharge(); // a hit breaks the charge
     this.swordCharge = 0;
-    this.shove(fromDir);
+    this.shove(fromDir, knockback);
   }
 
   // An already-landed grab can apply scheduled damage during its own stun.
@@ -732,9 +750,9 @@ class Player {
 
   // Pushes the player along fromDir (any length) with no damage, and takes the steering away until
   // the shove fades. Nothing happens for a zero direction or a dead player.
-  shove(fromDir) {
+  shove(fromDir, strength = 1) {
     if (fromDir && fromDir.magSq() > 0 && !this.isDead()) {
-      this.knockback = fromDir.copy().setMag(PLAYER_KNOCKBACK_SPEED);
+      this.knockback = fromDir.copy().setMag(PLAYER_KNOCKBACK_SPEED * strength);
       this.knockbackTimer = PLAYER_KNOCKBACK_FRAMES;
     }
   }
@@ -1025,6 +1043,8 @@ class Player {
   update(room) {
     if (this.isDead() || this.isFalling()) this.clearStun();
     if (this.stunFrames > 0 && --this.stunFrames === 0) this.clearStun();
+    this.aura.update();
+    this.partyBuffs.update();
     this.updateSkill(room);
     if (this.isDead()) {
       this.deathFrames = Math.min(this.deathFrames + 1, DEATH_FRAMES);

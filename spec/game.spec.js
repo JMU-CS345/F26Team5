@@ -22,8 +22,8 @@ describe("Game state", function () {
     expect(game.selectedClass).toBeNull();
   });
 
-  it("offers Fire, Ice and Mind as the classes", function () {
-    expect(MAGE_CLASSES).toEqual(["Fire", "Ice", "Mind"]);
+  it("offers Fire, Ice and Electric as the classes", function () {
+    expect(MAGE_CLASSES).toEqual(["Fire", "Ice", "Electric"]);
   });
 
   it("saves the chosen class and moves on to customization", function () {
@@ -109,7 +109,7 @@ describe("Game state", function () {
 
   it("only starts a new run after dying", function () {
     expect(game.newRun()).toBe(false);
-    game.selectClass("Mind");
+    game.selectClass("Electric");
     game.finishCustomization();
     expect(game.newRun()).toBe(false);
     expect(game.isPlaying()).toBe(true);
@@ -122,8 +122,8 @@ describe("Game state", function () {
     game.newRun();
     game.startNewRun();
     game.selectModel("Tall");
-    expect(game.selectClass("Mind")).toBe(true);
-    expect(game.selectedClass).toBe("Mind");
+    expect(game.selectClass("Electric")).toBe(true);
+    expect(game.selectedClass).toBe("Electric");
   });
 });
 
@@ -157,11 +157,11 @@ describe("game flow", function () {
   it("continues a saved game from the title, with its model, class and look", function () {
     const game = new Game();
     const look = setAppearanceColor(makeAppearance(), "pants", "#0a0b0c");
-    const save = { player: { modelName: PLAYER_MODEL_NAMES[1], mageClass: "Mind", appearance: look } };
+    const save = { player: { modelName: PLAYER_MODEL_NAMES[1], mageClass: "Electric", appearance: look } };
     expect(game.continueRun(save)).toBe(true);
     expect(game.isPlaying()).toBe(true);
     expect(game.selectedModel).toBe(PLAYER_MODEL_NAMES[1]);
-    expect(game.selectedClass).toBe("Mind");
+    expect(game.selectedClass).toBe("Electric");
     expect(game.appearance).toEqual(look);
   });
 
@@ -195,7 +195,7 @@ describe("game flow", function () {
   });
 
   it("ends the run when the player dies and allows a new one", function () {
-    const { game, player } = makeRun("Mind");
+    const { game, player } = makeRun("Electric");
     player.takeDamage(player.maxHealth);
     game.playerDied();
     expect(game.isDead()).toBe(true);

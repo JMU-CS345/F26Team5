@@ -66,7 +66,7 @@ describe("ITEM_CATALOG", function () {
 });
 
 describe("starting armor", function () {
-  const classes = ["Fire", "Ice", "Mind"];
+  const classes = ["Fire", "Ice", "Electric"];
 
   it("is a hat, a robe and leggings for each class", function () {
     for (const mageClass of classes) {
@@ -168,7 +168,7 @@ describe("a player wearing armor", function () {
   it("starts with the class stat plus the set: 3 + 3 = 6", function () {
     expect(new Player(0, 0, "Fire").stats.resolve).toBe(6);
     expect(new Player(0, 0, "Ice").stats.constitution).toBe(6);
-    expect(new Player(0, 0, "Mind").stats.intelligence).toBe(6);
+    expect(new Player(0, 0, "Electric").stats.intelligence).toBe(6);
     expect(new Player(0, 0, "Fire").stats.constitution).toBe(1);
   });
 

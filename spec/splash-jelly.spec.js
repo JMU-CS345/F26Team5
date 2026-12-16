@@ -7,8 +7,8 @@ describe("Splash Jelly", () => {
     expect(ENEMY_TYPES.SplashJelly.move).toBe("hop");
   });
 
-  it("freezes when an Ice hit leaves it alive, and not for Fire or Mind", () => {
-    for (const element of ["Fire", "Mind", null]) {
+  it("freezes when an Ice hit leaves it alive, and not for Fire or Electric", () => {
+    for (const element of ["Fire", "Electric", null]) {
       const j = jelly();
       j.takeDamage(1, new p5.Vector(1, 0), element);
       expect(j.isFrozen()).toBeFalse();

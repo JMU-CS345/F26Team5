@@ -273,6 +273,8 @@ class Run {
   recordHit(enemy, dealt, melee, lifeSteal = 0) {
     const feedback = enemy.lastHitFeedback;
     if (feedback) enemy.lastHitFeedback = null;
+    const reaction = enemy.lastReaction;
+    enemy.lastReaction = null;
     if (dealt <= 0) {
       if (feedback && feedback.blocked) {
         this.feel.addHit(feedback.x, feedback.y, 0, false, true);
@@ -284,6 +286,44 @@ class Run {
     this.feel.addHit(center.x, center.y, dealt, melee);
     if (!enemy.rig) this.effects.add("spark", center.x, center.y);
     this.player.heal(dealt * lifeSteal);
+    if (reaction) {
+      this.showReaction(center, reaction);
+      this.burstReaction(enemy.getCenter(), reaction);
+    }
+  }
+
+  // The label, sound and flash of a reaction at a spot, on an enemy or on the player.
+  showReaction(at, reaction) {
+    this.feel.addLabel(at.x, at.y, REACTION_LABELS[reaction.reaction], reaction.element);
+    this.sounds.push(reaction.aoe ? "widow_furnace_explosion" : "widow_steam");
+    if (reaction.aoe) {
+      this.effects.add("blast", at.x, at.y);
+      this.feel.shake = Math.max(this.feel.shake, REACTION_SHAKE);
+    }
+  }
+
+  // The part of a reaction on an enemy that reaches further than the hit: damage and a shove to
+  // every enemy around it, and Superconduct's buff for the party.
+  burstReaction(at, reaction) {
+    const aoe = reaction.aoe;
+    if (!aoe) {
+      return;
+    }
+    if (aoe.physicalBuff) {
+      this.player.partyBuffs.grantPhysical();
+    }
+    for (const e of this.room.enemies) {
+      if (e.isDead() || e.isDowned() || e.isSpawning() || !inReactionRadius(at, e.getCenter())) {
+        continue;
+      }
+      const center = e.getCenter();
+      const before = e.health;
+      e.takeDamage(aoe.damage, new p5.Vector(center.x - at.x, center.y - at.y), null,
+        { push: aoe.knockback });
+      if (before > e.health) {
+        this.feel.addNumber(center.x, center.y, before - e.health, reaction.element);
+      }
+    }
   }
 
   // Hurts every enemy the sword touches this frame, once per enemy per swing.
@@ -528,6 +568,10 @@ class Run {
     }
     this.enemyProjectiles = this.breakWithShots(this.enemyProjectiles);
     updateHazards(this); // traps, and kegs set off by other kegs
+    if (player.lastReaction) {
+      this.showReaction(player.getCenter(), player.lastReaction);
+      player.lastReaction = null;
+    }
 
     if (player.health < healthBefore) {
       this.sounds.push("hurt");

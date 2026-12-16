@@ -110,7 +110,8 @@ class Enemy {
     this.selfDestructed = false;
     this.swingHit = false; // true once the current swing has hurt the player
     this.alertTimer = 0; // frames left of hunting the last place the player was seen
-    this.statuses = new StatusEffects(); // burn, slow and stun from elemental hits
+    this.statuses = new StatusEffects(); // aura, burn, slow and stun from elemental hits
+    this.lastReaction = null; // set by a hit that set off a reaction, until the run handles it
     this.home = this.pos.copy(); // where it spawned, which a patrol route is measured from
     this.patrolPath = null; // this enemy's own patrol route, or null to use the type's
     this.patrolIndex = 0; // which stop of the route it is walking to
@@ -328,7 +329,7 @@ class Enemy {
   }
 
   // fromDir is the direction the hit travels. Leave it out for damage with no shove.
-  // element is "Fire", "Ice" or "Mind" for an elemental hit: the damage is doubled if this enemy is
+  // element is "Fire", "Ice" or "Electric" for an elemental hit: the damage is doubled if this enemy is
   // weak to it and halved if it resists (see weakTo and resists in enemy-types.js). Leave it out
   // for a neutral hit.
   // push is how hard the shove is and duration how long the status effect lasts, 1 is normal.
@@ -400,7 +401,11 @@ class Enemy {
       this.interrupt(); // a hit breaks a windup or a dash. Bosses are heavy and keep going.
     }
     if (amount > 0) {
-      this.statuses.apply(statusElement, duration);
+      const reaction = this.statuses.apply(statusElement, duration, element);
+      if (reaction !== null) {
+        amount *= reaction.multiplier;
+        this.lastReaction = reaction; // Run.recordHit shows it and does the rest
+      }
     }
     if (amount > 0 && this.type.spinRate && source === "player") {
       this.spinLevel = Math.min(this.type.maxSpinLevel, this.spinLevel + 1);
@@ -413,7 +418,7 @@ class Enemy {
       this.loseHealth(amount);
     }
     this.goDownIfRevives();
-    if (amount > 0 && this.type.freezes && statusElement === "Ice" && !this.isDead()) {
+    if (amount > 0 && this.type.freezes && statusElement === "Ice" && this.statuses.has("Ice") && !this.isDead()) {
       this.freeze();
     }
     return true;
@@ -1221,7 +1226,7 @@ class Enemy {
     if (!rectsOverlap(this.getSwingBox(attack.reach, attack.thickness, attack.sideRaise, attack.verticalRaise), player.getBounds())) {
       return false;
     }
-    player.takeDamage(attack.damage, this.directionTo(player));
+    player.takeDamage(attack.damage, this.directionTo(player), { element: attack.element });
     this.damageCooldown = ENEMY_DAMAGE_COOLDOWN;
     this.recoverTimer = ENEMY_HIT_PAUSE_FRAMES;
     this.swingHit = true; // one hit per swing, and the sword stays out

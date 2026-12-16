@@ -159,7 +159,7 @@ const WEAPON_DEFS = Object.freeze({
       id: "brainstorm-fist",
       name: "Brainstorm Fist",
       damage: 1,
-      element: "Mind",
+      element: "Electric",
       art: "brainstormFist",
       swing: Object.freeze({
         windup: 0,
@@ -170,7 +170,7 @@ const WEAPON_DEFS = Object.freeze({
       spin: null,
       ram: null,
       repeatWhileHeld: true,
-      description: "A quick, low-damage psychic punch. Keep attacking to throw a flurry of punches."
+      description: "A quick, low-damage shock punch. Keep attacking to throw a flurry of punches."
     }
   },
   Fireballer: {
@@ -207,12 +207,12 @@ const WEAPON_DEFS = Object.freeze({
       id: "dreamcatcher",
       name: "Dreamcatcher",
       damage: 2,
-      element: "Mind",
+      element: "Electric",
       art: "dreamcatcher",
       projectileSpeed: 5,
       cooldown: 32,
       charge: { frames: 50, delay: 15, effect: "seek" },
-      description: "Sends out pulsing psychic rings. Hold on after shooting to charge rings that seek out enemies. The Mind mage's starting weapon."
+      description: "Sends out pulsing lightning rings. Hold on after shooting to charge rings that seek out enemies. The Electric mage's starting weapon."
     }
   }
 });
@@ -221,7 +221,7 @@ const WEAPON_DEFS = Object.freeze({
 const STARTING_RANGED_WEAPON = Object.freeze({
   Fire: "Fireballer",
   Ice: "Freezer",
-  Mind: "Dreamcatcher"
+  Electric: "Dreamcatcher"
 });
 const STARTING_MELEE_WEAPON = "DefaultSword";
 

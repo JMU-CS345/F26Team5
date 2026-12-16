@@ -126,7 +126,7 @@ const ITEM_CATALOG = Object.freeze({
       name: "Dream Hat",
       defense: 1,
       statBonuses: { intelligence: 1 },
-      description: "The Mind mage's starting hat."
+      description: "The Electric mage's starting hat."
     })
   },
   DreamRobe: {
@@ -136,7 +136,7 @@ const ITEM_CATALOG = Object.freeze({
       name: "Dream Robe",
       defense: 1,
       statBonuses: { intelligence: 1 },
-      description: "The Mind mage's starting robe."
+      description: "The Electric mage's starting robe."
     })
   },
   DreamLeggings: {
@@ -146,7 +146,7 @@ const ITEM_CATALOG = Object.freeze({
       name: "Dream Leggings",
       defense: 1,
       statBonuses: { intelligence: 1 },
-      description: "The Mind mage's starting leggings."
+      description: "The Electric mage's starting leggings."
     })
   },
   DefaultSword: { price: 300, make: () => createWeapon("DefaultSword") },
@@ -185,7 +185,7 @@ function catalogPriceOf(item) {
 const STARTING_ARMOR = Object.freeze({
   Fire: Object.freeze(["EmberHat", "EmberRobe", "EmberLeggings"]),
   Ice: Object.freeze(["FrostHat", "FrostRobe", "FrostLeggings"]),
-  Mind: Object.freeze(["DreamHat", "DreamRobe", "DreamLeggings"])
+  Electric: Object.freeze(["DreamHat", "DreamRobe", "DreamLeggings"])
 });
 
 // Puts a class's starting armor on the player. A player with no class (or an unknown one) gets

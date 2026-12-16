@@ -421,8 +421,8 @@ describe("getStatsForClass", () => {
     expect(stats.intelligence).toBe(1);
   });
 
-  it("gives the Mind mage extra intelligence only", () => {
-    const stats = getStatsForClass("Mind");
+  it("gives the Electric mage extra intelligence only", () => {
+    const stats = getStatsForClass("Electric");
     expect(stats.intelligence).toBe(3);
     expect(stats.resolve).toBe(1);
     expect(stats.constitution).toBe(1);
@@ -452,7 +452,7 @@ describe("ELEMENT_STAT", () => {
   it("maps each element to the stat that scales its damage", () => {
     expect(ELEMENT_STAT.Fire).toBe("resolve");
     expect(ELEMENT_STAT.Ice).toBe("constitution");
-    expect(ELEMENT_STAT.Mind).toBe("intelligence");
+    expect(ELEMENT_STAT.Electric).toBe("intelligence");
   });
 
   it("has a stat for every mage class", () => {
@@ -477,7 +477,7 @@ describe("scaleDamage", () => {
     const stats = { ...BASE_STATS, resolve: 5, constitution: 1, intelligence: 3 };
     expect(scaleDamage(1, "Fire", stats)).toBeCloseTo(1 + 4 * DAMAGE_PER_STAT_POINT);
     expect(scaleDamage(1, "Ice", stats)).toBeCloseTo(1);
-    expect(scaleDamage(1, "Mind", stats)).toBeCloseTo(1 + 2 * DAMAGE_PER_STAT_POINT);
+    expect(scaleDamage(1, "Electric", stats)).toBeCloseTo(1 + 2 * DAMAGE_PER_STAT_POINT);
   });
 
   it("does not scale an unknown or missing element", () => {
@@ -501,7 +501,7 @@ describe("Player stats", () => {
 
   it("builds its base stats from its class", () => {
     expect(new Player(0, 0, "Ice").baseStats.constitution).toBe(3);
-    expect(new Player(0, 0, "Mind").baseStats.intelligence).toBe(3);
+    expect(new Player(0, 0, "Electric").baseStats.intelligence).toBe(3);
   });
 
   it("does not share its stats object with other players", () => {
@@ -720,7 +720,7 @@ describe("Customization in the character creator", function () {
     game.newRun();
     game.startNewRun();
     game.selectModel("Short");
-    game.selectClass("Mind");
+    game.selectClass("Electric");
     expect(game.appearance).toEqual(look);
   });
 });

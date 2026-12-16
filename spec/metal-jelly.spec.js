@@ -16,7 +16,7 @@ describe("Metal Jelly", () => {
   });
 
   it("shrugs off the same share of every element's hit", () => {
-    for (const element of ["Fire", "Ice", "Mind", null]) {
+    for (const element of ["Fire", "Ice", "Electric", null]) {
       const enemy = metal();
       enemy.takeDamage(1, null, element);
       expect(enemy.health).toBeCloseTo(enemy.type.maxHealth - (1 - enemy.type.damageResist));
