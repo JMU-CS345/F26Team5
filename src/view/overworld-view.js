@@ -151,6 +151,17 @@ function drawOverworldTile(g, room, col, row) {
       g.fill(112, 108, 120); // a stone lip along the top
       g.rect(x, y, ts, 3);
     }
+  } else if (type === TILE.DOMAIN_ENTRANCE) {
+    g.fill(196, 172, 124); // a sandstone dig pit with a skull in it
+    g.rect(x, y, ts, ts);
+    g.fill(70, 52, 34);
+    g.rect(x + 1, y + 1, ts - 2, ts - 2);
+    g.fill(236, 230, 210);
+    g.circle(x + 8, y + 7, 10);
+    g.rect(x + 5, y + 9, 6, 4);
+    g.fill(40, 28, 20);
+    g.rect(x + 5, y + 6, 2, 3);
+    g.rect(x + 9, y + 6, 2, 3);
   } else if (type === TILE.WAYPOINT) {
     drawGrass(g, x, y, ts, col, row, theme);
     g.fill(112, 108, 120); // a stone ring set in the grass, with a glowing crystal on it

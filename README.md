@@ -6,6 +6,10 @@ A top-down action RPG for the browser, written in plain JavaScript with [p5.js](
 
 Pyra (Fire, staff), Frost (Ice, sword) and Volt (Electric, staff) share the bag and the gold. One is out at a time; each keeps their own health, weapon and relics. Swapping has a one second cooldown, a downed member is replaced at once, and the party wipes only when all three are down. Sword hits are Physical; staff shots carry the caster's element.
 
+## The Skull Domain
+
+The dig pit just north-east of the first waypoint leads to three rooms of waves and a chest of one or two relics. It is new on every visit. Relics level up to +20 for gold from the inventory (click the relic, or press U on it).
+
 ## Run it
 
 No build step and no dependencies to install.

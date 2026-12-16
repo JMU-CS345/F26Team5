@@ -59,6 +59,14 @@ class Room {
     // Room entry behavior will be implemented later.
   }
 
+  // True once nothing is left to fight here, which is when the doors may open.
+  isBeaten() {
+    return this.enemies.every((enemy) => enemy.isDead());
+  }
+
+  // Called once a frame while the party stands. Rooms fought in waves send the next one in here.
+  updateWaves() {}
+
   // Holds every enemy in the room still and harmless for a moment. Call it each time the player
   // walks in, so enemies next to a door do not hit the player the instant they arrive.
   startEnemyDelay(frames) {

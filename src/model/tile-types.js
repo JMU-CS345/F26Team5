@@ -15,7 +15,8 @@ const TILE = Object.freeze({
   OVERWORLD_EXIT: 9, // a start room's way out to the overworld: always open
   BARREL: 10, // breaks when hit, and sometimes drops gold (dungeon-hazards.js)
   KEG: 11, // a powder keg: blows up when hit, hurting everything near it
-  WAYPOINT: 12 // overworld only: the interact key next to it travels between regions
+  WAYPOINT: 12, // overworld only: the interact key next to it travels between regions
+  DOMAIN_ENTRANCE: 13 // overworld only: walking onto it leads into the Skull Domain
 });
 
 // solid: blocks walking, shots and sight.
@@ -35,6 +36,7 @@ const TILE_PROPERTIES = Object.freeze({
   [TILE.HOUSE]: { solid: true, partOfWall: false },
   [TILE.HOUSE_DOOR]: { solid: false, partOfWall: false },
   [TILE.WAYPOINT]: { solid: false, partOfWall: false },
+  [TILE.DOMAIN_ENTRANCE]: { solid: false, partOfWall: false },
   // set in the outer wall, like an open door
   [TILE.OVERWORLD_EXIT]: { solid: false, partOfWall: true },
   [TILE.BARREL]: { solid: true, partOfWall: false, breakable: true },

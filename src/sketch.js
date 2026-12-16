@@ -101,6 +101,7 @@ function autosave() {
   if (run.autosavePending) {
     run.autosavePending = false;
     saveGame(getBrowserStorage(), run);
+    releaseRoomGraphics(overworlds); // the domain is built new each time, so drop its old pictures
   }
 }
 
@@ -375,6 +376,7 @@ function getScreenMenu() {
 const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/elemental-system.js", exists: () => typeof ElementalSystem !== "undefined" },
   { file: "src/model/artifact-system.js", exists: () => typeof rollArtifact !== "undefined" },
+  { file: "src/model/skull-domain.js", exists: () => typeof createSkullDomain !== "undefined" },
   { file: "src/model/party-manager.js", exists: () => typeof PartyManager !== "undefined" },
   { file: "src/view/party-hud-view.js (the newest one)", exists: () => typeof drawAbilityHud !== "undefined" },
   { file: "src/model/energy-orb.js", exists: () => typeof EnergyOrb !== "undefined" },
@@ -746,6 +748,7 @@ function drawRunWorld(run, advanceDeathFades) {
   }
   drawShrinePrompt(room, player, interactKey);
   drawWaypointPrompt(room, player, interactKey);
+  drawDomainLabels(room);
   for (const npc of room.npcs) {
     const verb = isMerchant(npc) ? "Shop" : "Talk";
     drawNpcLabel(npc, player, activeDialogue.isActive(), "[" + interactKey + "] " + verb);
@@ -765,6 +768,7 @@ function drawRunHud(run) {
   drawGoldHud(player.inventory);
   drawXpHud(player);
   drawFirstBossBar(room);
+  drawWaveHud(room);
   if (run.dungeon) {
     drawMinimap(run.dungeon, room); // there is no dungeon map out in the overworld
   }
@@ -1004,6 +1008,8 @@ function handleInventoryKey(keyCode) {
   } else if (action.type === "use") {
     useInventorySlot(inventory, run.player, inventoryCursorSlot(inventory, member, inventoryCursor),
       member);
+  } else if (action.type === "level") {
+    inventory.levelArtifact(inventoryCursorSlot(inventory, member, inventoryCursor).item, member);
   } else {
     dropInventorySlot(inventory, run.player, run.room,
       inventoryCursorSlot(inventory, member, inventoryCursor), member);

@@ -8,8 +8,8 @@
 // last waypoint. It
 // draws nothing and reads no keys, so Jasmine can play it. The sketch tells it what the player is
 // doing each frame (update) and draws whatever it holds.
-// Load this after dungeon-generator.js, overworld.js, player.js, enemy.js, collision.js and
-// character-abilities.js.
+// Load this after dungeon-generator.js, skull-domain.js, overworld.js, player.js, enemy.js,
+// collision.js and character-abilities.js.
 
 // The living enemy closest to a shot, or null. Seeking shots steer toward it.
 function nearestEnemy(enemies, shot) {
@@ -281,6 +281,19 @@ class Run {
     return true;
   }
 
+  // Walks the player from the overworld into the Skull Domain. It is built new every time, so
+  // nothing of the last visit is left. Does nothing (and returns false) outside the overworld.
+  enterDomain(entrance) {
+    if (!this.inOverworld()) {
+      return false;
+    }
+    this.overworldReturn = this.overworld.getEntranceLanding(entrance);
+    this.dungeon = createSkullDomain(this.overworld.screenX, this.overworld.screenY);
+    this.enterRoom(this.dungeon.start);
+    this.placePlayer(this.room.getOverworldExitEntry());
+    return true;
+  }
+
   // Walks the player out of the dungeon and back onto the overworld, just outside the entrance
   // they went in by. The dungeon is kept, so going back in carries on where they left off. Does nothing (and returns false) when they are not in a dungeon.
   leaveDungeon() {
@@ -526,10 +539,13 @@ class Run {
     if (!player.isDead()) {
       const center = player.getCenter();
       const entrance = this.inOverworld() ? this.room.getEntranceAt(center.x, center.y) : null;
+      const domain = this.inOverworld() ? this.room.getDomainAt(center.x, center.y) : null;
       const house = this.inOverworld() ? this.room.getHouseAt(center.x, center.y) : null;
       const exit = this.room.getExitAt(center.x, center.y);
       if (entrance) {
         this.enterDungeon(entrance);
+      } else if (domain) {
+        this.enterDomain(domain);
       } else if (house) {
         this.enterHouse(house);
       } else if (exit && this.inHouse()) {
@@ -733,7 +749,10 @@ class Run {
       this.wasInVictoryPortal = inPortal;
       this.winFrames++;
     }
-    if (!room.cleared && room.enemies.every((e) => e.isDead())) {
+    if (!player.isDead()) {
+      room.updateWaves(player);
+    }
+    if (!room.cleared && room.isBeaten()) {
       room.onClear(); // opens the doors
       if (this.dungeon !== null && room.role === "boss") {
         this.recordBossBeaten(this.stage);

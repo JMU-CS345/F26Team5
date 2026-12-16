@@ -173,6 +173,14 @@ function inventoryContextActions(inventory, player, selection, member = player.p
         enabled: fits && inventory.quantityOf(item) > 0
       });
     }
+    if (item instanceof ArtifactItem) {
+      const cost = getArtifactLevelCost(item.artifact);
+      actions.push({
+        id: "level",
+        label: cost === null ? "Max level" : "Level up (" + cost + " gold)",
+        enabled: cost !== null && inventory.gold >= cost
+      });
+    }
     actions.push({
       id: "view",
       label: item instanceof Weapon ? "View attack data" : "View relic stats",
@@ -210,6 +218,8 @@ function inventoryItemInformation(item, player = null, member = null) {
     for (const sub of artifact.subs) {
       lines.push("  " + artifactStatText(sub.stat, sub.value));
     }
+    const cost = getArtifactLevelCost(artifact);
+    lines.push(cost === null ? "Max level" : "Next level: " + cost + " gold (U)");
   } else if (item instanceof Consumable) {
     if (item.description !== "") {
       lines.push(item.description);
@@ -242,6 +252,15 @@ function performInventoryContextAction(inventory, player, selection, actionId,
     });
   }
   try {
+    if (actionId === "level") {
+      // the box shows what the level gave
+      const levelled = inventory.levelArtifact(selection.item, member);
+      return Object.freeze({
+        success: levelled !== null,
+        infoLines: levelled === null ? Object.freeze([])
+          : inventoryItemInformation(levelled, player, member)
+      });
+    }
     if (actionId === "equip") {
       inventory.equip(selection.item, member);
       return Object.freeze({ success: true, infoLines: Object.freeze([]) });
@@ -298,8 +317,8 @@ function inventoryContextActionAt(inventory, player, selection, x, y, member) {
 }
 
 // A key while the inventory is open: movement keys or arrows move the cursor, Enter uses the item,
-// X drops it, the swap key (Shift) shows the next member and Escape closes. Returns
-// { type: "move", dx, dy }, { type: "use" | "drop" | "member" | "close" }, or null.
+// X drops it, U levels a relic up, the swap key (Shift) shows the next member and Escape closes. Returns
+// { type: "move", dx, dy }, { type: "use" | "drop" | "level" | "member" | "close" }, or null.
 function getInventoryKeyAction(keyCode, bindings) {
   const action = bindings.getAction(keyCode);
   if (keyCode === 38 || action === "moveUp") {
@@ -319,6 +338,9 @@ function getInventoryKeyAction(keyCode, bindings) {
   }
   if (keyCode === 88) {
     return { type: "drop" };
+  }
+  if (keyCode === 85) {
+    return { type: "level" };
   }
   if (action === "swapCharacter") {
     return { type: "member" };

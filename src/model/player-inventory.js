@@ -151,6 +151,28 @@ class PlayerInventory extends Inventory {
     return item;
   }
 
+  // Buys one level for a relic in the bag or worn by the member, out of the gold. Returns the
+  // levelled relic that took its place, or null when nothing was bought.
+  levelArtifact(item, member, rng = Math.random) {
+    const bought = item instanceof ArtifactItem ? buyLevel(item.artifact, this.gold, rng) : null;
+    if (bought === null) {
+      return null;
+    }
+    const held = this._slots.find((slot) => !slot.empty && slot._stack.item === item);
+    const worn = member.gear[item.artifact.slot] === item;
+    if (!worn && held === undefined) {
+      return null;
+    }
+    const levelled = new ArtifactItem(bought.artifact);
+    if (worn) {
+      member.gear[item.artifact.slot] = levelled;
+    } else {
+      held._stack = new ItemStack(levelled);
+    }
+    this.remove("gold", bought.cost);
+    return levelled;
+  }
+
   consume(itemOrId, target) {
     const matchingSlot = this._slots.find((slot) => (
       !slot.empty && this._matches(slot._stack.item, itemOrId)

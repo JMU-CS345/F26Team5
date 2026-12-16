@@ -626,6 +626,22 @@ function validateRoomTemplates(templates = ROOM_TEMPLATES) {
   return problems;
 }
 
+// Puts a new enemy in a room. Later dungeons are tougher: their enemies start with room.healthScale
+// times their health.
+function addRoomEnemy(room, enemy) {
+  const scale = enemy.type.damageOnlyFrom ? 1 : room.healthScale;
+  if (enemy.initializeHealth) enemy.initializeHealth(scale);
+  else {
+    enemy.maxHealth = Math.max(1, Math.round(enemy.type.maxHealth * scale));
+    enemy.health = enemy.maxHealth;
+  }
+  if (enemy.rig) {
+    enemy.rig.bind(room);
+    enemy.rig.startStartup();
+  }
+  room.enemies.push(enemy);
+}
+
 // A room built from a template. Enemies appear the first time the player walks in.
 // Every drawn door starts as wall; openDoor turns one into a way through.
 class TemplateRoom extends Room {
@@ -680,21 +696,10 @@ class TemplateRoom extends Room {
       const centerX = this.x + (spawn.col + 0.5) * this.tileSize;
       const centerY = this.y + (spawn.row + 0.5) * this.tileSize;
       const enemy = createEnemy(spawn.type, centerX - type.length / 2, centerY - type.width / 2);
-      // Later dungeons are tougher: their enemies start with more health.
       if (spawn.patrol) {
         enemy.patrolPath = spawn.patrol.map((stop) => ({ ...stop })); // its own route, from the drawing
       }
-      const scale = type.damageOnlyFrom ? 1 : this.healthScale;
-      if (enemy.initializeHealth) enemy.initializeHealth(scale);
-      else {
-        enemy.maxHealth = Math.max(1, Math.round(type.maxHealth * scale));
-        enemy.health = enemy.maxHealth;
-      }
-      if (enemy.rig) {
-        enemy.rig.bind(this);
-        enemy.rig.startStartup();
-      }
-      this.enemies.push(enemy);
+      addRoomEnemy(this, enemy);
     });
   }
 

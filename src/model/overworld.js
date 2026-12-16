@@ -12,10 +12,12 @@ const OVERWORLD_CHARS = Object.freeze({
   x: TILE.INTERIOR_WALL,
   D: TILE.DUNGEON_ENTRANCE,
   h: TILE.HOUSE,
-  "*": TILE.WAYPOINT
+  "*": TILE.WAYPOINT,
+  S: TILE.DOMAIN_ENTRANCE
 });
 const ENTRANCE_CHAR = "D";
 const WAYPOINT_CHAR = "*";
+const DOMAIN_CHAR = "S";
 const WAYPOINT_REACH = 28; // pixels between the middles of the player and the waypoint to use it
 const HOUSE_DOOR_CHARS = "123456789"; // each digit is the door of the house with that id
 
@@ -58,11 +60,12 @@ function groupTouchingTiles(text, wanted) {
 }
 
 // Reads an overworld drawing (see overworld-map.js) into:
-//   { name, theme, cols, rows, grid, player, waypoint, entrances, houseDoors, npcs, houses }
+//   { name, theme, cols, rows, grid, player, waypoint, entrances, domains, houseDoors, npcs, houses }
 //   grid        tile types, row by row
 //   player      { col, row } where @ is, or null
 //   waypoint    { col, row } where * is, or null
 //   entrances   [{ id, tiles: [{ col, row }] }], one per touching group of D
+//   domains     like entrances, one per touching group of S (the Skull Domain)
 //   houseDoors  { "1": [{ col, row }, ...], ... } the door tiles of each house, by its digit
 //   npcs        the template's npcs, as written
 //   houses      the template's houses, read by parseHouseTemplate
@@ -78,6 +81,7 @@ function parseOverworldTemplate(template) {
     player: null,
     waypoint: null,
     entrances: [],
+    domains: [],
     houseDoors: {},
     npcs: template.npcs || [],
     houses: (template.houses || []).map(parseHouseTemplate)
@@ -103,6 +107,9 @@ function parseOverworldTemplate(template) {
   }
   for (const group of groupTouchingTiles(text, (ch) => ch === ENTRANCE_CHAR)) {
     parsed.entrances.push({ id: parsed.entrances.length, tiles: group.tiles });
+  }
+  for (const group of groupTouchingTiles(text, (ch) => ch === DOMAIN_CHAR)) {
+    parsed.domains.push({ id: parsed.domains.length, tiles: group.tiles });
   }
   return parsed;
 }
@@ -194,6 +201,10 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
     needsGrassBelow(entrance.tiles, "the entrance at column " + left + ", row " + bottom);
   }
 
+  for (const domain of parsed.domains) {
+    needsGrassBelow(domain.tiles, "the domain entrance at row " + domain.tiles[0].row);
+  }
+
   // Houses: each one needs a valid drawing, a unique id and a door on the map, and each door
   // digit on the map needs a house.
   const houses = Array.isArray(template.houses) ? template.houses : [];
@@ -226,7 +237,7 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
   // Every grass tile, every entrance, every house door and the start must be reachable from each
   // other.
   const passable = (c, r) => walkable(c, r) || template.rows[r][c] === ENTRANCE_CHAR ||
-    isHouseDoorChar(template.rows[r][c]);
+    template.rows[r][c] === DOMAIN_CHAR || isHouseDoorChar(template.rows[r][c]);
 
   // NPCs are solid: keep them off the start and away from the ways in and out.
   validateNpcList(template.npcs || [], walkable, bad, {
@@ -236,7 +247,7 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
     isDoor: (c, r) => {
       const ch = template.rows[r] && template.rows[r][c];
       return ch === ENTRANCE_CHAR || ch === PLAYER_START_CHAR || ch === WAYPOINT_CHAR
-        || isHouseDoorChar(ch);
+        || ch === DOMAIN_CHAR || isHouseDoorChar(ch);
     }
   });
   let total = 0;
@@ -301,6 +312,10 @@ class Overworld extends Room {
     super(x, y, template.cols * TILE_SIZE, template.rows * TILE_SIZE);
     this.template = template;
     this.entrances = template.entrances;
+    this.domains = template.domains;
+    // the screen area that interiors are centered in, for the houses and the domain
+    this.screenX = options.screenX || 0;
+    this.screenY = options.screenY || 0;
     this.index = options.index || 0;
     this.name = template.name;
     this.theme = template.theme;
@@ -312,12 +327,10 @@ class Overworld extends Room {
     this.npcs = template.npcs.map(
       (n) => createNpcFromTemplate(n, this.x + n.col * this.tileSize, this.y + n.row * this.tileSize)
     );
-    const screenX = options.screenX || 0;
-    const screenY = options.screenY || 0;
     this.houses = template.houses.map((h) => {
       const col = Math.floor((SCREEN_COLS - h.cols) / 2);
       const row = Math.floor((SCREEN_ROWS - h.rows) / 2);
-      const house = new House(screenX + col * TILE_SIZE, screenY + row * TILE_SIZE, h);
+      const house = new House(this.screenX + col * TILE_SIZE, this.screenY + row * TILE_SIZE, h);
       house.outsideDoorTiles = template.houseDoors[h.id] || [];
       return house;
     });
@@ -366,6 +379,22 @@ class Overworld extends Room {
     const col = Math.floor((px - this.x) / this.tileSize);
     const row = Math.floor((py - this.y) / this.tileSize);
     return this.entrances.find((e) => e.tiles.some((t) => t.col === col && t.row === row)) || null;
+  }
+
+  // The Skull Domain entrance whose tiles cover this pixel, or null.
+  getDomainAt(px, py) {
+    const col = Math.floor((px - this.x) / this.tileSize);
+    const row = Math.floor((py - this.y) / this.tileSize);
+    return this.domains.find((d) => d.tiles.some((t) => t.col === col && t.row === row)) || null;
+  }
+
+  // The pixel at the middle of the top edge of a group of tiles.
+  getEntranceTop(entrance) {
+    const cols = entrance.tiles.map((t) => t.col);
+    return {
+      x: this.x + ((Math.min(...cols) + Math.max(...cols)) / 2 + 0.5) * this.tileSize,
+      y: this.y + Math.min(...entrance.tiles.map((t) => t.row)) * this.tileSize
+    };
   }
 
   // The house whose door (on the map) covers this pixel, or null.
