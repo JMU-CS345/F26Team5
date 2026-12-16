@@ -58,7 +58,7 @@ The game is mine to keep building: a player can open a deployed copy from my for
 - [X] Update the game title in `index.html` and on the title screen
 - [X] Add Minhhai and the original team to `src/model/credits-data.js` and `assets/CREDITS.md`
 - [X] Check how the class repo deploys (`.github/workflows/`) and set up GitHub Pages on the fork the same way
-- [ ] Open the live URL and check it loads before the end of the sprint
+- [X] Open the live URL and check it loads before the end of the sprint
 
 ### S5-2: *Overworld sprites*
 
