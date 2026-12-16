@@ -4,7 +4,11 @@ describe("overworld tile art", function () {
   function fakeGraphics() {
     const calls = [];
     const record = (name) => (...args) => calls.push({ name, args });
-    return { calls, fill: record("fill"), rect: record("rect"), circle: record("circle"), image: record("image") };
+    const g = { calls };
+    for (const name of ["fill", "rect", "circle", "image", "push", "pop", "translate", "scale"]) {
+      g[name] = record(name);
+    }
+    return g;
   }
 
   // A room that is one row of the given tiles.
@@ -44,7 +48,7 @@ describe("overworld tile art", function () {
   describe("with art loaded", function () {
     beforeEach(function () {
       overworldImages.grass = FAKE_ART;
-      overworldImages.houseDoor = FAKE_ART;
+      overworldImages.houseDoor = { width: 32, height: 32 }; // its own object, to tell them apart
     });
 
     it("draws grass from one 16x16 variant of the sheet", function () {
@@ -72,15 +76,29 @@ describe("overworld tile art", function () {
       expect(g.calls.some((c) => c.name === "image")).toBe(false);
     });
 
-    it("draws the left half of a door on the left tile and the right half on the right", function () {
+    // HouseDoor.png is not a left and right pair: each 16x32 column is a whole door (closed, ajar).
+    it("draws the whole closed door on both tiles, standing one tile up", function () {
+      const room = rowRoom([TILE.HOUSE_DOOR, TILE.HOUSE_DOOR]);
+      for (const col of [0, 1]) {
+        const g = fakeGraphics();
+        drawOverworldTile(g, room, col, 0);
+        const door = g.calls.find((c) => c.name === "image" && c.args[0] === overworldImages.houseDoor);
+        const [, , y, w, h, sx, sy, sw, sh] = door.args;
+        expect([y, w, h]).toEqual([-16, 16, 32]);
+        expect([sx, sy, sw, sh]).toEqual([0, 0, 16, 32]);
+      }
+    });
+
+    it("mirrors the right-hand door so the knobs meet in the middle", function () {
       const room = rowRoom([TILE.HOUSE_DOOR, TILE.HOUSE_DOOR]);
       const left = fakeGraphics();
       const right = fakeGraphics();
       drawOverworldTile(left, room, 0, 0);
       drawOverworldTile(right, room, 1, 0);
-      const door = (g) => g.calls.filter((c) => c.name === "image" && c.args[0] === overworldImages.houseDoor);
-      expect(door(left)[0].args[5]).toBe(0);
-      expect(door(right)[0].args[5]).toBe(16);
+      expect(left.calls.some((c) => c.name === "scale")).toBe(false);
+      // flipped about the middle of its own tile, x = 16 to 32
+      expect(right.calls.find((c) => c.name === "translate").args).toEqual([48, 0]);
+      expect(right.calls.find((c) => c.name === "scale").args).toEqual([-1, 1]);
     });
   });
 
