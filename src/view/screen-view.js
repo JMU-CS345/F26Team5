@@ -47,6 +47,12 @@ function drawPauseScreen(menu, message = "") {
   drawScreenHint("Up/Down: choose   Enter: confirm   Esc: resume");
 }
 
+function drawTravelScreen(menu) {
+  drawScreenHeading("Waypoint");
+  drawMenu(menu, width / 2, 300);
+  drawScreenHint("Up/Down: choose   Enter: travel   Esc: stay");
+}
+
 // The tab names across the top, the shown one in the highlight color.
 function drawSettingsTabs(menu) {
   push();

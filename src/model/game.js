@@ -13,9 +13,13 @@ const GAME_STATES = Object.freeze({
   CUSTOMIZE: "customize", // character creator, step 3: pick the look (#23)
   PLAYING: "playing",
   INVENTORY: "inventory",
-  DEAD: "dead",
-  COMPLETE: "complete" // the run is won: the completion screen
+  DEAD: "dead", // the party is down: a short fade, then back to the last waypoint
+  TRAVEL: "travel", // the waypoint's list of regions
+  COMPLETE: "complete" // the main run is won: the completion screen
 });
+
+// How long the "party defeated" fade lasts. The player respawns halfway, while the screen is dark.
+const DEFEAT_FADE_FRAMES = 90;
 
 // Order matters: it is the order shown on the menu, left to right.
 const MAGE_CLASSES = Object.freeze(["Fire", "Ice", "Electric"]);
@@ -28,6 +32,7 @@ class Game {
     this.selectedModel = null;
     this.selectedClass = null;
     this.menuIndex = 0; // which choice is highlighted on the playermodel or class screen
+    this.defeatFrames = 0; // frames into the "party defeated" fade
     this.hexBuffer = null; // the hex digits typed so far in the character creator, or null when not typing one
     this.appearance = makeAppearance(); // kept between runs, so it starts as last time's look
     this.profile = new Profile(); // experience and levels, kept between runs (profile.js)
@@ -224,11 +229,6 @@ class Game {
     return true;
   }
 
-  // Restart Run on the pause menu: the same model, class and look. The sketch makes the new run.
-  restartRun() {
-    return this.resume();
-  }
-
   quitToTitle() {
     if (!this.isPaused()) {
       return false;
@@ -407,20 +407,59 @@ class Game {
     return true;
   }
 
+  isTravel() {
+    return this.state === GAME_STATES.TRAVEL;
+  }
+
+  openTravel() {
+    if (!this.isPlaying()) {
+      return false;
+    }
+    this.state = GAME_STATES.TRAVEL;
+    return true;
+  }
+
+  closeTravel() {
+    if (!this.isTravel()) {
+      return false;
+    }
+    this.state = GAME_STATES.PLAYING;
+    return true;
+  }
+
   // Called once the death animation has finished.
   playerDied() {
     if (!this.isPlaying()) {
       return false;
     }
     this.state = GAME_STATES.DEAD;
+    this.defeatFrames = 0;
     return true;
+  }
+
+  // One frame of the "party defeated" fade. Returns true on the one frame, halfway through, when
+  // the caller should respawn the player. Play carries on when the fade is over.
+  updateDefeat() {
+    if (!this.isDead()) {
+      return false;
+    }
+    this.defeatFrames++;
+    if (this.defeatFrames >= DEFEAT_FADE_FRAMES) {
+      this.state = GAME_STATES.PLAYING;
+    }
+    return this.defeatFrames === DEFEAT_FADE_FRAMES / 2;
+  }
+
+  // How dark the fade is, from 0 up to 1 (at the halfway point) and back down.
+  getDefeatDarkness() {
+    return Math.max(0, 1 - Math.abs(this.defeatFrames / (DEFEAT_FADE_FRAMES / 2) - 1));
   }
 
   isComplete() {
     return this.state === GAME_STATES.COMPLETE;
   }
 
-  // Called once the final boss is beaten (see Run.hasWon). Shows the completion screen.
+  // Called once the Archmage is beaten for the first time. Shows the completion screen.
   completeRun() {
     if (!this.isPlaying()) {
       return false;
@@ -429,33 +468,12 @@ class Game {
     return true;
   }
 
-  // Leaving the completion screen goes back to the title (the main menu), ready for a new run.
-  // Like the death screen, the look is kept and the other picks are cleared.
+  // Leaving the completion screen goes back to the world, which carries on.
   closeCompletion() {
     if (!this.isComplete()) {
       return false;
     }
-    this.resetChoices();
-    this.state = GAME_STATES.TITLE;
-    return true;
-  }
-
-  // Enter on the death screen: the same model, class and look. The sketch makes the new run.
-  restartAfterDeath() {
-    if (!this.isDead()) {
-      return false;
-    }
     this.state = GAME_STATES.PLAYING;
-    return true;
-  }
-
-  // Leaving the death screen goes back to the title, ready for a new run.
-  newRun() {
-    if (!this.isDead()) {
-      return false;
-    }
-    this.resetChoices();
-    this.state = GAME_STATES.TITLE;
     return true;
   }
 

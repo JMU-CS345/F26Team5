@@ -11,9 +11,12 @@ const OVERWORLD_CHARS = Object.freeze({
   ".": TILE.FLOOR,
   x: TILE.INTERIOR_WALL,
   D: TILE.DUNGEON_ENTRANCE,
-  h: TILE.HOUSE
+  h: TILE.HOUSE,
+  "*": TILE.WAYPOINT
 });
 const ENTRANCE_CHAR = "D";
+const WAYPOINT_CHAR = "*";
+const WAYPOINT_REACH = 28; // pixels between the middles of the player and the waypoint to use it
 const HOUSE_DOOR_CHARS = "123456789"; // each digit is the door of the house with that id
 
 function isHouseDoorChar(ch) {
@@ -55,9 +58,10 @@ function groupTouchingTiles(text, wanted) {
 }
 
 // Reads an overworld drawing (see overworld-map.js) into:
-//   { name, theme, cols, rows, grid, player, entrances, houseDoors, npcs, houses }
+//   { name, theme, cols, rows, grid, player, waypoint, entrances, houseDoors, npcs, houses }
 //   grid        tile types, row by row
 //   player      { col, row } where @ is, or null
+//   waypoint    { col, row } where * is, or null
 //   entrances   [{ id, tiles: [{ col, row }] }], one per touching group of D
 //   houseDoors  { "1": [{ col, row }, ...], ... } the door tiles of each house, by its digit
 //   npcs        the template's npcs, as written
@@ -72,6 +76,7 @@ function parseOverworldTemplate(template) {
     rows: text.length,
     grid: [],
     player: null,
+    waypoint: null,
     entrances: [],
     houseDoors: {},
     npcs: template.npcs || [],
@@ -88,6 +93,9 @@ function parseOverworldTemplate(template) {
         tiles.push(TILE.HOUSE_DOOR);
         (parsed.houseDoors[ch] = parsed.houseDoors[ch] || []).push({ col, row });
       } else {
+        if (ch === WAYPOINT_CHAR) {
+          parsed.waypoint = { col, row };
+        }
         tiles.push(OVERWORLD_CHARS[ch]);
       }
     }
@@ -126,6 +134,7 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
 
   const unknown = new Set();
   let starts = 0;
+  let waypoints = 0;
   for (const row of template.rows) {
     for (const ch of row) {
       if (OVERWORLD_CHARS[ch] === undefined && ch !== PLAYER_START_CHAR && !isHouseDoorChar(ch)) {
@@ -133,6 +142,9 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
       }
       if (ch === PLAYER_START_CHAR) {
         starts++;
+      }
+      if (ch === WAYPOINT_CHAR) {
+        waypoints++;
       }
     }
   }
@@ -142,6 +154,10 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
   }
   if (starts !== 1) {
     bad("needs exactly one @ (it has " + starts + ")");
+  }
+
+  if (waypoints > 1) {
+    bad("can only have one * waypoint (it has " + waypoints + ")");
   }
 
   let ringOk = true;
@@ -157,7 +173,7 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
 
   const walkable = (c, r) => {
     const ch = template.rows[r] && template.rows[r][c];
-    return ch === "." || ch === PLAYER_START_CHAR;
+    return ch === "." || ch === PLAYER_START_CHAR || ch === WAYPOINT_CHAR;
   };
   // A way in (an entrance or a house door) needs grass just south of its bottom row.
   const needsGrassBelow = (tiles, where) => {
@@ -219,7 +235,8 @@ function validateOverworldTemplate(template = OVERWORLD_TEMPLATE) {
     isOpen: passable,
     isDoor: (c, r) => {
       const ch = template.rows[r] && template.rows[r][c];
-      return ch === ENTRANCE_CHAR || ch === PLAYER_START_CHAR || isHouseDoorChar(ch);
+      return ch === ENTRANCE_CHAR || ch === PLAYER_START_CHAR || ch === WAYPOINT_CHAR
+        || isHouseDoorChar(ch);
     }
   });
   let total = 0;
@@ -317,6 +334,31 @@ class Overworld extends Room {
       x: this.x + (p.col + 0.5) * this.tileSize,
       y: this.y + (p.row + 0.5) * this.tileSize
     };
+  }
+
+  // The pixel at the middle of the waypoint, where travel and a respawn put the player. An
+  // overworld drawn without one uses the @.
+  getWaypointSpot() {
+    const w = this.template.waypoint;
+    if (!w) {
+      return this.getPlayerSpawn();
+    }
+    return { x: this.x + (w.col + 0.5) * this.tileSize, y: this.y + (w.row + 0.5) * this.tileSize };
+  }
+
+  // True when the player is close enough to the waypoint to use it.
+  isPlayerNearWaypoint(player) {
+    if (!this.template.waypoint) {
+      return false;
+    }
+    const spot = this.getWaypointSpot();
+    const center = player.getCenter();
+    return Math.hypot(center.x - spot.x, center.y - spot.y) <= WAYPOINT_REACH;
+  }
+
+  // The name as the travel menu shows it: "autumn-hollow" reads "Autumn Hollow".
+  getDisplayName() {
+    return this.name.split("-").map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
   }
 
   // The entrance whose tiles cover this pixel, or null.

@@ -222,26 +222,15 @@ function drawInventoryHudButton(active = false) {
   pop();
 }
 
-// stats is run.stats (see run-stats.js).
-// goldKept and goldLost are what the death did to the player's gold (see Run.goldAfterDeath).
-function drawDeathScreen(stats, goldKept, goldLost) {
+// The fade over a wiped party. darkness is 0 to 1 (see Game.getDefeatDarkness).
+function drawDefeatFade(darkness) {
+  push();
   noStroke();
-  fill(0, 0, 0, 180);
+  fill(0, 0, 0, 255 * darkness);
   rect(0, 0, width, height);
-  fill(220, 50, 50);
+  fill(220, 50, 50, 255 * darkness);
   textAlign(CENTER, CENTER);
-  textSize(72);
-  text("You died", width / 2, height / 2 - 130);
-  fill(255);
-  textSize(28);
-  let best = "none";
-  if (stats.bestItem !== null) {
-    best = stats.bestItem.name;
-  }
-  text("Rooms cleared: " + stats.roomsCleared, width / 2, height / 2 - 30);
-  text("Enemies killed: " + stats.kills, width / 2, height / 2 + 15);
-  text("Best item found: " + best, width / 2, height / 2 + 60);
-  text("Gold kept: " + goldKept + "   Gold lost: " + goldLost, width / 2, height / 2 + 105);
-  textSize(22);
-  text("Press Enter to restart, or Esc for the title", width / 2, height / 2 + 140);
+  textSize(64);
+  text("Party defeated", width / 2, height / 2);
+  pop();
 }

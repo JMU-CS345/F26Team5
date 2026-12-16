@@ -88,38 +88,50 @@ describe("Game state", function () {
     expect(game.isMenu()).toBe(true);
   });
 
-  it("goes back to the title screen when a new run starts", function () {
+  it("fades for a moment after dying, then carries on with the same class", function () {
     game.selectClass("Fire");
     game.finishCustomization();
+    expect(game.updateDefeat()).toBe(false);
     game.playerDied();
-    expect(game.newRun()).toBe(true);
-    expect(game.isTitle()).toBe(true);
-    expect(game.selectedClass).toBeNull();
-  });
-
-  it("restarts with the same class after dying", function () {
-    game.selectClass("Fire");
-    game.finishCustomization();
-    expect(game.restartAfterDeath()).toBe(false);
-    game.playerDied();
-    expect(game.restartAfterDeath()).toBe(true);
+    let respawns = 0;
+    for (let frame = 0; frame < DEFEAT_FADE_FRAMES - 1; frame++) {
+      if (game.updateDefeat()) respawns++;
+      expect(game.isDead()).toBe(true);
+    }
+    expect(respawns).toBe(1);
+    game.updateDefeat();
     expect(game.isPlaying()).toBe(true);
     expect(game.selectedClass).toBe("Fire");
   });
 
-  it("only starts a new run after dying", function () {
-    expect(game.newRun()).toBe(false);
+  it("is darkest halfway through the fade, when the player respawns", function () {
+    game.selectClass("Fire");
+    game.finishCustomization();
+    game.playerDied();
+    expect(game.getDefeatDarkness()).toBe(0);
+    while (!game.updateDefeat()) {
+      // on to the respawn frame
+    }
+    expect(game.getDefeatDarkness()).toBe(1);
+  });
+
+  it("opens and closes waypoint travel only during play", function () {
+    expect(game.openTravel()).toBe(false);
     game.selectClass("Electric");
     game.finishCustomization();
-    expect(game.newRun()).toBe(false);
+    expect(game.closeTravel()).toBe(false);
+    expect(game.openTravel()).toBe(true);
+    expect(game.isTravel()).toBe(true);
+    expect(game.pause()).toBe(false);
+    expect(game.closeTravel()).toBe(true);
     expect(game.isPlaying()).toBe(true);
   });
 
   it("lets the player pick a different class on the next run", function () {
     game.selectClass("Fire");
     game.finishCustomization();
-    game.playerDied();
-    game.newRun();
+    game.pause();
+    game.quitToTitle();
     game.startNewRun();
     game.selectModel("Tall");
     expect(game.selectClass("Electric")).toBe(true);
@@ -194,13 +206,11 @@ describe("game flow", function () {
     expect(player.health).toBeLessThan(player.maxHealth);
   });
 
-  it("ends the run when the player dies and allows a new one", function () {
+  it("shows the party as down when the player dies", function () {
     const { game, player } = makeRun("Electric");
     player.takeDamage(player.maxHealth);
     game.playerDied();
     expect(game.isDead()).toBe(true);
-    game.newRun();
-    expect(game.isTitle()).toBe(true);
   });
 
   it("lets projectiles kill an enemy", function () {
@@ -271,8 +281,8 @@ describe("character creator", () => {
     game.selectModel("Short");
     game.selectClass("Ice");
     game.finishCustomization();
-    game.playerDied();
-    expect(game.newRun()).toBe(true);
+    game.pause();
+    expect(game.quitToTitle()).toBe(true);
     expect(game.isTitle()).toBe(true);
     expect(game.selectedModel).toBeNull();
     expect(game.selectedClass).toBeNull();
@@ -575,8 +585,8 @@ describe("Choosing with the highlight", function () {
     game.confirmMenuChoice();
     game.moveMenuCursor(1);
     game.finishCustomization();
-    game.playerDied();
-    game.newRun();
+    game.pause();
+    game.quitToTitle();
     game.startNewRun();
     game.confirmMenuChoice();
     game.confirmMenuChoice();
@@ -598,8 +608,8 @@ describe("Choosing with the highlight", function () {
     game.moveMenuCursor(1);
     game.confirmMenuChoice();
     game.finishCustomization();
-    game.playerDied();
-    game.newRun();
+    game.pause();
+    game.quitToTitle();
     expect(game.isTitle()).toBe(true);
     expect(game.menuIndex).toBe(0);
   });
@@ -844,8 +854,8 @@ describe("Typing a hex code in the character creator", function () {
     game.startHexEntry();
     game.finishCustomization();
     expect(game.isEnteringHex()).toBe(false);
-    game.playerDied();
-    game.newRun();
+    game.pause();
+    game.quitToTitle();
     game.startNewRun();
     expect(game.isEnteringHex()).toBe(false);
   });
@@ -893,14 +903,9 @@ describe("Title, pause, settings and credits states", function () {
     expect(game.isPlaying()).toBe(true);
   });
 
-  it("restarts with the same picks, or quits to the title, from the pause menu", function () {
+  it("quits to the title from the pause menu, forgetting the picks", function () {
     const game = playingGame();
-    expect(game.restartRun()).toBe(false);
     expect(game.quitToTitle()).toBe(false);
-    game.pause();
-    expect(game.restartRun()).toBe(true);
-    expect(game.isPlaying()).toBe(true);
-    expect(game.selectedClass).toBe("Ice");
     game.pause();
     expect(game.quitToTitle()).toBe(true);
     expect(game.isTitle()).toBe(true);

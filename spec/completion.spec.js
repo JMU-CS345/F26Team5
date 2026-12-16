@@ -34,20 +34,13 @@ describe("Completion screen", function () {
     expect(game.isDead()).toBe(true);
   });
 
-  it("returns to the title (the main menu) when closed", function () {
-    const game = gameInRun();
-    game.completeRun();
-    expect(game.closeCompletion()).toBe(true);
-    expect(game.isTitle()).toBe(true);
-  });
-
-  it("clears the model and class for the next run but keeps the look", function () {
+  it("goes back to the world when closed, with the same character", function () {
     const game = gameInRun();
     const look = { ...game.appearance };
     game.completeRun();
-    game.closeCompletion();
-    expect(game.selectedModel).toBeNull();
-    expect(game.selectedClass).toBeNull();
+    expect(game.closeCompletion()).toBe(true);
+    expect(game.isPlaying()).toBe(true);
+    expect(game.selectedClass).toBe("Fire");
     expect(game.appearance).toEqual(look);
   });
 
@@ -56,13 +49,6 @@ describe("Completion screen", function () {
     expect(gameInRun().closeCompletion()).toBe(false);
   });
 
-  it("lets a new run start from the title afterwards", function () {
-    const game = gameInRun();
-    game.completeRun();
-    game.closeCompletion();
-    expect(game.startNewRun()).toBe(true);
-    expect(game.isModelSelect()).toBe(true);
-  });
 });
 
 describe("Winning the run", function () {

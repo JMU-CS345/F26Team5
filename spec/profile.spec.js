@@ -79,7 +79,7 @@ describe("Profile", function () {
       profile.gainXp(10);
       profile.spendXp(5);
       profile.raiseStat("speed");
-      profile.resetAfterWin();
+      profile.reset();
       expect(seen.length).toBe(4);
       expect(seen.every((p) => p === profile)).toBe(true);
     });
@@ -96,28 +96,23 @@ describe("Profile", function () {
     });
   });
 
-  describe("winning the game", function () {
+  describe("reset", function () {
     beforeEach(function () {
       profile.gainXp(120);
       profile.raiseStat("resolve");
       profile.raiseStat("health");
     });
 
-    it("wipes experience and levels", function () {
-      profile.resetAfterWin();
+    it("wipes experience and levels, keeping the count of wins", function () {
+      profile.wins = 2;
+      profile.reset();
       expect(profile.xp).toBe(0);
       expect(profile.totalLevels).toBe(0);
-    });
-
-    it("keeps count of the wins, which add up", function () {
-      profile.resetAfterWin();
-      expect(profile.wins).toBe(1);
-      profile.resetAfterWin();
       expect(profile.wins).toBe(2);
     });
 
     it("leaves the profile working afterwards", function () {
-      profile.resetAfterWin();
+      profile.reset();
       expect(profile.raiseStat("resolve")).toBe(1);
     });
   });
@@ -130,7 +125,8 @@ describe("Profile saving", function () {
     profile.raiseStat("resolve");
     profile.raiseStat("resolve");
     profile.raiseStat("speed");
-    profile.resetAfterWin();
+    profile.wins = 1;
+    profile.reset();
     profile.gainXp(75);
     profile.raiseStat("health");
     return profile;
@@ -370,12 +366,12 @@ describe("Game and the profile", function () {
     expect(new Game().profile).not.toBe(game.profile);
   });
 
-  it("keeps it when a new run starts after dying", function () {
+  it("keeps it through quitting to the title", function () {
     const game = new Game();
     const profile = game.profile;
     profile.gainXp(10);
-    game.state = GAME_STATES.DEAD;
-    game.newRun();
+    game.state = GAME_STATES.PAUSED;
+    game.quitToTitle();
     expect(game.profile).toBe(profile);
     expect(game.profile.xp).toBe(10);
   });

@@ -3,12 +3,13 @@
 //
 // Save Game on the pause menu saves, but only out in the overworld or inside a house (canSaveRun):
 // dungeons are random and made new, so a save never holds one. Continue on the title screen loads
-// it into a new run (runFromSave). Saving again writes over it, and so does restarting from the death
-// screen; dying and quitting leave it alone. New Run and winning the game erase it (deleteSave).
+// it into a new run (runFromSave). The game also saves by itself on every walk into an overworld
+// (Run.autosavePending). Saving writes over the last save; a wipe and quitting leave it alone. Only
+// New Run erases it (deleteSave).
 //
 // What a save holds
-//   version         SAVE_VERSION. Version 1 is also read for compatibility; change this comment
-//                   whenever the format changes.
+//   version         SAVE_VERSION. Older saves cannot be loaded; change this comment whenever the
+//                   format changes.
 //   stage           which overworld (an index into OVERWORLD_TEMPLATES)
 //   house           the id of the house the player is in (from overworld-map.js), or null
 //   player          { x, y, facing, activeSlot, health, mageClass, modelName, appearance }. x and y
@@ -17,11 +18,14 @@
 //   houseReturn     { x, y }, where the player comes out of the house, or null
 //   bag             one entry per bag slot, in order: null, or { item, quantity }
 //   equipment       { melee, projectile, head, body, legs }: an item each, or null
-//   gold            all the gold carried. It is all banked, as it always is out of a dungeon.
-//   dungeonSeeds    one seed per overworld, so its dungeon is laid out the same. Older saves have
-//                   none, and get new ones.
+//   gold            all the gold carried
+//   dungeonSeeds    one seed per overworld, so its dungeon is laid out the same
+//   storyProgress   { bossesBeaten, mainRunCleared, spire }: the stages whose boss is dead, whether
+//                   the Archmage is, and the endgame's results (a plain object, kept as it is)
+//   unlockedRegions the overworlds the waypoints travel to, by index; stage and waypoint are in it
+//   waypoint        the overworld whose waypoint a wiped player comes back to
 //   chestsSinceRare bad-luck protection (chest.js)
-//   stats           { roomsCleared, kills, bestItem } for the death screen
+//   stats           { roomsCleared, kills, bestItem } for the completion screen
 //   talked          the NPCs the player has heard out, as "overworld-1:Wanderer" or
 //                   "overworld-2/house-1:Healer". House ids repeat between overworlds, so the key
 //                   starts with the overworld's id.
@@ -148,7 +152,7 @@ function generatedWeaponFromSave(entry) {
 }
 
 const SAVE_KEY = "mageQuest.save";
-const SAVE_VERSION = 2; // version 2 saves preserve stat bonuses on armor; version 1 remains readable
+const SAVE_VERSION = 2; // version 2 added the story progress, the unlocked regions and the waypoint
 const SAVE_FACINGS = Object.freeze(["down", "up", "left", "right"]);
 const SAVE_ACTIVE_SLOTS = Object.freeze(["projectile", "melee"]);
 
@@ -222,11 +226,18 @@ function runToSave(run) {
     equipment,
     gold: inventory.gold,
     dungeonSeeds: run.dungeonSeeds.slice(),
+    storyProgress: {
+      bossesBeaten: run.storyProgress.bossesBeaten.slice(),
+      mainRunCleared: run.storyProgress.mainRunCleared,
+      spire: run.storyProgress.spire
+    },
+    unlockedRegions: run.unlockedRegions.slice(),
+    waypoint: run.waypoint,
     chestsSinceRare: run.chestsSinceRare,
     stats: {
       roomsCleared: run.stats.roomsCleared,
       kills: run.stats.kills,
-      bestItem: best === null ? null : itemToSave(best) // only shown on the death screen, so not vital
+      bestItem: best === null ? null : itemToSave(best) // only shown on the completion screen
     },
     talked
   };
@@ -279,11 +290,28 @@ function isPoint(value) {
     && Number.isFinite(value.x) && Number.isFinite(value.y);
 }
 
+function isPlainObject(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isRegionList(value) {
+  return Array.isArray(value)
+    && value.every((region) => isWholeNumber(region) && region < OVERWORLD_TEMPLATES.length);
+}
+
+// True when the story progress, unlocked regions and waypoint are sensible and agree.
+function isValidWorld(data) {
+  const story = data.storyProgress;
+  return isPlainObject(story) && isRegionList(story.bossesBeaten)
+    && typeof story.mainRunCleared === "boolean" && isPlainObject(story.spire)
+    && isRegionList(data.unlockedRegions) && data.unlockedRegions.includes(data.stage)
+    && data.unlockedRegions.includes(data.waypoint);
+}
+
 // True when data is a save this version of the game can load: every field there and sensible,
 // every item one it can build, and the area and house still in the game.
 function validateSave(data) {
-  if (data === null || typeof data !== "object"
-      || (data.version !== 1 && data.version !== SAVE_VERSION)) {
+  if (data === null || typeof data !== "object" || data.version !== SAVE_VERSION) {
     return false;
   }
   const area = Number.isInteger(data.stage) ? OVERWORLD_TEMPLATES[data.stage] : undefined;
@@ -311,8 +339,8 @@ function validateSave(data) {
       || !isWholeNumber(data.chestsSinceRare)) {
     return false;
   }
-  if (data.dungeonSeeds !== undefined
-      && !(Array.isArray(data.dungeonSeeds) && data.dungeonSeeds.every(isWholeNumber))) {
+  if (!(Array.isArray(data.dungeonSeeds) && data.dungeonSeeds.every(isWholeNumber))
+      || !isValidWorld(data)) {
     return false;
   }
   if (!Array.isArray(data.talked) || !data.talked.every((key) => typeof key === "string")) {
@@ -322,8 +350,8 @@ function validateSave(data) {
 }
 
 // A new run, put back where the save left it, or null when the save is not one that can be loaded.
-// overworlds, dungeonFactory, finalRoom and profile are what a new run gets (see startRun in sketch.js). The
-// bank is not passed on: the save's gold is the gold.
+// overworlds, dungeonFactory, finalRoom and profile are what a new run gets (see startRun in
+// sketch.js).
 function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null, profile = null) {
   if (!validateSave(data) || overworlds[data.stage] === undefined) {
     return null;
@@ -362,10 +390,15 @@ function runFromSave(data, overworlds, dungeonFactory = null, finalRoom = null, 
     bestItem: itemFromSave(data.stats.bestItem)
   };
   run.chestsSinceRare = data.chestsSinceRare;
-  if (data.dungeonSeeds !== undefined) {
-    run.dungeonSeeds = run.dungeonSeeds.map((seed, stage) => data.dungeonSeeds[stage] ?? seed);
-  }
-  run.bankedGold = player.inventory.gold; // in the overworld, everything carried is safe
+  run.dungeonSeeds = run.dungeonSeeds.map((seed, stage) => data.dungeonSeeds[stage] ?? seed);
+  run.storyProgress = {
+    bossesBeaten: data.storyProgress.bossesBeaten.slice(),
+    mainRunCleared: data.storyProgress.mainRunCleared,
+    spire: { ...data.storyProgress.spire }
+  };
+  run.unlockedRegions = data.unlockedRegions.slice();
+  run.waypoint = data.waypoint;
+  run.autosavePending = false; // nothing has changed since this was saved
   const talked = new Set(data.talked);
   forEachSavedNpc(overworlds, (key, npc) => {
     if (talked.has(key)) {

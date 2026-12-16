@@ -1,7 +1,6 @@
 // The profile: what the player keeps from one run to the next. Experience points, the levels
-// bought in each stat stay through dying, restarting and Continue, and are
-// wiped by New Run on the title screen (reset) and by winning (resetAfterWin). Gold, weapons and gear are not
-// here: they belong to one run.
+// bought in each stat stay through a wipe, winning and Continue, and are wiped by New Run on the
+// title screen (reset). Gold, weapons and gear are not here: they belong to the saved game.
 // No p5 drawing calls and no direct use of the browser, so Jasmine can test it. Saving takes a
 // storage (anything with getItem and setItem, like the browser's localStorage) as an argument.
 // Load after player-stats.js, and before game.js runs (the Game makes a Profile).
@@ -22,7 +21,7 @@ class Profile {
     for (const statName of Object.keys(BASE_STATS)) {
       this.statLevels[statName] = 0;
     }
-    this.wins = 0; // how many times the game has been won. Survives the reset
+    this.wins = 0; // wins counted before the world was persistent: kept, though nothing adds to it
     this.onChange = null; // a function called after every change, so the sketch can save
   }
 
@@ -70,12 +69,6 @@ class Profile {
   // The player's overall level: every level bought in every stat, added up.
   get totalLevels() {
     return Object.values(this.statLevels).reduce((sum, level) => sum + level, 0);
-  }
-
-  // The game was won: count it and start again from nothing.
-  resetAfterWin() {
-    this.wins++;
-    this.reset();
   }
 
   // Back to a new player's experience and levels (New Run). Only the count of wins is kept.

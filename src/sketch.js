@@ -10,33 +10,12 @@ let run; // the run in progress: run.player, run.room, run.dungeon and the shots
 let overworlds; // the three big outdoor areas of the run, in order (model/overworld.js)
 let camera; // which part of the overworld the screen shows (model/camera.js)
 let roomGraphics = new Map(); // room -> { graphic, version }, the room's picture and the room.tileVersion it shows
-let bankedGold = 0; // gold a death cannot take, kept between runs (see Run.goldAfterDeath)
-let goldLost = 0; // what the last death cost, for the death screen
-const BANK_KEY = "mageQuest.bankedGold";
-
-// The bank lives in localStorage so it survives a reload. Storage can be blocked (private
-// browsing), and then the bank just lasts until the page closes.
-function loadBank() {
-  try {
-    return readBankedGold(localStorage.getItem(BANK_KEY));
-  } catch (error) {
-    return 0;
-  }
-}
-
-function saveBank(gold) {
-  bankedGold = gold;
-  try {
-    localStorage.setItem(BANK_KEY, gold);
-  } catch (error) {
-    // not saved: see loadBank
-  }
-}
 let settings; // the saved settings (model/settings.js)
 let bindings; // the keys of the chosen controls preset (controller/key-bindings.js)
 let gameAudio; // sound effects and music (view/audio.js)
 let titleMenu;
 let pauseMenu;
+let travelMenu; // the waypoint's list of regions
 let settingsMenu;
 let pauseMessage = ""; // how the last Save Game went, or why it cannot be chosen
 let inventoryCursor = 0; // the slot the keyboard is on in the inventory
@@ -116,6 +95,14 @@ function saveCurrentProfile() {
   saveProfile(game.profile, getBrowserStorage());
 }
 
+// Saves after the player has walked into an overworld (see Run.autosavePending).
+function autosave() {
+  if (run.autosavePending) {
+    run.autosavePending = false;
+    saveGame(getBrowserStorage(), run);
+  }
+}
+
 // Starts a new run with the class, model and look picked on the menus. It begins in the first
 // overworld; each dungeon is made when the player first walks into it.
 function startRun() {
@@ -123,7 +110,7 @@ function startRun() {
   overworlds = createOverworlds(ROOM_X, ROOM_Y); // houses sit where a dungeon room would
   run = new Run(
     null, game.selectedClass, game.selectedModel, game.appearance, overworlds, makeDungeon, makeFinalRoom(),
-    game.profile, bankedGold
+    game.profile
   );
   resetRunScreens();
 }
@@ -140,7 +127,6 @@ function continueGame() {
     return;
   }
   run = loaded;
-  saveBank(run.bankedGold); // the save's gold is the gold now
   resetRunScreens();
 }
 
@@ -203,7 +189,6 @@ function finishCustomizing() {
     // A New Run starts over. Done here, so backing out of the character creator loses nothing.
     game.profile.reset();
     deleteSave(getBrowserStorage());
-    saveBank(0); // no gold carries over either
     startRun();
   }
 }
@@ -224,11 +209,6 @@ function pauseGame() {
     },
     canSave,
     settings: openSettingsScreen,
-    restart: () => {
-      if (game.restartRun()) {
-        startRun();
-      }
-    },
     quit: () => {
       activeDialogue.close();
       if (game.quitToTitle()) {
@@ -255,6 +235,24 @@ function applySettings() {
   saveSettings(getBrowserStorage(), settings);
   bindings = new KeyBindings(settings.preset);
   gameAudio.applyVolume();
+}
+
+// Opens the waypoint's travel menu.
+function openTravelScreen() {
+  if (!game.openTravel()) {
+    return;
+  }
+  const close = () => {
+    if (game.closeTravel()) {
+      resumeInputBlocked = true; // keys still held from the menu do not move the player
+    }
+  };
+  travelMenu = buildTravelMenu(run.getRegions(), (region) => {
+    if (run.travelTo(region)) {
+      clearDyingEnemies();
+      close();
+    }
+  }, close);
 }
 
 // True when the NPC runs a shop.
@@ -314,6 +312,10 @@ function interact() {
     gameAudio.playSfx("pickup");
     return true;
   }
+  if (run.inOverworld() && run.room.isPlayerNearWaypoint(run.player)) {
+    openTravelScreen();
+    return true;
+  }
   return false;
 }
 
@@ -359,6 +361,9 @@ function getScreenMenu() {
   }
   if (game.isSettings()) {
     return settingsMenu;
+  }
+  if (game.isTravel()) {
+    return travelMenu;
   }
   return null;
 }
@@ -433,7 +438,6 @@ async function setup() {
   game = new Game();
   game.profile = loadProfile(getBrowserStorage()); // what the last visit left: experience and levels
   game.profile.onChange = saveCurrentProfile;
-  bankedGold = loadBank();
   activeDialogue = new DialogueBox();
   activeShop = new ShopMenu();
   activeTraining = new TrainingMenu();
@@ -522,8 +526,26 @@ function draw() {
     drawCustomizeMenu(game);
     return;
   }
+  if (game.isTravel()) {
+    drawRunScene(run);
+    drawTravelScreen(travelMenu);
+    return;
+  }
+  if (game.isDead()) {
+    if (game.updateDefeat()) {
+      run.respawnAtWaypoint();
+      clearDyingEnemies();
+      resumeInputBlocked = true; // a key held through the fade does not act
+    }
+    updateCamera();
+    drawRunScene(run);
+    if (game.isDead()) {
+      drawDefeatFade(game.getDefeatDarkness());
+    }
+    return;
+  }
   if (game.isComplete()) {
-    drawRunScene(run); // the final room holds still behind the screen
+    drawRunScene(run); // the world holds still behind the screen
     drawCompletionScreen(completionFrame, run.stats, run.player.mageClass,
       run.player.inventory.gold);
     completionFrame++;
@@ -577,6 +599,7 @@ function draw() {
       worldFrame++;
       run.effects.update();
     }
+    autosave();
   }
   if (!halted) {
     run.feel.update(); // the shake and the numbers carry on through a freeze
@@ -592,31 +615,27 @@ function draw() {
   if (debugMenu.open) {
     drawDebugMenu(debugMenu);
   }
-  // Entering the victory portal ends the run.
+  // Entering the victory portal leads back out into the world. The first time, the completion
+  // screen comes up on the way.
   if (game.isPlaying() && run.hasWon() && !run.player.isDead()) {
     activeDialogue.close();
     debugMenu.close();
-    if (game.completeRun()) {
-      deleteSave(getBrowserStorage()); // a won game cannot be continued
-      game.profile.resetAfterWin(); // the next game starts without these skills and levels
-      saveBank(0);
+    const firstClear = run.completionPending;
+    run.finishMainRun();
+    autosave();
+    clearDyingEnemies();
+    updateCamera();
+    resumeInputBlocked = true;
+    if (firstClear && game.completeRun()) {
       completionFrame = 0;
       resetCompletionParticles();
     }
   }
-  if (run.player.showDeathScreen()) {
+  if (run.isWiped()) {
     activeDialogue.close();
     activeShop.close();
     activeTraining.close();
-    if (game.playerDied()) {
-      goldLost = run.player.inventory.gold - run.goldAfterDeath();
-      saveBank(run.goldAfterDeath());
-    }
-  } else if (game.isPlaying() && run.bankedGold !== bankedGold) {
-    saveBank(run.bankedGold);
-  }
-  if (game.isDead()) {
-    drawDeathScreen(run.stats, bankedGold, goldLost);
+    game.playerDied();
   }
 }
 
@@ -716,6 +735,7 @@ function drawRunWorld(run, advanceDeathFades) {
   }
   drawLighting(run);
   drawShrinePrompt(room, player, interactKey);
+  drawWaypointPrompt(room, player, interactKey);
   for (const npc of room.npcs) {
     const verb = isMerchant(npc) ? "Shop" : "Talk";
     drawNpcLabel(npc, player, activeDialogue.isActive(), "[" + interactKey + "] " + verb);
@@ -919,19 +939,10 @@ function keyPressed() {
       return false;
     }
   }
-  if (game.isDead() && keyCode === ENTER && game.restartAfterDeath()) {
-    startRun(); // the same character, with the same skills
-    saveGame(getBrowserStorage(), run); // so Continue is there after leaving the page
-    return false;
-  }
-  if (game.isDead() && keyCode === ESCAPE && game.newRun()) {
-    showTitleMenu(); // back to the title
-    return false;
-  }
   if (game.isComplete() && keyCode === ENTER) {
     if (isCompletionIntroDone(completionFrame)) {
-      game.closeCompletion(); // back to the title
-      showTitleMenu(); // rebuilt, so Continue is greyed out
+      game.closeCompletion(); // back to the world
+      resumeInputBlocked = true;
     } else {
       completionFrame = COMPLETION_TIMING.end; // skip the intro
     }

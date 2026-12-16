@@ -151,9 +151,28 @@ function drawOverworldTile(g, room, col, row) {
       g.fill(112, 108, 120); // a stone lip along the top
       g.rect(x, y, ts, 3);
     }
+  } else if (type === TILE.WAYPOINT) {
+    drawGrass(g, x, y, ts, col, row, theme);
+    g.fill(112, 108, 120); // a stone ring set in the grass, with a glowing crystal on it
+    g.circle(x + 8, y + 9, 16);
+    g.fill(70, 66, 80);
+    g.circle(x + 8, y + 9, 11);
+    g.fill(90, 220, 240);
+    g.quad(x + 8, y + 1, x + 12, y + 7, x + 8, y + 13, x + 4, y + 7);
+    g.fill(215, 250, 255);
+    g.quad(x + 8, y + 3, x + 9, y + 7, x + 8, y + 9, x + 6, y + 7);
   } else {
     drawGrass(g, x, y, ts, col, row, theme);
   }
+}
+
+// The prompt over the waypoint while the player is close enough to use it, drawn in world space.
+function drawWaypointPrompt(room, player, interactKey) {
+  if (!room.isOverworld || player.isDead() || !room.isPlayerNearWaypoint(player)) {
+    return;
+  }
+  const spot = room.getWaypointSpot();
+  drawPrompt("[" + interactKey + "] Travel", spot.x, spot.y - 16);
 }
 
 // A start room's way out to the overworld: a gap in the dungeon wall that opens onto grass, with

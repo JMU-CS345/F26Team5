@@ -188,7 +188,7 @@ function startEditorTest(template, loadout = null) {
   const testRun = new Run(
     { start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn(), name: "Play Test" },
     mageClass, game.selectedModel || PLAYER_MODEL_NAMES[0], game.appearance || makeAppearance(),
-    null, null, null, new Profile(), 0
+    null, null, null, new Profile()
   );
   if (loadout && Object.hasOwn(WEAPON_DEFS, loadout.weapon)) {
     const weapon = createWeapon(loadout.weapon);

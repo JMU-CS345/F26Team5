@@ -3,7 +3,9 @@
 // overworld) starts in the overworld and goes into a dungeon through one of its entrances, or into
 // a house through one of its doors. Given a list of overworlds it goes on from there: the door in
 // a boss room (open once the boss is dead) leads on to the next overworld, and past the last
-// one's dungeon to the final room. It
+// one's dungeon to the final room. The run is the persistent world: it keeps the story progress and
+// the regions unlocked, waypoints travel between them, and a wipe only sends the player back to the
+// last waypoint. It
 // draws nothing and reads no keys, so Jasmine can play it. The sketch tells it what the player is
 // doing each frame (update) and draws whatever it holds.
 // Load this after dungeon-generator.js, overworld.js, player.js, enemy.js and collision.js.
@@ -24,21 +26,6 @@ function nearestEnemy(enemies, shot) {
     }
   }
   return best;
-}
-
-// Death costs the gold picked up since the player was last somewhere safe (the overworld or a
-// house). This fraction of it is lost. Gold from before that, the bank, is never lost. Items and
-// equipment are not kept between runs at all, so a death always empties the bag.
-const DEATH_GOLD_LOSS = 0.5;
-
-// The bank as read back from storage (a string, or null when nothing was saved). Anything that is
-// not a whole, non-negative number counts as an empty bank.
-function readBankedGold(saved) {
-  const gold = Math.floor(Number(saved));
-  if (!Number.isFinite(gold) || gold < 0) {
-    return 0;
-  }
-  return gold;
 }
 
 const RUN_WIN_DELAY = 150; // frames between the Archmage dying and the portal opening
@@ -74,7 +61,7 @@ class Run {
   // when the player walks onto an entrance (see enterDungeon). overworld can also be a list of
   // overworlds, in the order the player reaches them; the run starts in the first. finalRoom is
   // where the boss room of the last overworld's dungeon leads (see advance).
-  constructor(dungeon, mageClass, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null, profile = null, bankedGold = 0) {
+  constructor(dungeon, mageClass, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null, profile = null) {
     this.dungeon = dungeon;
     this.overworlds = Array.isArray(overworld) ? overworld : overworld ? [overworld] : [];
     this.stage = 0; // which of the overworlds the player is on (or has just come out of)
@@ -95,6 +82,12 @@ class Run {
     this.feel = new GameFeel(); // hitstop, shake and damage numbers
     this.effects = new Effects(); // hit sparks and death poofs
     this.sounds = []; // names of the sounds this frame made, for the sketch to play (audio.js)
+    // What the player has done in this world, all of it saved. spire is for the endgame's results.
+    this.storyProgress = { bossesBeaten: [], mainRunCleared: false, spire: {} };
+    this.unlockedRegions = [0]; // the overworlds the waypoints can travel to, by index
+    this.waypoint = 0; // the region whose waypoint a wiped player comes back to
+    this.autosavePending = false; // set on entering an overworld; the sketch saves and clears it
+    this.completionPending = false; // the main run was just cleared and its screen is still to show
     this.enterRoom(this.overworld || dungeon.start);
     const spawn = this.room.getPlayerSpawn(); // the @ in the start room's (or overworld's) drawing
     this.player = new Player(
@@ -111,18 +104,6 @@ class Run {
     this.winFrames = 0; // counts up once the final boss is dead
     this.wasInVictoryPortal = false;
     this.won = false;
-    this.bankedGold = bankedGold; // gold that is safe: a death cannot take it
-    if (bankedGold > 0) {
-      this.player.inventory.add(new Gold(), bankedGold);
-    }
-  }
-
-  // The gold the player starts the next run with if they die now: the bank, plus what is left of the
-  // gold picked up since the last safe place after the loss.
-  goldAfterDeath() {
-    const gold = this.player.inventory.gold;
-    const safe = Math.min(gold, this.bankedGold);
-    return safe + Math.floor((gold - safe) * (1 - DEATH_GOLD_LOSS));
   }
 
   // True while the player is out in the overworld, not inside a dungeon.
@@ -144,6 +125,96 @@ class Run {
     return this.finalRoom !== null && this.room === this.finalRoom;
   }
 
+  // Lets the waypoints travel to a region from now on.
+  unlockRegion(region) {
+    if (region < this.overworlds.length && !this.unlockedRegions.includes(region)) {
+      this.unlockedRegions.push(region);
+      this.unlockedRegions.sort((a, b) => a - b);
+    }
+  }
+
+  // The boss of a region's dungeon is dead: the next region opens, and this one stays open.
+  recordBossBeaten(region) {
+    if (!this.storyProgress.bossesBeaten.includes(region)) {
+      this.storyProgress.bossesBeaten.push(region);
+    }
+    this.unlockRegion(region + 1);
+  }
+
+  // One row per region, for the waypoint's travel menu.
+  getRegions() {
+    return this.overworlds.map((overworld, index) => ({
+      index,
+      name: overworld.getDisplayName(),
+      unlocked: this.unlockedRegions.includes(index),
+      current: index === this.stage
+    }));
+  }
+
+  // Waypoint travel: from out in one overworld to the waypoint of an unlocked one. Returns false
+  // when the player is not in an overworld or the region is still locked.
+  travelTo(region) {
+    if (!this.inOverworld() || !this.unlockedRegions.includes(region) || !this.overworlds[region]) {
+      return false;
+    }
+    this.goToRegion(region);
+    return true;
+  }
+
+  // Puts the player on a region's waypoint, leaving whatever they were in.
+  goToRegion(region) {
+    this.stage = region;
+    this.overworld = this.overworlds[region];
+    this.dungeon = null;
+    this.enterRoom(this.overworld);
+    this.placePlayer(this.overworld.getWaypointSpot());
+  }
+
+  // True once everyone the player controls is down and the death animation is over.
+  isWiped() {
+    return this.player.showDeathScreen();
+  }
+
+  // Stands the fallen back up at full health. A new Player drops everything that only lasts a
+  // fight (stun, shove, swing, buffs); the bag, the gear and the profile carry over.
+  reviveParty() {
+    const fallen = this.player;
+    this.player = new Player(fallen.pos.x, fallen.pos.y, fallen.mageClass, fallen.modelName,
+      fallen.appearance, fallen.profile);
+    this.player.inventory = fallen.inventory;
+    this.player.activeSlot = fallen.activeSlot;
+    this.player.health = this.player.maxHealth;
+  }
+
+  // After a wipe: back to the last waypoint with nothing lost. Dungeons stay as they were left, but
+  // the final fight starts over. Returns false when the player is alive.
+  respawnAtWaypoint() {
+    if (!this.player.isDead() || !this.overworlds[this.waypoint]) {
+      return false;
+    }
+    if (this.inFinalRoom()) {
+      this.resetFinalFight();
+    }
+    this.reviveParty();
+    this.goToRegion(this.waypoint);
+    return true;
+  }
+
+  // Empties the final room, so the Archmage is waiting again the next time the player walks in.
+  resetFinalFight() {
+    this.finalRoom.reset();
+    this.winFrames = 0;
+    this.wasInVictoryPortal = false;
+    this.won = false;
+  }
+
+  // The player left through the victory portal: back out into the world.
+  finishMainRun() {
+    this.completionPending = false;
+    this.resetFinalFight();
+    this.goToRegion(this.waypoint);
+  }
+
   // True while the player is inside a house.
   inHouse() {
     return this.room !== null && this.room.isHouse === true;
@@ -162,6 +233,11 @@ class Run {
     }
     room.onEnter();
     room.startEnemyDelay(); // enemies by the door hold still a moment, so they cannot hit on arrival
+    if (room.isOverworld) {
+      this.unlockRegion(room.index);
+      this.waypoint = room.index; // the last waypoint is the one of the last region walked into
+      this.autosavePending = true;
+    }
   }
 
   // Walks the player through an exit into the next room.
@@ -218,6 +294,7 @@ class Run {
     if (this.dungeon === null || !this.room.onwardDoor) {
       return false;
     }
+    this.recordBossBeaten(this.stage);
     const next = this.overworlds[this.stage + 1];
     if (next) {
       this.stage += 1;
@@ -459,7 +536,6 @@ class Run {
     const room = this.room;
     if (!player.isDead() && (this.inOverworld() || this.inHouse())) {
       player.heal(player.maxHealth); // the overworld is safe: a trip starts at full health
-      this.bankedGold = player.inventory.gold; // out of the dungeon, everything carried is safe
     }
 
     if (frozen) {
@@ -606,6 +682,10 @@ class Run {
     if (findDeadBosses(dead).some((boss) => !inFinalRoom || boss.typeName === FINAL_BOSS_TYPE)) {
       room.bossDefeated = true;
       if (inFinalRoom) {
+        if (!this.storyProgress.mainRunCleared) {
+          this.storyProgress.mainRunCleared = true;
+          this.completionPending = true; // shown once, on the way out through the portal
+        }
         // The Archmage takes its minions and its shots with it.
         for (const e of room.enemies) {
           e.kill();
@@ -624,6 +704,9 @@ class Run {
     }
     if (!room.cleared && room.enemies.every((e) => e.isDead())) {
       room.onClear(); // opens the doors
+      if (this.dungeon !== null && room.role === "boss") {
+        this.recordBossBeaten(this.stage);
+      }
       if (dead.length > 0) {
         this.stats.roomsCleared++; // rooms that never had enemies do not count
       }

@@ -15,16 +15,30 @@ function buildTitleMenu(actions) {
   ]);
 }
 
-// actions is { resume, save, canSave, settings, restart, quit }. Save Game is greyed out unless
+// actions is { resume, save, canSave, settings, quit }. Save Game is greyed out unless
 // canSave is true (see canSaveRun in save-game.js). Back resumes.
 function buildPauseMenu(actions) {
   return new Menu([
     { label: "Resume", action: actions.resume },
     { label: "Save Game", action: actions.save, disabled: actions.canSave !== true },
     { label: "Settings", action: actions.settings },
-    { label: "Restart Run", action: actions.restart },
     { label: "Quit to Title", action: actions.quit }
   ], actions.resume);
+}
+
+// The waypoint's menu: a row for each region (see Run.getRegions), greyed out when it is locked or
+// is where the player already stands. travel(index) goes there; close leaves the menu.
+function buildTravelMenu(regions, travel, close) {
+  const rows = regions.map((region) => {
+    let label = region.name;
+    if (!region.unlocked) {
+      label += " (locked)";
+    } else if (region.current) {
+      label += " (you are here)";
+    }
+    return { label, action: () => travel(region.index), disabled: !region.unlocked || region.current };
+  });
+  return new Menu([...rows, { label: "Stay", action: close }], close);
 }
 
 // A settings row. Left, right and confirm all change it, and the label shows the new value.

@@ -118,8 +118,7 @@ describe("Saved game", function () {
     const overworlds = createOverworlds(320, 160);
     const factory = () => generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
     return new Run(null, options.mageClass || "Ice", PLAYER_MODEL_NAMES[1],
-      setAppearanceColor(makeAppearance(), "shirt", "#123456"), overworlds, factory, null,
-      null, options.bank || 0);
+      setAppearanceColor(makeAppearance(), "shirt", "#123456"), overworlds, factory);
   }
 
   // The run after a save and a load, through the fake storage.
@@ -196,22 +195,12 @@ describe("Saved game", function () {
     expect(loaded.chestsSinceRare).toBe(3);
   });
 
-  it("still loads version 1 saves whose armor has no stat bonuses", function () {
+  it("will not load a version 1 save", function () {
     const data = goodSave();
     data.version = 1;
-    for (const entry of data.bag) {
-      if (entry && entry.item.kind === "armor") {
-        delete entry.item.statBonuses;
-      }
-    }
-    for (const entry of Object.values(data.equipment)) {
-      if (entry && entry.kind === "armor") {
-        delete entry.statBonuses;
-      }
-    }
-    const loaded = runFromSave(data, createOverworlds(320, 160));
-    expect(loaded).not.toBeNull();
-    expect(loaded.player.getDefense()).toBe(run.player.getDefense());
+    storage.setItem(SAVE_KEY, JSON.stringify(data));
+    expect(loadSave(storage)).toBeNull();
+    expect(runFromSave(data, createOverworlds(320, 160))).toBeNull();
   });
 
   it("keeps the bag slot by slot, the equipment and the gold, with no extra starting weapons", function () {
@@ -235,18 +224,10 @@ describe("Saved game", function () {
     expect(bagOf(loaded)).toEqual(bagOf(run));
     expect(equipmentOf(loaded)).toEqual(equipmentOf(run));
     expect(loaded.player.inventory.gold).toBe(75);
-    expect(loaded.bankedGold).toBe(75);
     const copy = loaded.player.inventory.findById(rolled.id)[0].item;
     expect(copy.name).toBe(rolled.name);
     expect(copy.damage).toBe(rolled.damage);
     expect(loaded.stats.bestItem.name).toBe(rolled.name);
-  });
-
-  it("does not count banked gold twice", function () {
-    run = makeRun({ bank: 50 });
-    const loaded = saveAndLoad();
-    expect(loaded.player.inventory.gold).toBe(50);
-    expect(loaded.bankedGold).toBe(50);
   });
 
   it("remembers who the player has talked to", function () {

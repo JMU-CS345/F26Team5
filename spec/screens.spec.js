@@ -30,7 +30,7 @@ describe("Screen menus", function () {
     let resumed = 0;
     const menu = buildPauseMenu({ resume: () => resumed++ });
     expect(menu.items.map((i) => i.label))
-      .toEqual(["Resume", "Save Game", "Settings", "Restart Run", "Quit to Title"]);
+      .toEqual(["Resume", "Save Game", "Settings", "Quit to Title"]);
     handleWidgetMenuKey(menu, 27);
     expect(resumed).toBe(1);
   });
