@@ -628,7 +628,7 @@ describe("Customization in the character creator", function () {
     game.changeAppearance("pants", "#abcdef");
     const look = { ...game.appearance };
     game.finishCustomization();
-    game.pause();
+    game.openMenu("system");
     game.quitToTitle();
     game.startNewRun();
     game.selectModel("Short");

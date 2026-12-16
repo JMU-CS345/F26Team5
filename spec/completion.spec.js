@@ -21,9 +21,9 @@ describe("Completion screen", function () {
     expect(game.completeRun()).toBe(false);
     expect(game.isTitle()).toBe(true);
     const paused = gameInRun();
-    paused.pause();
+    paused.openMenu("system");
     expect(paused.completeRun()).toBe(false);
-    expect(paused.isPaused()).toBe(true);
+    expect(paused.isMenuOpen()).toBe(true);
   });
 
   it("is not shown after the player has died", function () {

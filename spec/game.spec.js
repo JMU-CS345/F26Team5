@@ -26,23 +26,20 @@ describe("Game state", function () {
     expect(game.isPlaying()).toBe(true);
   });
 
-  it("opens and closes the inventory menu only during a run", function () {
-    expect(game.openInventory()).toBe(false);
+  it("opens and closes the game menu only during a run", function () {
+    expect(game.openMenu("inventory")).toBe(false);
     game.finishCustomization();
 
-    expect(game.openInventory()).toBe(true);
-    expect(game.isInventory()).toBe(true);
+    expect(game.openMenu("party", 2)).toBe(true);
+    expect(game.isMenuOpen()).toBe(true);
+    expect(game.ui.isOpen).toBe(true);
+    expect([game.ui.tab, game.ui.member]).toEqual(["party", 2]);
     expect(game.isPlaying()).toBe(false);
-    expect(game.closeInventory()).toBe(true);
+    expect(game.openMenu("map")).toBe(false);
+    expect(game.closeMenu()).toBe(true);
+    expect(game.ui.isOpen).toBe(false);
     expect(game.isPlaying()).toBe(true);
-  });
-
-  it("toggles between playing and the paused inventory state", function () {
-    game.finishCustomization();
-    expect(game.toggleInventory()).toBe(true);
-    expect(game.state).toBe(GAME_STATES.INVENTORY);
-    expect(game.toggleInventory()).toBe(true);
-    expect(game.state).toBe(GAME_STATES.PLAYING);
+    expect(game.closeMenu()).toBe(false);
   });
 
   it("moves to dead when the player dies during a run", function () {
@@ -86,7 +83,7 @@ describe("Game state", function () {
     expect(game.closeTravel()).toBe(false);
     expect(game.openTravel()).toBe(true);
     expect(game.isTravel()).toBe(true);
-    expect(game.pause()).toBe(false);
+    expect(game.openMenu("system")).toBe(false);
     expect(game.closeTravel()).toBe(true);
     expect(game.isPlaying()).toBe(true);
   });
@@ -214,7 +211,7 @@ describe("character creator", () => {
   it("goes back to the title and clears the choice on a new run", () => {
     game.selectModel("Short");
     game.finishCustomization();
-    game.pause();
+    game.openMenu("system");
     expect(game.quitToTitle()).toBe(true);
     expect(game.isTitle()).toBe(true);
     expect(game.selectedModel).toBeNull();
@@ -502,7 +499,7 @@ describe("Choosing with the highlight", function () {
     game.confirmMenuChoice();
     game.moveMenuCursor(1);
     game.finishCustomization();
-    game.pause();
+    game.openMenu("system");
     game.quitToTitle();
     game.startNewRun();
     game.confirmMenuChoice();
@@ -522,7 +519,7 @@ describe("Choosing with the highlight", function () {
     game.confirmMenuChoice();
     game.moveMenuCursor(1);
     game.finishCustomization();
-    game.pause();
+    game.openMenu("system");
     game.quitToTitle();
     expect(game.isTitle()).toBe(true);
     expect(game.menuIndex).toBe(0);
@@ -681,7 +678,7 @@ describe("Typing a hex code in the character creator", function () {
     game.startHexEntry();
     game.finishCustomization();
     expect(game.isEnteringHex()).toBe(false);
-    game.pause();
+    game.openMenu("system");
     game.quitToTitle();
     game.startNewRun();
     expect(game.isEnteringHex()).toBe(false);
@@ -713,22 +710,18 @@ describe("Title, pause, settings and credits states", function () {
     expect(game.menuBack()).toBe(false);
   });
 
-  it("pauses and resumes only a run", function () {
-    expect(new Game().pause()).toBe(false);
+  it("holds the run while the menu is open", function () {
     const game = playingGame();
-    expect(game.resume()).toBe(false);
-    expect(game.pause()).toBe(true);
-    expect(game.isPaused()).toBe(true);
-    expect(game.pause()).toBe(false);
+    expect(game.isRunOnHold()).toBe(false);
+    game.openMenu("system");
+    expect(game.isRunOnHold()).toBe(true);
     expect(game.playerDied()).toBe(false);
-    expect(game.resume()).toBe(true);
-    expect(game.isPlaying()).toBe(true);
   });
 
-  it("quits to the title from the pause menu, forgetting the picks", function () {
+  it("quits to the title from the game menu, forgetting the picks", function () {
     const game = playingGame();
     expect(game.quitToTitle()).toBe(false);
-    game.pause();
+    game.openMenu("system");
     expect(game.quitToTitle()).toBe(true);
     expect(game.isTitle()).toBe(true);
   });
@@ -736,11 +729,11 @@ describe("Title, pause, settings and credits states", function () {
   it("returns from Settings to wherever it was opened", function () {
     const game = playingGame();
     expect(game.openSettings()).toBe(false);
-    game.pause();
+    game.openMenu("system");
     game.openSettings();
     expect(game.isSettings()).toBe(true);
     game.closeSettings();
-    expect(game.isPaused()).toBe(true);
+    expect(game.isMenuOpen()).toBe(true);
     const fresh = new Game();
     fresh.openSettings();
     fresh.closeSettings();

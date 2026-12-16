@@ -101,12 +101,12 @@ describe("GameAudio", function () {
     expect(made.length).toBe(1);
   });
 
-  it("keeps the run on hold in the settings opened from the pause menu", function () {
+  it("keeps the run on hold in the settings opened from the game menu", function () {
     const game = new Game();
     game.openSettings();
     expect(game.isRunOnHold()).toBe(false);
     game.state = GAME_STATES.PLAYING;
-    game.pause();
+    game.openMenu("system");
     expect(game.isRunOnHold()).toBe(true);
     game.openSettings();
     expect(game.isRunOnHold()).toBe(true);

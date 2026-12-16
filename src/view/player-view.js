@@ -187,26 +187,16 @@ function drawGoldHud(inventory) {
   text(goldHudText(inventory), 20, 30);
 }
 
-function drawInventoryHudButton(active = false) {
+// The corner button that opens the game menu for the mouse, and closes it.
+function drawMenuButton(open = false) {
+  const { x, y, w, h } = MENU_BUTTON;
   push();
-  fill(0);
-  stroke(255);
-  strokeWeight(active ? 2 : 1);
-  rect(
-    INVENTORY_HUD_BUTTON.x,
-    INVENTORY_HUD_BUTTON.y,
-    INVENTORY_HUD_BUTTON.w,
-    INVENTORY_HUD_BUTTON.h
-  );
+  drawWoodBox(MENU_BUTTON, open);
   noStroke();
-  fill(255);
+  fill(...PALETTE.parchment);
   textAlign(CENTER, CENTER);
-  textSize(20);
-  text(
-    active ? "Close Inventory" : "Inventory [I]",
-    INVENTORY_HUD_BUTTON.x + INVENTORY_HUD_BUTTON.w / 2,
-    INVENTORY_HUD_BUTTON.y + INVENTORY_HUD_BUTTON.h / 2
-  );
+  textSize(18);
+  text(open ? "Close" : "Menu [Tab]", x + w / 2, y + h / 2);
   pop();
 }
 

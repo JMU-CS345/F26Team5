@@ -90,6 +90,7 @@ describe("Keyboard inventory", function () {
     expect(getInventoryKeyAction(50, keys)).toEqual({ type: "member", index: 1 });
     expect(getInventoryKeyAction(16, keys)).toBeNull();
     expect(getInventoryKeyAction(27, keys)).toEqual({ type: "close" });
+    expect(getInventoryKeyAction(9, keys)).toEqual({ type: "close" });
     expect(getInventoryKeyAction(75, keys)).toBeNull();
   });
 });

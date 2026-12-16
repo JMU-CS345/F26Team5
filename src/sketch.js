@@ -14,12 +14,10 @@ let settings; // the saved settings (model/settings.js)
 let bindings; // the keys of the chosen controls preset (controller/key-bindings.js)
 let gameAudio; // sound effects and music (view/audio.js)
 let titleMenu;
-let pauseMenu;
+let pauseMenu; // the system tab's actions
 let travelMenu; // the waypoint's list of regions
 let settingsMenu;
 let pauseMessage = ""; // how the last Save Game went, or why it cannot be chosen
-let inventoryCursor = 0; // the slot the keyboard is on in the inventory
-let inventoryMember = 0; // whose gear the inventory screen shows
 let worldFrame = 0; // frames the world has moved, so animations stop with it
 let inventoryDrag = null;
 let inventorySelection = null;
@@ -146,7 +144,7 @@ function resetRunScreens() {
   inventoryDrag = null;
   inventorySelection = null;
   inventoryInfoLines = [];
-  inventoryCursor = 0;
+  game.ui.cursor = 0;
   resumeInputBlocked = true; // a key held to start the run does not attack
   activeDialogue.close();
   activeShop.close();
@@ -194,17 +192,19 @@ function finishCustomizing() {
   }
 }
 
-// Puts a run on hold and shows the pause menu. Does nothing outside a run.
-function pauseGame() {
-  if (!game || !game.pause()) {
-    return;
+// Puts the run on hold and shows the game menu on a tab. Does nothing outside a run. Returns
+// whether it opened.
+function openGameMenu(tab) {
+  if (!game || !game.isPlaying()) {
+    return false;
   }
-  gameAudio.pauseMusic(); // now, because draw() stops in a hidden tab
+  game.openMenu(tab, run.player.party.activeIndex);
   debugMenu.close();
+  clearInventoryUiState();
   const canSave = canSaveRun(run);
   pauseMessage = canSave ? "" : "You can save in the overworld or in a house.";
   pauseMenu = buildPauseMenu({
-    resume: resumeGame,
+    resume: closeGameMenu,
     save: () => {
       pauseMessage = saveGame(getBrowserStorage(), run) ? "Game saved." : "Could not save.";
     },
@@ -217,11 +217,20 @@ function pauseGame() {
       }
     }
   });
+  return true;
 }
 
-function resumeGame() {
-  if (game.resume()) {
+function closeGameMenu() {
+  if (game.closeMenu()) {
+    clearInventoryUiState();
     resumeInputBlocked = true; // keys still held from the menu do not move the player
+  }
+}
+
+// Switching away from the window pauses a run.
+function pauseGame() {
+  if (openGameMenu("system")) {
+    gameAudio.pauseMusic(); // now, because draw() stops in a hidden tab
   }
 }
 
@@ -384,9 +393,6 @@ function getScreenMenu() {
   if (game.isTitle()) {
     return titleMenu;
   }
-  if (game.isPaused()) {
-    return pauseMenu;
-  }
   if (game.isSettings()) {
     return settingsMenu;
   }
@@ -407,7 +413,10 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/chaos-spire.js", exists: () => typeof createSpireChamber !== "undefined" },
   { file: "src/view/spire-view.js", exists: () => typeof drawSpireHud !== "undefined" },
   { file: "src/model/party-manager.js", exists: () => typeof PartyManager !== "undefined" },
-  { file: "src/view/party-hud-view.js (the newest one)", exists: () => typeof drawAbilityHud !== "undefined" },
+  { file: "src/view/party-hud-view.js (the newest one)", exists: () => typeof drawMemberPortrait !== "undefined" },
+  { file: "src/model/ui-manager.js", exists: () => typeof UIManager !== "undefined" },
+  { file: "src/view/hotbar-view.js", exists: () => typeof drawHotbar !== "undefined" },
+  { file: "src/view/menu-overlay-view.js", exists: () => typeof drawMenuOverlay !== "undefined" },
   { file: "src/model/energy-orb.js", exists: () => typeof EnergyOrb !== "undefined" },
   { file: "src/model/character-abilities.js", exists: () => typeof CHARACTER_ABILITIES !== "undefined" },
   { file: "src/model/shop.js", exists: () => typeof Shopkeeper !== "undefined" },
@@ -538,13 +547,8 @@ function draw() {
     drawEditorFrame();
     return;
   }
-  if (game.isPaused()) {
-    drawRunScene(run);
-    drawPauseScreen(pauseMenu, pauseMessage);
-    return;
-  }
   if (game.isSettings()) {
-    if (game.settingsReturn === GAME_STATES.PAUSED) {
+    if (game.settingsReturn === GAME_STATES.MENU) {
       drawRunScene(run);
     }
     drawSettingsScreen(settingsMenu);
@@ -583,22 +587,20 @@ function draw() {
     completionFrame++;
     return;
   }
-  if (game.isInventory()) {
+  if (game.isMenuOpen()) {
     const pointer = canvasPointer();
     updateCamera();
     drawRunScene(run);
-    drawInventoryMenu(
-      run.player.inventory,
-      run.player,
-      inventoryDrag,
-      inventorySelection,
-      inventoryInfoLines,
-      pointer.x,
-      pointer.y,
-      inventoryCursorSlot(run.player.inventory, shownMember(), inventoryCursor),
-      shownMember()
-    );
-    drawInventoryHudButton(true);
+    drawMenuOverlay(run, {
+      ui: game.ui,
+      drag: inventoryDrag,
+      selection: inventorySelection,
+      infoLines: inventoryInfoLines,
+      pointerX: pointer.x,
+      pointerY: pointer.y,
+      systemMenu: pauseMenu,
+      message: pauseMessage
+    });
     return;
   }
 
@@ -788,12 +790,36 @@ function drawRunWorld(run, advanceDeathFades) {
   pop();
 }
 
+// Where the player's hitbox is on the screen.
+function playerScreenBox(player) {
+  return {
+    x: (player.pos.x - camera.x) * WORLD_ZOOM,
+    y: (player.pos.y - camera.y) * WORLD_ZOOM,
+    w: player.length * WORLD_ZOOM,
+    h: player.width * WORLD_ZOOM
+  };
+}
+
 // Draws the HUD, which stays fixed on the screen however the camera moves.
 function drawRunHud(run) {
   const { player, room } = run;
   drawPartyHud(player, MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)));
-  drawAbilityHud(player, bindings.getKeyName("elementalSkill"),
-    bindings.getKeyName("elementalBurst"));
+  // the hotbar makes way for anything that talks or trades at the bottom of the screen
+  const talking = activeDialogue.isActive() || activeShop.isActive() || activeTraining.isActive();
+  if ((game.isPlaying() || game.isDead()) && !talking) {
+    // see-through while the player is behind it, such as at a door in the bottom wall
+    push();
+    if (isUnderHotbar(playerScreenBox(player))) {
+      drawingContext.globalAlpha = 0.35;
+    }
+    drawHotbar(player, {
+      members: MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)),
+      skill: bindings.getKeyName("elementalSkill"),
+      burst: bindings.getKeyName("elementalBurst"),
+      quick: QUICK_ACTIONS.map((a) => bindings.getKeyName(a))
+    });
+    pop();
+  }
   drawShrineBuff(player);
   drawGoldHud(player.inventory);
   drawXpHud(player);
@@ -803,8 +829,8 @@ function drawRunHud(run) {
   if (run.dungeon) {
     drawMinimap(run.dungeon, room); // there is no dungeon map out in the overworld
   }
-  if (game.isPlaying() || game.isInventory()) {
-    drawInventoryHudButton(game.isInventory());
+  if (game.isPlaying()) {
+    drawMenuButton();
   }
   const choice = findChoiceDrop(player, room);
   if (choice && game.isPlaying() && !player.isDead() && !activeDialogue.isActive()) {
@@ -828,29 +854,14 @@ function clearInventoryUiState() {
   inventoryInfoLines = [];
 }
 
-function toggleInventoryMenu() {
-  const wasInventoryOpen = game.isInventory();
-  if (!toggleInventoryFromControl(game)) {
-    return false;
-  }
-  clearInventoryUiState();
-  if (!wasInventoryOpen) {
-    inventoryMember = run.player.party.activeIndex; // it opens on whoever is out
-  }
-  if (wasInventoryOpen) {
-    resumeInputBlocked = true;
-  }
-  return true;
-}
-
-// The member whose gear the inventory screen shows.
+// The member whose gear the inventory tab shows.
 function shownMember() {
-  return run.player.party.members[inventoryMember];
+  return run.player.party.members[game.ui.member];
 }
 
 // Shows another member's gear.
 function showMember(index) {
-  inventoryMember = index;
+  game.ui.showMember(index);
   clearInventoryUiState();
   gameAudio.playSfx("menu");
 }
@@ -886,7 +897,7 @@ function keyPressed() {
     }
   }
   if (game.isPlaying() && activeShop.isActive()) {
-    // The shop screen takes every key while it is open, so the player stays put and Shift, I and
+    // The shop screen takes every key while it is open, so the player stays put and Tab, 1 and
     // the like do nothing behind it.
     performShopAction(activeShop, run.player.inventory, getShopAction(key, keyCode));
     if (!activeShop.isActive()) {
@@ -970,23 +981,24 @@ function keyPressed() {
     handleDialogueKey(action, keyCode);
     return false; // Space and the arrows would scroll the page
   }
-  if ((game.isPlaying() || game.isInventory()) && action === "inventory") {
-    toggleInventoryMenu();
-    return false;
-  }
-  if (game.isInventory()) {
-    handleInventoryKey(keyCode);
-    return false;
+  const menuKey = action === "menu" || action === "pause";
+  if (game.isMenuOpen()) {
+    handleGameMenuKey(keyCode, menuKey);
+    return false; // Tab would move the browser's focus
   }
   if (game.isPlaying()) {
-    if (action === "pause") {
-      pauseGame();
+    if (menuKey) {
+      openGameMenu(action === "menu" ? "inventory" : "system");
       return false;
     }
     if (MEMBER_ACTIONS.includes(action)) {
       if (run.player.swapCharacter(MEMBER_ACTIONS.indexOf(action))) {
         gameAudio.playSfx("menu");
       }
+      return false;
+    }
+    if (QUICK_ACTIONS.includes(action)) {
+      useQuickSlotAt(QUICK_ACTIONS.indexOf(action));
       return false;
     }
     if (action === "interact" && interact()) {
@@ -1013,43 +1025,73 @@ function keyPressed() {
   if (
     keyCode === LEFT_ARROW || keyCode === RIGHT_ARROW ||
     keyCode === UP_ARROW || keyCode === DOWN_ARROW ||
-    keyCode === 32
+    keyCode === 32 || keyCode === 9
   ) {
     return false;
   }
 }
 
-// A key while the inventory is open (see getInventoryKeyAction).
+// Uses a quick slot on the member who is out. An empty slot, or nothing to heal, only clicks.
+function useQuickSlotAt(index) {
+  const used = useQuickSlot(run.player.inventory, run.player, index);
+  gameAudio.playSfx(used ? "pickup" : "menu");
+}
+
+// A key while the game menu is open: close it, change tab, or act on the tab that shows.
+function handleGameMenuKey(keyCode, menuKey) {
+  if (menuKey) {
+    closeGameMenu();
+    return;
+  }
+  const change = getMenuTabAction(keyCode, game.ui.tab);
+  if (change !== null) {
+    if (change.type === "step") {
+      game.ui.moveTab(change.step);
+    } else {
+      game.ui.setTab(change.id);
+    }
+    clearInventoryUiState();
+    gameAudio.playSfx("menu");
+  } else if (game.ui.tab === "inventory") {
+    handleInventoryKey(keyCode);
+  } else if (game.ui.tab === "system") {
+    const selected = pauseMenu.selected;
+    handleWidgetMenuKey(pauseMenu, keyCode);
+    if (pauseMenu.selected !== selected) {
+      gameAudio.playSfx("menu");
+    }
+  }
+}
+
+// A key on the inventory tab (see getInventoryKeyAction).
 function handleInventoryKey(keyCode) {
   const action = getInventoryKeyAction(keyCode, bindings);
   if (action === null) {
     return;
   }
-  if (action.type === "close") {
-    toggleInventoryMenu();
-    return;
-  }
+  const ui = game.ui;
   const inventory = run.player.inventory;
   const member = shownMember();
   if (action.type === "member") {
     showMember(action.index);
   } else if (action.type === "move") {
-    inventoryCursor = moveInventoryCursor(inventory, member, inventoryCursor, action.dx, action.dy);
+    ui.cursor = moveInventoryCursor(inventory, member, ui.cursor, action.dx, action.dy);
     gameAudio.playSfx("menu");
   } else if (action.type === "use") {
-    useInventorySlot(inventory, run.player, inventoryCursorSlot(inventory, member, inventoryCursor),
+    useInventorySlot(inventory, run.player, inventoryCursorSlot(inventory, member, ui.cursor),
       member);
   } else if (action.type === "level") {
-    inventory.levelArtifact(inventoryCursorSlot(inventory, member, inventoryCursor).item, member);
+    inventory.levelArtifact(inventoryCursorSlot(inventory, member, ui.cursor).item, member);
   } else {
     dropInventorySlot(inventory, run.player, run.room,
-      inventoryCursorSlot(inventory, member, inventoryCursor), member);
+      inventoryCursorSlot(inventory, member, ui.cursor), member);
   }
   // the keyboard takes over from the mouse, and the box describes the item under the cursor
+  ui.hover(-1);
   inventorySelection = null;
   inventoryDrag = null;
   inventoryInfoLines = [];
-  const item = inventoryCursorSlot(inventory, shownMember(), inventoryCursor).item;
+  const item = inventoryCursorSlot(inventory, shownMember(), ui.cursor).item;
   if (item !== null) {
     inventoryInfoLines = inventoryItemInformation(item, run.player, shownMember());
   }
@@ -1082,13 +1124,35 @@ function mousePressed() {
     return false; // the menu is keyboard only; keep clicks off the HUD behind it
   }
   const pointer = canvasPointer();
-  if ((game.isPlaying() || game.isInventory())
-      && inventoryHudButtonAt(pointer.x, pointer.y)) {
-    toggleInventoryMenu();
+  if ((game.isPlaying() || game.isMenuOpen()) && uiPointInRect(pointer.x, pointer.y, MENU_BUTTON)) {
+    if (game.isMenuOpen()) {
+      closeGameMenu();
+    } else {
+      openGameMenu("inventory");
+    }
     return false;
   }
-  if (!game.isInventory()) {
+  if (game.isPlaying() && !activeDialogue.isActive()) {
+    pressHotbar(pointer);
     return;
+  }
+  if (!game.isMenuOpen()) {
+    return;
+  }
+
+  const header = menuTabAt(pointer.x, pointer.y);
+  if (header !== null) {
+    game.ui.setTab(header);
+    clearInventoryUiState();
+    gameAudio.playSfx("menu");
+    return false;
+  }
+  if (game.ui.tab === "system") {
+    pressSystemRow(pointer);
+    return false;
+  }
+  if (game.ui.tab !== "inventory") {
+    return false;
   }
 
   const tab = inventoryMemberTabAt(run.player.party, pointer.x, pointer.y);
@@ -1129,6 +1193,38 @@ function mousePressed() {
   return false;
 }
 
+// A click on a party key or a quick slot of the hotbar.
+function pressHotbar(pointer) {
+  const action = hotbarActionAt(pointer.x, pointer.y);
+  if (action === null) {
+    return;
+  }
+  if (action.type === "quick") {
+    useQuickSlotAt(action.index);
+  } else if (run.player.swapCharacter(action.index)) {
+    gameAudio.playSfx("menu");
+  }
+}
+
+// A click on one of the system tab's rows does it.
+function pressSystemRow(pointer) {
+  const index = pauseMenu.items.findIndex(
+    (item, i) => !item.disabled && uiPointInRect(pointer.x, pointer.y, systemRowRect(i)));
+  if (index !== -1) {
+    pauseMenu.selected = index;
+    pauseMenu.confirm();
+  }
+}
+
+// Keeps track of the inventory slot under the mouse, for its tooltip.
+function mouseMoved() {
+  if (!setupDone || !game.isMenuOpen() || game.ui.tab !== "inventory") {
+    return;
+  }
+  const pointer = canvasPointer();
+  game.ui.hover(inventorySlotIndexAt(run.player.inventory, shownMember(), pointer.x, pointer.y));
+}
+
 function mouseDragged() {
   if (game.isEditor()) {
     editorMouseDragged();
@@ -1141,7 +1237,7 @@ function mouseReleased() {
     editorMouseReleased();
     return false;
   }
-  if (!game.isInventory() || inventoryDrag === null) {
+  if (!game.isMenuOpen() || game.ui.tab !== "inventory" || inventoryDrag === null) {
     inventoryDrag = null;
     return;
   }

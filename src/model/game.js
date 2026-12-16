@@ -7,11 +7,10 @@ const GAME_STATES = Object.freeze({
   SETTINGS: "settings", // opened from the title or the pause menu
   CREDITS: "credits", // opened from the title
   EDITOR: "editor", // the room editor, opened from the title
-  PAUSED: "paused", // a run that is on hold
+  MENU: "menu", // the game menu is up and the run is on hold (ui-manager.js)
   MODEL: "model", // character creator, step 1: pick a playermodel
   CUSTOMIZE: "customize", // character creator, step 2: pick the look (#23)
   PLAYING: "playing",
-  INVENTORY: "inventory",
   DEAD: "dead", // the party is down: a short fade, then back to the last waypoint
   TRAVEL: "travel", // the waypoint's list of regions
   COMPLETE: "complete" // the main run is won: the completion screen
@@ -24,6 +23,7 @@ class Game {
   constructor() {
     this.state = GAME_STATES.TITLE;
     this.settingsReturn = GAME_STATES.TITLE; // the screen Settings goes back to
+    this.ui = new UIManager(); // the game menu: its tab, cursor and hovered slot
     this.creditsScroll = 0; // the first line of the credits on screen
     this.selectedModel = null;
     this.menuIndex = 0; // which choice is highlighted on the playermodel screen or in the creator
@@ -83,13 +83,13 @@ class Game {
     return this.state === GAME_STATES.CREDITS;
   }
 
-  isPaused() {
-    return this.state === GAME_STATES.PAUSED;
+  isMenuOpen() {
+    return this.state === GAME_STATES.MENU;
   }
 
-  // True while a run waits behind the pause menu, or the settings opened from it.
+  // True while a run waits behind the game menu, or the settings opened from it.
   isRunOnHold() {
-    return this.isPaused() || (this.isSettings() && this.settingsReturn === GAME_STATES.PAUSED);
+    return this.isMenuOpen() || (this.isSettings() && this.settingsReturn === GAME_STATES.MENU);
   }
 
   isEditor() {
@@ -152,7 +152,7 @@ class Game {
   }
 
   openSettings() {
-    if (!this.isTitle() && !this.isPaused()) {
+    if (!this.isTitle() && !this.isMenuOpen()) {
       return false;
     }
     this.settingsReturn = this.state;
@@ -195,26 +195,30 @@ class Game {
     return true;
   }
 
-  pause() {
+  // Opens the game menu on a tab, showing the gear of the member at that index.
+  openMenu(tab, member = 0) {
     if (!this.isPlaying()) {
       return false;
     }
-    this.state = GAME_STATES.PAUSED;
+    this.state = GAME_STATES.MENU;
+    this.ui.open(tab, member);
     return true;
   }
 
-  resume() {
-    if (!this.isPaused()) {
+  closeMenu() {
+    if (!this.isMenuOpen()) {
       return false;
     }
     this.state = GAME_STATES.PLAYING;
+    this.ui.close();
     return true;
   }
 
   quitToTitle() {
-    if (!this.isPaused()) {
+    if (!this.isMenuOpen()) {
       return false;
     }
+    this.ui.close();
     this.resetChoices();
     this.state = GAME_STATES.TITLE;
     return true;
@@ -233,38 +237,8 @@ class Game {
     return this.state === GAME_STATES.PLAYING;
   }
 
-  isInventory() {
-    return this.state === GAME_STATES.INVENTORY;
-  }
-
   isDead() {
     return this.state === GAME_STATES.DEAD;
-  }
-
-  openInventory() {
-    if (!this.isPlaying()) {
-      return false;
-    }
-    this.state = GAME_STATES.INVENTORY;
-    return true;
-  }
-
-  closeInventory() {
-    if (!this.isInventory()) {
-      return false;
-    }
-    this.state = GAME_STATES.PLAYING;
-    return true;
-  }
-
-  toggleInventory() {
-    if (this.isPlaying()) {
-      return this.openInventory();
-    }
-    if (this.isInventory()) {
-      return this.closeInventory();
-    }
-    return false;
   }
 
   // Picks a playermodel and moves on to the customization screen. Only works on the model screen,

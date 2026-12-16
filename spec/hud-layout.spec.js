@@ -51,4 +51,55 @@ describe("HUD and menu layout", () => {
     expect(texts[0].top).toBeGreaterThanOrEqual(counterBottom);
     rects.forEach((bar) => expect(bar.y).toBeGreaterThanOrEqual(counterBottom));
   });
+
+  const overlaps = (a, b) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const inside = (box, frame) => box.x >= frame.x && box.y >= frame.y
+    && box.x + box.w <= frame.x + frame.w && box.y + box.h <= frame.y + frame.h;
+  const expectApart = (boxes) => boxes.forEach((box, i) =>
+    boxes.slice(i + 1).forEach((other) => expect(overlaps(box, other)).toBe(false)));
+  const screen = { x: 0, y: 0, w: 1280, h: 720 };
+
+  it("keeps the hotbar on screen and its slots apart", () => {
+    const layout = hotbarLayout();
+    const slots = [layout.weapon, layout.skill, layout.burst, ...layout.party, ...layout.quick];
+
+    expect(inside(layout.panel, screen)).toBe(true);
+    slots.forEach((slot) => expect(inside(slot, layout.panel)).toBe(true));
+    expectApart(slots);
+  });
+
+  it("keeps the hotbar clear of the party HUD, compare card and menu button", () => {
+    const { panel } = hotbarLayout();
+    const compareCard = { x: 980, y: 200, w: 280, h: 362 };
+    [0, 1, 2].forEach((i) => expect(overlaps(panel, partyCardBounds(i))).toBe(false));
+    expect(overlaps(panel, compareCard)).toBe(false);
+    expect(overlaps(panel, MENU_BUTTON)).toBe(false);
+    expect(overlaps(compareCard, MENU_BUTTON)).toBe(false);
+  });
+
+  it("keeps the menu's tabs, rows and slots inside the panel and apart", () => {
+    const player = new Player(0, 0);
+    const { equipmentSlots, bagSlots } =
+      inventoryUiLayout(player.inventory, player.active);
+    const tabs = menuTabRects();
+    const slots = [...inventoryMemberTabs(player.party), ...equipmentSlots, ...bagSlots];
+    const rows = [0, 1, 2, 3].map(systemRowRect);
+
+    [...tabs, ...slots, ...rows].forEach((box) => expect(inside(box, MENU_PANEL)).toBe(true));
+    expectApart([...tabs, ...slots]);
+    expectApart([...tabs, ...rows]);
+    expect(overlaps(MENU_PANEL, MENU_BUTTON)).toBe(false);
+  });
+
+  it("keeps a tooltip inside the panel and off the slot it describes", () => {
+    const player = new Player(0, 0);
+    const { equipmentSlots, bagSlots } =
+      inventoryUiLayout(player.inventory, player.active);
+    [...equipmentSlots, ...bagSlots].forEach((slot) => {
+      const box = tooltipRect(slot, 11);
+      expect(inside(box, MENU_PANEL)).toBe(true);
+      expect(overlaps(box, slot)).toBe(false);
+    });
+  });
 });

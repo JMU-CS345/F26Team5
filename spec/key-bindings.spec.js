@@ -10,11 +10,14 @@ describe("KeyBindings", function () {
     moveLeft: [65],
     moveRight: [68],
     interact: [70],
-    inventory: [73],
+    menu: [9],
     pause: [27],
     member1: [49],
     member2: [50],
     member3: [51],
+    quick1: [52],
+    quick2: [53],
+    quick3: [54],
     elementalSkill: [69],
     elementalBurst: [81],
     jump: [32]
@@ -71,6 +74,8 @@ describe("KeyBindings", function () {
     expect(classic.getKeyName("strafe")).toBe("L");
     expect(classic.getKeyName("member1")).toBe("1");
     expect(new KeyBindings().getKeyName("pause")).toBe("Esc");
+    expect(new KeyBindings().getKeyName("menu")).toBe("Tab");
+    expect(new KeyBindings().getKeyName("quick1")).toBe("4");
     expect(new KeyBindings().getKeyName("fireUp")).toBe("Up");
   });
 

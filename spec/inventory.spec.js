@@ -588,25 +588,6 @@ describe("ItemDrop", () => {
 
 // ===== from inventory-ui.spec.js =====
 describe("Inventory controls and context actions", () => {
-  function playingGame() {
-    const game = newGameAtModel();
-    game.selectModel("Tall");
-    game.finishCustomization();
-    return game;
-  }
-
-  it("uses the same state transition for the keyboard and HUD button controls", () => {
-    const game = playingGame();
-    expect(toggleInventoryFromControl(game)).toBe(true);
-    expect(game.isInventory()).toBe(true);
-    expect(toggleInventoryFromControl(game)).toBe(true);
-    expect(game.isPlaying()).toBe(true);
-    expect(inventoryHudButtonAt(
-      INVENTORY_HUD_BUTTON.x + 1,
-      INVENTORY_HUD_BUTTON.y + 1
-    )).toBe(true);
-  });
-
   it("reads the gameplay gold label directly from PlayerInventory", () => {
     const inventory = new PlayerInventory();
     expect(goldHudText(inventory)).toBe("Gold: 0");

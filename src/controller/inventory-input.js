@@ -1,7 +1,7 @@
 // Inventory slot layout and drag interactions. Rendering stays in inventory-view.js. The screen
 // shows one party member's gear at a time (member), beside the bag the whole party shares.
 
-const INVENTORY_PANEL = Object.freeze({ x: 140, y: 50, w: 1000, h: 620 });
+const INVENTORY_PANEL = MENU_PANEL; // the inventory is a tab of the game menu (ui-manager.js)
 const INVENTORY_SLOT_SIZE = 76;
 const INVENTORY_SLOT_GAP = 16;
 const INVENTORY_BAG_COLUMNS = 4;
@@ -9,7 +9,6 @@ const INVENTORY_BAG_ROWS = 4;
 const INVENTORY_DRAG_THRESHOLD = 5;
 const INVENTORY_CONTEXT_WIDTH = 210;
 const INVENTORY_CONTEXT_ROW_HEIGHT = 34;
-const INVENTORY_HUD_BUTTON = Object.freeze({ x: 1040, y: 650, w: 220, h: 50 });
 const GEAR_SLOT_LABELS = Object.freeze({
   weapon: "Weapon",
   trowel: "Trowel",
@@ -200,6 +199,22 @@ function artifactStatText(stat, value) {
   return ARTIFACT_STAT_LABELS[stat] + " +" + formatStat(value);
 }
 
+// The index of the slot at (x, y), counting as the keyboard cursor does, or -1.
+function inventorySlotIndexAt(inventory, member, x, y) {
+  const layout = inventoryUiLayout(inventory, member);
+  return [...layout.equipmentSlots, ...layout.bagSlots]
+    .findIndex((slot) => inventoryPointInRect(x, y, slot));
+}
+
+// The lines of the tooltip over an item: its description, and for a relic what the set gives.
+function inventoryTooltipLines(item, player, member) {
+  const lines = [...inventoryItemInformation(item, player, member)];
+  if (item instanceof ArtifactItem) {
+    lines.push("2: ATK +" + SET_TWO_ATK_PERCENT + "%   4: Ancestral Echo");
+  }
+  return lines;
+}
+
 // The lines that describe an item. Give the player to show a weapon's damage as they would deal it,
 // and the member to show it for that one.
 function inventoryItemInformation(item, player = null, member = null) {
@@ -214,9 +229,13 @@ function inventoryItemInformation(item, player = null, member = null) {
     lines.push(`Attack: ${item.attackType}`);
   } else if (item instanceof ArtifactItem) {
     const artifact = item.artifact;
+    lines.push("Level +" + artifact.level + " of " + ARTIFACT_MAX_LEVEL);
     lines.push("Main: " + artifactStatText(artifact.main, getMainStatValue(artifact)));
     for (const sub of artifact.subs) {
       lines.push("  " + artifactStatText(sub.stat, sub.value));
+    }
+    if (member !== null) {
+      lines.push(member.name + " wears " + getSetBonus(member.loadout).pieces + "/4 of the set");
     }
     const cost = getArtifactLevelCost(artifact);
     lines.push(cost === null ? "Max level" : "Next level: " + cost + " gold (U)");
@@ -317,7 +336,7 @@ function inventoryContextActionAt(inventory, player, selection, x, y, member) {
 }
 
 // A key while the inventory is open: movement keys or arrows move the cursor, Enter uses the item,
-// X drops it, U levels a relic up, 1 to 3 show that member and Escape closes. Returns
+// X drops it, U levels a relic up, 1 to 3 show that member and Tab or Escape closes. Returns
 // { type: "move", dx, dy }, { type: "member", index }, { type: "use" | "drop" | "level" | "close" },
 // or null.
 function getInventoryKeyAction(keyCode, bindings) {
@@ -346,7 +365,7 @@ function getInventoryKeyAction(keyCode, bindings) {
   if (MEMBER_ACTIONS.includes(action)) {
     return { type: "member", index: MEMBER_ACTIONS.indexOf(action) };
   }
-  if (action === "pause") {
+  if (action === "pause" || action === "menu") {
     return { type: "close" };
   }
   return null;
@@ -414,12 +433,4 @@ function dropInventorySlot(inventory, player, room, slot, member = player.party.
   }
   room.items.push(drop);
   return drop;
-}
-
-function inventoryHudButtonAt(x, y) {
-  return inventoryPointInRect(x, y, INVENTORY_HUD_BUTTON);
-}
-
-function toggleInventoryFromControl(game) {
-  return game.toggleInventory();
 }

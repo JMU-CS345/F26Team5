@@ -216,21 +216,4 @@ describe("Skills, bursts and energy", function () {
     player.party.clearEffects();
     expect(player.active.skillCooldown).toBe(0);
   });
-
-  it("keeps the ability boxes on screen and apart", function () {
-    const saved = ["CANVAS_WIDTH", "CANVAS_HEIGHT"].map((n) => [n, n in window, window[n]]);
-    window.CANVAS_WIDTH = 1280;
-    window.CANVAS_HEIGHT = 720;
-    const [skill, burst] = [abilityBoxBounds(0), abilityBoxBounds(1)];
-    expect(burst.x - skill.x).toBeGreaterThanOrEqual(120); // the names under them stay apart
-    expect(burst.y + burst.h + 20).toBeLessThanOrEqual(720);
-    expect(skill.x).toBeGreaterThan(partyCardBounds(0).x + partyCardBounds(0).w);
-    saved.forEach(([name, existed, value]) => {
-      if (existed) {
-        window[name] = value;
-      } else {
-        delete window[name];
-      }
-    });
-  });
 });

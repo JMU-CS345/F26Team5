@@ -1,0 +1,195 @@
+// The game menu (which tab shows, whose gear, the cursor and the slot under the mouse) and the
+// hotbar, with where everything on both of them sits. No p5 drawing calls, so Jasmine can test it.
+// Load before game.js. The party, stat and item classes it names are only needed once it is called.
+
+const MENU_TABS = Object.freeze([
+  Object.freeze({ id: "inventory", label: "Inventory" }),
+  Object.freeze({ id: "party", label: "Party" }),
+  Object.freeze({ id: "map", label: "Map" }),
+  Object.freeze({ id: "system", label: "System" })
+]);
+
+// Screen places, on the fixed 1280x720 canvas.
+const MENU_PANEL = Object.freeze({ x: 140, y: 40, w: 1000, h: 640 });
+const MENU_TAB_BOX = Object.freeze({ y: 56, w: 200, h: 46, gap: 8 });
+const SYSTEM_ROW = Object.freeze({ y: 230, w: 360, h: 48, gap: 12 });
+const MENU_BUTTON = Object.freeze({ x: 1150, y: 650, w: 116, h: 50 });
+const HOTBAR = Object.freeze({ x: 335, y: 636, w: 610, h: 76 });
+const TOOLTIP = Object.freeze({ w: 290, line: 19, padding: 10 });
+
+const QUICK_SLOT_COUNT = 3;
+
+class UIManager {
+  constructor() {
+    this.isOpen = false;
+    this.tab = MENU_TABS[0].id;
+    this.member = 0; // whose gear the inventory tab shows
+    this.cursor = 0; // the inventory slot the keyboard is on
+    this.hovered = -1; // the inventory slot under the mouse, or -1
+  }
+
+  open(tab = MENU_TABS[0].id, member = 0) {
+    this.isOpen = true;
+    this.member = member;
+    this.setTab(tab);
+  }
+
+  close() {
+    this.isOpen = false;
+    this.hovered = -1;
+  }
+
+  // Shows a tab by its id. Returns false for one that does not exist.
+  setTab(id) {
+    if (!MENU_TABS.some((tab) => tab.id === id)) {
+      return false;
+    }
+    this.tab = id;
+    this.hovered = -1;
+    return true;
+  }
+
+  // The next (1) or previous (-1) tab, wrapping around.
+  moveTab(step) {
+    const count = MENU_TABS.length;
+    const at = MENU_TABS.findIndex((tab) => tab.id === this.tab);
+    this.setTab(MENU_TABS[(at + step + count) % count].id);
+  }
+
+  showMember(index) {
+    this.member = index;
+    this.hovered = -1;
+  }
+
+  hover(index) {
+    this.hovered = index;
+  }
+}
+
+function uiPointInRect(x, y, rectangle) {
+  return x >= rectangle.x && x <= rectangle.x + rectangle.w
+    && y >= rectangle.y && y <= rectangle.y + rectangle.h;
+}
+
+// The tab headers across the top of the menu.
+function menuTabRects() {
+  const { y, w, h, gap } = MENU_TAB_BOX;
+  const total = MENU_TABS.length * w + (MENU_TABS.length - 1) * gap;
+  const left = MENU_PANEL.x + (MENU_PANEL.w - total) / 2;
+  return MENU_TABS.map((tab, i) => ({ id: tab.id, label: tab.label, x: left + i * (w + gap), y, w, h }));
+}
+
+// The id of the tab header at (x, y), or null.
+function menuTabAt(x, y) {
+  const found = menuTabRects().find((rectangle) => uiPointInRect(x, y, rectangle));
+  return found === undefined ? null : found.id;
+}
+
+// Where row i of the system tab sits.
+function systemRowRect(i) {
+  const { y, w, h, gap } = SYSTEM_ROW;
+  return { x: MENU_PANEL.x + (MENU_PANEL.w - w) / 2, y: y + i * (h + gap), w, h };
+}
+
+// The box for a tooltip of so many lines beside a slot, kept inside the menu panel.
+function tooltipRect(slot, lines) {
+  const h = lines * TOOLTIP.line + 2 * TOOLTIP.padding;
+  let x = slot.x + slot.w + 10;
+  if (x + TOOLTIP.w > MENU_PANEL.x + MENU_PANEL.w - 8) {
+    x = slot.x - TOOLTIP.w - 10;
+  }
+  const y = Math.min(slot.y, MENU_PANEL.y + MENU_PANEL.h - h - 8);
+  return { x, y, w: TOOLTIP.w, h };
+}
+
+// Every box on the hotbar: the weapon, the skill, the burst, the party and the quick slots.
+function hotbarLayout() {
+  const y = HOTBAR.y + 10;
+  const h = HOTBAR.h - 20;
+  const row = (x, w, count, gap) =>
+    Array.from({ length: count }, (_, i) => ({ x: x + i * (w + gap), y, w, h }));
+  return {
+    panel: HOTBAR,
+    weapon: { x: HOTBAR.x + 10, y, w: 60, h },
+    skill: { x: HOTBAR.x + 78, y, w: 92, h },
+    burst: { x: HOTBAR.x + 176, y, w: 92, h },
+    party: row(HOTBAR.x + 284, 44, 3, 6),
+    quick: row(HOTBAR.x + 444, 48, QUICK_SLOT_COUNT, 6)
+  };
+}
+
+// True when a box on the screen, such as where the player stands, is under or close to the hotbar,
+// so it can be drawn see-through.
+function isUnderHotbar(box, margin = 24) {
+  return box.x < HOTBAR.x + HOTBAR.w + margin && HOTBAR.x - margin < box.x + box.w
+    && box.y + box.h > HOTBAR.y - margin;
+}
+
+// What a click at (x, y) on the hotbar means: { type: "member" | "quick", index }, or null.
+function hotbarActionAt(x, y) {
+  const layout = hotbarLayout();
+  for (const type of ["party", "quick"]) {
+    const index = layout[type].findIndex((box) => uiPointInRect(x, y, box));
+    if (index !== -1) {
+      return { type: type === "party" ? "member" : "quick", index };
+    }
+  }
+  return null;
+}
+
+// The consumables in the quick slots, in bag order, stacks of one kind counted together:
+// { item, quantity } or null for an empty slot.
+function getQuickSlots(inventory) {
+  const kinds = [];
+  for (const { item, quantity } of inventory.contents()) {
+    if (!(item instanceof Consumable)) {
+      continue;
+    }
+    const same = kinds.find((kind) => kind.item.id === item.id);
+    if (same) {
+      same.quantity += quantity;
+    } else {
+      kinds.push({ item, quantity });
+    }
+  }
+  return Array.from({ length: QUICK_SLOT_COUNT }, (_, i) => kinds[i] || null);
+}
+
+// Uses the consumable in a quick slot on the player. Returns false when the slot is empty or the
+// item would do nothing.
+function useQuickSlot(inventory, player, index) {
+  const slot = getQuickSlots(inventory)[index];
+  return Boolean(slot) && inventory.consume(slot.item, player);
+}
+
+// HP, ATK and DEF split into where they come from: the character's own, levels bought, relics
+// (with the two piece bonus) and what is boosting them right now.
+function getStatBreakdown(member) {
+  const levelled = applyStatLevels(member.base, member.profile.statLevels);
+  const worn = computeStats(levelled, member.loadout);
+  const total = member.stats;
+  return ["hp", "atk", "def"].map((stat) => ({
+    stat,
+    base: member.base[stat],
+    levels: levelled[stat] - member.base[stat],
+    relics: worn[stat] - levelled[stat],
+    buffs: total[stat] - worn[stat],
+    total: total[stat]
+  }));
+}
+
+// The boosts running now, one line each.
+function getBuffLines(player) {
+  const lines = player.party.members
+    .filter((member) => member.stacks.count > 0)
+    .map((member) => member.name + ": Ancestral Echo x" + member.stacks.count);
+  const frames = player.party.buffs.physicalFrames;
+  if (frames > 0) {
+    lines.push("Superconduct: Physical damage up, " + Math.ceil(frames / 60) + "s");
+  }
+  if (player.shrineBuff !== null) {
+    lines.push(SHRINES[player.shrineBuff.kind].buff + ", "
+      + Math.ceil(player.shrineBuff.frames / 60) + "s");
+  }
+  return lines;
+}

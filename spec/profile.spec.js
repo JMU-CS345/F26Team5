@@ -339,7 +339,7 @@ describe("Game and the profile", function () {
     const game = new Game();
     const profile = game.profile;
     profile.gainXp(10);
-    game.state = GAME_STATES.PAUSED;
+    game.state = GAME_STATES.MENU;
     game.quitToTitle();
     expect(game.profile).toBe(profile);
     expect(game.profile.xp).toBe(10);

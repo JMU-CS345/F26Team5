@@ -41,10 +41,11 @@ The default preset is twin-stick. Keys can be rebound in the settings.
 | Elemental skill | E | E |
 | Elemental burst (needs energy) | Q | Q |
 | Interact / open | F | F |
-| Inventory | I | I |
-| Pause | Esc | Esc |
+| Quick slots (consumables) | 4, 5, 6 | 4, 5, 6 |
+| Menu (inventory tab) | Tab | Tab |
+| Menu (system tab: save, settings, quit) | Esc | Esc |
 
-Menus use the arrow keys, Enter and Esc.
+Menus use the arrow keys, Enter and Esc. In the game menu, Q and E change tab.
 
 ## Credits
 
