@@ -2,7 +2,8 @@
 // that follows a pick. Reads SkillChoiceMenu, never changes it. Load after training-view.js (whose
 // panel it shares through SHOP_PANEL) and loot-view.js (LOCK_BEAM_COLORS).
 
-const SKILL_CARD = Object.freeze({ w: 240, h: 300, gap: 30 });
+// tall enough for the longest description (the drill's, which says how to come back up)
+const SKILL_CARD = Object.freeze({ w: 240, h: 370, gap: 30 });
 
 function drawSkillChoiceMenu(menu) {
   if (!menu) {
@@ -84,7 +85,7 @@ function drawSkillCard(row, x, y, highlighted, accent) {
   fill(205, 212, 232);
   textAlign(LEFT, TOP);
   textSize(16);
-  text(row.description, x + 16, y + 130, w - 32, 120);
+  text(row.description, x + 16, y + 130, w - 32, h - 170);
 
   fill(160);
   textAlign(CENTER, BOTTOM);

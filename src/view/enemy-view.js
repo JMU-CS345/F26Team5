@@ -134,7 +134,7 @@ function drawBossBar(enemy) {
   const barWidth = 480;
   const barHeight = 16;
   const x = (CANVAS_WIDTH - barWidth) / 2;
-  const y = 24;
+  const y = 68; // under the gold and XP counters, so the bar never covers them
   push();
   textAlign(CENTER, BOTTOM);
   textSize(14);
