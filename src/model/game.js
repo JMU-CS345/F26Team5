@@ -237,6 +237,11 @@ class Game {
     return this.state === GAME_STATES.PLAYING;
   }
 
+  // The hotbar is up wherever a room is being played, which includes the room editor's Play Test.
+  showsHotbar() {
+    return this.isPlaying() || this.isDead() || this.isEditor();
+  }
+
   isDead() {
     return this.state === GAME_STATES.DEAD;
   }

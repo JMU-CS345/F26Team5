@@ -125,6 +125,12 @@ function isUnderHotbar(box, margin = 24) {
     && box.y + box.h > HOTBAR.y - margin;
 }
 
+// Whether the mouse is ignored: the debug, shop and lessons screens are keyboard only, so clicks
+// stay off what is behind them. The game menu that switching away opens over a shop is on top of it.
+function areClicksBlocked(debugOpen, trading, menuOpen) {
+  return debugOpen || (trading && !menuOpen);
+}
+
 // What a click at (x, y) on the hotbar means: { type: "member" | "quick", index }, or null.
 function hotbarActionAt(x, y) {
   const layout = hotbarLayout();

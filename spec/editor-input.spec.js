@@ -581,4 +581,22 @@ describe("The editor in the game", function () {
     item.action();
     expect(opened).toBe(1);
   });
+
+  it("keeps Tab from moving the browser's focus away during Play Test", function () {
+    const escape = window.ESCAPE;
+    window.ESCAPE = 27; // p5 only defines it while a sketch runs
+    editorTest = { run: { player: new Player(0, 0) } };
+    bindings = new KeyBindings();
+    expect(editorTestKey("Tab", 9)).toBe(true);
+    editorTest = null;
+    delete window.bindings;
+    window.ESCAPE = escape;
+  });
+
+  it("shows the hotbar in Play Test, for the skill and burst it plays with", function () {
+    const game = new Game();
+    expect(game.showsHotbar()).toBe(false);
+    game.openEditor();
+    expect(game.showsHotbar()).toBe(true);
+  });
 });

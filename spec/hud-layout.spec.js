@@ -102,4 +102,16 @@ describe("HUD and menu layout", () => {
       expect(overlaps(box, slot)).toBe(false);
     });
   });
+
+  it("draws no minimap for a one room dungeon, which would only be a white box", () => {
+    const chamber = createSpireChamber(new SpireAttempt(1));
+    drawMinimap(chamber, chamber.start);
+    expect(rects).toEqual([]);
+  });
+
+  it("still draws the minimap of a dungeon with rooms to find", () => {
+    const domain = createSkullDomain();
+    drawMinimap(domain, domain.start);
+    expect(rects.length).toBeGreaterThanOrEqual(domain.rooms.length);
+  });
 });

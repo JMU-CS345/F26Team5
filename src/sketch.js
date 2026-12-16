@@ -806,7 +806,7 @@ function drawRunHud(run) {
   drawPartyHud(player, MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)));
   // the hotbar makes way for anything that talks or trades at the bottom of the screen
   const talking = activeDialogue.isActive() || activeShop.isActive() || activeTraining.isActive();
-  if ((game.isPlaying() || game.isDead()) && !talking) {
+  if (game.showsHotbar() && !talking) {
     // see-through while the player is behind it, such as at a door in the bottom wall
     push();
     if (isUnderHotbar(playerScreenBox(player))) {
@@ -1120,8 +1120,9 @@ function mousePressed() {
     editorMousePressed();
     return false;
   }
-  if (debugMenu.open || activeShop.isActive() || activeTraining.isActive()) {
-    return false; // the menu is keyboard only; keep clicks off the HUD behind it
+  const trading = activeShop.isActive() || activeTraining.isActive();
+  if (areClicksBlocked(debugMenu.open, trading, game.isMenuOpen())) {
+    return false;
   }
   const pointer = canvasPointer();
   if ((game.isPlaying() || game.isMenuOpen()) && uiPointInRect(pointer.x, pointer.y, MENU_BUTTON)) {

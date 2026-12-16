@@ -234,6 +234,9 @@ function endEditorTest() {
 // and jump keys work as in the game.
 function editorTestKey(key, keyCode) {
   const testRun = editorTest.run;
+  if (keyCode === 9) {
+    return true; // the browser would move the focus off the game
+  }
   if (keyCode === ESCAPE) {
     endEditorTest();
     return true;
@@ -299,10 +302,10 @@ function drawEditorTestOverlay(testRun) {
   noStroke();
   textAlign(CENTER, CENTER);
   fill(...PALETTE.black, 170);
-  rect(width / 2 - 250, height - 36, 500, 28, 4); // at the bottom, clear of the HUD
+  rect(width / 2 - 250, HOTBAR.y - 36, 500, 28, 4); // just over the hotbar
   fill(PALETTE.hint);
   textSize(16);
-  text("PLAY TEST   Esc: back to the editor", width / 2, height - 22);
+  text("PLAY TEST   Esc: back to the editor", width / 2, HOTBAR.y - 22);
   if (testRun.player.showDeathScreen()) {
     fill(...PALETTE.black, 170);
     rect(0, height / 2 - 60, width, 120);

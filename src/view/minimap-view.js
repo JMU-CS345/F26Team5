@@ -17,8 +17,11 @@ function minimapRoomColor(room, currentRoom) {
   return [110, 110, 140];
 }
 
+// One room on its own (a Spire chamber, Play Test) is nothing to find the way in: its map would be
+// a plain white box.
 function drawMinimap(dungeon, currentRoom) {
   const rooms = dungeon.rooms;
+  if (rooms.length < 2) return;
   const minCol = Math.min(...rooms.map((r) => r.worldCol));
   const minRow = Math.min(...rooms.map((r) => r.worldRow));
   const width = Math.max(...rooms.map((r) => r.worldCol + r.cols)) - minCol;

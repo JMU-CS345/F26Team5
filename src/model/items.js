@@ -169,6 +169,7 @@ class Consumable extends Item {
       && typeof target === "object"
       && typeof target.health === "number"
       && typeof target.maxHealth === "number"
+      && target.health > 0 // the dead stay dead
       && target.health < target.maxHealth;
   }
 
