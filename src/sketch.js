@@ -486,7 +486,8 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/cloud-sync.js", exists: () => typeof CloudSync !== "undefined" },
   { file: "src/controller/firebase-adapter.js", exists: () => typeof createFirebaseAdapter !== "undefined" },
   { file: "src/controller/cloud-ui.js", exists: () => typeof startCloud !== "undefined" },
-  { file: "src/view/cloud-view.js", exists: () => typeof drawCloudChooser !== "undefined" }
+  { file: "src/view/cloud-view.js", exists: () => typeof drawCloudChooser !== "undefined" },
+  { file: "src/view/ability-view.js", exists: () => typeof drawAbilityOverhead !== "undefined" }
 ];
 
 // The files that look missing or old, as a list (empty when all is well).
@@ -827,6 +828,9 @@ function drawRunWorld(run, advanceDeathFades) {
     drawEffects(run.effects.list);
   }
   drawLighting(run);
+  for (const area of run.abilityAreas) {
+    drawAbilityOverhead(area); // what falls on them, over the dark
+  }
   for (const orb of run.energyOrbs) {
     drawEnergyOrb(orb); // they glow, so over the dark
   }

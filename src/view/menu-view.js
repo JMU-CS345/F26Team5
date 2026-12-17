@@ -322,13 +322,13 @@ function drawCustomizeMenu(game) {
   const spot = (i) => (i - (CHARACTER_DEFS.length - 1) / 2) * w * 0.88;
   CHARACTER_DEFS.forEach((def, i) => {
     drawPlayerSprite(game.selectedModel, getCharacterAppearance(game.appearance, def.color), 0, 0,
-      -w / 2 + spot(i), feet - h - bob, w, h);
+      -w / 2 + spot(i), feet - h - bob, w, h, 255, def.id);
   });
   textAlign(CENTER, CENTER);
   textStyle(BOLD);
   textSize(26);
   fill(accent[0], accent[1], accent[2]);
-  // they all share this look, each with their own colour of shirt
+  // they all share these colors; each has their own shirt color and clothes
   CHARACTER_DEFS.forEach((def, i) => {
     text(def.name, spot(i), card.h / 2 - 38);
   });

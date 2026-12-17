@@ -12,7 +12,7 @@ const METEOR_AIM_AHEAD = 64; // and where it falls with none in range: this far 
 class AbilityArea {
   constructor({ kind, element, x, y, radius, damage, frames, delay = 0, interval = 0, push = 1,
     cast = null }) {
-    this.kind = kind; // picks its picture: "ring", "meteor", "domain", "storm" or "rain"
+    this.kind = kind; // picks its picture: "ring", "meteor", "domain", "storm" or "rain" (ability-view.js)
     this.element = element;
     this.x = x;
     this.y = y;
@@ -128,12 +128,14 @@ function meteorTarget(run) {
 }
 
 // cooldown and cost: frames between skills, and the energy a burst takes (the member's maxEnergy).
+// sound is the cast's name in SFX (view/audio.js).
 // cast makes the thing; a skill's gets `cast`, which its hits share so one cast drops orbs once.
 const CHARACTER_ABILITIES = Object.freeze({
   pyra: Object.freeze({
     skill: Object.freeze({
       name: "Flame Ring",
       cooldown: 360,
+      sound: "pyra_skill",
       cast(run, member, cast) {
         addArea(run, member, { kind: "ring", radius: 52, damage: 4, frames: 20, cast });
       }
@@ -141,6 +143,7 @@ const CHARACTER_ABILITIES = Object.freeze({
     burst: Object.freeze({
       name: "Meteor",
       cost: 60,
+      sound: "pyra_burst",
       cast(run, member) {
         addArea(run, member, { kind: "meteor", ...meteorTarget(run), radius: 72, damage: 14,
           delay: 40, frames: 60, push: 2 });
@@ -151,6 +154,7 @@ const CHARACTER_ABILITIES = Object.freeze({
     skill: Object.freeze({
       name: "Frost Wave",
       cooldown: 300,
+      sound: "frost_skill",
       cast(run, member, cast) {
         const center = run.player.getCenter();
         const wave = new IceWave(center.x, center.y, run.player.facingVector(),
@@ -165,6 +169,7 @@ const CHARACTER_ABILITIES = Object.freeze({
     burst: Object.freeze({
       name: "Frozen Domain",
       cost: 60,
+      sound: "frost_burst",
       cast(run, member) {
         // each pulse slows them again (the Ice status effect)
         addArea(run, member, { kind: "domain", radius: 88, damage: 3, interval: 60, frames: 240,
@@ -176,6 +181,7 @@ const CHARACTER_ABILITIES = Object.freeze({
     skill: Object.freeze({
       name: "Homing Sparks",
       cooldown: 420,
+      sound: "volt_skill",
       cast(run, member, cast) {
         const center = run.player.getCenter();
         const facing = run.player.facingVector();
@@ -186,6 +192,7 @@ const CHARACTER_ABILITIES = Object.freeze({
           spark.element = member.element;
           spark.art = RANGED_LOOKS[member.element].art;
           spark.homing = SPARK_HOMING;
+          spark.isSpark = true; // its own picture, not the staff's (ability-view.js)
           spark.range = 320;
           spark.cast = cast;
           run.projectiles.push(spark);
@@ -195,6 +202,7 @@ const CHARACTER_ABILITIES = Object.freeze({
     burst: Object.freeze({
       name: "Storm Field",
       cost: 80,
+      sound: "volt_burst",
       cast(run, member) {
         // five pulses over five seconds
         addArea(run, member, { kind: "storm", radius: 80, damage: 3, interval: 60, frames: 300,
@@ -206,6 +214,7 @@ const CHARACTER_ABILITIES = Object.freeze({
     skill: Object.freeze({
       name: "Water Wave",
       cooldown: 330,
+      sound: "marin_skill",
       cast(run, member, cast) {
         const center = run.player.getCenter();
         const wave = new IceWave(center.x, center.y, run.player.facingVector(),
@@ -222,6 +231,7 @@ const CHARACTER_ABILITIES = Object.freeze({
     burst: Object.freeze({
       name: "Rain Field",
       cost: 70,
+      sound: "marin_burst",
       cast(run, member) {
         // six pulses, each leaving Water on everything caught in it
         addArea(run, member, { kind: "rain", radius: 90, damage: 2, interval: 45, frames: 270,
@@ -246,7 +256,7 @@ function castSkill(run) {
   const { skill } = CHARACTER_ABILITIES[member.id];
   skill.cast(run, member, { element: member.element, orbsDropped: false });
   member.skillCooldown = skill.cooldown;
-  run.sounds.push("shoot");
+  run.sounds.push(skill.sound);
   return true;
 }
 
@@ -258,7 +268,7 @@ function castBurst(run) {
     return false;
   }
   burst.cast(run, member);
-  run.sounds.push("widow_steam");
+  run.sounds.push(burst.sound);
   return true;
 }
 

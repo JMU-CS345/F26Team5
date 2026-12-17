@@ -63,7 +63,7 @@ function drawMemberPortrait(player, member, px, py, size) {
   drawingContext.rect(px, py, size, size);
   drawingContext.clip();
   drawPlayerSprite(player.modelName, look, 0, 0, px + (size - sw) / 2, py + 2, sw, sh,
-    member.isDown() ? 70 : 255);
+    member.isDown() ? 70 : 255, member.id);
   drawingContext.restore();
 }
 

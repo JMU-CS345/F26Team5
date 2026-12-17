@@ -14,6 +14,14 @@ const PLAYER_ART = Object.freeze({
       shirt: "assets/player/customization/16x32 Shirt.png",
       pants: "assets/player/customization/16x32 Pants.png"
     },
+    // What sets each party member apart, drawn untinted over the shirt and under the eyes. Laid
+    // out like the body sheet; written by tools/make-party-art.mjs.
+    partySheets: {
+      pyra: "assets/player/party/pyra-tall.png",
+      frost: "assets/player/party/frost-tall.png",
+      volt: "assets/player/party/volt-tall.png",
+      marin: "assets/player/party/marin-tall.png"
+    },
     spriteW: 16,
     spriteH: 32,
     // Where the hand that holds a weapon is, in pixels from the middle of the player's 16x16
@@ -47,6 +55,12 @@ const PLAYER_ART = Object.freeze({
       eyes: "assets/player/customization/16x16 Eyes.png",
       shirt: "assets/player/customization/16x16 Shirt.png",
       pants: "assets/player/customization/16x16 Pants.png"
+    },
+    partySheets: {
+      pyra: "assets/player/party/pyra-short.png",
+      frost: "assets/player/party/frost-short.png",
+      volt: "assets/player/party/volt-short.png",
+      marin: "assets/player/party/marin-short.png"
     },
     spriteW: 16,
     spriteH: 16,

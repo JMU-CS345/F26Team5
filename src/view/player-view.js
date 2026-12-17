@@ -13,6 +13,7 @@ const playerSheets = {}; // model name -> loaded image
 // model name -> { pants, shirt, eyes }: white layers drawn over the body and tinted to the
 // player's chosen colors (#23).
 const appearanceLayers = {};
+const partyLayers = {}; // model name -> { character id -> what that party member wears }
 
 function getHeldAttackWeapon(player) {
   if (player.isSlashing() || player.swordLatch || player.swordCharge > 0) {
@@ -42,6 +43,10 @@ async function loadPlayerSheets() {
     for (const layer of APPEARANCE_LAYER_ORDER) {
       appearanceLayers[name][layer] = await loadImageFile(paths[layer]);
     }
+    partyLayers[name] = {};
+    for (const [id, path] of Object.entries(PLAYER_ART[name].partySheets)) {
+      partyLayers[name][id] = await loadImageFile(path);
+    }
   }
 }
 
@@ -49,12 +54,17 @@ async function loadPlayerSheets() {
 // the pants, shirt and eye layers on top, each tinted to its own color. Every layer is cut from
 // the same (col, row) cell as the body, so they always line up. alpha fades the whole thing
 // (the death animation). Used in the game and for the preview on the customization screen.
-function drawPlayerSprite(modelName, appearance, col, row, x, y, w, h, alpha = 255) {
+// characterId adds that party member's own clothes over the shirt, in their own colors.
+function drawPlayerSprite(modelName, appearance, col, row, x, y, w, h, alpha = 255,
+  characterId = null) {
   const model = PLAYER_ART[modelName];
   const sx = col * model.spriteW;
   const sy = row * model.spriteH;
   const layers = [[playerSheets[modelName], getAppearanceColor(appearance, "body")]];
   for (const layer of APPEARANCE_LAYER_ORDER) {
+    if (layer === "eyes" && characterId !== null) {
+      layers.push([partyLayers[modelName][characterId], [255, 255, 255]]);
+    }
     layers.push([appearanceLayers[modelName][layer], getAppearanceColor(appearance, layer)]);
   }
   for (const [picture, color] of layers) {
@@ -149,7 +159,7 @@ function drawPlayer(player) {
     f.col, f.row,
     left + (caught ? Math.round(Math.sin(player.stunFrames * .77)) : 0),
     top + (caught ? Math.round(Math.cos(player.stunFrames * .65)) : 0),
-    w, h, lerp(255, 0, deathT));
+    w, h, lerp(255, 0, deathT), player.active.id);
   if (caught) {
     push();noStroke();fill("#fff096");
     const center=player.getCenter();
