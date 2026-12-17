@@ -361,7 +361,8 @@ function interact() {
   }
   const npc = findNearestNpc(run.room.npcs, run.player);
   if (npc) {
-    activeDialogue.start(npc);
+    const pages = typeof storyPagesFor === "function" ? storyPagesFor(npc, run) : null;
+    activeDialogue.start(npc, pages ?? undefined);
     return true;
   }
   if (useShrine(run.player, run.room)) {
@@ -404,8 +405,13 @@ function advanceDialogue() {
   if (activeDialogue.advance()) {
     return;
   }
+  const completed = activeDialogue.completed;
+  const flags = activeDialogue.takeRaisedFlags();
   resumeInputBlocked = true;
   activeDialogue.takeAction();
+  if (completed && speaker && typeof isStoryNpc === "function" && isStoryNpc(speaker)) {
+    recordStoryTalk(run, speaker, flags);
+  }
   if (speaker && isMerchant(speaker)) {
     openShopScreen(speaker);
   } else if (speaker instanceof Trainer) {
@@ -461,6 +467,8 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/view/menu-overlay-view.js", exists: () => typeof drawMenuOverlay !== "undefined" },
   { file: "src/model/energy-orb.js", exists: () => typeof EnergyOrb !== "undefined" },
   { file: "src/model/character-abilities.js", exists: () => typeof CHARACTER_ABILITIES !== "undefined" },
+  { file: "src/model/story.js", exists: () => typeof storyStageOf !== "undefined" },
+  { file: "src/model/story-lines.js", exists: () => typeof STORY_LINES !== "undefined" },
   { file: "src/model/shop.js", exists: () => typeof Shopkeeper !== "undefined" },
   { file: "src/model/shop-menu.js", exists: () => typeof ShopMenu !== "undefined" },
   { file: "src/controller/shop-input.js", exists: () => typeof getShopAction !== "undefined" },
