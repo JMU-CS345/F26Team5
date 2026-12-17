@@ -714,6 +714,33 @@ describe("Saving everything", function () {
     expect(runFromSave(old, createOverworlds(320, 160))).not.toBeNull();
   });
 
+  it("converts a version 5 save to 6 with no story flags", function () {
+    const v5 = { ...migrateSave(JSON.parse(VERSION_3_SAVE)), version: 5 };
+    delete v5.storyProgress.flags;
+    const converted = migrateSave(v5);
+    expect(converted.version).toBe(6);
+    expect(converted.storyProgress.flags).toEqual([]);
+    expect(converted.storyProgress.bossesBeaten).toEqual([0]);
+    expect(v5.storyProgress.flags).toBeUndefined();
+    expect(validateSave(converted)).toBe(true);
+    expect(migrateSave({ version: 5 })).toEqual({ version: 6, storyProgress: undefined });
+  });
+
+  it("keeps story flags through a save and refuses bad ones", function () {
+    run.storyProgress.flags = ["contract-taken", "met:Fench:two-lives"];
+    const before = run.storyProgress.flags;
+    quitAndContinue();
+    expect(run.storyProgress.flags).toEqual(["contract-taken", "met:Fench:two-lives"]);
+    expect(run.storyProgress.flags).not.toBe(before);
+    run.storyProgress.flags = before;
+    for (const bad of [["bad flag"], ["a", "a"], "met", null, [3], ["x".repeat(41)]]) {
+      const data = JSON.parse(JSON.stringify(runToSave(run)));
+      data.storyProgress.flags = bad;
+      storage.setItem(SAVE_KEY, JSON.stringify(data));
+      expect(loadSave(storage)).withContext(JSON.stringify(bad)).toBeNull();
+    }
+  });
+
   it("has no way to convert what is not a save, or one from a newer game", function () {
     for (const data of [null, 3, [], {}, { version: 2 }, { version: "3" },
       { version: SAVE_VERSION + 1 }]) {

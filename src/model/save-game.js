@@ -1,5 +1,5 @@
 // The saved game: one slot, kept in localStorage under SAVE_KEY as JSON. Model code: no p5 drawing
-// calls. Load after items.js, locks.js, weapons.js, weapon-gen.js, legendaries.js, artifact-system.js,
+// calls. Load after story.js, items.js, locks.js, weapons.js, weapon-gen.js, legendaries.js, artifact-system.js,
 // overworld.js and run.js.
 //
 // The game saves by itself (Run.autosavePending): on every change of room, a boss kill, a chest, a
@@ -28,8 +28,9 @@
 //   bag             one entry per bag slot, in order: null, or { item, quantity }
 //   gold            all the gold carried
 //   dungeonSeeds    one seed per overworld, so its dungeon is laid out the same
-//   storyProgress   { bossesBeaten, mainRunCleared, spire }: the stages whose boss is dead, whether
-//                   the Archmage is, and the endgame's results (a plain object, kept as it is)
+//   storyProgress   { bossesBeaten, mainRunCleared, spire, flags }: the stages whose boss is dead,
+//                   whether the Archmage is, the endgame's results (a plain object, kept as it is)
+//                   and the story flags raised by conversations (story.js; a list of short strings)
 //   unlockedRegions the overworlds the waypoints travel to, by index; stage and waypoint are in it
 //   waypoint        the overworld whose waypoint a wiped player comes back to
 //   chestsSinceRare bad-luck protection (chest.js)
@@ -149,8 +150,9 @@ function generatedWeaponFromSave(entry) {
 }
 
 const SAVE_KEY = "mageQuest.save";
-// 3 brought the party, 4 added updatedAt and what dungeons remember, 5 added Marin and the team
-const SAVE_VERSION = 5;
+// 3 brought the party, 4 added updatedAt and what dungeons remember, 5 added Marin and the team,
+// 6 added storyProgress.flags
+const SAVE_VERSION = 6;
 const SAVE_FACINGS = Object.freeze(["down", "up", "left", "right"]);
 
 // One step per old version: takes a save of that version and returns one of the next.
@@ -159,7 +161,13 @@ const SAVE_MIGRATIONS = Object.freeze({
     ...data, version: 4, updatedAt: 0, openedChests: [], takenKeys: [], loot: [],
     completionPending: false
   }),
-  4: (data) => ({ ...data, version: 5, party: addMarinToParty(data.party) })
+  4: (data) => ({ ...data, version: 5, party: addMarinToParty(data.party) }),
+  5: (data) => ({
+    ...data,
+    version: 6,
+    storyProgress: isPlainObject(data.storyProgress)
+      ? { ...data.storyProgress, flags: [] } : data.storyProgress
+  })
 });
 
 // Marin as a newcomer, on the bench behind the team the save already had. Anything that is not a
@@ -306,7 +314,8 @@ function runToSave(run, now = Date.now()) {
     storyProgress: {
       bossesBeaten: run.storyProgress.bossesBeaten.slice(),
       mainRunCleared: run.storyProgress.mainRunCleared,
-      spire: run.storyProgress.spire
+      spire: run.storyProgress.spire,
+      flags: (run.storyProgress.flags || []).slice()
     },
     unlockedRegions: run.unlockedRegions.slice(),
     waypoint: run.waypoint,
@@ -412,6 +421,7 @@ function isValidWorld(data) {
   const story = data.storyProgress;
   return isPlainObject(story) && isRegionList(story.bossesBeaten)
     && typeof story.mainRunCleared === "boolean" && isPlainObject(story.spire)
+    && isValidStoryFlags(story.flags)
     && isRegionList(data.unlockedRegions) && data.unlockedRegions.includes(data.stage)
     && data.unlockedRegions.includes(data.waypoint);
 }
@@ -504,7 +514,8 @@ function runFromSave(saveData, overworlds, dungeonFactory = null, finalRoom = nu
   run.storyProgress = {
     bossesBeaten: data.storyProgress.bossesBeaten.slice(),
     mainRunCleared: data.storyProgress.mainRunCleared,
-    spire: { ...data.storyProgress.spire }
+    spire: { ...data.storyProgress.spire },
+    flags: data.storyProgress.flags.slice()
   };
   run.unlockedRegions = data.unlockedRegions.slice();
   run.waypoint = data.waypoint;

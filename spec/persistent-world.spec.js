@@ -40,7 +40,7 @@ describe("Persistent world", function () {
   it("starts with only the first region, and nothing beaten", function () {
     expect(run.unlockedRegions).toEqual([0]);
     expect(run.waypoint).toBe(0);
-    expect(run.storyProgress).toEqual({ bossesBeaten: [], mainRunCleared: false, spire: {} });
+    expect(run.storyProgress).toEqual({ bossesBeaten: [], mainRunCleared: false, spire: {}, flags: [] });
   });
 
   it("asks for an autosave on every change of room", function () {
@@ -199,7 +199,7 @@ describe("Persistent world", function () {
       expect(loaded.waypoint).toBe(2);
       expect(loaded.unlockedRegions).toEqual([0, 1, 2]);
       expect(loaded.storyProgress).toEqual(
-        { bossesBeaten: [0, 1], mainRunCleared: true, spire: { floor1: 3 } });
+        { bossesBeaten: [0, 1], mainRunCleared: true, spire: { floor1: 3 }, flags: [] });
       expect(loaded.autosavePending).toBe(false);
     });
 
@@ -216,6 +216,10 @@ describe("Persistent world", function () {
         (d) => { d.storyProgress.bossesBeaten = [9]; },
         (d) => { d.storyProgress.mainRunCleared = "yes"; },
         (d) => { d.storyProgress.spire = []; },
+        (d) => { delete d.storyProgress.flags; },
+        (d) => { d.storyProgress.flags = ["a", "a"]; },
+        (d) => { d.storyProgress.flags = ["bad flag"]; },
+        (d) => { d.storyProgress.flags = "met"; },
         (d) => { d.unlockedRegions = []; },
         (d) => { d.unlockedRegions = null; },
         (d) => { d.waypoint = 2; }

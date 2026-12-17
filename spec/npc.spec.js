@@ -167,6 +167,61 @@ describe("DialogueBox", function () {
     expect(dialogue.isActive()).toBe(false);
   });
 
+  describe("story pages and flags", function () {
+    const askPages = [
+      { id: "ask", text: "Well?", choices: [
+        { label: "Yes", flag: "met:yes", action: "end" },
+        { label: "No", goto: "no" }] },
+      { id: "no", text: "Oh.", choices: [{ label: "Bye", action: "end" }] }
+    ];
+
+    it("starts with a pages override instead of the NPC's own lines", function () {
+      dialogue.start(singlePageNpc, ["Override."]);
+      expect(dialogue.getCurrentText()).toBe("Override.");
+    });
+
+    it("raises a flag on choose and hands it over after finish", function () {
+      dialogue.start(singlePageNpc, askPages);
+      dialogue.revealAll();
+      expect(dialogue.advance()).toBe(false);
+      expect(dialogue.completed).toBe(true);
+      expect(dialogue.takeRaisedFlags()).toEqual(["met:yes"]);
+      expect(dialogue.takeRaisedFlags()).toEqual([]);
+    });
+
+    it("raises nothing for a choice without a flag", function () {
+      dialogue.start(singlePageNpc, askPages);
+      dialogue.revealAll();
+      dialogue.moveChoice(1);
+      expect(dialogue.advance()).toBe(true);
+      expect(dialogue.takeRaisedFlags()).toEqual([]);
+    });
+
+    it("clears raised flags and is not completed after cancel", function () {
+      dialogue.start(singlePageNpc, askPages);
+      dialogue.revealAll();
+      dialogue.advance();
+      dialogue.cancel();
+      expect(dialogue.completed).toBe(false);
+      expect(dialogue.takeRaisedFlags()).toEqual([]);
+    });
+
+    it("start resets flags and completed", function () {
+      dialogue.start(singlePageNpc, askPages);
+      dialogue.revealAll();
+      dialogue.advance();
+      dialogue.start(singlePageNpc);
+      expect(dialogue.completed).toBe(false);
+      expect(dialogue.takeRaisedFlags()).toEqual([]);
+    });
+
+    it("findDialogueProblems rejects a bad flag", function () {
+      expect(findDialogueProblems([{ text: "Q?", choices: [{ label: "x", flag: "ok:flag-1" }] }])).toEqual([]);
+      expect(findDialogueProblems([{ text: "Q?", choices: [{ label: "x", flag: "has space" }] }])).toEqual(["bad flag has space"]);
+      expect(findDialogueProblems([{ text: "Q?", choices: [{ label: "x", flag: 5 }] }]).length).toBe(1);
+    });
+  });
+
   describe("typewriter", function () {
     it("starts each page with nothing shown", function () {
       dialogue.start(singlePageNpc);

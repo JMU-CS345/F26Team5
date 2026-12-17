@@ -466,6 +466,28 @@ const NPCS = {
   Quartermaster(s) {
     hair.short(s, "#505058"); belt(s, "#2a1a10", "#f5c32d"); buttons(s, "#f5c32d");
     items.book(s, "#6a3a1a", "#f0e8d0");
+  },
+  // The Barry story cast (src/model/story.js)
+  Fench(s) {
+    hair.messy(s, "#6a4a2a"); mustache(s, "#5a3a1a"); vest(s, "#5a4a2a");
+    belt(s, "#2a1a10", "#c8a040"); items.pouch(s, "#8a5a2a");
+  },
+  Cousinel(s) {
+    hair.sides(s, "#c8c8c8"); beard(s, "#c8c8c8"); hats.scarf(s, "#c83c3c"); cape(s, "#4a1a6a");
+    items.book(s, "#8a2a2a", "#f0e8d0");
+  },
+  Sella(s) {
+    hair.long(s, "#d8a040"); belt(s, "#2a1a10", "#c8a040"); items.book(s, "#2a4a8a", "#f0e8d0");
+  },
+  Hank(s) {
+    hair.short(s, "#e0c070"); vest(s, "#2a6a7a"); items.satchel(s, "#4a3a2a", "#8a6a3a", "#6ac860");
+  },
+  Pazzik(s) {
+    hats.fur(s, "#3a2a1a", "#8a7a6a"); beard(s, "#1a1a1a", true); cape(s, "#6a1a1a");
+    pauldrons(s, "#5a5a6a");
+  },
+  Mossa(s) {
+    hats.helmet(s, "#8a8a9a"); tabard(s, "#2a4a8a", "#c8a040"); items.spear(s, "#6a4a2a", "#c8c8d8");
   }
 };
 
@@ -491,7 +513,13 @@ const BODY = {
   Lookout: [SKIN.fair, EYE.blue, "#8c8c98", "#3a3a50", "#2a2a2a"],
   Innkeeper: [SKIN.light, EYE.brown, "#f4f0e4", "#4a3a2a", "#2a1a10"],
   Patron: [SKIN.brown, EYE.dark, "#8a2a2a", "#5a5a60", "#2a1a10"],
-  Quartermaster: [SKIN.dark, EYE.dark, "#2a3a6a", "#2a2a40", "#1a1a1a"]
+  Quartermaster: [SKIN.dark, EYE.dark, "#2a3a6a", "#2a2a40", "#1a1a1a"],
+  Fench: [SKIN.fair, EYE.brown, "#7a6a3a", "#4a3a2a", "#2a1a10"],
+  Cousinel: [SKIN.light, EYE.blue, "#6a2a8a", "#3a2a4a", "#2a1a10"],
+  Sella: [SKIN.tan, EYE.green, "#c84a4a", "#3a3a5a", "#2a1a10"],
+  Hank: [SKIN.fair, EYE.blue, "#6ac8b8", "#e8e0d0", "#3a2a1a"],
+  Pazzik: [SKIN.light, EYE.dark, "#3a2a2a", "#2a2a2a", "#1a1a1a"],
+  Mossa: [SKIN.brown, EYE.dark, "#3a5a8a", "#2a2a3a", "#1a1a1a"]
 };
 
 // ---------- outline, shading, PNG ----------
