@@ -16,7 +16,8 @@ function partyHudBottom(party) {
   return last.y + last.h;
 }
 
-// A small picture for an element, about size pixels across: a flame, a snow crystal or a bolt.
+// A small picture for an element, about size pixels across: a flame, a snow crystal, a bolt or two
+// waves.
 function drawElementIcon(element, x, y, size) {
   const r = size / 2;
   push();
@@ -30,6 +31,12 @@ function drawElementIcon(element, x, y, size) {
     line(x - r, y, x + r, y);
     line(x - r * 0.5, y - r * 0.87, x + r * 0.5, y + r * 0.87);
     line(x + r * 0.5, y - r * 0.87, x - r * 0.5, y + r * 0.87);
+  } else if (element === "Water") {
+    noFill();
+    for (const dy of [-r * 0.4, r * 0.4]) {
+      arc(x - r * 0.5, y + dy, r, r * 0.8, PI, TWO_PI);
+      arc(x + r * 0.5, y + dy, r, r * 0.8, 0, PI);
+    }
   } else {
     triangle(x + r * 0.6, y - r, x - r * 0.6, y + r * 0.15, x + r * 0.1, y + r * 0.15);
     triangle(x - r * 0.6, y + r, x + r * 0.6, y - r * 0.15, x - r * 0.1, y - r * 0.15);

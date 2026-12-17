@@ -1,5 +1,6 @@
-// The party: Pyra, Frost and Volt. Each has their own health, weapon, artifacts, aura, energy and
-// Ancestral Echo stacks; one of them at a time is out, and the Player (player.js) is their body.
+// The party: a team of three picked from Pyra, Frost, Volt and Marin. Each has their own health,
+// weapon, artifacts, aura, energy and Ancestral Echo stacks; one of the team at a time is out, and
+// the Player (player.js) is their body. The fourth waits on the bench, keeping what they wear.
 // Model code: no p5 drawing calls. Load after items.js, weapons.js, artifact-system.js,
 // elemental-system.js and player-stats.js.
 
@@ -23,8 +24,16 @@ const CHARACTER_DEFS = Object.freeze([
     id: "volt", name: "Volt", element: "Electric", weaponType: "staff", weapon: "Dreamcatcher",
     color: "#be82ff", maxEnergy: 80,
     base: Object.freeze({ hp: 8, atk: 10, def: 5, speed: BASE_SPEED })
+  }),
+  Object.freeze({
+    id: "marin", name: "Marin", element: "Water", weaponType: "staff", weapon: "Tidecaller",
+    color: "#2858e8", maxEnergy: 70,
+    base: Object.freeze({ hp: 9, atk: 10, def: 5, speed: BASE_SPEED })
   })
 ]);
+
+const TEAM_SIZE = 3;
+const DEFAULT_TEAM = Object.freeze(["pyra", "frost", "volt"]);
 
 const GEAR_SLOTS = Object.freeze(["weapon", ...ARTIFACT_SLOTS]);
 
@@ -150,7 +159,8 @@ class Character {
 
 class PartyManager {
   constructor(profile = new Profile()) {
-    this.members = CHARACTER_DEFS.map((def) => new Character(def, profile));
+    this.roster = CHARACTER_DEFS.map((def) => new Character(def, profile)); // everyone
+    this.members = DEFAULT_TEAM.map((id) => this.member(id)); // the team, in swap key order
     this.activeIndex = 0;
     this.swapCooldown = 0; // frames before the next swap
     this.buffs = new PartyBuffs(); // Superconduct's, shared by everyone
@@ -160,16 +170,56 @@ class PartyManager {
     return this.members[this.activeIndex];
   }
 
+  // Anyone by id, on the team or not.
   member(id) {
-    return this.members.find((m) => m.id === id) || null;
+    return this.roster.find((m) => m.id === id) || null;
   }
 
-  // Who holds (or would hold) an item: the one out when they can, or else the first who can.
+  // Those not on the team.
+  bench() {
+    return this.roster.filter((m) => !this.members.includes(m));
+  }
+
+  // Makes these the team, in order. The one out stays out if they are still on it, or else whoever
+  // takes their slot does. Returns false, changing nothing, unless the ids are TEAM_SIZE different
+  // characters.
+  setTeam(ids) {
+    if (!Array.isArray(ids) || ids.length !== TEAM_SIZE || new Set(ids).size !== TEAM_SIZE
+        || ids.some((id) => this.member(id) === null)) {
+      return false;
+    }
+    const out = this.active();
+    this.members = ids.map((id) => this.member(id));
+    if (this.members.includes(out)) {
+      this.activeIndex = this.members.indexOf(out);
+    }
+    return true;
+  }
+
+  // Puts a benched character in a team slot. Whoever leaves loses what only lasts a fight.
+  replace(slot, id) {
+    const leaving = this.members[slot];
+    const ids = this.members.map((m) => m.id);
+    if (!leaving || ids.includes(id)) {
+      return false;
+    }
+    ids[slot] = id;
+    if (!this.setTeam(ids)) {
+      return false;
+    }
+    leaving.aura.clear();
+    leaving.stacks = createEchoStacks();
+    return true;
+  }
+
+  // Who holds (or would hold) an item: the one out when they can, or else the first on the team who
+  // can, or else someone on the bench (a sword when Frost is not on the team).
   wielderFor(item) {
     if (this.active().canEquip(item)) {
       return this.active();
     }
-    return this.members.find((m) => m.canEquip(item)) || null;
+    return this.members.find((m) => m.canEquip(item))
+      || this.roster.find((m) => m.canEquip(item)) || null;
   }
 
   // The next member after the one out who is still standing, or -1.
@@ -220,16 +270,16 @@ class PartyManager {
     return this.members.reduce((sum, m) => sum + m.health, 0);
   }
 
-  // Everyone on their feet at full health.
+  // Everyone on their feet at full health, the bench too.
   restore() {
-    for (const member of this.members) {
+    for (const member of this.roster) {
       member.health = member.maxHealth;
     }
   }
 
   // Drops what only lasts a fight.
   clearEffects() {
-    for (const member of this.members) {
+    for (const member of this.roster) {
       member.aura.clear();
       member.stacks = createEchoStacks();
       member.skillCooldown = 0;
@@ -257,7 +307,7 @@ class PartyManager {
       this.swapCooldown--;
     }
     this.buffs.update();
-    for (const member of this.members) {
+    for (const member of this.roster) {
       member.aura.update();
       member.stacks = tickEchoStacks(member.stacks);
       member.skillCooldown = Math.max(0, member.skillCooldown - 1); // waiting members recover too

@@ -403,6 +403,8 @@ describe("Cloud sync", function () {
     for (const key of ["updatedAt", "openedChests", "takenKeys", "loot", "completionPending"]) {
       delete old[key];
     }
+    delete old.party.team; // no team and no Marin back then
+    old.party.members = old.party.members.filter((member) => member.id !== "marin");
     const rev = server.docs.ann.rev + 1;
     server.docs.ann = { ...server.docs.ann, rev, save: JSON.stringify(old) };
     await a.sync.sync();

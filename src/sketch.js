@@ -1114,6 +1114,8 @@ function handleGameMenuKey(keyCode, menuKey) {
     gameAudio.playSfx("menu");
   } else if (game.ui.tab === "inventory") {
     handleInventoryKey(keyCode);
+  } else if (game.ui.tab === "party") {
+    teamChanged(handleTeamKey(keyCode, game.ui, run));
   } else if (game.ui.tab === "system") {
     const selected = pauseMenu.selected;
     handleWidgetMenuKey(pauseMenu, keyCode);
@@ -1121,6 +1123,15 @@ function handleGameMenuKey(keyCode, menuKey) {
       gameAudio.playSfx("menu");
     }
   }
+}
+
+// The sound for what happened on the party tab, saving a new team at once (the world is on hold).
+function teamChanged(result) {
+  if (result === null) {
+    return;
+  }
+  gameAudio.playSfx("menu");
+  autosave();
 }
 
 // A key on the inventory tab (see getInventoryKeyAction).
@@ -1213,6 +1224,14 @@ function mousePressed() {
   }
   if (game.ui.tab === "system") {
     pressSystemRow(pointer);
+    return false;
+  }
+  if (game.ui.tab === "party") {
+    const slot = teamSwapAt(pointer.x, pointer.y);
+    if (slot !== -1) {
+      game.ui.teamSlot = slot;
+      teamChanged(run.swapTeamMember(slot) ? "swap" : null);
+    }
     return false;
   }
   if (game.ui.tab !== "inventory") {

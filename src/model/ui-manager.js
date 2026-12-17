@@ -17,6 +17,8 @@ const MENU_BUTTON = Object.freeze({ x: 1150, y: 650, w: 116, h: 50 });
 const HOTBAR = Object.freeze({ x: 305, y: 636, w: 670, h: 76 });
 const TOOLTIP = Object.freeze({ w: 290, line: 19, padding: 10 });
 
+const PARTY_COLUMN = Object.freeze({ x: 170, y: 126, w: 300, h: 460, gap: 20 });
+
 const QUICK_SLOT_COUNT = 3;
 
 class UIManager {
@@ -26,6 +28,7 @@ class UIManager {
     this.member = 0; // whose gear the inventory tab shows
     this.cursor = 0; // the inventory slot the keyboard is on
     this.hovered = -1; // the inventory slot under the mouse, or -1
+    this.teamSlot = 0; // the team slot the party tab's cursor is on
   }
 
   open(tab = MENU_TABS[0].id, member = 0) {
@@ -56,6 +59,10 @@ class UIManager {
     this.setTab(MENU_TABS[(at + step + count) % count].id);
   }
 
+  moveTeamSlot(step) {
+    this.teamSlot = (this.teamSlot + step + TEAM_SIZE) % TEAM_SIZE;
+  }
+
   showMember(index) {
     this.member = index;
     this.hovered = -1;
@@ -83,6 +90,28 @@ function menuTabRects() {
 function menuTabAt(x, y) {
   const found = menuTabRects().find((rectangle) => uiPointInRect(x, y, rectangle));
   return found === undefined ? null : found.id;
+}
+
+// The card of the team member in a slot on the party tab.
+function partyColumnRect(slot) {
+  const { x, y, w, h, gap } = PARTY_COLUMN;
+  return { x: x + slot * (w + gap), y, w, h };
+}
+
+// The button at the bottom of that card which swaps in the one on the bench.
+function teamSwapRect(slot) {
+  const card = partyColumnRect(slot);
+  return { x: card.x + 14, y: card.y + card.h - 52, w: card.w - 28, h: 38 };
+}
+
+// The team slot whose swap button is at (x, y), or -1.
+function teamSwapAt(x, y) {
+  for (let slot = 0; slot < TEAM_SIZE; slot++) {
+    if (uiPointInRect(x, y, teamSwapRect(slot))) {
+      return slot;
+    }
+  }
+  return -1;
 }
 
 // Where row i of the system tab sits.

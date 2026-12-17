@@ -204,7 +204,8 @@ const SWORD_CHARGE_COLOR = Object.freeze([150, 190, 255]); // the bar while the 
 const ELEMENT_COLORS = Object.freeze({
   Fire: Object.freeze([255, 140, 40]),
   Ice: Object.freeze([120, 210, 255]),
-  Electric: Object.freeze([190, 130, 255])
+  Electric: Object.freeze([190, 130, 255]),
+  Water: Object.freeze([60, 110, 255])
 });
 
 // The colour of an element, or null for no element.

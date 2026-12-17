@@ -201,6 +201,20 @@ const WEAPON_DEFS = Object.freeze({
       description: "Shoots icy sparks. Hold on after shooting to charge a faster spark that pierces enemies. A frosty staff."
     }
   },
+  Tidecaller: {
+    type: ProjectileWeapon,
+    options: {
+      id: "tidecaller",
+      name: "Tidecaller",
+      damage: 2,
+      element: "Water",
+      art: "freezer", // shares the Freezer's look; its shots are drawn as drops of water
+      projectileSpeed: 5,
+      cooldown: 32,
+      charge: { frames: 50, delay: 15, effect: "pierce" },
+      description: "Shoots drops of water. Hold on after shooting to charge a faster one that pierces enemies. Marin's starting staff."
+    }
+  },
   Dreamcatcher: {
     type: ProjectileWeapon,
     options: {

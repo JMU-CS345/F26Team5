@@ -18,10 +18,11 @@
 //   house           the id of the house the player is in (from overworld-map.js), or null
 //   player          { x, y, facing, modelName, appearance }. x and y are the top-left of the
 //                   player; a spot outside the room falls back to entrySpot.
-//   party           { active, members }: active is the index of the member who is out, and members
-//                   has one { id, health, energy, weapon, artifacts } for each of CHARACTER_DEFS in
-//                   order. weapon is an item (below); artifacts is { trowel, brush, lantern, skull },
-//                   each an artifact entry or null.
+//   party           { active, team, members }: team is the ids of the three on the team, active the
+//                   index in it of the member who is out, and members has one { id, health, energy,
+//                   weapon, artifacts } for each of CHARACTER_DEFS in order. weapon is an item
+//                   (below); artifacts is { trowel, brush, lantern, skull }, each an artifact entry
+//                   or null.
 //   entrySpot       { x, y }, where a fall into a pit puts the player back
 //   houseReturn     { x, y }, where the player comes out of the house, or null
 //   bag             one entry per bag slot, in order: null, or { item, quantity }
@@ -148,7 +149,8 @@ function generatedWeaponFromSave(entry) {
 }
 
 const SAVE_KEY = "mageQuest.save";
-const SAVE_VERSION = 4; // 3 brought the party; 4 added updatedAt and what dungeons remember
+// 3 brought the party, 4 added updatedAt and what dungeons remember, 5 added Marin and the team
+const SAVE_VERSION = 5;
 const SAVE_FACINGS = Object.freeze(["down", "up", "left", "right"]);
 
 // One step per old version: takes a save of that version and returns one of the next.
@@ -156,8 +158,25 @@ const SAVE_MIGRATIONS = Object.freeze({
   3: (data) => ({
     ...data, version: 4, updatedAt: 0, openedChests: [], takenKeys: [], loot: [],
     completionPending: false
-  })
+  }),
+  4: (data) => ({ ...data, version: 5, party: addMarinToParty(data.party) })
 });
+
+// Marin as a newcomer, on the bench behind the team the save already had. Anything that is not a
+// party is left for the checks to refuse.
+function addMarinToParty(party) {
+  if (!isPlainObject(party) || !Array.isArray(party.members)) {
+    return party;
+  }
+  const marin = {
+    id: "marin",
+    health: Number.MAX_SAFE_INTEGER, // loading trims it to her most, stat levels and all
+    energy: 0,
+    weapon: { kind: "weapon", name: "Tidecaller" },
+    artifacts: loadoutToSave(createLoadout())
+  };
+  return { ...party, team: ["pyra", "frost", "volt"], members: [...party.members, marin] };
+}
 
 // The save brought up to SAVE_VERSION (the one passed in is not changed), or null when there is no
 // way there: not a save, older than version 3 or from a newer game. It does not check the fields.
@@ -241,7 +260,7 @@ function runToSave(run, now = Date.now()) {
     const held = slot.inspect();
     return held === null ? null : { item: keep(held.item), quantity: held.quantity };
   });
-  const members = player.party.members.map((member) => ({
+  const members = player.party.roster.map((member) => ({
     id: member.id,
     health: member.health,
     energy: member.energy,
@@ -272,7 +291,9 @@ function runToSave(run, now = Date.now()) {
       modelName: player.modelName,
       appearance: { ...player.appearance }
     },
-    party: { active: player.party.activeIndex, members },
+    party: {
+      active: player.party.activeIndex, team: player.party.members.map((m) => m.id), members
+    },
     entrySpot: spot.entrySpot,
     houseReturn: spot.houseReturn,
     bag,
@@ -331,12 +352,15 @@ function partyFromSave(data, profile = new Profile()) {
   const saved = data.party;
   if (saved === null || typeof saved !== "object" || !Array.isArray(saved.members)
       || saved.members.length !== CHARACTER_DEFS.length
-      || !isWholeNumber(saved.active) || saved.active >= CHARACTER_DEFS.length) {
+      || !isWholeNumber(saved.active) || saved.active >= TEAM_SIZE) {
     return null;
   }
   const party = new PartyManager(profile);
-  for (let i = 0; i < party.members.length; i++) {
-    const member = party.members[i];
+  if (!party.setTeam(saved.team)) {
+    return null;
+  }
+  for (let i = 0; i < party.roster.length; i++) {
+    const member = party.roster[i];
     const entry = saved.members[i];
     if (entry === null || typeof entry !== "object" || entry.id !== member.id
         || !Number.isFinite(entry.health) || entry.health < 0

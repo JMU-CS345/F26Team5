@@ -318,17 +318,19 @@ function drawCustomizeMenu(game) {
   ellipse(0, feet - 90, 250, 250);
   fill(0, 0, 0, 100);
   ellipse(0, feet + 4, 320, 18);
+  // side by side, centered, close enough that all four fit the card
+  const spot = (i) => (i - (CHARACTER_DEFS.length - 1) / 2) * w * 0.88;
   CHARACTER_DEFS.forEach((def, i) => {
     drawPlayerSprite(game.selectedModel, getCharacterAppearance(game.appearance, def.color), 0, 0,
-      -w / 2 + (i - 1) * w * 1.05, feet - h - bob, w, h);
+      -w / 2 + spot(i), feet - h - bob, w, h);
   });
   textAlign(CENTER, CENTER);
   textStyle(BOLD);
   textSize(26);
   fill(accent[0], accent[1], accent[2]);
-  // the three share this look, each with their own colour of shirt
+  // they all share this look, each with their own colour of shirt
   CHARACTER_DEFS.forEach((def, i) => {
-    text(def.name, (i - 1) * w * 1.05, card.h / 2 - 38);
+    text(def.name, spot(i), card.h / 2 - 38);
   });
   endMenuCard();
 

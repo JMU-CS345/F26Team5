@@ -14,7 +14,7 @@ const EDITOR_PALETTE_TOP = EDITOR_CATEGORY_TOP + 2 * EDITOR_CATEGORY_ROW_STEP + 
 const EDITOR_LIBRARY_ROWS = 14; // rooms shown at once in the library
 const EDITOR_LIBRARY_ROW_HEIGHT = 34;
 const EDITOR_LIBRARY_AREA = Object.freeze({ x: 184, y: 112, w: 856 });
-const EDITOR_TEST_CHARACTERS = Object.freeze(["pyra", "frost", "volt"]); // see CHARACTER_DEFS
+const EDITOR_TEST_CHARACTERS = Object.freeze(["pyra", "frost", "volt", "marin"]); // see CHARACTER_DEFS
 
 const EDITOR_PALETTE_CATEGORIES = Object.freeze([
   Object.freeze({ id: "terrain", label: "Terrain", chars: Object.freeze(["#", ".", "o", "x"]) }),

@@ -4,7 +4,9 @@ A top-down action RPG for the browser, written in plain JavaScript with [p5.js](
 
 ## The party
 
-Pyra (Fire, staff), Frost (Ice, sword) and Volt (Electric, staff) share the bag and the gold. One is out at a time; each keeps their own health, weapon and relics. Swapping has a one second cooldown, a downed member is replaced at once, and the party wipes only when all three are down. Sword hits are Physical; staff shots carry the caster's element.
+Pyra (Fire, staff), Frost (Ice, sword), Volt (Electric, staff) and Marin (Water, staff) share the bag and the gold. Three of the four are on the team, picked on the menu's Party tab while out in the overworld. One is out at a time; each keeps their own health, weapon and relics. Swapping has a one second cooldown, a downed member is replaced at once, and the party wipes only when the whole team is down. Sword hits are Physical; staff shots carry the caster's element.
+
+Two elements on the same enemy react. Fire and Ice melt, Fire and Electric overload, Ice and Electric superconduct. Water vaporizes with Fire (more damage), freezes with Ice (a sword blow shatters the ice) and with Electric leaves the enemy charged, taking damage that arcs to its neighbors.
 
 ## The Skull Domain
 

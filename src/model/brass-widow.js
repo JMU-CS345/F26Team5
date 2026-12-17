@@ -19,6 +19,7 @@ class BrassWidow extends Enemy {
       this[key]=Math.max(0,this[key]-1);
     }
     this.statuses.update();
+    this.shockTick=this.statuses.shockDue; // arcs to others; the rig takes no damage over time
     const before=this.pos.copy();
     this.faceToward(player);
     if(inactive){this.walkFrames=0;this.rig.idleEffects(player,room);return;}

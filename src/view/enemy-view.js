@@ -311,7 +311,9 @@ function drawEnemy(enemy) {
     drawEnemyZap(enemy);
   }
   drawSegmentPops(enemy);
-  if (enemy.isStunned()) {
+  if (enemy.statuses.isIced()) {
+    drawIceShell(enemy);
+  } else if (enemy.isStunned()) {
     drawStunStars(enemy);
   }
   pop();
@@ -591,6 +593,18 @@ function drawEnemyDebug(enemy, room, player) {
   textSize(8);
   textAlign(CENTER, BOTTOM);
   text(enemy.typeName + " " + enemy.health + "/" + enemy.maxHealth, center.x, enemy.pos.y - 2);
+  pop();
+}
+
+// A block of ice round an enemy caught by the Freeze reaction.
+function drawIceShell(enemy) {
+  push();
+  rectMode(CORNER);
+  fill(...getElementColor("Ice"), 100);
+  stroke(235, 250, 255, 220);
+  strokeWeight(1.5);
+  rect(enemy.pos.x - 3, enemy.pos.y - 5, enemy.length + 6, enemy.width + 8, 4);
+  line(enemy.pos.x, enemy.pos.y - 1, enemy.pos.x + 5, enemy.pos.y - 3);
   pop();
 }
 

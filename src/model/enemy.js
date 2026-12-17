@@ -69,6 +69,7 @@ class Enemy {
     this.contactDamage = type.contactDamage;
     this.frozenTimer = 0; // frames left frozen (only a type with freezes can be)
     this.burnTick = 0; // what the burn took last frame, for the run to show
+    this.shockTick = 0; // what Electro-Charged took last frame, for the run to show and arc from
     this.downedTimer = 0; // frames left collapsed (only a type with revives can be): see goDownIfRevives
     this.slain = false; // true once a downed enemy was finished off, so it can never go down again
     this.slide = null; // the way a frozen enemy slides after a push, or null
@@ -150,6 +151,7 @@ class Enemy {
     this.health = 0;
     this.statuses = new StatusEffects(); // no burn keeps ticking on a pile of bandages
     this.burnTick = 0; // and the run must not keep showing the last tick's number every frame
+    this.shockTick = 0;
     this.knockbackTimer = 0;
     this.stunTimer = 0;
     this.recoverTimer = 0;
@@ -329,7 +331,7 @@ class Enemy {
   }
 
   // fromDir is the direction the hit travels. Leave it out for damage with no shove.
-  // element is "Fire", "Ice" or "Electric" for an elemental hit: the damage is doubled if this enemy is
+  // element is "Fire", "Ice", "Electric" or "Water" for an elemental hit: the damage is doubled if this enemy is
   // weak to it and halved if it resists (see weakTo and resists in enemy-types.js). Leave it out
   // for a neutral hit.
   // push is how hard the shove is and duration how long the status effect lasts, 1 is normal.
@@ -348,10 +350,11 @@ class Enemy {
     reflected = false,
     at = null, // { x, y }: the middle of what struck, for aiming a spinner
     part,
-    melee = false // true for a sword slash or ram: the only thing that can finish a downed enemy
+    melee = false, // true for a sword slash or ram: it can finish a downed enemy and break ice
+    finisher = false // true for Marin's water wave, which can also finish a downed enemy
   } = {}) {
     if (this.isDowned()) {
-      if (!melee || amount <= 0) {
+      if (!(melee || finisher) || amount <= 0) {
         return false; // a pile of bandages shrugs off everything but a blow up close
       }
       this.downedTimer = 0;
@@ -385,6 +388,12 @@ class Enemy {
       this.blockTimer = ENEMY_BLOCK_FRAMES;
       return false;
     }
+    if (melee && amount > 0 && this.statuses.isIced()) {
+      amount += BALANCE.reactions.shatterDamage; // added before armor, like the rest of the blow
+      this.statuses.thaw();
+      this.stunTimer = 0;
+      this.lastReaction = { reaction: "shatter", element: "Ice", aoe: null };
+    }
     amount *= getElementMultiplier(this.type, element);
     if (part === "head" && this.segments.length > 0) {
       amount *= this.type.segments.headArmor;
@@ -405,6 +414,9 @@ class Enemy {
       if (reaction !== null) {
         amount *= reaction.multiplier;
         this.lastReaction = reaction; // Run.recordHit shows it and does the rest
+        if (reaction.reaction === "freeze") {
+          this.freezeSolid();
+        }
       }
     }
     if (amount > 0 && this.type.spinRate && source === "player") {
@@ -422,6 +434,19 @@ class Enemy {
       this.freeze();
     }
     return true;
+  }
+
+  // The Freeze reaction: held still and harmless for a while (a boss for much less). This is not
+  // freeze() below, where any hit kills: see StatusEffects.isIced. It is set straight on stunTimer
+  // because stun() would cut a boss's time again.
+  freezeSolid() {
+    const { freezeFrames, bossFreezeFrames } = BALANCE.reactions;
+    const frames = this.type.boss ? bossFreezeFrames : freezeFrames;
+    this.statuses.freeze(frames);
+    this.stunTimer = Math.max(this.stunTimer, frames);
+    this.recoverTimer = 0;
+    this.knockbackTimer = 0;
+    this.resetMoveState();
   }
 
   isFrozen() {
@@ -927,6 +952,7 @@ class Enemy {
     }
     if (this.isDowned()) {
       this.burnTick = 0;
+      this.shockTick = 0;
       this.age++;
       this.hurtTimer = Math.max(0, this.hurtTimer - 1);
       this.downedTimer--;
@@ -939,8 +965,9 @@ class Enemy {
     this.segmentPops = this.segmentPops.filter((pop) => ++pop.age < SEGMENT_POP_FRAMES);
     const burn = this.statuses.update();
     this.burnTick = burn; // what the burn took this frame, for the run to show
-    if (burn > 0) {
-      this.loseHealth(burn);
+    this.shockTick = this.statuses.shockDue;
+    if (burn + this.shockTick > 0) {
+      this.loseHealth(burn + this.shockTick);
       if (this.isDead()) {
         return;
       }
@@ -1327,7 +1354,7 @@ class Enemy {
     if (projectile.reflected) {
       return false;
     }
-    if (this.isDead() || this.isDowned() || this.isSpawning() || !projectile.alive || projectile.fallingIntoPit) {
+    if (this.isDead() || (this.isDowned() && !projectile.finishes) || this.isSpawning() || !projectile.alive || projectile.fallingIntoPit) {
       return false; // a downed enemy lets shots fly over it
     }
     if (projectile.hitEnemies.includes(this) || !this.isTouchingProjectile(projectile)) {
@@ -1342,6 +1369,7 @@ class Enemy {
       : projectile.statusElement;
     const hurt = this.takeDamage(projectile.damage, projectile.vel, projectile.element,
       { duration: projectile.statusBonus, statusElement, part: this.hitPart(projectile.getBounds()),
+        finisher: projectile.finishes === true,
         at: rectMiddle({ x: projectile.pos.x, y: projectile.pos.y, w: projectile.length, h: projectile.width }) });
     if (hurt && projectile.pierce > 0) {
       projectile.pierce--; // passes through, and will not hurt this enemy again

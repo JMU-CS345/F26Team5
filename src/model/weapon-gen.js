@@ -45,7 +45,8 @@ const WEAPON_BASE_STATS = Object.freeze({
 const RANGED_LOOKS = Object.freeze({
   Fire: Object.freeze({ art: "fireballer", effect: "power" }),
   Ice: Object.freeze({ art: "freezer", effect: "pierce" }),
-  Electric: Object.freeze({ art: "dreamcatcher", effect: "seek" })
+  Electric: Object.freeze({ art: "dreamcatcher", effect: "seek" }),
+  Water: Object.freeze({ art: "freezer", effect: "pierce" })
 });
 
 // What is wrong with one row of the base table, as a list of messages. An empty list is a good row.

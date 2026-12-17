@@ -252,6 +252,7 @@ function applyPartDamage(part,point,amount,element=null,options={}){
  // The furnace chassis resists direct Fire damage and cannot acquire burning.
  const reaction=enemy.statuses.apply(status==='Ice'?status:null,duration,element);
  if(reaction){amount*=reaction.multiplier;enemy.lastReaction=reaction;}
+ if(reaction&&reaction.reaction==='freeze'){enemy.freezeSolid();}
  if(leg){
    leg.hp=Math.max(0,leg.hp-amount);leg.flash=.16;leg.hurtFlash=ENEMY_HURT_FRAMES/60;
    burst(point,'#fff096',14);burst(point,'#ff8c28',8);

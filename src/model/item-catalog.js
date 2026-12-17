@@ -39,6 +39,7 @@ const ITEM_CATALOG = Object.freeze({
   BrainstormFist: { price: 900, make: () => createWeapon("BrainstormFist") },
   Fireballer: { price: 750, make: () => createWeapon("Fireballer") },
   Freezer: { price: 750, make: () => createWeapon("Freezer") },
+  Tidecaller: { price: 750, make: () => createWeapon("Tidecaller") },
   Dreamcatcher: { price: 750, make: () => createWeapon("Dreamcatcher") }
 });
 

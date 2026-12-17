@@ -6,7 +6,8 @@
 const TRAIL_STYLES = Object.freeze({
   Fire: Object.freeze({ sway: 1.5, rise: 6, spin: 0 }), // flames lick upward
   Ice: Object.freeze({ sway: 0.5, rise: -2, spin: 0.2 }), // shards tumble and settle
-  Electric: Object.freeze({ sway: 4, rise: 0, spin: 0.1 }) // a wave
+  Electric: Object.freeze({ sway: 4, rise: 0, spin: 0.1 }), // a wave
+  Water: Object.freeze({ sway: 2, rise: -3, spin: 0 }) // drops falling behind
 });
 
 // A fading, shrinking tail behind a shot, and a pulsing glow around it. Everything follows the
@@ -45,6 +46,10 @@ function drawProjectile(p) {
     return;
   }
   drawTrail(p);
+  if (p.element === "Water") {
+    drawWaterShot(p); // the staff it borrows its art from shoots ice
+    return;
+  }
   if (drawWeaponShot(p)) {
     return; // a weapon's shot has its own picture
   }
@@ -54,7 +59,20 @@ function drawProjectile(p) {
   rect(p.pos.x, p.pos.y, p.length, p.width);
 }
 
-// The Frost wave: a crescent of ice as wide as what it hits.
+function drawWaterShot(p) {
+  const x = p.pos.x + p.length / 2;
+  const y = p.pos.y + p.width / 2;
+  const size = Math.max(p.length, p.width) * 1.6;
+  push();
+  noStroke();
+  fill(...getElementColor("Water"));
+  circle(x, y, size);
+  fill(220, 240, 255);
+  circle(x - size * 0.15, y - size * 0.15, size * 0.35);
+  pop();
+}
+
+// The Frost and Water waves: a crescent as wide as what it hits, in its element's colour.
 function drawIceWave(p) {
   const x = p.pos.x + p.length / 2;
   const y = p.pos.y + p.width / 2;
@@ -63,7 +81,7 @@ function drawIceWave(p) {
   translate(x, y);
   rotate(Math.atan2(p.vel.y, p.vel.x));
   noFill();
-  stroke(...getElementColor("Ice"), 220);
+  stroke(...getElementColor(p.element), 220);
   strokeWeight(6);
   arc(-across / 4, 0, across / 2 + 10, across, -HALF_PI, HALF_PI);
   stroke(255, 255, 255, 230);
@@ -95,6 +113,20 @@ function drawAbilityArea(area) {
       circle(area.x + 60 * (1 - fall), area.y - 140 * (1 - fall), 26);
       fill(255, 230, 140);
       circle(area.x + 60 * (1 - fall), area.y - 140 * (1 - fall), 12);
+    }
+  } else if (area.kind === "rain") {
+    const fade = Math.min(1, left * 5);
+    fill(r, g, b, 40 * fade);
+    stroke(r, g, b, 170 * fade);
+    strokeWeight(2);
+    circle(area.x, area.y, across);
+    // drops that fall across the circle, each on its own beat
+    for (let i = 0; i < 24; i++) {
+      const dx = (((i * 37) % 23) / 22 - 0.5) * 1.6 * area.radius;
+      const fall = ((area.age * 3 + i * 29) % 60) / 60;
+      const dy = (((i * 17) % 19) / 18 - 0.5) * 1.2 * area.radius + (fall - 0.5) * 30;
+      stroke(150, 200, 255, 220 * fade);
+      line(area.x + dx, area.y + dy - 6, area.x + dx - 1, area.y + dy);
     }
   } else {
     const fade = Math.min(1, left * 5);

@@ -27,7 +27,7 @@ function drawMenuFrame(tab) {
 // One member's card on the party tab.
 function drawPartyColumn(player, index) {
   const member = player.party.members[index];
-  const box = { x: 170 + index * 320, y: 126, w: 300, h: 460 };
+  const box = partyColumnRect(index);
   const { x, y, w } = box;
   const abilities = CHARACTER_ABILITIES[member.id];
   push();
@@ -91,8 +91,28 @@ function drawPartyColumn(player, index) {
   pop();
 }
 
-function drawPartyTab(player) {
-  player.party.members.forEach((member, i) => drawPartyColumn(player, i));
+// The button under a team card. picked is where the keyboard is.
+function drawTeamSwap(slot, benched, canSwap, picked) {
+  const button = teamSwapRect(slot);
+  push();
+  drawWoodBox(button, canSwap && picked, PALETTE.woodDark);
+  drawElementIcon(benched.element, button.x + 20, button.y + button.h / 2, 16);
+  noStroke();
+  textAlign(CENTER, CENTER);
+  textSize(16);
+  fill(...(!canSwap ? PALETTE.grey : picked ? PALETTE.highlight : PALETTE.parchment));
+  text("Swap for " + benched.name, button.x + button.w / 2, button.y + button.h / 2);
+  pop();
+}
+
+// canSwap is true out in the overworld, the only place the team can change. teamSlot is the card the
+// keyboard is on.
+function drawPartyTab(player, canSwap, teamSlot) {
+  const [benched] = player.party.bench();
+  player.party.members.forEach((member, i) => {
+    drawPartyColumn(player, i);
+    drawTeamSwap(i, benched, canSwap, i === teamSlot);
+  });
   const buffs = getBuffLines(player);
   push();
   noStroke();
@@ -100,6 +120,9 @@ function drawPartyTab(player) {
   textAlign(LEFT, TOP);
   textSize(15);
   text(buffs.length === 0 ? "No buffs running." : "Buffs: " + buffs.join("   "), 170, 604, 940);
+  text("On the bench: " + benched.name + " (" + benched.element + "). "
+    + (canSwap ? "W/S pick a card, Enter or click swaps." : "Change the team in the overworld."),
+  170, 626, 940);
   pop();
 }
 
@@ -176,7 +199,7 @@ function drawMenuOverlay(run, view) {
   if (ui.tab === "inventory") {
     drawInventoryTab(run.player.inventory, run.player, view);
   } else if (ui.tab === "party") {
-    drawPartyTab(run.player);
+    drawPartyTab(run.player, run.inOverworld() && !run.player.isDead(), ui.teamSlot);
   } else if (ui.tab === "map") {
     drawMapTab(run);
   } else {

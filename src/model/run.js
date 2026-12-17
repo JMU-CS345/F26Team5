@@ -550,6 +550,30 @@ class Run {
     }
   }
 
+  // An Electro-Charged tick: shows it on the enemy it hit and jumps to every other one close by.
+  // The arc carries no element, so it cannot set off another reaction and chain forever.
+  arcCharge(source) {
+    const from = source.getCenter();
+    if (!source.rig) {
+      this.feel.addNumber(from.x, from.y, source.shockTick, "Electric");
+      this.effects.add("spark", from.x, from.y);
+    }
+    for (const e of this.room.enemies) {
+      const center = e.getCenter();
+      if (e === source || e.isDead() || e.isDowned() || e.isSpawning()
+          || Math.hypot(center.x - from.x, center.y - from.y) > BALANCE.reactions.arcRadius) {
+        continue;
+      }
+      const before = e.health;
+      e.takeDamage(source.shockTick, new p5.Vector(center.x - from.x, center.y - from.y), null,
+        { push: 0 });
+      if (before > e.health) {
+        this.feel.addNumber(center.x, center.y, before - e.health, "Electric");
+        this.effects.add("spark", center.x, center.y);
+      }
+    }
+  }
+
   // Hurts every enemy the sword touches this frame, once per enemy per swing.
   resolveSlash() {
     const player = this.player;
@@ -605,19 +629,40 @@ class Run {
     }
   }
 
-  // A sword swing that touches a reflectable enemy shot sends it back at its owner. A wand shot
-  // flies through it, so shooting the shooter is no way to win.
+  // A sword swing that touches a reflectable enemy shot sends it back at its owner, and so does a
+  // water wave, so a team without a sword can still win. A wand shot flies through it, so shooting
+  // the shooter is no way to win.
   reflectShots() {
     const swing = this.player.getSlashHitbox();
-    if (swing === null) {
-      return;
-    }
+    const waves = this.projectiles.filter((p) => p.reflects);
     for (const orb of this.enemyProjectiles) {
-      if (orb.reflectable && orb.isInReach(this.player.getCenter())
-          && rectsOverlap(swing, orb.getBounds()) && orb.sendBack()) {
+      if (!orb.reflectable) {
+        continue;
+      }
+      const slashed = swing !== null && orb.isInReach(this.player.getCenter())
+        && rectsOverlap(swing, orb.getBounds());
+      // The wave is too wide to aim, so it leaves cursed orbs alone: sent back, they heal.
+      const washed = orb.kind !== "cursed"
+        && waves.some((w) => rectsOverlap(w.getBounds(), orb.getBounds()));
+      if ((slashed || washed) && orb.sendBack()) {
         this.sounds.push("hit");
       }
     }
+  }
+
+  // Puts the benched character in a team slot, from the menu out in the overworld. Returns false
+  // anywhere else, so a team cannot change in the middle of a fight.
+  swapTeamMember(slot) {
+    const party = this.player.party;
+    const [benched] = party.bench();
+    if (!this.inOverworld() || this.player.isDead() || !benched
+        || !party.replace(slot, benched.id)) {
+      return false;
+    }
+    party.restore(); // the overworld is safe
+    this.player.resetAttack();
+    this.autosavePending = true;
+    return true;
   }
 
   // Keeps the shots still flying. A shot that stopped against a barrel or keg breaks it first. A
@@ -718,6 +763,9 @@ class Run {
         if (e.burnTick > 0) {
           const center = e.getCenter();
           this.feel.addNumber(center.x, center.y, e.burnTick, "Fire");
+        }
+        if (e.shockTick > 0) {
+          this.arcCharge(e);
         }
         e.damagePlayer(player);
         e.meleeHit(player);

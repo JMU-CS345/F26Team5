@@ -190,15 +190,22 @@ function startEditorTest(template, loadout = null) {
     null, null, null, new Profile()
   );
   const party = testRun.player.party;
+  // Brings a character out, taking the last team slot first if they were on the bench.
+  const bringOut = (member) => {
+    if (!party.members.includes(member)) {
+      party.replace(party.members.length - 1, member.id);
+    }
+    party.activeIndex = party.members.indexOf(member);
+  };
   if (loadout && party.member(loadout.character)) {
-    party.activeIndex = party.members.indexOf(party.member(loadout.character));
+    bringOut(party.member(loadout.character));
   }
   if (loadout && Object.hasOwn(WEAPON_DEFS, loadout.weapon)) {
     // The weapon goes to the chosen character, or to one who can use it, who then steps out.
     const weapon = createWeapon(loadout.weapon);
     const wielder = party.wielderFor(weapon);
     wielder.equip(weapon);
-    party.activeIndex = party.members.indexOf(wielder);
+    bringOut(wielder);
     testRun.player.resetAttack();
   }
   if (template.role === "chest") {

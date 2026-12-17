@@ -41,3 +41,16 @@ function getMenuTabAction(keyCode, tab) {
   const picked = MENU_TABS[keyCode - 49];
   return picked === undefined ? null : { type: "tab", id: picked.id };
 }
+
+// A key on the party tab: up and down move between the team's cards, and Enter or Space swaps the
+// one on the bench into that slot. Returns "move", "swap" or null for a key that did nothing.
+function handleTeamKey(keyCode, ui, run) {
+  if (keyCode === 38 || keyCode === 87 || keyCode === 40 || keyCode === 83) {
+    ui.moveTeamSlot(keyCode === 38 || keyCode === 87 ? -1 : 1);
+    return "move";
+  }
+  if (keyCode === 13 || keyCode === 32) {
+    return run.swapTeamMember(ui.teamSlot) ? "swap" : null;
+  }
+  return null;
+}

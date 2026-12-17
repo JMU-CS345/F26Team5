@@ -91,7 +91,7 @@
 //                  the middle of a ring, on the line to the player. It may also have summon: { minion, count, max, every }: every "every"th shot it calls
 //                  count enemies of type minion in around itself, never more than max alive.
 //                  Summoned enemies drop nothing and do not count as kills.)
-//   weakTo         optional list of elements ("Fire", "Ice", "Electric") that hurt it ELEMENT_WEAK_MULTIPLIER
+//   weakTo         optional list of elements (see ELEMENTS) that hurt it ELEMENT_WEAK_MULTIPLIER
 //                  times as much. resists is the same for elements that hurt it
 //                  ELEMENT_RESIST_MULTIPLIER times as much. Neutral hits (the sword) and other
 //                  elements do normal damage. An element cannot be in both lists.
@@ -248,7 +248,7 @@ const ENEMY_TYPES = Object.freeze({
     shatter: { damage: 1, speed: 2.4 },
     boss: false,
     weakTo: ["Fire"],
-    resists: [],
+    resists: ["Water"],
     color: [60, 110, 230]
   },
   BigJelly: {
@@ -417,7 +417,7 @@ const ENEMY_TYPES = Object.freeze({
   BrassWidow: {
     length: 32, width: 32, speed: 98 / 60, maxHealth: 64,
     detectionRange: 400, contactDamage: 0, move: "chase", attack: null,
-    boss: true, multipart: true, noKnockback: true, lootTable: "boss", weakTo: ["Ice"], resists: ["Fire"], immuneToFireTraps: true,
+    boss: true, multipart: true, noKnockback: true, lootTable: "boss", weakTo: ["Ice", "Water"], resists: ["Fire"], immuneToFireTraps: true,
     color: [162, 128, 41]
   },
   DemonKnight: {
@@ -463,7 +463,7 @@ const ENEMY_TYPES = Object.freeze({
     ],
     lootTable: "boss",
     boss: true,
-    weakTo: ["Ice"],
+    weakTo: ["Ice", "Water"],
     resists: ["Fire"],
     color: [150, 30, 160]
   },
@@ -501,7 +501,7 @@ const ENEMY_TYPES = Object.freeze({
     lootTable: "boss",
     boss: true,
     weakTo: ["Fire"],
-    resists: ["Ice"],
+    resists: ["Ice", "Water"],
     color: [70, 150, 80]
   },
 
@@ -590,7 +590,7 @@ const ENEMY_TYPES = Object.freeze({
     lootTable: "boss",
     boss: true,
     weakTo: ["Fire"],
-    resists: ["Ice"],
+    resists: ["Ice", "Water"],
     color: [248, 184, 0]
   },
 
@@ -613,7 +613,7 @@ const ENEMY_TYPES = Object.freeze({
       color: [255, 120, 40], element: "Fire" },
     lootTable: "boss",
     boss: true, // health bar, always spawns, never falls
-    weakTo: ["Ice"],
+    weakTo: ["Ice", "Water"],
     resists: ["Fire"],
     color: [200, 40, 40]
   },
@@ -654,7 +654,7 @@ const ENEMY_TYPES = Object.freeze({
     swingFrames: 18,
     attack: null,
     boss: false,
-    weakTo: ["Electric"],
+    weakTo: ["Electric", "Water"],
     resists: ["Fire"],
     color: [60, 170, 200]
   },
@@ -692,7 +692,7 @@ const ENEMY_TYPES = Object.freeze({
     attack: { kind: "shoot", cooldown: 170, damage: 1, speed: 1.6, windup: 54, recover: 24,
       projectile: "boulder", color: [150, 100, 50] },
     boss: false,
-    weakTo: ["Electric"],
+    weakTo: ["Electric", "Water"],
     resists: ["Fire"],
     color: [150, 100, 50]
   },
@@ -713,7 +713,7 @@ const ENEMY_TYPES = Object.freeze({
     attack: { kind: "zap", cooldown: 90, damage: 1, reach: 40, thickness: 16, windup: 24, active: 10, recover: 14,
       sideRaise: 4, verticalRaise: 4, inLine: true, element: "Electric" },
     boss: false,
-    weakTo: ["Ice"],
+    weakTo: ["Ice", "Water"],
     resists: ["Fire"],
     color: [250, 160, 60]
   },
@@ -1118,7 +1118,7 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
       const list = type[key];
       if (list !== undefined
           && (!Array.isArray(list) || list.some((e) => !ELEMENTS.includes(e)))) {
-        bad(key + " must be a list of elements (Fire, Ice or Electric) or left out");
+        bad(key + " must be a list of elements (" + ELEMENTS.join(", ") + ") or left out");
       }
     }
     if (Array.isArray(type.weakTo) && Array.isArray(type.resists)

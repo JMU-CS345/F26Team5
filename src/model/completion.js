@@ -36,6 +36,11 @@ const COMPLETION_THEMES = Object.freeze({
     color: [185, 120, 255],
     line: "The whole dungeon crackles at your name. Long live the Electric King.",
     particles: "runes"
+  },
+  Water: {
+    color: [80, 140, 255],
+    line: "Every tide in the dungeon turns at your word. Long live the Water King.",
+    particles: "snow"
   }
 });
 

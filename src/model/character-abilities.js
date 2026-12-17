@@ -12,7 +12,7 @@ const METEOR_AIM_AHEAD = 64; // and where it falls with none in range: this far 
 class AbilityArea {
   constructor({ kind, element, x, y, radius, damage, frames, delay = 0, interval = 0, push = 1,
     cast = null }) {
-    this.kind = kind; // picks its picture: "ring", "meteor", "domain" or "storm"
+    this.kind = kind; // picks its picture: "ring", "meteor", "domain", "storm" or "rain"
     this.element = element;
     this.x = x;
     this.y = y;
@@ -76,7 +76,7 @@ class AbilityArea {
   }
 }
 
-// The Frost wave: wide across its way, and stopped only when its middle meets a wall, so casting
+// The Frost and Water waves: wide across its way, and stopped only when its middle meets a wall, so casting
 // beside one does not snuff it out.
 class IceWave extends Projectile {
   constructor(x, y, dir, damage) {
@@ -198,6 +198,33 @@ const CHARACTER_ABILITIES = Object.freeze({
       cast(run, member) {
         // five pulses over five seconds
         addArea(run, member, { kind: "storm", radius: 80, damage: 3, interval: 60, frames: 300,
+          push: 0 });
+      }
+    })
+  }),
+  marin: Object.freeze({
+    skill: Object.freeze({
+      name: "Water Wave",
+      cooldown: 330,
+      cast(run, member, cast) {
+        const center = run.player.getCenter();
+        const wave = new IceWave(center.x, center.y, run.player.facingVector(),
+          abilityDamage(run, member, 4));
+        wave.element = member.element;
+        wave.range = 160;
+        wave.pierce = Infinity;
+        wave.cast = cast;
+        wave.finishes = true; // stands in for a sword on a team without one:
+        wave.reflects = true; // see Enemy.damageFromProjectile and Run.reflectShots
+        run.projectiles.push(wave);
+      }
+    }),
+    burst: Object.freeze({
+      name: "Rain Field",
+      cost: 70,
+      cast(run, member) {
+        // six pulses, each leaving Water on everything caught in it
+        addArea(run, member, { kind: "rain", radius: 90, damage: 2, interval: 45, frames: 270,
           push: 0 });
       }
     })
