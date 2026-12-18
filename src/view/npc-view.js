@@ -17,6 +17,13 @@ async function loadNpcSprites() {
   }
 }
 
+// The width of one frame: the sheet's width split by the frames its art entry names.
+function npcFrameWidth(name, sprite) {
+  const entry = NPC_ART[name];
+  const frames = entry && entry.frames > 1 ? Math.floor(entry.frames) : 1;
+  return sprite.width / frames;
+}
+
 // The y of an NPC's top edge as drawn, so the name and prompt sit above a tall picture.
 function npcDrawTop(npc) {
   const sprite = npcSprites[npc.name];
@@ -29,8 +36,11 @@ function drawNpcBody(npc) {
   const sprite = npcSprites[npc.name];
   push();
   if (sprite) {
-    const x = npc.pos.x + (npc.length - sprite.width) / 2;
-    image(sprite, Math.round(x), Math.round(npcDrawTop(npc)));
+    const frameW = npcFrameWidth(npc.name, sprite);
+    const x = npc.pos.x + (npc.length - frameW) / 2;
+    const sx = getNpcFrame(npc.name, frameCount) * frameW;
+    image(sprite, Math.round(x), Math.round(npcDrawTop(npc)), frameW, sprite.height,
+      sx, 0, frameW, sprite.height);
   } else {
     noStroke();
     fill(NPC_COLOR[0], NPC_COLOR[1], NPC_COLOR[2]);
