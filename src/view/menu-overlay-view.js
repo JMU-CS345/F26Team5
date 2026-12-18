@@ -212,5 +212,5 @@ function drawMenuOverlay(run, view) {
   textSize(13);
   text("Q/E: tabs   Tab or Esc: close", MENU_PANEL.x + MENU_PANEL.w - 24, MENU_PANEL.y + MENU_PANEL.h - 14);
   pop();
-  drawMenuButton(true);
+  drawMenuIcons(ui.tab, { x: view.pointerX, y: view.pointerY });
 }

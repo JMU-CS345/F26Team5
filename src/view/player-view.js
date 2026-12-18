@@ -180,34 +180,23 @@ function xpHudText(player) {
   return `XP: ${player.xp}`;
 }
 
-// The experience counter, to the right of the gold.
-function drawXpHud(player) {
+// The gold and XP counters, one under the other below the minimap (HUD.stats).
+function drawHudCounter(words, y) {
   noStroke();
+  textAlign(LEFT, TOP);
+  textSize(16);
+  fill(...PALETTE.black, 200);
+  text(words, HUD.stats.x + 1, y + 1);
   fill(255);
-  textSize(24);
-  textAlign(LEFT, CENTER);
-  text(xpHudText(player), 180, 30);
+  text(words, HUD.stats.x, y);
 }
 
 function drawGoldHud(inventory) {
-  noStroke();
-  fill(255);
-  textSize(24);
-  textAlign(LEFT, CENTER);
-  text(goldHudText(inventory), 20, 30);
+  drawHudCounter(goldHudText(inventory), HUD.stats.y);
 }
 
-// The corner button that opens the game menu for the mouse, and closes it.
-function drawMenuButton(open = false) {
-  const { x, y, w, h } = MENU_BUTTON;
-  push();
-  drawWoodBox(MENU_BUTTON, open);
-  noStroke();
-  fill(...PALETTE.parchment);
-  textAlign(CENTER, CENTER);
-  textSize(18);
-  text(open ? "Close" : "Menu [Tab]", x + w / 2, y + h / 2);
-  pop();
+function drawXpHud(player) {
+  drawHudCounter(xpHudText(player), HUD.stats.y + 22);
 }
 
 // The fade over a wiped party. darkness is 0 to 1 (see Game.getDefeatDarkness).
