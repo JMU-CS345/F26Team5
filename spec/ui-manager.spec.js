@@ -98,11 +98,11 @@ describe("Hotbar", () => {
     expect(isUnderHotbar({ x: 40, y: 660, w: 32, h: 32 })).toBe(false);
   });
 
-  it("answers clicks on the party keys and quick slots only", () => {
+  it("answers clicks on the quick slots only; the party swaps from the party list", () => {
     const layout = hotbarLayout();
     const middle = (box) => [box.x + box.w / 2, box.y + box.h / 2];
 
-    expect(hotbarActionAt(...middle(layout.party[2]))).toEqual({ type: "member", index: 2 });
+    expect(hotbarActionAt(...middle(layout.party[2]))).toBeNull();
     expect(hotbarActionAt(...middle(layout.quick[1]))).toEqual({ type: "quick", index: 1 });
     expect(hotbarActionAt(...middle(layout.weapon))).toBeNull();
     expect(hotbarActionAt(0, 0)).toBeNull();

@@ -211,16 +211,16 @@ function areClicksBlocked(debugOpen, trading, menuOpen) {
   return debugOpen || (trading && !menuOpen);
 }
 
-// What a click at (x, y) on the hotbar means: { type: "member" | "quick", index }, or null.
+// What a click at (x, y) on the hotbar means: { type: "quick", index }, or null. The party is
+// swapped from the party list on the right edge now (hudPartySlotAt).
 function hotbarActionAt(x, y) {
-  const layout = hotbarLayout();
-  for (const type of ["party", "quick"]) {
-    const index = layout[type].findIndex((box) => uiPointInRect(x, y, box));
-    if (index !== -1) {
-      return { type: type === "party" ? "member" : "quick", index };
-    }
-  }
-  return null;
+  const index = hotbarLayout().quick.findIndex((box) => uiPointInRect(x, y, box));
+  return index === -1 ? null : { type: "quick", index };
+}
+
+// The index of the party slot under (x, y), or -1. count is how many members there are.
+function hudPartySlotAt(x, y, count) {
+  return hudPartySlots().slice(0, count).findIndex((box) => uiPointInRect(x, y, box));
 }
 
 // The consumables in the quick slots, in bag order, stacks of one kind counted together:

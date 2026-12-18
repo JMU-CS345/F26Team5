@@ -70,10 +70,10 @@ describe("HUD and menu layout", () => {
     expectApart(slots);
   });
 
-  it("keeps the hotbar clear of the party HUD, compare card and menu button", () => {
+  it("keeps the hotbar clear of the party list, compare card and menu button", () => {
     const { panel } = hotbarLayout();
     const compareCard = { x: 980, y: 200, w: 280, h: 362 };
-    [0, 1, 2].forEach((i) => expect(overlaps(panel, partyCardBounds(i))).toBe(false));
+    hudPartySlots().forEach((slot) => expect(overlaps(panel, slot)).toBe(false));
     expect(overlaps(panel, compareCard)).toBe(false);
     expect(overlaps(panel, MENU_BUTTON)).toBe(false);
     expect(overlaps(compareCard, MENU_BUTTON)).toBe(false);
