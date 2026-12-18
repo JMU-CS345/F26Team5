@@ -6,6 +6,14 @@
 // A framed wooden box. lit gives it the highlight frame, for what is picked or ready.
 function drawWoodBox(box, lit, fillColor = PALETTE.woodDark) {
   push();
+  if (uiImages.hud && box.w >= 16 && box.h >= 16) { // ui-sprite-view.js
+    noStroke();
+    fill(...fillColor);
+    rect(box.x + 3, box.y + 3, box.w - 6, box.h - 6, 3);
+    drawFrameSprite(lit ? "slotLit" : "slot", box);
+    pop();
+    return;
+  }
   strokeWeight(3);
   stroke(...(lit ? PALETTE.highlight : PALETTE.woodLight));
   fill(...fillColor);

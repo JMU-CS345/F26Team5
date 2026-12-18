@@ -528,6 +528,7 @@ async function setup() {
   await loadWeaponSprites();
   await loadChestSprite();
   await loadNpcSprites();
+  await loadUiImages();
   createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
   pixelDensity(1); // one canvas pixel per game pixel, so high density screens do not blur the art
   fitToWindow();
