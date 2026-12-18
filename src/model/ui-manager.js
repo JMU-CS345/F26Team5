@@ -13,7 +13,6 @@ const MENU_TABS = Object.freeze([
 const MENU_PANEL = Object.freeze({ x: 140, y: 40, w: 1000, h: 640 });
 const MENU_TAB_BOX = Object.freeze({ y: 56, w: 200, h: 46, gap: 8 });
 const SYSTEM_ROW = Object.freeze({ y: 230, w: 360, h: 48, gap: 12 });
-const MENU_BUTTON = Object.freeze({ x: 1150, y: 650, w: 116, h: 50 });
 const HOTBAR = Object.freeze({ x: 305, y: 636, w: 670, h: 76 });
 const TOOLTIP = Object.freeze({ w: 290, line: 19, padding: 10 });
 
@@ -40,6 +39,12 @@ const HUD = Object.freeze({
 function hudTopIcons() {
   const { right, cy, r, gap, ids } = HUD.topIcons;
   return ids.map((id, i) => ({ id, cx: right - r - (ids.length - 1 - i) * (2 * r + gap), cy, r }));
+}
+
+// The id of the menu icon under a point ("inventory", "party", "map" or "system"), or null.
+function hudIconAt(x, y) {
+  const icon = hudTopIcons().find((c) => isInHudCircle(x, y, c));
+  return icon ? icon.id : null;
 }
 
 // The party slots down the right edge, top to bottom: [{ x, y, w, h }].

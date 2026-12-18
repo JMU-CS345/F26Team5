@@ -530,6 +530,7 @@ async function setup() {
   await loadChestSprite();
   await loadNpcSprites();
   await loadUiImages();
+  await loadHudIconImages();
   createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
   pixelDensity(1); // one canvas pixel per game pixel, so high density screens do not blur the art
   fitToWindow();
@@ -894,11 +895,9 @@ function drawRunHud(run) {
   drawFirstBossBar(room);
   drawWaveHud(room);
   drawSpireHud(run.spire);
-  if (run.dungeon) {
-    drawMinimap(run.dungeon, room); // there is no dungeon map out in the overworld
-  }
+  drawMinimap(run.dungeon, room, player); // in the overworld, a house or Play Test there is no dungeon (null)
   if (game.isPlaying()) {
-    drawMenuButton();
+    drawMenuIcons(null, canvasPointer());
   }
   const choice = findChoiceDrop(player, room);
   if (choice && game.isPlaying() && !player.isDead() && !activeDialogue.isActive()) {
@@ -1213,11 +1212,17 @@ function mousePressed() {
     return false;
   }
   const pointer = canvasPointer();
-  if ((game.isPlaying() || game.isMenuOpen()) && uiPointInRect(pointer.x, pointer.y, MENU_BUTTON)) {
-    if (game.isMenuOpen()) {
+  const icon = game.isPlaying() || game.isMenuOpen() ? hudIconAt(pointer.x, pointer.y) : null;
+  if (icon !== null) {
+    const action = hudIconAction(icon, game.isMenuOpen(), game.ui.tab);
+    if (action === "close") {
       closeGameMenu();
+    } else if (action === "switch") {
+      game.ui.setTab(icon);
+      clearInventoryUiState();
+      gameAudio.playSfx("menu");
     } else {
-      openGameMenu("inventory");
+      openGameMenu(icon);
     }
     return false;
   }

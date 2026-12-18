@@ -47,6 +47,7 @@ node tools/make-overworld-art.mjs <dir> [sheet]   writes to <dir>, and a 6x prev
 | `make-dressing-art.mjs` | `assets/object/Dressing.png` (barrels, traps, shrines, torches, floor decals) | `src/view/dressing-art.js` |
 | `make-npc-art.mjs` | `assets/npc/*.png` (two idle frames each) | `src/view/npc-art.js` |
 | `make-ui-art.mjs` | `assets/ui/` (element icons, HUD frames) and `assets/effects/particles.png` | `src/view/ui-art.js` |
+| `make-hud-icons-art.mjs` | `assets/ui/hud-icons.png` (round menu icons, minimap ring) | `src/view/hud-icons-art.js` |
 | `make-party-art.mjs` | `assets/player/party/*.png` | `src/view/player-art.js` |
 | `make-mummy-art.mjs`, `make-wyrm-body-art.mjs` | the Mummy and Moss Wyrm sheets | `src/view/enemy-art.js` |
 
