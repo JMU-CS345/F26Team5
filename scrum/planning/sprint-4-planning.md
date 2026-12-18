@@ -64,8 +64,8 @@ Our core game mechanics are complete, so all we need to do is add more enemies a
 ### Issue #17: *Mini-boss at the end of each dungeon*
 
 - [X] Boss room at the end of each dungeon
-- [X] More than one mini-boss per dungeon, each with unique attack patterns
-  - Evidence: every dungeon's `bossPool` in `src/model/dungeon-definitions.js` has two or three bosses (Ballrog, Guardener and Moss Wyrm; Demon Knight and Ballrog; Demon Knight, Brass Widow and Mirror Sprite), six distinct types in all, five with their own spec (`ballrog`, `guardener`, `moss-wyrm`, `brass-widow`, `mirror-sprite`) and `spec/boss-pool.spec.js` checking every pool has more than one. Dungeon 2 only reuses the Demon Knight and Ballrog, so its unique second boss is still in the backlog.
+- [ ] More than one mini-boss per dungeon, each with unique attack patterns
+  - Partly done: every dungeon's `bossPool` in `src/model/dungeon-definitions.js` has two or three bosses (Ballrog, Guardener and Moss Wyrm; Demon Knight and Ballrog; Demon Knight, Brass Widow and Mirror Sprite), six distinct types in all, five with their own spec (`ballrog`, `guardener`, `moss-wyrm`, `brass-widow`, `mirror-sprite`) and `spec/boss-pool.spec.js` checking every pool has more than one. Dungeon 2 only reuses the Demon Knight and Ballrog, so its unique second boss is still in the backlog.
 - [X] Defeating a mini-boss allows the player to enter the next overworld
 - [X] Write behavior and spawning specs
 - [X] Open PR and address review
