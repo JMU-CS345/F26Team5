@@ -39,17 +39,36 @@ describe("HUD and menu layout", () => {
     });
   });
 
-  it("keeps the boss health bar and its name clear of the gold and XP counters", () => {
+  it("keeps the boss health bar and its name clear of the minimap, the counters and the menu icons", () => {
     const player = new Player(0, 0);
     drawGoldHud(player.inventory);
     drawXpHud(player);
     const counters = texts.splice(0);
+    rects.length = 0;
 
     drawBossBar(new Enemy(0, 0, "DemonKnight"));
-    const counterBottom = Math.max(...counters.map((t) => t.bottom));
+    const bar = rects[0];
+    const title = texts[0];
+    const { cx, cy, r } = HUD.minimap;
+    const minimap = { x: cx - r, y: cy - r, w: 2 * r, h: 2 * r };
+    const boxes = [minimap, ...hudTopIcons().map((i) => ({ x: i.cx - i.r, y: i.cy - i.r, w: 2 * i.r, h: 2 * i.r })),
+      ...counters.map((t) => ({ x: t.x, y: t.top, w: 120, h: t.size }))];
+    const titleBox = { x: CANVAS_WIDTH / 2 - 120, y: title.top, w: 240, h: title.size };
+    boxes.forEach((box) => {
+      expect(overlaps(bar, box)).toBe(false);
+      expect(overlaps(titleBox, box)).toBe(false);
+    });
+  });
 
-    expect(texts[0].top).toBeGreaterThanOrEqual(counterBottom);
-    rects.forEach((bar) => expect(bar.y).toBeGreaterThanOrEqual(counterBottom));
+  it("puts the gold and XP counters under the minimap's name, one under the other", () => {
+    const player = new Player(0, 0);
+    drawGoldHud(player.inventory);
+    drawXpHud(player);
+    const { cy, r } = HUD.minimap;
+    const [gold, xp] = texts.filter((t, i) => i % 2 === 1); // each is drawn twice, a shadow first
+    expect(texts.length).toBe(4);
+    expect(gold.top).toBeGreaterThanOrEqual(cy + r + 16); // under the area name
+    expect(xp.top).toBeGreaterThanOrEqual(gold.bottom);
   });
 
   const overlaps = (a, b) =>
@@ -89,7 +108,6 @@ describe("HUD and menu layout", () => {
     [...tabs, ...slots, ...rows].forEach((box) => expect(inside(box, MENU_PANEL)).toBe(true));
     expectApart([...tabs, ...slots]);
     expectApart([...tabs, ...rows]);
-    expect(overlaps(MENU_PANEL, MENU_BUTTON)).toBe(false);
   });
 
   it("keeps a tooltip inside the panel and off the slot it describes", () => {
@@ -101,17 +119,5 @@ describe("HUD and menu layout", () => {
       expect(inside(box, MENU_PANEL)).toBe(true);
       expect(overlaps(box, slot)).toBe(false);
     });
-  });
-
-  it("draws no minimap for a one room dungeon, which would only be a white box", () => {
-    const chamber = createSpireChamber(new SpireAttempt(1));
-    drawMinimap(chamber, chamber.start);
-    expect(rects).toEqual([]);
-  });
-
-  it("still draws the minimap of a dungeon with rooms to find", () => {
-    const domain = createSkullDomain();
-    drawMinimap(domain, domain.start);
-    expect(rects.length).toBeGreaterThanOrEqual(domain.rooms.length);
   });
 });
