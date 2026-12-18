@@ -206,7 +206,7 @@ function drawEmbers(room) {
   pop();
 }
 
-// While a shrine's boost lasts: its name and the seconds left, under the party HUD.
+// While a shrine's boost lasts: its name and the seconds left, above the party list on the right.
 function drawShrineBuff(player) {
   if (player.shrineBuff === null) {
     return;
@@ -216,8 +216,8 @@ function drawShrineBuff(player) {
   noStroke();
   fill(...SHRINE_COLORS[player.shrineBuff.kind]);
   textSize(20);
-  textAlign(LEFT, CENTER);
-  text(kind.buff + " " + Math.ceil(player.shrineBuff.frames / 60) + "s", 20,
-    partyHudBottom(player.party) + 38);
+  textAlign(RIGHT, CENTER);
+  text(kind.buff + " " + Math.ceil(player.shrineBuff.frames / 60) + "s", HUD.partyList.x + HUD.partyList.w,
+    HUD.partyList.y - 18);
   pop();
 }

@@ -218,6 +218,11 @@ function hotbarActionAt(x, y) {
   return index === -1 ? null : { type: "quick", index };
 }
 
+// The index of the party slot under (x, y), or -1. count is how many members there are.
+function hudPartySlotAt(x, y, count) {
+  return hudPartySlots().slice(0, count).findIndex((box) => uiPointInRect(x, y, box));
+}
+
 // The consumables in the quick slots, in bag order, stacks of one kind counted together:
 // { item, quantity } or null for an empty slot.
 function getQuickSlots(inventory) {

@@ -462,6 +462,7 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/view/spire-view.js", exists: () => typeof drawSpireHud !== "undefined" },
   { file: "src/model/party-manager.js", exists: () => typeof PartyManager !== "undefined" },
   { file: "src/view/party-hud-view.js (the newest one)", exists: () => typeof drawMemberPortrait !== "undefined" },
+  { file: "src/view/hud-party-view.js", exists: () => typeof drawPartyList !== "undefined" },
   { file: "src/model/ui-manager.js", exists: () => typeof UIManager !== "undefined" },
   { file: "src/view/hud-buttons-art.js", exists: () => typeof hudButtonPiece !== "undefined" },
   { file: "src/view/hotbar-view.js", exists: () => typeof drawHotbar !== "undefined" },
@@ -531,6 +532,7 @@ async function setup() {
   await loadChestSprite();
   await loadNpcSprites();
   await loadUiImages();
+  await loadHudPartyImage();
   await loadHudIconImages();
   await loadHudButtonImage();
   createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
@@ -873,7 +875,8 @@ function playerScreenBox(player) {
 // Draws the HUD, which stays fixed on the screen however the camera moves.
 function drawRunHud(run) {
   const { player, room } = run;
-  drawPartyHud(player, MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)));
+  drawPartyList(player, MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)));
+  drawHealthBar(player);
   // the hotbar makes way for anything that talks or trades at the bottom of the screen
   const talking = activeDialogue.isActive() || activeShop.isActive() || activeTraining.isActive();
   if (game.showsHotbar() && !talking) {
@@ -1300,8 +1303,15 @@ function mousePressed() {
   return false;
 }
 
-// A click on a quick slot of the strip.
+// A click on a slot of the party list or a quick slot of the strip.
 function pressHotbar(pointer) {
+  const slot = hudPartySlotAt(pointer.x, pointer.y, run.player.party.members.length);
+  if (slot !== -1) {
+    if (run.player.swapCharacter(slot)) {
+      gameAudio.playSfx("menu");
+    }
+    return;
+  }
   const action = hotbarActionAt(pointer.x, pointer.y);
   if (action === null) {
     return;
