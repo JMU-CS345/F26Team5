@@ -60,14 +60,34 @@ region is deferred.
 
 ## 5. Task Breakdown
 
-- [ ] **S7-1:** Kills, chests, pickups and artifact levels are saved where they happen. Version 3
+- [X] **S7-1:** Kills, chests, pickups and artifact levels are saved where they happen. Version 3
   saves still load.
-- [ ] **S7-2:** Google sign-in or guest. Differing saves are never overwritten without asking. A
+- [X] **S7-2:** Google sign-in or guest. Differing saves are never overwritten without asking. A
   player can delete their cloud data.
-- [ ] **S7-3:** Water sets off Vaporize, Freeze and Electro-Charged. The team is chosen in the
+- [X] **S7-3:** Water sets off Vaporize, Freeze and Electro-Charged. The team is chosen in the
   overworld.
-- [ ] **S7-4:** Shift dodges, potions have a cooldown, and domain and Spire numbers are retuned.
-- [ ] **S7-5:** Four sprites, distinct skill and burst effects and sounds.
+- [X] **S7-4:** Shift dodges, potions have a cooldown, and domain and Spire numbers are retuned.
+- [X] **S7-5:** Four sprites, distinct skill and burst effects and sounds.
+
+Merged on 12/16 in PRs #18 to #23. Every story passes its specs in CI (3,111 specs, 0 failures on
+`main`). A scripted run in headless Chrome, using the real draw loop, then checked on 12/17:
+
+- A guest starts a new run, swaps Marin onto the team through the party tab, and the team is
+  saved at once and comes back after a reload and Continue.
+- A team of four is refused. Skill and burst work for Marin, Frost and Pyra, and hit an enemy.
+- Water with Fire, Ice and Electric, in both orders, play out without errors.
+- The Shift dodge starts with i-frames and a cooldown from a real key press.
+- The Skull Domain spawns its waves, a dungeon boss kill is counted and saved on the kill, the
+  Archmage dies and clears the main run, and Spire floor 1 is sealed until then, then ends a
+  chamber with stars once its waves are beaten.
+- No bug was found in the game by this run.
+
+Still open:
+
+- [ ] Cloud sign-in is not live: `CLOUD_CONFIG` in `src/model/cloud-config.js` is still `null`, so
+  the build is guest-only. It needs the owner's Firebase project, then a two-browser sign-in test.
+- [ ] Play the deployed build by hand, including Volt, Spire floors 2-3 and the victory portal.
+- [ ] Balance in `src/model/balance.js` is still a first guess until someone plays.
 
 ---
 
