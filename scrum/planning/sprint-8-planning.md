@@ -118,13 +118,13 @@ Differences from the plan:
 
 Not verified:
 
-- The projectile trail and water-shot sprites were not checked in a browser.
+- The projectile trail and water-shot sprites were not checked in a browser when the phases merged. They were checked afterwards in the running game with one synthetic shot of each element (Fire, Ice, Electric, Water) on the overworld: each drew as its sprite and the console showed no errors. Real combat was not played.
 
 Still open:
 
 - [ ] Play the deployed GitHub Pages build by hand to check the new art in motion: idle NPCs, torch
   flicker, trap frames, shrines, the party HUD and skill effects. This needs a human.
-- [ ] Check the projectile trail and water-shot sprites in a running game.
+- [x] Check the projectile trail and water-shot sprites in a running game. Done with synthetic shots, not real combat.
 
 ---
 
