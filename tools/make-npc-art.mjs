@@ -212,25 +212,6 @@ const hats = {
   }
 };
 
-// A hood over the head and shoulders, leaving the face open.
-function hood(s, c) {
-  stamp(s, 1, [
-    "      aaaa      ",
-    "     aaaaaa     ",
-    "    aaaaaaaa    ",
-    "   aaaaaaaaaa   ",
-    "   aaO    Oaa   ",
-    "  aaa      aaa  ",
-    "  aaa      aaa  ",
-    "  aaa      aaa  ",
-    "  aaa      aaa  ",
-    "  aaaa    aaaa  ",
-    "  aaaaa  aaaaa  ",
-    "  aaaaaaaaaaaa  ",
-    "   aaaaaaaaaa   "
-  ], { a: c });
-}
-
 // A long robe from the waist down, with the shoes peeking out.
 function robe(s, c, shoes) {
   stamp(s, 22, [
@@ -318,10 +299,6 @@ const items = {
       stamp(s, 1, ["              aa", "             aaa", "              a "], { a: orb });
     }
   },
-  walkingStick(s, wood) {
-    pole(s, wood, 12, 30);
-    set(s, 14, 12, wood);
-  },
   spear(s, wood, tip) {
     pole(s, wood, 3, 30);
     stamp(s, 0, ["               a", "              aa", "               a"], { a: tip });
@@ -371,11 +348,6 @@ const items = {
   }
 };
 
-function redCross(s, c) {
-  stamp(s, 16, ["       aa       ", "      aaaa      ", "       aa       ", "       aa       "],
-    { a: c });
-}
-
 function tabard(s, c, trim) {
   stamp(s, 14, ["      aaaa      ", "      aaaa      ", "      abba      ", "      aaaa      ",
     "      aaaa      ", "      aaaa      ", "      aaaa      ", "      aaaa      ",
@@ -395,7 +367,7 @@ function trim(s, c) {
   stamp(s, 21, ["     aaaaaa     "], { a: c });
 }
 
-// ---------- the 21 NPCs ----------
+// ---------- the 18 NPCs ----------
 
 const SKIN = { light: "#f0d0b0", fair: "#f6dcc4", tan: "#d8a878", brown: "#a8704a",
   dark: "#704828" };
@@ -408,17 +380,6 @@ const NPCS = {
     belt(s, "#c8a040", "#f5c32d"); items.staff(s, "#5a3a1a", "#f5c32d");
   },
   // First meadow
-  Wanderer(s) { hood(s, "#3f7a3a"); items.walkingStick(s, "#8a5a2a"); },
-  Gardener(s) {
-    hats.straw(s, "#e8c35a", "#c04030"); apron(s, "#6a4a2a"); items.trowel(s, "#8a5a2a", "#b8b8c0");
-  },
-  Scout(s) {
-    hair.short(s, "#c06428"); vest(s, "#7a4a24"); items.bowOnBack(s, "#8a5a2a", "#e8e0c8");
-  },
-  Mage(s) {
-    hats.wizard(s, "#2850a8", "#f5c32d"); robe(s, "#2850a8", "#3a2a1a"); beard(s, "#f0f0f0", true);
-    items.staff(s, "#8a5a2a", "#78d2ff");
-  },
   Trader(s) { hats.scarf(s, "#c83c3c"); apron(s, "#7a5030"); items.pouch(s, "#f5c32d"); },
   Customer(s) { hair.short(s, "#4a2c18"); items.basket(s, "#d8a860", "#8a5a2a"); },
   Elder(s) {
@@ -431,8 +392,6 @@ const NPCS = {
     hair.long(s, "#8a3a1a"); robe(s, "#5a7a3a", "#3a2a1a");
     items.satchel(s, "#6a4422", "#8a5a2a", "#78c850");
   },
-  Pilgrim(s) { hood(s, "#e0d4b0"); robe(s, "#e0d4b0", "#6a4a2a"); belt(s, "#a08050", "#a08050"); },
-  Healer(s) { hair.long(s, "#e8c878"); robe(s, "#f0f0f0", "#a08060"); redCross(s, "#d03030"); },
   Smith(s) {
     hair.short(s, "#202020"); beard(s, "#202020"); apron(s, "#4a3020", true);
     items.hammer(s, "#8a5a2a", "#8c8c98");
@@ -442,10 +401,6 @@ const NPCS = {
     set(s, 5, 10, "#8c8c8c"); // soot on the cheek
   },
   // Ashen peak
-  Hermit(s) {
-    hair.long(s, "#9a9aa0"); beard(s, "#9a9aa0", true); robe(s, "#5a4030", "#2a1a10");
-    items.walkingStick(s, "#5a3a1a");
-  },
   Veteran(s) {
     hair.short(s, "#a0a0a8"); cape(s, "#a82828"); pauldrons(s, "#c0c0cc");
     set(s, 10, 8, "#c86060"); // a scar
@@ -454,15 +409,10 @@ const NPCS = {
     hats.fur(s, "#7a5030", "#e8dcc0"); trim(s, "#e8dcc0");
     items.backpack(s, "#5a4a2a", "#6a8a4a");
   },
-  Lookout(s) {
-    hats.helmet(s, "#9aa0ac"); tabard(s, "#2850a8", "#f5c32d");
-    items.spear(s, "#8a5a2a", "#d0d0dc");
-  },
   Innkeeper(s) {
     hair.sides(s, "#6a4020"); mustache(s, "#6a4020"); vest(s, "#8a2a2a"); apron(s, "#f0ece0");
     items.mug(s, "#fafaf0", "#8a5a2a");
   },
-  Patron(s) { hair.short(s, "#1a1a1a"); cape(s, "#8a2a2a"); },
   Quartermaster(s) {
     hair.short(s, "#505058"); belt(s, "#2a1a10", "#f5c32d"); buttons(s, "#f5c32d");
     items.book(s, "#6a3a1a", "#f0e8d0");
@@ -494,25 +444,16 @@ const NPCS = {
 // Colors of the base body for each NPC: skin, eyes, shirt, pants, shoes.
 const BODY = {
   Mentor: [SKIN.tan, EYE.dark, "#4a2a6a", "#4a2a6a", "#2a1a10"],
-  Wanderer: [SKIN.tan, EYE.dark, "#2e5a2a", "#6a4a2a", "#3a2a1a"],
-  Gardener: [SKIN.light, EYE.blue, "#f0e8d0", "#6a4a2a", "#3a2a1a"],
-  Scout: [SKIN.fair, EYE.green, "#4a8a3a", "#5a4a2a", "#3a2a1a"],
-  Mage: [SKIN.light, EYE.blue, "#2850a8", "#2850a8", "#3a2a1a"],
   Trader: [SKIN.tan, EYE.brown, "#f0e4c8", "#4a3a2a", "#2a1a10"],
   Customer: [SKIN.brown, EYE.dark, "#c8a878", "#5a6a5a", "#2a1a10"],
   Elder: [SKIN.light, EYE.dark, "#8a8a96", "#8a8a96", "#3a2a1a"],
   Harvester: [SKIN.brown, EYE.dark, "#d87830", "#6a4a2a", "#3a2a1a"],
   Herbalist: [SKIN.fair, EYE.green, "#5a7a3a", "#5a7a3a", "#3a2a1a"],
-  Pilgrim: [SKIN.tan, EYE.dark, "#e0d4b0", "#e0d4b0", "#6a4a2a"],
-  Healer: [SKIN.light, EYE.blue, "#f0f0f0", "#f0f0f0", "#a08060"],
   Smith: [SKIN.tan, EYE.dark, "#7a7a84", "#3a3a40", "#2a1a10"],
   Apprentice: [SKIN.light, EYE.brown, "#9a9aa4", "#4a4a50", "#2a1a10"],
-  Hermit: [SKIN.tan, EYE.dark, "#5a4030", "#5a4030", "#2a1a10"],
   Veteran: [SKIN.light, EYE.dark, "#8c8c98", "#4a4a54", "#2a2a2a"],
   Traveler: [SKIN.dark, EYE.dark, "#7a5030", "#4a3a2a", "#2a1a10"],
-  Lookout: [SKIN.fair, EYE.blue, "#8c8c98", "#3a3a50", "#2a2a2a"],
   Innkeeper: [SKIN.light, EYE.brown, "#f4f0e4", "#4a3a2a", "#2a1a10"],
-  Patron: [SKIN.brown, EYE.dark, "#8a2a2a", "#5a5a60", "#2a1a10"],
   Quartermaster: [SKIN.dark, EYE.dark, "#2a3a6a", "#2a2a40", "#1a1a1a"],
   Fench: [SKIN.fair, EYE.brown, "#7a6a3a", "#4a3a2a", "#2a1a10"],
   Cousinel: [SKIN.light, EYE.blue, "#6a2a8a", "#3a2a4a", "#2a1a10"],
