@@ -20,11 +20,6 @@ describe("HUD party list", () => {
     expect(hudPartySlotAt(b.x + b.w / 2, b.y + b.h + 2, 3)).toBe(-1); // in the gap
     expect(hudPartySlotAt(10, 10, 3)).toBe(-1);
   });
-
-  it("no longer takes party clicks on the old hotbar boxes", () => {
-    const box = hotbarLayout().party[1];
-    expect(hotbarActionAt(box.x + 5, box.y + 5)).toBeNull();
-  });
 });
 
 describe("HUD health bar", () => {

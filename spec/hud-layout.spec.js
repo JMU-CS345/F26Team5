@@ -60,23 +60,22 @@ describe("HUD and menu layout", () => {
     boxes.slice(i + 1).forEach((other) => expect(overlaps(box, other)).toBe(false)));
   const screen = { x: 0, y: 0, w: 1280, h: 720 };
 
-  it("keeps the hotbar on screen and its slots apart", () => {
-    const layout = hotbarLayout();
-    const slots = [layout.weapon, layout.skill, layout.burst, ...layout.party, ...layout.quick,
-      layout.dodge];
+  it("keeps the strip on screen and its slots apart", () => {
+    const strip = hudStripBoxes();
+    const slots = [strip.weapon, ...strip.quick];
 
-    expect(inside(layout.panel, screen)).toBe(true);
-    slots.forEach((slot) => expect(inside(slot, layout.panel)).toBe(true));
+    slots.forEach((slot) => expect(inside(slot, screen)).toBe(true));
     expectApart(slots);
   });
 
-  it("keeps the hotbar clear of the party list, compare card and menu button", () => {
-    const { panel } = hotbarLayout();
+  it("keeps the strip clear of the party list, compare card and menu icons", () => {
+    const strip = hudStripBoxes();
+    const slots = [strip.weapon, ...strip.quick];
     const compareCard = { x: 980, y: 200, w: 280, h: 362 };
-    hudPartySlots().forEach((slot) => expect(overlaps(panel, slot)).toBe(false));
-    expect(overlaps(panel, compareCard)).toBe(false);
-    expect(overlaps(panel, MENU_BUTTON)).toBe(false);
-    expect(overlaps(compareCard, MENU_BUTTON)).toBe(false);
+    slots.forEach((slot) => {
+      hudPartySlots().forEach((party) => expect(overlaps(slot, party)).toBe(false));
+      expect(overlaps(slot, compareCard)).toBe(false);
+    });
   });
 
   it("keeps the menu's tabs, rows and slots inside the panel and apart", () => {

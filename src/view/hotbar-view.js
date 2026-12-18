@@ -1,7 +1,19 @@
-// The wooden hotbar along the bottom middle: the weapon, skill and burst of the one out, the three
-// party keys, the consumable quick slots and the dodge. Also the wood boxes the game menu is built
-// from.
+// The bottom of the HUD: the strip over the health bar (the weapon and the consumable quick slots)
+// and the round skill, burst and dodge buttons in the bottom right corner. Also the wood boxes the
+// game menu is built from. Where everything sits is HUD in ui-manager.js; the art is
+// assets/ui/hud-buttons.png (hud-buttons-art.js), with plain shapes if it is missing.
 // Reads the model, never changes it. Load after ui-manager.js, party-hud-view.js and item-view.js.
+
+// The sheet of round buttons and strip slots; stays null if it could not be loaded.
+let hudButtonImage = null;
+
+async function loadHudButtonImage() {
+  try {
+    hudButtonImage = await loadImageFile(HUD_BUTTONS_SHEET);
+  } catch (err) {
+    console.warn(err.message); // not fatal: shapes are drawn instead
+  }
+}
 
 // A framed wooden box. lit gives it the highlight frame, for what is picked or ready.
 function drawWoodBox(box, lit, fillColor = PALETTE.woodDark) {
@@ -27,38 +39,45 @@ function drawKeycap(box, key) {
   noStroke();
   textSize(11);
   const w = Math.max(15, textWidth(key) + 6); // "Shift" needs more room than a letter
-  fill(...PALETTE.parchment);
-  rect(box.x + 2, box.y + 2, w, 15, 3);
+  const tab = { x: box.x + 2, y: box.y + 2, w, h: 15 };
+  if (!drawStripFrame("keycap", tab)) {
+    fill(...PALETTE.parchment);
+    rect(tab.x, tab.y, tab.w, tab.h, 3);
+  }
   fill(...PALETTE.woodDark);
   textAlign(CENTER, CENTER);
-  text(key, box.x + 2 + w / 2, box.y + 10);
+  text(key, tab.x + w / 2, tab.y + 8);
   pop();
+}
+
+// A frame from the strip frames of hud-buttons.png ("slot", "slotLit" or "keycap"), the whole of
+// dest. Returns false when the sheet is missing.
+function drawStripFrame(name, dest) {
+  const frame = HUD_STRIP_FRAMES[name];
+  const pieces = hudButtonImage ? nineSlicePieces(frame, dest, HUD_FRAME_SCALE) : null;
+  if (pieces === null) {
+    return false;
+  }
+  for (const [sx, sy, sw, sh, dx, dy, dw, dh] of pieces) {
+    image(hudButtonImage, dx, dy, dw, dh, sx, sy, sw, sh);
+  }
+  return true;
+}
+
+// A strip slot: the sheet's frame, else the wooden box.
+function drawStripSlot(box, lit) {
+  if (!hudButtonImage || box.w < 16 || box.h < 16) {
+    drawWoodBox(box, lit);
+    return;
+  }
+  drawStripFrame(lit ? "slotLit" : "slot", box);
 }
 
 function drawHotbarWeapon(box, member) {
-  drawWoodBox(box, false);
+  drawStripSlot(box, false);
   if (member.weapon !== null) {
-    drawItemSprite(member.weapon, box.x + 12, box.y + 10, 36);
+    drawItemSprite(member.weapon, box.x + box.w / 2 - 18, box.y + box.h / 2 - 18, 36);
   }
-}
-
-// The skill and burst boxes: the element icon, how ready it is and the ability's name. shade draws
-// the cooldown or energy over the wood, under the words.
-function drawHotbarAbility(box, member, key, name, label, ready, shade) {
-  drawWoodBox(box, ready);
-  shade();
-  push();
-  drawElementIcon(member.element, box.x + box.w / 2, box.y + 14, 18);
-  noStroke();
-  fill(255);
-  textAlign(CENTER, CENTER);
-  textSize(14);
-  text(label, box.x + box.w / 2, box.y + 32);
-  fill(...PALETTE.parchment);
-  textSize(11);
-  text(name, box.x + box.w / 2, box.y + box.h - 9);
-  pop();
-  drawKeycap(box, key);
 }
 
 // The dark wedge over a box that is still cooling, cut to the box.
@@ -79,77 +98,149 @@ function drawCooldownSweep(box, left) {
   pop();
 }
 
-function drawHotbarSkill(box, member, key) {
-  const { skill } = CHARACTER_ABILITIES[member.id];
-  const wait = member.skillCooldown;
-  drawHotbarAbility(box, member, key, skill.name,
-    wait > 0 ? Math.ceil(wait / 60) + "s" : "Ready", wait === 0,
-    () => drawCooldownSweep(box, wait / skill.cooldown));
-}
-
-function drawHotbarBurst(box, member, key) {
-  const { burst } = CHARACTER_ABILITIES[member.id];
-  const ready = member.energy >= burst.cost;
-  // energy fills the box from the bottom
-  const filled = Math.min(1, member.energy / burst.cost);
-  drawHotbarAbility(box, member, key, burst.name,
-    ready ? "Ready" : Math.floor(member.energy) + "/" + burst.cost, ready, () => {
-      push();
-      noStroke();
-      fill(...getElementColor(member.element), 80);
-      rect(box.x + 2, box.y + 2 + (box.h - 4) * (1 - filled), box.w - 4, (box.h - 4) * filled, 4);
-      pop();
-    });
-}
-
-function drawHotbarMember(box, party, index, key) {
-  const member = party.members[index];
-  const out = index === party.activeIndex;
-  drawWoodBox(box, out);
+// The dark wedge over a round button that is still cooling, cut to the circle.
+function drawCooldownDisc(c, left) {
+  if (left <= 0) {
+    return;
+  }
+  const [from, to] = sweepAngles(left);
   push();
-  drawElementIcon(member.element, box.x + box.w / 2 + 3, box.y + 20, 22);
+  drawingContext.save();
+  drawingContext.beginPath();
+  drawingContext.arc(c.cx, c.cy, c.r - 3, 0, TWO_PI);
+  drawingContext.clip();
   noStroke();
-  fill(60);
-  rect(box.x + 6, box.y + box.h - 12, box.w - 12, 6);
-  fill(...PALETTE.red);
-  rect(box.x + 6, box.y + box.h - 12,
-    (box.w - 12) * Math.max(0, Math.min(1, member.health / member.maxHealth)), 6);
-  if (member.isDown()) {
-    fill(0, 0, 0, 170);
-    rect(box.x, box.y, box.w, box.h, 6);
+  fill(0, 0, 0, 150);
+  arc(c.cx, c.cy, c.r * 2, c.r * 2, from, to, PIE);
+  drawingContext.restore();
+  pop();
+}
+
+// A round button's frame in its state, with a soft glow around it while it is ready. Plain circles
+// when the sheet is missing.
+function drawRoundButton(name, c, ready) {
+  const piece = hudButtonPiece(name, hudButtonState(ready));
+  push();
+  if (ready) {
+    noStroke();
+    fill(...PALETTE.highlight, 40 + 25 * Math.sin(frameCount / 14));
+    circle(c.cx, c.cy, c.r * 2 + 12);
+  }
+  if (hudButtonImage && piece !== null) {
+    image(hudButtonImage, c.cx - c.r, c.cy - c.r, c.r * 2, c.r * 2, piece.sx, piece.sy, piece.s, piece.s);
+  } else {
+    strokeWeight(3);
+    stroke(...(ready ? PALETTE.highlight : PALETTE.woodLight));
+    fill(...PALETTE.night);
+    circle(c.cx, c.cy, c.r * 2 - 3);
   }
   pop();
-  if (!out && !member.isDown()) {
-    drawCooldownSweep(box, party.swapCooldown / SWAP_COOLDOWN);
-  }
-  drawKeycap(box, key);
 }
 
-function drawHotbarDodge(box, player, key) {
+// A key tab centred under a round button, overlapping its rim.
+function drawButtonKey(c, key) {
+  push();
+  textSize(11);
+  const w = Math.max(15, textWidth(key) + 6);
+  pop();
+  drawKeycap({ x: c.cx - w / 2 - 2, y: c.cy + c.r - 14 }, key);
+}
+
+// A short dash symbol for the dodge: three chevrons pointing right.
+function drawDodgeIcon(c, color) {
+  push();
+  noFill();
+  stroke(...color);
+  strokeWeight(3);
+  strokeCap(SQUARE);
+  for (let i = -1; i <= 1; i++) {
+    const x = c.cx + i * 7;
+    line(x - 3, c.cy - 7, x + 3, c.cy);
+    line(x + 3, c.cy, x - 3, c.cy + 7);
+  }
+  pop();
+}
+
+function drawCornerSkill(c, member, key) {
+  const { skill } = CHARACTER_ABILITIES[member.id];
+  const wait = member.skillCooldown;
+  drawRoundButton("skill", c, wait === 0);
+  push();
+  if (wait > 0) {
+    drawingContext.globalAlpha = 0.45; // the icon steps back while the number shows
+  }
+  drawElementIcon(member.element, c.cx, c.cy - 1, 32);
+  pop();
+  drawCooldownDisc(c, cooldownFraction(wait, skill.cooldown));
+  if (wait > 0) {
+    drawButtonText(c, Math.ceil(wait / 60) + "s", 16);
+  }
+  drawButtonKey(c, key);
+}
+
+function drawCornerBurst(c, member, key) {
+  const { burst } = CHARACTER_ABILITIES[member.id];
+  const ready = member.energy >= burst.cost;
+  const filled = energyFraction(member.energy, burst.cost);
+  drawRoundButton("burst", c, ready);
+  // the energy as a ring round the button, filling clockwise from the top
+  push();
+  noFill();
+  strokeCap(SQUARE);
+  stroke(...PALETTE.black, 160);
+  strokeWeight(5);
+  circle(c.cx, c.cy, c.r * 2 + 8);
+  if (filled > 0) {
+    stroke(...getElementColor(member.element));
+    strokeWeight(3);
+    arc(c.cx, c.cy, c.r * 2 + 8, c.r * 2 + 8, -HALF_PI, -HALF_PI + TWO_PI * filled);
+  }
+  pop();
+  push();
+  if (!ready) {
+    drawingContext.globalAlpha = 0.45;
+  }
+  drawElementIcon(member.element, c.cx, c.cy - 2, 48);
+  pop();
+  if (!ready) {
+    drawButtonText(c, Math.floor(filled * 100) + "%", 14, 18);
+  }
+  drawButtonKey(c, key);
+}
+
+function drawCornerDodge(c, player, key) {
   const wait = player.dodgeCooldown;
-  drawWoodBox(box, wait === 0);
-  drawCooldownSweep(box, wait / BALANCE.dodge.cooldown);
+  drawRoundButton("dodge", c, wait === 0);
+  drawDodgeIcon(c, wait === 0 ? PALETTE.white : PALETTE.grey);
+  drawCooldownDisc(c, cooldownFraction(wait, BALANCE.dodge.cooldown));
+  if (wait > 0) {
+    drawButtonText(c, Math.ceil(wait / 60) + "s", 14);
+  }
+  drawButtonKey(c, key);
+}
+
+// Words in a button's middle, or a little under it when dy is given.
+function drawButtonText(c, words, size, dy = 0) {
   push();
   noStroke();
   fill(255);
   textAlign(CENTER, CENTER);
-  textSize(12);
-  text("Dodge", box.x + box.w / 2, box.y + box.h / 2 + 8);
+  textSize(size);
+  text(words, c.cx, c.cy + dy);
   pop();
-  drawKeycap(box, key);
 }
 
 // potionWait is the frames until the party can drink again.
 function drawHotbarQuickSlot(box, slot, key, potionWait) {
-  drawWoodBox(box, false);
+  drawStripSlot(box, false);
   if (slot !== null) {
-    drawItemSprite(slot.item, box.x + 9, box.y + 12, 30);
+    drawItemSprite(slot.item, box.x + box.w / 2 - 15, box.y + box.h / 2 - 13, 30);
     push();
     noStroke();
     fill(255);
     textAlign(RIGHT, BOTTOM);
     textSize(14);
-    text(slot.quantity, box.x + box.w - 4, box.y + box.h - 3);
+    text(slot.quantity, box.x + box.w - 5, box.y + box.h - 4);
     pop();
     if (potionWait > 0) {
       drawCooldownSweep(box, potionWait / BALANCE.potionCooldown);
@@ -165,17 +256,15 @@ function drawHotbarQuickSlot(box, slot, key, potionWait) {
   drawKeycap(box, key);
 }
 
-// keys is { members: [..], skill, burst, dodge, quick: [..] }, the names to put on the keycaps.
+// keys is { skill, burst, dodge, quick: [..] }, the names to put on the keycaps.
 function drawHotbar(player, keys) {
-  const layout = hotbarLayout();
+  const strip = hudStripBoxes();
   const member = player.active;
-  drawWoodBox(layout.panel, false, PALETTE.wood);
-  drawHotbarWeapon(layout.weapon, member);
-  drawHotbarSkill(layout.skill, member, keys.skill);
-  drawHotbarBurst(layout.burst, member, keys.burst);
-  layout.party.forEach((box, i) => drawHotbarMember(box, player.party, i, keys.members[i]));
+  drawHotbarWeapon(strip.weapon, member);
   const quick = getQuickSlots(player.inventory);
-  layout.quick.forEach((box, i) =>
+  strip.quick.forEach((box, i) =>
     drawHotbarQuickSlot(box, quick[i], keys.quick[i], player.potionCooldown));
-  drawHotbarDodge(layout.dodge, player, keys.dodge);
+  drawCornerDodge(HUD.corner.dodge, player, keys.dodge);
+  drawCornerSkill(HUD.corner.skill, member, keys.skill);
+  drawCornerBurst(HUD.corner.burst, member, keys.burst);
 }
