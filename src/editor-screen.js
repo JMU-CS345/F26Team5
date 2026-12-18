@@ -311,10 +311,10 @@ function drawEditorTestOverlay(testRun) {
   noStroke();
   textAlign(CENTER, CENTER);
   fill(...PALETTE.black, 170);
-  rect(width / 2 - 250, HOTBAR.y - 36, 500, 28, 4); // just over the hotbar
+  rect(width / 2 - 250, HUD.strip.y - 36, 500, 28, 4); // just over the strip
   fill(PALETTE.hint);
   textSize(16);
-  text("PLAY TEST   Esc: back to the editor", width / 2, HOTBAR.y - 22);
+  text("PLAY TEST   Esc: back to the editor", width / 2, HUD.strip.y - 22);
   if (testRun.player.showDeathScreen()) {
     fill(...PALETTE.black, 170);
     rect(0, height / 2 - 60, width, 120);

@@ -92,19 +92,19 @@ describe("Hotbar", () => {
     expect(useQuickSlot(player.inventory, player, 2)).toBe(false);
   });
 
-  it("knows when something on screen is behind it", () => {
-    expect(isUnderHotbar({ x: 624, y: 660, w: 32, h: 32 })).toBe(true);
-    expect(isUnderHotbar({ x: 624, y: 340, w: 32, h: 32 })).toBe(false);
-    expect(isUnderHotbar({ x: 40, y: 660, w: 32, h: 32 })).toBe(false);
+  it("knows when something on screen is behind the bottom HUD", () => {
+    expect(isUnderHud({ x: 624, y: 660, w: 32, h: 32 })).toBe(true); // over the strip and health bar
+    expect(isUnderHud({ x: 1200, y: 640, w: 32, h: 32 })).toBe(true); // behind the burst button
+    expect(isUnderHud({ x: 624, y: 340, w: 32, h: 32 })).toBe(false);
+    expect(isUnderHud({ x: 40, y: 660, w: 32, h: 32 })).toBe(false);
   });
 
-  it("answers clicks on the party keys and quick slots only", () => {
-    const layout = hotbarLayout();
+  it("answers clicks on the quick slots only", () => {
+    const strip = hudStripBoxes();
     const middle = (box) => [box.x + box.w / 2, box.y + box.h / 2];
 
-    expect(hotbarActionAt(...middle(layout.party[2]))).toEqual({ type: "member", index: 2 });
-    expect(hotbarActionAt(...middle(layout.quick[1]))).toEqual({ type: "quick", index: 1 });
-    expect(hotbarActionAt(...middle(layout.weapon))).toBeNull();
+    expect(hotbarActionAt(...middle(strip.quick[1]))).toEqual({ type: "quick", index: 1 });
+    expect(hotbarActionAt(...middle(strip.weapon))).toBeNull();
     expect(hotbarActionAt(0, 0)).toBeNull();
   });
 });
