@@ -11,7 +11,7 @@ const MAX_LIGHTS = 24; // more than this and the dimmest are dropped
 const MAX_LIGHT_RADIUS = 140; // pixels, so one huge light cannot cost a whole frame
 const WALL_SOFT = 6; // pixels past a wall's face the light still reaches, so walls are lit
 const MIN_LIGHT_LEVEL = 0.45; // nothing is ever darker than this, 0 is black and 1 is unlit
-const RAY_CACHE_MAX = 64;
+const RAY_CACHE_MAX = 256;
 
 // Whether a light has real numbers to work with, so a broken one cannot spoil a frame.
 function isUsableLight(light) {
@@ -193,6 +193,7 @@ class LightField {
     const radius = Math.min(light.r, MAX_LIGHT_RADIUS);
     const dim = flickerFactor(frame, light.seed || 0, light.flicker || 0);
     const reachRadius = radius * dim;
+    const reachRadiusSq = reachRadius * reachRadius;
     const strength = light.intensity * dim;
     const rays = this.castRays(x, y, radius, light.isStatic === true);
     const colorR = light.color[0] / 255;
@@ -206,11 +207,12 @@ class LightField {
       for (let cx = first; cx <= last; cx++) {
         const dx = (cx + 0.5) * LIGHT_CELL - x;
         const dy = (cy + 0.5) * LIGHT_CELL - y;
-        const dist = Math.sqrt(dx * dx + dy * dy);
+        const distSq = dx * dx + dy * dy;
         this.cellWork++;
-        if (dist >= reachRadius) {
-          continue;
+        if (distSq >= reachRadiusSq) {
+          continue; // outside the light: skips the sqrt and atan2 for the box's corner cells
         }
+        const dist = Math.sqrt(distSq);
         let turn = Math.atan2(dy, dx) / (Math.PI * 2);
         if (turn < 0) {
           turn += 1;
