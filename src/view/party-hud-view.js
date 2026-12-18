@@ -19,6 +19,9 @@ function partyHudBottom(party) {
 // A small picture for an element, about size pixels across: a flame, a snow crystal, a bolt or two
 // waves.
 function drawElementIcon(element, x, y, size) {
+  if (drawElementSprite(element, x, y, size)) { // ui-sprite-view.js
+    return;
+  }
   const r = size / 2;
   push();
   stroke(...getElementColor(element));
@@ -53,8 +56,9 @@ function drawMemberPortrait(player, member, px, py, size) {
   if (!playerSheets[player.modelName]) {
     return;
   }
-  // drawn big and cut off at the frame, so the colour reads at a glance
-  const scale = model.spriteH > 16 ? 2 : 3;
+  // the member's own sprite, cropped to the head and shoulders and drawn big (ui-art.js)
+  const crop = portraitCrop(model);
+  const scale = size / crop.sw;
   const sw = model.spriteW * scale;
   const sh = model.spriteH * scale;
   const look = getCharacterAppearance(player.appearance, member.color);
@@ -62,7 +66,7 @@ function drawMemberPortrait(player, member, px, py, size) {
   drawingContext.beginPath();
   drawingContext.rect(px, py, size, size);
   drawingContext.clip();
-  drawPlayerSprite(player.modelName, look, 0, 0, px + (size - sw) / 2, py + 2, sw, sh,
+  drawPlayerSprite(player.modelName, look, 0, 0, px - crop.sx * scale, py - crop.sy * scale, sw, sh,
     member.isDown() ? 70 : 255, member.id);
   drawingContext.restore();
 }
@@ -75,10 +79,17 @@ function drawPartyCard(player, index) {
   const down = member.isDown();
   const size = PARTY_HUD.portrait;
   push();
+  const framed = uiImages.hud !== undefined;
   fill(0, 0, 0, out ? 215 : 150);
-  stroke(...(out ? getElementColor(member.element) : [90, 90, 110]));
-  strokeWeight(out ? 3 : 1);
-  rect(x, y, w, h, 6);
+  if (framed) {
+    noStroke();
+    rect(x + 3, y + 3, w - 6, h - 6, 3);
+    drawFrameSprite(out ? "cardLit" : "card", { x, y, w, h }, out ? getElementColor(member.element) : null);
+  } else {
+    stroke(...(out ? getElementColor(member.element) : [90, 90, 110]));
+    strokeWeight(out ? 3 : 1);
+    rect(x, y, w, h, 6);
+  }
 
   const px = x + 8;
   const py = y + (h - size) / 2;
