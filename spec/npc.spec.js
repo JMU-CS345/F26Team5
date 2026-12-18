@@ -492,6 +492,65 @@ describe("NPC art", function () {
     expect(validateNpcArt(["Trader"], { Trader: { sprite: 3 } }).join()).toContain("file path");
   });
 
+  it("checks frames and frameTime", function () {
+    const bad = (entry) => validateNpcArt(["Trader"], { Trader: entry }).join();
+    expect(bad({ frames: 2, frameTime: 30 })).toBe("");
+    expect(bad({ frames: 1 })).toBe("");
+    expect(bad({ frames: 0 })).toContain("frames");
+    expect(bad({ frames: 1.5, frameTime: 3 })).toContain("frames");
+    expect(bad({ frames: 2 })).toContain("frameTime");
+    expect(bad({ frames: 2, frameTime: 0 })).toContain("frameTime");
+    expect(bad({ frames: 2, frameTime: "x" })).toContain("frameTime");
+  });
+
+  describe("getNpcFrame", function () {
+    const art = { Trader: { frames: 2, frameTime: 10 }, Smith: {}, Elder: { frames: 3, frameTime: 5 } };
+
+    it("is always 0 for a single-frame sheet or an unknown name", function () {
+      expect(getNpcFrame("Smith", 999, 0, art)).toBe(0);
+      expect(getNpcFrame({}, 999)).toBe(0);
+      expect(getNpcFrame("Nobody", 50, 0, art)).toBe(0);
+    });
+
+    it("steps through the frames every frameTime ticks", function () {
+      expect(getNpcFrame("Trader", 0, 0, art)).toBe(0);
+      expect(getNpcFrame("Trader", 9, 0, art)).toBe(0);
+      expect(getNpcFrame("Trader", 10, 0, art)).toBe(1);
+      expect(getNpcFrame("Trader", 20, 0, art)).toBe(0);
+      expect(getNpcFrame("Elder", 10, 0, art)).toBe(2);
+      expect(getNpcFrame("Elder", 15, 0, art)).toBe(0);
+    });
+
+    it("takes an entry as well as a name", function () {
+      expect(getNpcFrame({ frames: 2, frameTime: 4 }, 4, 0)).toBe(1);
+    });
+
+    it("moves with the phase", function () {
+      expect(getNpcFrame("Trader", 0, 10, art)).toBe(1);
+      expect(getNpcFrame("Trader", 5, 5, art)).toBe(1);
+    });
+
+    it("gives different NPCs different default phases", function () {
+      const phases = new Set(Object.keys(NPC_ART).map(function (n) { return npcPhase(n); }));
+      expect(phases.size).toBeGreaterThan(10);
+    });
+
+    it("never gives a negative or out of range frame", function () {
+      for (let t = -5; t < 100; t++) {
+        const f = getNpcFrame("Elder", t, 3, art);
+        expect(f).toBeGreaterThanOrEqual(0);
+        expect(f).toBeLessThan(3);
+      }
+    });
+  });
+
+  it("registers every NPC sheet as 2 idle frames", function () {
+    for (const name of Object.keys(NPC_ART)) {
+      expect(NPC_ART[name].frames).withContext(name).toBe(2);
+      expect(NPC_ART[name].frameTime).withContext(name).toBeGreaterThan(0);
+    }
+  });
+
   it("only has entries for NPCs that exist", function () {
     expect(validateNpcArt(allNpcNames())).toEqual([]);
   });
