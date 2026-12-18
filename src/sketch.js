@@ -463,6 +463,7 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/party-manager.js", exists: () => typeof PartyManager !== "undefined" },
   { file: "src/view/party-hud-view.js (the newest one)", exists: () => typeof drawMemberPortrait !== "undefined" },
   { file: "src/model/ui-manager.js", exists: () => typeof UIManager !== "undefined" },
+  { file: "src/view/hud-buttons-art.js", exists: () => typeof hudButtonPiece !== "undefined" },
   { file: "src/view/hotbar-view.js", exists: () => typeof drawHotbar !== "undefined" },
   { file: "src/view/menu-overlay-view.js", exists: () => typeof drawMenuOverlay !== "undefined" },
   { file: "src/model/energy-orb.js", exists: () => typeof EnergyOrb !== "undefined" },
@@ -531,6 +532,7 @@ async function setup() {
   await loadNpcSprites();
   await loadUiImages();
   await loadHudIconImages();
+  await loadHudButtonImage();
   createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
   pixelDensity(1); // one canvas pixel per game pixel, so high density screens do not blur the art
   fitToWindow();
@@ -877,11 +879,10 @@ function drawRunHud(run) {
   if (game.showsHotbar() && !talking) {
     // see-through while the player is behind it, such as at a door in the bottom wall
     push();
-    if (isUnderHotbar(playerScreenBox(player))) {
+    if (isUnderHud(playerScreenBox(player))) {
       drawingContext.globalAlpha = 0.35;
     }
     drawHotbar(player, {
-      members: MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)),
       skill: bindings.getKeyName("elementalSkill"),
       burst: bindings.getKeyName("elementalBurst"),
       dodge: bindings.getKeyName("dodge"),
@@ -1299,7 +1300,7 @@ function mousePressed() {
   return false;
 }
 
-// A click on a party key or a quick slot of the hotbar.
+// A click on a quick slot of the strip.
 function pressHotbar(pointer) {
   const action = hotbarActionAt(pointer.x, pointer.y);
   if (action === null) {
@@ -1307,8 +1308,6 @@ function pressHotbar(pointer) {
   }
   if (action.type === "quick") {
     useQuickSlotAt(action.index);
-  } else if (run.player.swapCharacter(action.index)) {
-    gameAudio.playSfx("menu");
   }
 }
 
