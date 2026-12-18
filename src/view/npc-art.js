@@ -11,32 +11,33 @@
 // not by hand, or the next run of the script overwrites the edit. Credit third-party art in
 // assets/CREDITS.md.
 
-// Every NPC sheet holds two 16x32 idle frames side by side (32x32), each shown for 30 ticks.
-const IDLE = Object.freeze({ frames: 2, frameTime: 30 });
+// Every NPC sheet below holds two 16x32 idle frames side by side (32x32), each shown for 30
+// ticks. (Each entry is spelled out with its name before a brace, which tools/check-assets.mjs
+// reads to know which files are used.)
 
 const NPC_ART = Object.freeze({
   // Trainer
-  Mentor: IDLE,
+  Mentor: { frames: 2, frameTime: 30 },
   // First meadow
-  Fench: IDLE,
-  Cousinel: IDLE,
-  Sella: IDLE,
-  Hank: IDLE,
-  Mossa: IDLE,
-  Trader: IDLE,
-  Customer: IDLE,
-  Elder: IDLE,
+  Fench: { frames: 2, frameTime: 30 },
+  Cousinel: { frames: 2, frameTime: 30 },
+  Sella: { frames: 2, frameTime: 30 },
+  Hank: { frames: 2, frameTime: 30 },
+  Mossa: { frames: 2, frameTime: 30 },
+  Trader: { frames: 2, frameTime: 30 },
+  Customer: { frames: 2, frameTime: 30 },
+  Elder: { frames: 2, frameTime: 30 },
   // Autumn hollow
-  Pazzik: IDLE,
-  Harvester: IDLE,
-  Herbalist: IDLE,
-  Smith: IDLE,
-  Apprentice: IDLE,
+  Pazzik: { frames: 2, frameTime: 30 },
+  Harvester: { frames: 2, frameTime: 30 },
+  Herbalist: { frames: 2, frameTime: 30 },
+  Smith: { frames: 2, frameTime: 30 },
+  Apprentice: { frames: 2, frameTime: 30 },
   // Ashen peak
-  Veteran: IDLE,
-  Traveler: IDLE,
-  Innkeeper: IDLE,
-  Quartermaster: IDLE
+  Veteran: { frames: 2, frameTime: 30 },
+  Traveler: { frames: 2, frameTime: 30 },
+  Innkeeper: { frames: 2, frameTime: 30 },
+  Quartermaster: { frames: 2, frameTime: 30 }
 });
 
 const NPC_ART_FOLDER = "assets/npc/";
