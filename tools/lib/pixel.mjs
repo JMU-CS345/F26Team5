@@ -34,6 +34,11 @@ export function hexToRgb(hex) {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 }
 
+// "#rrggbb" or "#rrggbbaa" (alpha 00 to ff) as [r, g, b, a].
+export function hexToRgba(hex) {
+  return [...hexToRgb(hex), hex.length >= 9 ? parseInt(hex.slice(7, 9), 16) : 255];
+}
+
 export function rgbToHex([r, g, b]) {
   return "#" + [r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("");
 }
@@ -103,21 +108,40 @@ export function gridToImage(grid, scale = 1) {
   const image = blank(width, height);
   grid.forEach((row, y) => row.forEach((color, x) => {
     if (!color) return;
-    const [r, g, b] = hexToRgb(color);
+    const [r, g, b, a] = hexToRgba(color);
     for (let dy = 0; dy < scale; dy++) {
       for (let dx = 0; dx < scale; dx++) {
-        image.pixels.set([r, g, b, 255], ((y * scale + dy) * width + x * scale + dx) * 4);
+        image.pixels.set([r, g, b, a], ((y * scale + dy) * width + x * scale + dx) * 4);
       }
     }
   }));
   return image;
 }
 
-// An image as a grid (a pixel with alpha under 128 is null).
+// An image as a grid. A fully clear pixel is null, a part clear one keeps its alpha as "#rrggbbaa".
 export function imageToGrid({ width, height, pixels }) {
   return Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => {
     const at = (y * width + x) * 4;
-    return pixels[at + 3] < 128 ? null : rgbToHex([pixels[at], pixels[at + 1], pixels[at + 2]]);
+    const alpha = pixels[at + 3];
+    if (alpha === 0) return null;
+    const hex = rgbToHex([pixels[at], pixels[at + 1], pixels[at + 2]]);
+    return alpha === 255 ? hex : hex + alpha.toString(16).padStart(2, "0");
+  }));
+}
+
+// Like paste, but a part clear pixel ("#rrggbbaa") is mixed with what is under it.
+export function compose(grid, part, x, y) {
+  part.forEach((row, dy) => row.forEach((color, dx) => {
+    const under = grid[y + dy] && grid[y + dy][x + dx];
+    if (!color || under === undefined || !grid[y + dy] || x + dx < 0 || x + dx >= grid[y + dy].length) return;
+    const [r, g, b, a] = hexToRgba(color);
+    if (a === 255 || !under) {
+      grid[y + dy][x + dx] = color;
+      return;
+    }
+    const [ur, ug, ub] = hexToRgb(under);
+    const mix = (top, low) => Math.round((top * a + low * (255 - a)) / 255);
+    grid[y + dy][x + dx] = rgbToHex([mix(r, ur), mix(g, ug), mix(b, ub)]);
   }));
 }
 
