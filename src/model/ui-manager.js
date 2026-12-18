@@ -17,6 +17,55 @@ const MENU_BUTTON = Object.freeze({ x: 1150, y: 650, w: 116, h: 50 });
 const HOTBAR = Object.freeze({ x: 305, y: 636, w: 670, h: 76 });
 const TOOLTIP = Object.freeze({ w: 290, line: 19, padding: 10 });
 
+// The new in-game HUD (see docs/hud-redesign.md), all on the fixed 1280x720 canvas. Round things
+// give their middle (cx, cy) and radius r; the others a top left corner and a size. The pieces
+// are: a round minimap top left, a row of round menu icons top right, the party down the right
+// edge, one long health bar bottom center with a strip of weapon and quick slots over it, and the
+// skill, burst and dodge as round buttons in the bottom right corner.
+const HUD = Object.freeze({
+  minimap: Object.freeze({ cx: 84, cy: 84, r: 60 }),
+  stats: Object.freeze({ x: 22, y: 160 }), // the gold and XP text, under the minimap
+  topIcons: Object.freeze({ right: 1252, cy: 38, r: 20, gap: 12, ids: ["inventory", "party", "map", "system"] }),
+  partyList: Object.freeze({ x: 1088, y: 236, w: 172, h: 64, gap: 12, count: 3 }),
+  healthBar: Object.freeze({ x: 400, y: 682, w: 480, h: 16 }),
+  strip: Object.freeze({ y: 624, h: 46, weapon: 56, slot: 46, gap: 8 }), // centered over the health bar
+  corner: Object.freeze({
+    burst: Object.freeze({ cx: 1216, cy: 646, r: 42 }),
+    skill: Object.freeze({ cx: 1128, cy: 672, r: 32 }),
+    dodge: Object.freeze({ cx: 1138, cy: 596, r: 28 })
+  })
+});
+
+// The round icons at the top right, left to right: [{ id, cx, cy, r }].
+function hudTopIcons() {
+  const { right, cy, r, gap, ids } = HUD.topIcons;
+  return ids.map((id, i) => ({ id, cx: right - r - (ids.length - 1 - i) * (2 * r + gap), cy, r }));
+}
+
+// The party slots down the right edge, top to bottom: [{ x, y, w, h }].
+function hudPartySlots() {
+  const { x, y, w, h, gap, count } = HUD.partyList;
+  return Array.from({ length: count }, (_, i) => ({ x, y: y + i * (h + gap), w, h }));
+}
+
+// The strip over the health bar: the weapon, then the quick slots, centered on the bar.
+function hudStripBoxes() {
+  const { y, h, weapon, slot, gap } = HUD.strip;
+  const total = weapon + QUICK_SLOT_COUNT * (slot + gap);
+  const left = HUD.healthBar.x + (HUD.healthBar.w - total + gap) / 2;
+  return {
+    weapon: { x: left, y, w: weapon, h },
+    quick: Array.from({ length: QUICK_SLOT_COUNT }, (_, i) =>
+      ({ x: left + weapon + gap + i * (slot + gap), y, w: slot, h }))
+  };
+}
+
+// True when a point is inside a round thing { cx, cy, r }.
+function isInHudCircle(px, py, circle) {
+  return (px - circle.cx) ** 2 + (py - circle.cy) ** 2 <= circle.r ** 2;
+}
+
+
 const PARTY_COLUMN = Object.freeze({ x: 170, y: 126, w: 300, h: 460, gap: 20 });
 
 const QUICK_SLOT_COUNT = 3;
