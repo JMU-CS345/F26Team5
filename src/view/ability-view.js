@@ -9,7 +9,13 @@ function scatter(n) {
 }
 
 // A flame: a pointed tongue from (x, y) toward angle, orange with a yellow heart.
-function drawFlame(x, y, angle, length, width, alpha) {
+// tick (the age of what it belongs to) makes the tongue flicker through its frames.
+function drawFlame(x, y, angle, length, width, alpha, tick = 0) {
+  const mid = length / 2;
+  if (drawParticle("flame", Math.floor(tick / 4) + Math.floor(x * 0.37 + y * 0.53),
+    x + Math.cos(angle) * mid, y + Math.sin(angle) * mid, angle, length, width * 1.3, alpha)) {
+    return;
+  }
   push();
   translate(x, y);
   rotate(angle);
@@ -25,6 +31,11 @@ function drawFlame(x, y, angle, length, width, alpha) {
 
 // A shard of ice from (x, y) toward angle.
 function drawShard(x, y, angle, length, width, alpha) {
+  const mid = length * 0.375; // the sprite reaches from a quarter of the length behind the point
+  if (drawParticle("shard", Math.floor(length + width), x + Math.cos(angle) * mid,
+    y + Math.sin(angle) * mid, angle, length * 1.25, width * 1.3, alpha)) {
+    return;
+  }
   push();
   translate(x, y);
   rotate(angle);
@@ -37,6 +48,9 @@ function drawShard(x, y, angle, length, width, alpha) {
 
 // A jagged line of lightning from one spot to another. seed picks its kinks.
 function drawBolt(x1, y1, x2, y2, seed, alpha) {
+  // a glow at each end, under the line
+  drawParticle("glow", 0, x1, y1, 0, 22, 22, alpha * 0.55);
+  drawParticle("glow", 0, x2, y2, 0, 22, 22, alpha * 0.55);
   const steps = 6;
   const points = [];
   for (let i = 0; i <= steps; i++) {
@@ -72,7 +86,7 @@ function drawFlameRing(area) {
     const angle = (i / tongues) * TWO_PI + area.age * 0.05;
     const length = 10 + 8 * scatter(i + Math.floor(area.age / 3) * 31);
     drawFlame(area.x + Math.cos(angle) * (reach - 8), area.y + Math.sin(angle) * (reach - 8),
-      angle, length, 11, alpha);
+      angle, length, 11, alpha, area.age);
   }
 }
 
@@ -119,7 +133,7 @@ function drawMeteorGround(area) {
     const angle = (i / 12) * TWO_PI;
     const far = area.radius * (0.35 + 0.55 * scatter(i + 40));
     drawFlame(area.x + Math.cos(angle) * far, area.y + Math.sin(angle) * far, -HALF_PI,
-      (14 + 10 * scatter(i + Math.floor(area.age / 3) * 17)) * (1 - t * 0.6), 10, alpha);
+      (14 + 10 * scatter(i + Math.floor(area.age / 3) * 17)) * (1 - t * 0.6), 10, alpha, area.age);
   }
 }
 
@@ -230,7 +244,7 @@ function drawFallingMeteor(area) {
   const y = area.y - 160 * (1 - fall);
   const back = Math.atan2(-160, 70); // the way it came from
   for (const turn of [-0.35, 0, 0.35]) {
-    drawFlame(x, y, back + turn, turn === 0 ? 56 : 38, 24, 220);
+    drawFlame(x, y, back + turn, turn === 0 ? 56 : 38, 24, 220, area.age);
   }
   stroke(0);
   strokeWeight(1);
@@ -299,7 +313,9 @@ function drawDownpour(area) {
     const x = area.x + (scatter(i) - 0.5) * 1.7 * area.radius;
     const floor = area.y + (scatter(i + 60) - 0.5) * 1.2 * area.radius;
     const y = sky + (floor - sky) * t;
-    line(x, y, x - 2, y + 9);
+    if (!drawParticle("drop", 2, x - 1, y + 4, -HALF_PI, 13, 13, 230 * fade)) {
+      line(x, y, x - 2, y + 9);
+    }
   }
   drawCloud(area.x - 4 * Math.sin(area.age * 0.03), sky, 84, [185, 205, 235, 225 * fade]);
 }
@@ -374,8 +390,11 @@ function drawWaterCrest(p, across) {
   fill(255);
   for (let i = -5; i <= 5; i++) {
     const side = (i / 6) * half;
-    circle(22 * Math.cos((i / 6) * HALF_PI) - 6 + 2 * Math.sin(p.age * 0.6 + i), side,
-      4 + 3 * scatter(i + Math.floor(p.age / 4) * 13));
+    const foamX = 22 * Math.cos((i / 6) * HALF_PI) - 6 + 2 * Math.sin(p.age * 0.6 + i);
+    const foam = 4 + 3 * scatter(i + Math.floor(p.age / 4) * 13);
+    if (!drawParticle("foam", 0, foamX, side, 0, foam * 2.2, foam * 2.2)) {
+      circle(foamX, side, foam);
+    }
   }
   fill(150, 205, 255, 190);
   for (let i = 0; i < 10; i++) {
@@ -395,6 +414,10 @@ function drawSpark(p) {
   if (settings.particles && p.trail.length > 1) {
     const tail = p.trail[0];
     drawBolt(tail.x, tail.y, x, y, step * 19, 200);
+  }
+  if (drawParticle("spark", step, x, y, scatter(step) * TWO_PI, 22, 22)) {
+    pop();
+    return;
   }
   stroke(248, 216, 0);
   strokeWeight(2);

@@ -10,6 +10,10 @@ const TRAIL_STYLES = Object.freeze({
   Water: Object.freeze({ sway: 2, rise: -3, spin: 0 }) // drops falling behind
 });
 
+// The particle frame for each element's trail, and the way it points: Fire's tongues trail back
+// along the shot, Ice and Electric turn with the trail's spin, and Water's drops fall tip up.
+const TRAIL_PARTICLES = Object.freeze({ Fire: "flame", Ice: "shard", Electric: "spark", Water: "drop" });
+
 // A fading, shrinking tail behind a shot, and a pulsing glow around it. Everything follows the
 // shot's age, so it holds still while the game does.
 function drawTrail(p) {
@@ -26,6 +30,16 @@ function drawTrail(p) {
     const wave = sin((p.age - p.trail.length + i) * 0.7);
     const side = createVector(-p.vel.y, p.vel.x).setMag(wave * style.sway);
     const size = p.width * (0.25 + 0.75 * strength);
+    const kind = TRAIL_PARTICLES[p.element];
+    if (kind) {
+      const turn = p.element === "Fire" ? Math.atan2(p.vel.y, p.vel.x) + Math.PI
+        : p.element === "Water" ? -HALF_PI : p.age * style.spin + i;
+      if (drawParticle(kind, i + Math.floor(p.age / 4),
+        point.x + side.x, point.y + side.y - (1 - strength) * style.rise, turn,
+        size * 2, size * 2, 200 * strength)) {
+        return;
+      }
+    }
     push();
     translate(point.x + side.x, point.y + side.y - (1 - strength) * style.rise);
     rotate(p.age * style.spin + i);
@@ -67,6 +81,9 @@ function drawWaterShot(p) {
   const x = p.pos.x + p.length / 2;
   const y = p.pos.y + p.width / 2;
   const size = Math.max(p.length, p.width) * 1.6;
+  if (drawParticle("drop", 0, x, y, Math.atan2(p.vel.y, p.vel.x), size * 1.5, size * 1.5)) {
+    return;
+  }
   push();
   noStroke();
   fill(...getElementColor("Water"));
