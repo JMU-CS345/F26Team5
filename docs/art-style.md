@@ -29,3 +29,31 @@ Older views and the sprite sheets keep their own colors.
 The canvas runs at `pixelDensity(1)` with smoothing off, and the page uses
 `image-rendering: pixelated`, so scaling to the window keeps hard pixel edges. The scale is not
 limited to whole steps, because that would shrink the game on a 1080p screen.
+
+## Making new art
+
+Most sprites and tiles are drawn pixel by pixel by a script in `tools/`, so they can be changed and
+redrawn without an image editor. The game never runs these scripts; it only loads the PNGs they
+write. Run one from anywhere with Node 18 or later, no packages needed:
+
+```
+node tools/make-overworld-art.mjs                 writes assets/tiles/overworld/*.png
+node tools/make-overworld-art.mjs <dir> [sheet]   writes to <dir>, and a 6x preview to [sheet]
+```
+
+| Script | Writes | Where the pieces sit |
+|---|---|---|
+| `make-overworld-art.mjs` | `assets/tiles/overworld/` (grass, forest and trees, rocks, houses, house insides, landmarks) | `src/view/overworld-art.js` |
+| `make-dressing-art.mjs` | `assets/object/Dressing.png` (barrels, traps, shrines, torches, floor decals) | `src/view/dressing-art.js` |
+| `make-npc-art.mjs` | `assets/npc/*.png` (two idle frames each) | `src/view/npc-art.js` |
+| `make-party-art.mjs` | `assets/player/party/*.png` | `src/view/player-art.js` |
+| `make-mummy-art.mjs`, `make-wyrm-body-art.mjs` | the Mummy and Moss Wyrm sheets | `src/view/enemy-art.js` |
+
+To change a piece, edit its script, run it with a `<dir>` and a preview path, and look at the
+preview before writing into `assets/`. If a piece moves on its sheet, change the matching lookup
+file in `src/view/` too: those files draw nothing, so Jasmine tests them.
+
+The shared drawing kit is `tools/lib/pixel.mjs` (PNG reading and writing, grids, outline, the
+palette reader and the preview sheet). `node tools/check-assets.mjs` fails when a PNG in `assets/`
+is not loaded from `src/` or `index.html`, so unused art gets deleted instead of piling up; the
+Tests workflow runs it.
