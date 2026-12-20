@@ -65,7 +65,7 @@ const STORY_DOMAINS = Object.freeze({
     healthScale: 2.3,
     clearFlag: "playhouse-cleared",
     waves: [["ShadowWizardYellow", "ShadowWizardYellow", "Bouncer"], ["Blockette", "Rackette", "Rackette"],
-      ["ShadowWizardGreen", "ShadowWizardGreen", "BigJelly", "PeeperJr"]]
+      ["ShadowWizardGreen", "ShadowWizardGreen", "BigJelly", "PeeperJr"], ["BrassWidow"]] // the Guild-Baron's Clockwork Patron
   }
 });
 
