@@ -14,7 +14,7 @@
 const DIALOGUE_CHARS_PER_SECOND = 40;
 const DIALOGUE_FRAMES_PER_SECOND = 60; // the sketch runs at a fixed 60 frames a second
 const DIALOGUE_CHARS_PER_FRAME = DIALOGUE_CHARS_PER_SECOND / DIALOGUE_FRAMES_PER_SECOND;
-const DIALOGUE_ACTIONS = ["end", "shop"];
+const DIALOGUE_ACTIONS = ["end", "shop", "job"]; // "job" sends the player to the story domain the choice names
 
 class DialogueBox {
   constructor() {
@@ -25,6 +25,7 @@ class DialogueBox {
     this.revealed = 0; // characters of the current page shown so far, may be fractional
     this.choiceMenu = null;
     this.action = null; // an action a choice left for the sketch, see takeAction()
+    this.job = null; // the story domain a "job" choice named, see takeJob()
     this.raisedFlags = []; // story flags picked choices raised, see takeRaisedFlags()
     this.completed = false; // true after the conversation was read to an end (not cancelled)
   }
@@ -48,6 +49,7 @@ class DialogueBox {
       this.pages = ["..."];
     }
     this.action = null;
+    this.job = null;
     this.raisedFlags = [];
     this.completed = false;
     this.showPage(0);
@@ -92,6 +94,7 @@ class DialogueBox {
   cancel() {
     this.close();
     this.raisedFlags = [];
+    this.job = null;
     this.completed = false;
   }
 
@@ -109,6 +112,13 @@ class DialogueBox {
     const flags = this.raisedFlags;
     this.raisedFlags = [];
     return flags;
+  }
+
+  // The story domain a "job" choice named, once, or null.
+  takeJob() {
+    const job = this.job;
+    this.job = null;
+    return job;
   }
 
   // The action the last choice asked for ("shop"), once, or null.
@@ -206,6 +216,9 @@ class DialogueBox {
     if (typeof choice.flag === "string") {
       this.raisedFlags.push(choice.flag);
     }
+    if (choice.action === "job" && typeof choice.job === "string") {
+      this.job = choice.job;
+    }
     if (choice.action && DIALOGUE_ACTIONS.includes(choice.action)) {
       this.finish(choice.action === "end" ? null : choice.action);
       return false;
@@ -265,6 +278,9 @@ function findDialogueProblems(dialogue) {
           problems.push("bad flag " + String(choice.flag));
         } else if (choice.action !== undefined && !DIALOGUE_ACTIONS.includes(choice.action)) {
           problems.push("unknown action " + choice.action);
+        } else if (choice.action === "job" && !(typeof choice.job === "string"
+            && (typeof STORY_DOMAINS === "undefined" || Object.hasOwn(STORY_DOMAINS, choice.job)))) {
+          problems.push("job needs a known story domain");
         } else if (choice.goto !== undefined && !ids.includes(choice.goto)) {
           problems.push("goto to missing page " + choice.goto);
         }

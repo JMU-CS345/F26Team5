@@ -156,3 +156,79 @@ describe("seen cutscenes", function () {
     expect(addSeenCutscene(story, "extra")).toBe(false);
   });
 });
+
+describe("the acts after the main run", function () {
+  const cleared = (flags, bosses = [0, 1, 2]) => ({ bossesBeaten: bosses, mainRunCleared: true, spire: {}, flags });
+
+  it("reads the act off the flags, the furthest winning", function () {
+    expect(storyStageOf(cleared([]))).toBe("finale");
+    expect(storyStageOf(cleared(["act1-done"]))).toBe("monastery");
+    expect(storyStageOf(cleared(["act1-done", "raid-done"]))).toBe("reckoning");
+    expect(storyStageOf(cleared(["act1-done", "raid-done", "arrested"]))).toBe("exile");
+    expect(storyStageOf(cleared(["arrested", "keep-escaped"]))).toBe("curtain");
+    expect(storyStageOf(cleared(["finale-done"]))).toBe("legend");
+  });
+
+  it("does not move on Unlock all (the main run cleared, no boss beaten, no flags)", function () {
+    expect(storyStageOf(cleared([], []))).toBe("contract");
+  });
+
+  it("needs the main run really won for Act II, so a stray flag cannot skip Act I", function () {
+    expect(storyStageOf({ bossesBeaten: [0], mainRunCleared: false, flags: ["act1-done"] })).toBe("two-lives");
+    expect(storyStageOf({ bossesBeaten: [0, 1, 2], mainRunCleared: false, flags: ["act1-done"] })).toBe("finale");
+  });
+
+  it("keeps the old four stages first, in order", function () {
+    expect(STORY_STAGES.slice(0, 4)).toEqual(["contract", "two-lives", "loose-ends", "finale"]);
+    expect(STORY_STAGES.length).toBe(9);
+  });
+});
+
+describe("storyPagesFor in the later acts", function () {
+  const runAt = (flags) => ({ storyProgress: { bossesBeaten: [0, 1, 2], mainRunCleared: true, spire: {}, flags } });
+
+  it("falls back to the NPC's latest earlier lines, never the contract ones, and skips the cleared page", function () {
+    const run = runAt(["act1-done"]);
+    const pages = storyPagesFor({ name: "Fench" }, run);
+    expect(pages).toEqual(STORY_LINES.Fench.finale.first);
+    expect(pages).not.toEqual(STORY_LINES.Fench.contract.first);
+  });
+
+  it("uses the repeat lines once met in this act", function () {
+    const run = runAt(["act1-done", "met:Fench:monastery"]);
+    expect(storyPagesFor({ name: "Fench" }, run)).toEqual(STORY_LINES.Fench.finale.repeat);
+  });
+
+  it("gives null for an NPC with no story lines", function () {
+    expect(storyPagesFor({ name: "Elder" }, runAt(["act1-done"]))).toBeNull();
+  });
+
+  it("every story NPC has lines in some act it can be found in", function () {
+    for (const [name, byStage] of Object.entries(STORY_LINES)) {
+      expect(Object.keys(byStage).length).withContext(name).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("storyJumpToAct", function () {
+  it("puts the story at the start of each act, without touching the spire results", function () {
+    for (const stage of ["monastery", "reckoning", "exile", "curtain", "legend"]) {
+      const progress = { bossesBeaten: [], mainRunCleared: false, spire: { 1: 3 }, flags: ["x"], seenCutscenes: ["old"] };
+      expect(storyJumpToAct(progress, stage)).toBe(stage);
+      expect(progress.spire).toEqual({ 1: 3 });
+    }
+  });
+
+  it("marks the cutscenes of the acts before as seen, and Act I's for Act II", function () {
+    const progress = { bossesBeaten: [], mainRunCleared: false, spire: {}, flags: [] };
+    storyJumpToAct(progress, "monastery");
+    for (const id of ["a1-playhouse-arrival", "a1-cellars-aftermath", "a1-opening-night", "a1-mossa-walk"]) {
+      expect(progress.seenCutscenes).toContain(id);
+    }
+  });
+
+  it("returns null for an unknown act", function () {
+    expect(storyJumpToAct({}, "nowhere")).toBeNull();
+    expect(storyJumpToAct(null, "monastery")).toBeNull();
+  });
+});

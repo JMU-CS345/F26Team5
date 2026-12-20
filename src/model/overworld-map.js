@@ -67,6 +67,10 @@ const FENCH_CONTRACT = {
 };
 
 
+// Captain Mossa walks off at the end of Act I (the a1-mossa-walk cutscene) and is not seen again
+// until the plan's Act III. An NPC with no `stages` list is always there (see isNpcPresent).
+const MOSSA_STAGES = Object.freeze(["contract", "two-lives", "loose-ends", "finale"]);
+
 const OVERWORLD_TEMPLATES = Object.freeze([
   {
     name: "first-meadow",
@@ -187,7 +191,7 @@ const OVERWORLD_TEMPLATES = Object.freeze([
         trainer: true },
       { name: "Fench", col: 46, row: 58,
         dialogue: FENCH_CONTRACT },
-      { name: "Mossa", col: 38, row: 58,
+      { name: "Mossa", col: 38, row: 58, stages: MOSSA_STAGES,
         dialogue: {
           first: [
             "Captain Mossa, Thornvale watch. Don't mind me. I just like to know who's new in town.",
@@ -698,7 +702,7 @@ const OVERWORLD_TEMPLATES = Object.freeze([
           "#####++#####"
         ],
         npcs: [
-          { name: "Mossa", col: 5, row: 3,
+          { name: "Mossa", col: 5, row: 3, stages: MOSSA_STAGES,
             dialogue: {
               first: [
                 "Captain Mossa, Thornvale watch. Don't mind me. I just like to know who's new in town.",

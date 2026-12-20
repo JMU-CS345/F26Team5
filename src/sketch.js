@@ -410,7 +410,11 @@ function advanceDialogue() {
   const completed = activeDialogue.completed;
   const flags = activeDialogue.takeRaisedFlags();
   resumeInputBlocked = true;
+  const job = activeDialogue.takeJob();
   activeDialogue.takeAction();
+  if (completed && job) {
+    run.enterStoryDomain(job);
+  }
   if (completed && speaker && typeof isStoryNpc === "function" && isStoryNpc(speaker)) {
     recordStoryTalk(run, speaker, flags);
   }
@@ -476,6 +480,9 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/cutscene-engine.js", exists: () => typeof CutscenePlayer !== "undefined" },
   { file: "src/model/cutscene-data.js", exists: () => typeof CUTSCENES !== "undefined" },
   { file: "src/model/cutscene-triggers.js", exists: () => typeof findDueCutscene !== "undefined" },
+  { file: "src/model/story-domain.js", exists: () => typeof STORY_DOMAINS !== "undefined" },
+  { file: "src/model/atmosphere.js", exists: () => typeof storyAtmosphere !== "undefined" },
+  { file: "src/view/atmosphere-view.js", exists: () => typeof drawAtmosphere !== "undefined" },
   { file: "src/controller/cutscene-input.js", exists: () => typeof getCutsceneAction !== "undefined" },
   { file: "src/view/cutscene-art.js", exists: () => typeof letterboxRects !== "undefined" },
   { file: "src/view/cutscene-view.js", exists: () => typeof drawCutsceneOverlay !== "undefined" },
@@ -792,6 +799,7 @@ function updateCutscene() {
     return;
   }
   commitCutscene(run, result);
+  run.refreshNpcPresence(); // the scene may have ended an act
   resumeInputBlocked = true; // keys held through the scene do not act
   autosave();
   if (result.next && CUTSCENES[result.next]) {
@@ -917,6 +925,7 @@ function drawRunWorld(run, advanceDeathFades) {
     drawEffects(run.effects.list);
   }
   drawLighting(run);
+  drawAtmosphere(storyAtmosphere(storyStageOf(run.storyProgress), run.stage));
   if (activeCutscene.isActive()) {
     const view = activeCutscene.view();
     drawCutsceneActors(view);

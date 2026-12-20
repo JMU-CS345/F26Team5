@@ -219,11 +219,17 @@ class Shopkeeper extends Npc {
 // Makes the NPC a template line describes (see the npcs lists in overworld-map.js): a Shopkeeper
 // when it has a shop, a Trainer when it has trainer: true, an ordinary Npc when it has neither. x and y are its position in pixels.
 function createNpcFromTemplate(def, x, y, rng = Math.random) {
+  let npc;
   if (def.trainer === true) {
-    return new Trainer(x, y, def.name, def.dialogue);
+    npc = new Trainer(x, y, def.name, def.dialogue);
+  } else if (def.shop !== undefined) {
+    npc = new Shopkeeper(x, y, def.name, def.dialogue, def.shop, rng);
+  } else {
+    npc = new Npc(x, y, def.name, def.dialogue);
   }
-  if (def.shop !== undefined) {
-    return new Shopkeeper(x, y, def.name, def.dialogue, def.shop, rng);
+  // Story acts the NPC is around for (see isNpcPresent in story.js); without the list, always.
+  if (Array.isArray(def.stages)) {
+    npc.stages = def.stages.slice();
   }
-  return new Npc(x, y, def.name, def.dialogue);
+  return npc;
 }
