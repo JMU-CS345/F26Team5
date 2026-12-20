@@ -8,7 +8,61 @@
 // (cutscene-data.js). Pages stay within 170 characters and choice labels within 26 (spec/story-lines.spec.js).
 
 const STORY_LINES = Object.freeze({
+  Corvallo: {
+    monastery: {
+      first: [
+        "Barrow. Please, sit. This was Pazzik's chair. It is very comfortable, and he does not need it.",
+        "I prefer chairs to wars. But the Monastery has views, and the views have knives."
+      ],
+      repeat: [
+        "Hank is a delight. I keep him close, the way one keeps a very polite knife."
+      ]
+    },
+    reckoning: {
+      first: [
+        "The war? A misunderstanding with excellent catering. Do try a fruit basket."
+      ],
+      repeat: [
+        "Everyone is so tense. I have suggested a retreat. By the sea. Without weapons. They threw the suggestion."
+      ]
+    }
+  },
   Fench: {
+    monastery: {
+      first: [
+        "A tray, Barrow! I'm so proud. Please never tell anyone I said that.",
+        "Hank's friends have a tavern problem. A man called Rook, who will not stay down. Ask him nicely. Then ask again."
+      ],
+      repeat: [
+        "Tavern. Rook. Hank's friends. I'd say 'be careful', but you're the careful one now."
+      ],
+      variants: [
+        {
+          flag: "monastery-open",
+          first: [
+            "Barrow. The Monastery has Hank. Corvallo's people were very polite about it, which is how you know.",
+            {
+              id: "ask",
+              text: "Go and get him back. Quietly. Or loudly, and I'll never ask how.",
+              choices: [
+                { label: "Raid the Monastery.", action: "job", job: "monastery" },
+                { label: "Not yet.", action: "end" }
+              ]
+            }
+          ],
+          repeat: [
+            {
+              id: "ask",
+              text: "The Monastery still has Hank. Every hour he's there, he's more polite. It's getting worrying.",
+              choices: [
+                { label: "Raid the Monastery.", action: "job", job: "monastery" },
+                { label: "Not yet.", action: "end" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
     contract: {
       first: [
         "Barrow! Look at you. Same face as your father, less drinking. Mostly.",
@@ -80,6 +134,15 @@ const STORY_LINES = Object.freeze({
   },
 
   Cousinel: {
+    monastery: {
+      first: [
+        "A tray! You carry it so well. Like a man hiding a body under a napkin.",
+        "Sella says she wants a monologue. Everyone wants a monologue. I want a pension."
+      ],
+      repeat: [
+        "Hold the tray lower. Lower. Now you look like a man with nothing to confess."
+      ]
+    },
     contract: {
       first: [
         "Ah. A stranger, lurking. Good. Lurking is the first honest thing most people do on a stage.",
@@ -142,6 +205,15 @@ const STORY_LINES = Object.freeze({
   },
 
   Sella: {
+    monastery: {
+      first: [
+        "Third Gentleman and Second Cousin to the Lead. We are practically colleagues now.",
+        "If anything strange happens in town, don't tell me. I'd have to act surprised, and I'm tired."
+      ],
+      repeat: [
+        "Still no lines. Still no scene. Tell me the truth: is the tray heavy?"
+      ]
+    },
     contract: {
       first: [
         "New? Great. Rule one: don't upstage me. Rule two: there is no rule two. Rule one again.",
@@ -217,6 +289,29 @@ const STORY_LINES = Object.freeze({
   },
 
   Hank: {
+    monastery: {
+      first: [
+        "Barrow! A tray! You are a man of the theatre now. I cried a little. Hardly at all.",
+        {
+          id: "ask",
+          text: "Friends of mine have a tavern problem. I couldn't possibly ask. So I'm asking, very quietly. Hm?",
+          choices: [
+            { label: "Take the tavern job.", action: "job", job: "feral-tavern" },
+            { label: "Not now.", action: "end" }
+          ]
+        }
+      ],
+      repeat: [
+        {
+          id: "ask",
+          text: "The tavern job still stands. So does Rook. That is the whole problem.",
+          choices: [
+            { label: "Take the tavern job.", action: "job", job: "feral-tavern" },
+            { label: "Not now.", action: "end" }
+          ]
+        }
+      ]
+    },
     contract: {
       first: [
         "Hello! Hank, of Nohollow. I work for Mister Pazzik. Big fan of yours already. Huge.",

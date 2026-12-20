@@ -469,6 +469,8 @@ describe("NPC art", function () {
         names.push(...(house.npcs || []).map((n) => n.name));
       }
     }
+    // Characters who only appear in cutscenes (Rook and Lilt) have art but no place in the world.
+    names.push(...cutsceneActorNames());
     return names;
   }
 

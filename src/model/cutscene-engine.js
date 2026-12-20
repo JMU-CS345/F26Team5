@@ -471,11 +471,15 @@ function commitCutscene(run, result) {
   return true;
 }
 
-// { gold: n } adds gold; { item: "CatalogId", quantity: n } adds an item to the bag.
+// { gold: n } adds gold; { item: "CatalogId", quantity: n } adds an item to the bag;
+// { legendary: "emberbrand" } adds that legendary weapon.
 function grantCutsceneItem(run, effect) {
   const inventory = run.player.inventory;
   if (effect.gold > 0) {
     inventory.add(new Gold(), effect.gold);
+  }
+  if (typeof effect.legendary === "string") {
+    inventory.add(createLegendary(effect.legendary), 1);
   }
   if (typeof effect.item === "string") {
     const item = createCatalogItem(effect.item);
@@ -498,6 +502,20 @@ function findCutsceneProblems(script) {
   }
   checkCutsceneSteps(script.steps, script.id, problems);
   return problems;
+}
+
+// Every name a scene uses as an actor or speaker, so a spec can see that each has art.
+function cutsceneActorNames(table = CUTSCENES) {
+  const names = new Set();
+  const walk = (steps) => {
+    for (const step of steps || []) {
+      if (typeof step.actor === "string") names.add(step.actor);
+      if (step.type === "dialogue" && typeof step.speaker === "string") names.add(step.speaker);
+      if (step.type === "branch") { walk(step.then); walk(step.else); }
+    }
+  };
+  for (const script of Object.values(table)) walk(script.steps);
+  return names;
 }
 
 function cutsceneActorKnown(name) {
@@ -524,8 +542,11 @@ function checkCutsceneSteps(steps, id, problems) {
       problems.push(at + " has bad flag " + String(step.flag));
     }
     if (step.type === "grantItem") {
-      if (!(step.gold > 0) && typeof step.item !== "string") {
+      if (!(step.gold > 0) && typeof step.item !== "string" && typeof step.legendary !== "string") {
         problems.push(at + " needs gold or an item");
+      } else if (typeof step.legendary === "string" && typeof LEGENDARIES !== "undefined"
+          && !LEGENDARIES.some((l) => l.id === step.legendary)) {
+        problems.push(at + " has unknown legendary " + step.legendary);
       } else if (typeof step.item === "string" && typeof ITEM_CATALOG !== "undefined"
           && !Object.prototype.hasOwnProperty.call(ITEM_CATALOG, step.item)) {
         problems.push(at + " has unknown item " + step.item);

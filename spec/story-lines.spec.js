@@ -1,7 +1,9 @@
 // The Barrow story text: every NPC has art and a home, and every page fits the dialogue box.
 
 describe("STORY_LINES", function () {
-  const KNOWN_FLAGS = ["contract-taken", "contract-balked", "sella-truth", "sella-lie", "mossa-walk"];
+  const KNOWN_FLAGS = ["contract-taken", "contract-balked", "sella-truth", "sella-lie", "mossa-walk",
+    "monastery-open"];
+  const LATER_ACT_NPCS = ["Corvallo"]; // not around in Season 1, so no lines for it
   // Season 1 (the first four stages) has lines for every NPC; later acts fall back to the latest of these.
   const SEASON_ONE_STAGES = STORY_STAGES.slice(0, 4);
   const MAX_PAGE_CHARS = 170;
@@ -44,9 +46,9 @@ describe("STORY_LINES", function () {
 
   const textOf = (page) => (typeof page === "string" ? page : page.text);
 
-  it("covers the six story NPCs", function () {
+  it("covers the six Season 1 story NPCs and Corvallo", function () {
     expect(Object.keys(STORY_LINES).sort()).toEqual(
-      ["Cousinel", "Fench", "Hank", "Mossa", "Pazzik", "Sella"]);
+      ["Corvallo", "Cousinel", "Fench", "Hank", "Mossa", "Pazzik", "Sella"]);
   });
 
   it("gives every NPC art and a place in some template", function () {
@@ -58,7 +60,7 @@ describe("STORY_LINES", function () {
   });
 
   it("has first lines for every NPC in every stage", function () {
-    for (const name of Object.keys(STORY_LINES)) {
+    for (const name of Object.keys(STORY_LINES).filter((n) => !LATER_ACT_NPCS.includes(n))) {
       for (const stage of SEASON_ONE_STAGES) {
         const entry = STORY_LINES[name][stage];
         expect(entry).withContext(name + "/" + stage).toBeDefined();
@@ -128,7 +130,7 @@ describe("STORY_LINES", function () {
   });
 
   it("gives every NPC a stage's pages through the resolver", function () {
-    for (const name of Object.keys(STORY_LINES)) {
+    for (const name of Object.keys(STORY_LINES).filter((n) => !LATER_ACT_NPCS.includes(n))) {
       for (const stage of SEASON_ONE_STAGES) {
         const pages = pickStoryDialogue(STORY_LINES[name][stage], new Set(), stage, name);
         expect(Array.isArray(pages) && pages.length > 0).withContext(name + "/" + stage).toBe(true);
