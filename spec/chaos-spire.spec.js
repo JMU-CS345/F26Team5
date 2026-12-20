@@ -169,10 +169,10 @@ describe("Chaos Spire", function () {
     expect(loaded.storyProgress.spire).toEqual({ 1: 3 });
   });
 
-  it("can be opened from the debug menu", function () {
+  it("can be opened from the debug menu's Unlock all", function () {
     const run = makeRun(false);
     const entry = buildDebugCategories().flatMap((c) => c.entries)
-      .find((e) => e.label === "Mark main run cleared");
+      .find((e) => e.label === "Unlock all");
     entry.run({ run });
     expect(run.enterSpire(1)).toBe(true);
   });

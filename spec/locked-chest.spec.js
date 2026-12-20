@@ -650,7 +650,7 @@ describe("a dungeon's locked chests and keys", function () {
   });
 });
 
-describe("the debug menu's keys and locked chests", function () {
+describe("the debug menu's keys", function () {
   function entry(categoryName, label) {
     const menu = new DebugMenu();
     return menu.categories.find((c) => c.name === categoryName).entries.find((e) => e.label === label);
@@ -662,17 +662,6 @@ describe("the debug menu's keys and locked chests", function () {
       const ctx = { run, dialogue: new DialogueBox() };
       expect(entry("Items", LOCK_TYPES[color].keyName).run(ctx)).toContain("Gave");
       expect(hasKey(run.player.inventory, color)).toBe(true);
-    }
-  });
-
-  it("stands a locked chest of each color near the player", function () {
-    for (const color of LOCK_COLORS) {
-      const run = lockedRun();
-      run.player.pos.set(300, 200);
-      const ctx = { run, dialogue: new DialogueBox() };
-      entry("Player & Room", "Spawn " + LOCK_TYPES[color].name + " locked chest").run(ctx);
-      expect(run.room.chests.length).toBe(1);
-      expect(run.room.chests[0].lockColor).toBe(color);
     }
   });
 });
