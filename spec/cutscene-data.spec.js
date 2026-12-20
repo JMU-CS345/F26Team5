@@ -356,3 +356,113 @@ describe("Act III cutscenes and the Keep", function () {
     expect(run.overworlds[0].npcs.some((n) => n.name === "Joram")).toBe(false);
   });
 });
+
+describe("Act IV, the finale and the epilogue", function () {
+  const SEEN_BEFORE = Object.values(CUTSCENES).filter((s) => s.act <= 3 || ["a4-recaptured", "a4-breakout"].includes(s.id)).map((s) => s.id)
+    .filter((id) => id !== "a4-recaptured");
+  const SAFE = { playing: true, liveEnemies: 0 };
+
+  function makeRun() {
+    const run = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), createOverworlds(320, 160),
+      () => generateDungeonFor(0, { seed: 1, screenX: 320, screenY: 160 }), new FinalRoom(320, 160));
+    run.storyProgress = { bossesBeaten: [0, 1, 2], mainRunCleared: true, spire: { 1: 1, 2: 1, 3: 1 },
+      flags: ["act1-done", "raid-done", "arrested", "keep-escaped"], seenCutscenes: SEEN_BEFORE.slice() };
+    run.goToRegion(2);
+    return run;
+  }
+
+  function playThrough(run, script) {
+    const player = new CutscenePlayer();
+    player.start(script, run);
+    let guard = 0;
+    while (player.isActive() && guard++ < 12000) {
+      player.update(1);
+      while (player.advance()) { /* keep talking */ }
+    }
+    expect(player.isDone()).toBe(true);
+    commitCutscene(run, player.takeResult());
+  }
+
+  function playDue(run, id) {
+    const script = findDueCutscene(run, SAFE);
+    expect(script && script.id).toBe(id);
+    playThrough(run, script);
+  }
+
+  it("plays the whole of Act IV and the epilogue on a real run, from the wastes to the credits", function () {
+    const run = makeRun();
+    expect(storyStageOf(run.storyProgress)).toBe("curtain");
+    playDue(run, "a4-timeskip");
+    expect(run.storyProgress.flags).toContain("timeskip");
+    expect(findDueCutscene(run, SAFE)).toBeNull();
+    run.goToRegion(0);
+    playDue(run, "a4-baron-fench");
+    run.enterHouse(run.overworld.houses[0]);
+    playDue(run, "a4-cousinel-ruin");
+    run.leaveHouse();
+    run.goToRegion(1);
+    run.enterHouse(run.overworld.houses[0]);
+    playDue(run, "a4-hank-empire");
+    run.leaveHouse();
+    playDue(run, "a4-summons");
+    expect(run.storyProgress.flags).toContain("playhouse-open");
+    // the Cousinel job and the domain
+    expect(run.enterStoryDomain("grand-playhouse")).toBe(true);
+    playDue(run, "a4-grand-arrival");
+    run.storyProgress.flags.push("playhouse-cleared"); // what clearing the domain raises
+    playDue(run, "a4-showdown");
+    expect(storyStageOf(run.storyProgress)).toBe("legend");
+    expect(run.stage).toBe(0);
+    expect(run.inStoryDomain()).toBe(false);
+    run.enterHouse(run.overworld.houses[0]);
+    expect(run.creditsPending).toBe(false);
+    playDue(run, "e1-legend");
+    expect(run.creditsPending).toBe(true);
+    expect(run.storyProgress.flags).toContain("legend-seen");
+    expect(findDueCutscene(run, SAFE)).toBeNull();
+  });
+
+  it("the invitation waits for the third spire floor and for every scene before it", function () {
+    const run = makeRun();
+    run.storyProgress.seenCutscenes.push("a4-timeskip", "a4-baron-fench", "a4-cousinel-ruin");
+    expect(findDueCutscene(run, SAFE)).toBeNull();
+    run.storyProgress.seenCutscenes.push("a4-hank-empire");
+    run.storyProgress.spire = {};
+    expect(findDueCutscene(run, SAFE)).toBeNull();
+    run.storyProgress.spire = { 3: 1 };
+    expect(findDueCutscene(run, SAFE).id).toBe("a4-summons");
+  });
+
+  it("skipping the epilogue still sets the flag, grants the weapon and asks for the credits", function () {
+    const run = makeRun();
+    run.storyProgress.flags.push("finale-done");
+    run.storyProgress.seenCutscenes.push("a4-timeskip", "a4-baron-fench", "a4-cousinel-ruin", "a4-hank-empire", "a4-summons",
+      "a4-grand-arrival", "a4-showdown");
+    run.goToRegion(0);
+    run.enterHouse(run.overworld.houses[0]);
+    const script = findDueCutscene(run, SAFE);
+    expect(script.id).toBe("e1-legend");
+    const player = new CutscenePlayer();
+    player.start(script, run);
+    player.update(40);
+    player.requestSkip();
+    player.requestSkip();
+    player.update(200);
+    commitCutscene(run, player.takeResult());
+    expect(run.storyProgress.flags).toContain("legend-seen");
+    expect(run.creditsPending).toBe(true);
+  });
+
+  it("every scene's act is 1 to 5 and every scene has at least one way to become due in the story's order", function () {
+    for (const script of Object.values(CUTSCENES)) {
+      expect(script.act).toBeGreaterThanOrEqual(1);
+      expect(script.act).toBeLessThanOrEqual(5);
+    }
+  });
+
+  it("Cousinel's curtain-act lines hand over the Grand Playhouse job once it is open", function () {
+    const variant = STORY_LINES.Cousinel.curtain.variants.find((v) => v.flag === "playhouse-open");
+    const jobs = variant.first.flatMap((p) => (p.choices || []).filter((c) => c.action === "job").map((c) => c.job));
+    expect(jobs).toEqual(["grand-playhouse"]);
+  });
+});

@@ -96,6 +96,7 @@ class Run {
     this.autosavePending = false; // set when something worth keeping happens; the sketch saves
     this.openedChests = []; // chests the save says are opened, by name (see lastingRooms)
     this.takenKeys = []; // keys picked up off dungeon floors, by name, so a load does not remake them
+    this.creditsPending = false; // a cutscene asked for the credits (cutscene-engine.js)
     this.completionPending = false; // the main run was just cleared and its screen is still to show
     this.spire = null; // the Chaos Spire climb in progress (chaos-spire.js)
     this.enterRoom(this.overworld || dungeon.start);

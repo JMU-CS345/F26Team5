@@ -39,6 +39,24 @@ const STORY_LINES = Object.freeze({
     }
   },
   Fench: {
+    curtain: {
+      first: [
+        "Guild-Baron Fench, if you please. The Guild is clean now, because I cleaned it. With my hands. Mostly metaphorically.",
+        "Honest coin, Barrow. That's the future. I'm told it's very heavy. I'm having a servant carry mine."
+      ],
+      repeat: [
+        "I'm a new man. A better man. A man with a larger hat."
+      ]
+    },
+    legend: {
+      first: [
+        "Did you see the play? I was in it! I was the wise old friend. They gave me the good lines.",
+        "I have never, in my life, been so moved by something I made up."
+      ],
+      repeat: [
+        "Ask anyone. I always believed in him. Well. Ask only the right ones."
+      ]
+    },
     reckoning: {
       first: [
         "Everything is fine. I want that on record. Everything is fine, and I was nowhere near any of it.",
@@ -154,6 +172,50 @@ const STORY_LINES = Object.freeze({
   },
 
   Cousinel: {
+    curtain: {
+      first: [
+        "The Playhouse is boarded up for the winter, and for the scandal. I am writing a confession play. I play all the parts.",
+        "They say a baron has taken the Grand Playhouse for opening night. He asked for you by name. I fear it is not a compliment."
+      ],
+      repeat: [
+        "Write what you know, they said. I know too much. The first draft is eleven hours."
+      ],
+      variants: [
+        {
+          flag: "playhouse-open",
+          first: [
+            "The baron's invitation has a gilt edge. I can smell the ambition from here. It smells like a new hat.",
+            {
+              id: "ask",
+              text: "The Grand Playhouse will open its doors to you. They will not be pleasant doors. Shall I send word?",
+              choices: [
+                { label: "Go to the Playhouse.", action: "job", job: "grand-playhouse" },
+                { label: "Not yet.", action: "end" }
+              ]
+            }
+          ],
+          repeat: [
+            {
+              id: "ask",
+              text: "The doors of the Grand Playhouse are still open. A baron's patience is a thin and thinning thing.",
+              choices: [
+                { label: "Go to the Playhouse.", action: "job", job: "grand-playhouse" },
+                { label: "Not yet.", action: "end" }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    legend: {
+      first: [
+        "Do you know, they made you tall? In the play, you are tall. I am quite put out. I was always the tall one.",
+        "It was a triumph. Nobody asked a single question. That is the best kind of review."
+      ],
+      repeat: [
+        "The seats are full every night. They weep at the part with the tray."
+      ]
+    },
     reckoning: {
       first: [
         "Sella's play, The Ashwife, is an experience. Do not sit near the front. There is fire. Also feelings.",
@@ -234,6 +296,24 @@ const STORY_LINES = Object.freeze({
   },
 
   Sella: {
+    curtain: {
+      first: [
+        "Clem. Kestrel. Whatever we are this week. I used to think a quiet life would be a punishment. It is, a little.",
+        "The goat is called Pazzik. I wanted you to know. He is also a coward."
+      ],
+      repeat: [
+        "If we ever go back, can we take the goat? He's very loyal. He's also eaten a bit of the set."
+      ]
+    },
+    legend: {
+      first: [
+        "They put me in the play, too. I get one line. It's 'Barrow?' I've said it forty times. It's the best thing I've ever done.",
+        "Nobody remembers what really happened. I find that very funny, and very sad, and I'm going to use it."
+      ],
+      repeat: [
+        "Come to the show. You are a hero in it. It is the only thing I will ever envy you."
+      ]
+    },
     reckoning: {
       first: [
         "The Ashwife is going to change everything. Or burn it down. Both are acceptable reviews.",
@@ -327,6 +407,15 @@ const STORY_LINES = Object.freeze({
   },
 
   Hank: {
+    curtain: {
+      first: [
+        "The clan's gone. The Monastery's a gift shop. I have forty fruit baskets and nobody to give them to.",
+        "I'm so sorry for everything. Also: would you like a fruit basket? Please say yes."
+      ],
+      repeat: [
+        "I'm fine. I'm very fine. Do you know a man who needs forty fruit baskets?"
+      ]
+    },
     reckoning: {
       first: [
         "So the clan and the Monastery are at war. It's mostly paperwork and a little arson.",

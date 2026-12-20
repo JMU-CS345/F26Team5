@@ -574,5 +574,221 @@ const CUTSCENES = Object.freeze({
       { type: "tint", color: [0, 0, 0], alpha: 0, frames: 40 },
       { type: "wait", frames: 20 }
     ]
+  },
+
+  // ---- Act IV: the Final Curtain (stage "curtain") ----
+
+  // Winters later, in the outer wastes. Two false names and a kettle.
+  "a4-timeskip": {
+    id: "a4-timeskip",
+    act: 4,
+    trigger: { stage: "curtain", flagsNone: ["timeskip"], place: { kind: "overworld", region: 2 } },
+    steps: [
+      { type: "tint", color: [30, 30, 40], alpha: 140, frames: 20 },
+      { type: "title", text: "SOME WINTERS LATER", frames: 170 },
+      { type: "tint", color: [200, 200, 215], alpha: 30, frames: 40 },
+      { type: "moveActor", actor: "Sella", from: { dx: -8, dy: -2 }, to: { dx: -2, dy: -1 }, frames: 90 },
+      {
+        type: "dialogue",
+        speaker: "Sella",
+        pages: [
+          "Clem. The kettle. You are staring at the door again.",
+          "Nobody is coming. We have a cabin, a goat and two false names. It is the most boring thing I have ever done, and I hate how much I like it.",
+          "Kestrel is a ridiculous name, by the way. Whose idea was Kestrel? Oh. Mine."
+        ]
+      },
+      { type: "moveActor", actor: "Sella", to: { dx: -9, dy: -2 }, frames: 80 },
+      { type: "setFlag", flag: "timeskip" },
+      { type: "tint", color: [200, 200, 215], alpha: 0, frames: 30 }
+    ]
+  },
+
+  // The baron's speech, to a street that is not listening.
+  "a4-baron-fench": {
+    id: "a4-baron-fench",
+    act: 4,
+    trigger: { stage: "curtain", seenAll: ["a4-timeskip"], place: { kind: "overworld", region: 0 } },
+    steps: [
+      { type: "tint", color: [60, 45, 15], alpha: 40, frames: 30 },
+      { type: "cameraPan", to: { col: 46, row: 58 }, frames: 90 },
+      { type: "emote", actor: "Fench", glyph: "!", frames: 50 },
+      {
+        type: "dialogue",
+        speaker: "Fench",
+        pages: [
+          "Citizens! Honest coin! I stand before you a humble baron of the new Guild, a man cleansed by the scandal that ruined better men!",
+          "Some of you remember me as a pebble. I am now a boulder with a pension. Applause is optional. It will be noted."
+        ]
+      },
+      { type: "cameraPan", to: "player", frames: 60 },
+      { type: "tint", color: [60, 45, 15], alpha: 0, frames: 20 }
+    ]
+  },
+
+  // Hank's empire, in the room where it began.
+  "a4-hank-empire": {
+    id: "a4-hank-empire",
+    act: 4,
+    trigger: { stage: "curtain", place: { kind: "house", region: 1, house: "1" } },
+    steps: [
+      { type: "tint", color: [40, 30, 20], alpha: 60, frames: 30 },
+      { type: "cameraPan", to: { col: 6, row: 5 }, frames: 60 },
+      { type: "moveActor", actor: "Hank", from: { col: 6, row: 9 }, to: { col: 6, row: 5 }, frames: 90 },
+      { type: "emote", actor: "Hank", glyph: "...", frames: 60 },
+      {
+        type: "dialogue",
+        speaker: "Hank",
+        pages: [
+          "It's gone. The clan, the Monastery, the Reorganization. All of it. I have forty fruit baskets and no one to give them to.",
+          "I'm so sorry about everything. I mean it. Also, please: would you like a fruit basket? Please say yes."
+        ]
+      },
+      { type: "cameraPan", to: "player", frames: 50 },
+      { type: "tint", color: [40, 30, 20], alpha: 0, frames: 20 }
+    ]
+  },
+
+  // The Playhouse, boarded for the winter.
+  "a4-cousinel-ruin": {
+    id: "a4-cousinel-ruin",
+    act: 4,
+    trigger: { stage: "curtain", place: { kind: "house", region: 0, house: "1" } },
+    steps: [
+      { type: "tint", color: [25, 25, 35], alpha: 80, frames: 30 },
+      { type: "cameraPan", to: { col: 8, row: 4 }, frames: 70 },
+      { type: "emote", actor: "Cousinel", glyph: "...", frames: 60 },
+      {
+        type: "dialogue",
+        speaker: "Cousinel",
+        pages: [
+          "The Playhouse is boarded up for the winter, and for the scandal. I am writing a confession play. I play all the parts.",
+          "A baron has taken the Grand Playhouse for opening night. He asked for you by name. I fear it is not a compliment."
+        ]
+      },
+      { type: "cameraPan", to: "player", frames: 50 },
+      { type: "tint", color: [25, 25, 35], alpha: 0, frames: 20 }
+    ]
+  },
+
+  // The invitation arrives once everyone has been seen, and the third Spire floor is done.
+  "a4-summons": {
+    id: "a4-summons",
+    act: 4,
+    trigger: {
+      stage: "curtain",
+      seenAll: ["a4-baron-fench", "a4-hank-empire", "a4-cousinel-ruin"],
+      flagsNone: ["playhouse-open"],
+      spire: STORY_SPIRE_GATE.curtain,
+      place: { kind: "overworld" }
+    },
+    steps: [
+      { type: "tint", color: [60, 45, 20], alpha: 40, frames: 20 },
+      { type: "moveActor", actor: "Cousinel", from: { dx: 9, dy: 0 }, to: { dx: 3, dy: 0 }, frames: 90 },
+      {
+        type: "dialogue",
+        speaker: "Cousinel",
+        pages: [
+          "A letter, Barrow. Gilt edge. It smells like ambition and a new hat. The baron expects you at the Grand Playhouse.",
+          "Come to the Playhouse when you are ready, and I will open the way. Do wear something dark. It is that kind of night."
+        ]
+      },
+      { type: "moveActor", actor: "Cousinel", to: { dx: 12, dy: 0 }, frames: 70 },
+      { type: "setFlag", flag: "playhouse-open" },
+      { type: "tint", color: [60, 45, 20], alpha: 0, frames: 20 }
+    ]
+  },
+
+  // The Grand Playhouse, before the waves: the baron in the royal box.
+  "a4-grand-arrival": {
+    id: "a4-grand-arrival",
+    act: 4,
+    trigger: { flagsNone: ["playhouse-cleared"], place: { kind: "domain", domain: "grand-playhouse" } },
+    steps: [
+      { type: "tint", color: [70, 20, 30], alpha: 70, frames: 30 },
+      { type: "moveActor", actor: "Fench", from: { dx: 4, dy: -9 }, to: { dx: 2, dy: -5 }, frames: 90 },
+      { type: "emote", actor: "Fench", glyph: "!", frames: 40 },
+      {
+        type: "dialogue",
+        speaker: "Fench",
+        pages: [
+          "Barrow! My oldest friend, my newest nemesis. The house is full and the critics are very kind. Do try not to ruin it.",
+          "Tonight, justice. Tonight, honest coin. Tonight, an ending, and I would so like to be on the right side of it."
+        ]
+      },
+      { type: "moveActor", actor: "Fench", to: { dx: 4, dy: -12 }, frames: 70 },
+      { type: "tint", color: [70, 20, 30], alpha: 0, frames: 20 }
+    ]
+  },
+
+  // The Grand Playhouse is quiet. Someone says his name.
+  "a4-showdown": {
+    id: "a4-showdown",
+    act: 4,
+    trigger: { flagsAll: ["playhouse-cleared"], flagsNone: ["finale-done"], place: { kind: "domain", domain: "grand-playhouse" } },
+    steps: [
+      { type: "tint", color: [0, 0, 0], alpha: 255, frames: 40 },
+      { type: "wait", frames: 90 },
+      { type: "moveActor", actor: "Sella", from: { dx: -6, dy: 4 }, to: { dx: -2, dy: 1 }, frames: 80 },
+      {
+        type: "dialogue",
+        speaker: "Sella",
+        pages: ["Barrow?"]
+      },
+      { type: "setFlag", flag: "finale-done" },
+      { type: "teleport", region: 0 },
+      { type: "tint", color: [0, 0, 0], alpha: 0, frames: 60 },
+      { type: "wait", frames: 20 }
+    ]
+  },
+
+  // The Legend of Barrow: a play in which he is tall, kind and never hid a thing.
+  "e1-legend": {
+    id: "e1-legend",
+    act: 5,
+    trigger: { stage: "legend", flagsNone: ["legend-seen"], place: { kind: "house", region: 0, house: "1" } },
+    steps: [
+      { type: "tint", color: [90, 60, 20], alpha: 50, frames: 30 },
+      { type: "flash", frames: 20 },
+      { type: "title", text: "THE LEGEND OF BARROW", frames: 170 },
+      { type: "cameraPan", to: { col: 8, row: 4 }, frames: 60 },
+      { type: "emote", actor: "Cousinel", glyph: "!", frames: 50 },
+      {
+        type: "dialogue",
+        speaker: "Cousinel",
+        pages: [
+          "Gather, gather! Tonight, the true story of Barrow, a noble hero who saved Thornvale from a great and terrible wickedness!",
+          "He loved his town. He loved a kind captain. He loved his friends, who were many, and who all, for the record, loved him."
+        ]
+      },
+      { type: "cameraPan", to: { col: 3, row: 6 }, frames: 50 },
+      { type: "emote", actor: "Sella", glyph: "<3", frames: 50 },
+      {
+        type: "dialogue",
+        speaker: "Sella",
+        pages: [
+          "In the play he is tall. He never once hid anything under a napkin. They save that for the second act."
+        ]
+      },
+      { type: "moveActor", actor: "Fench", from: { dx: 7, dy: 2 }, to: { dx: 3, dy: 0 }, frames: 80 },
+      {
+        type: "dialogue",
+        speaker: "Fench",
+        pages: ["I was his dearest friend, and a pillar of the Guild. I am played by a handsome man. It is the great honor of my life."]
+      },
+      { type: "moveActor", actor: "Fench", to: { dx: 9, dy: 2 }, frames: 60 },
+      { type: "cameraPan", to: { col: 8, row: 4 }, frames: 50 },
+      {
+        type: "dialogue",
+        speaker: "Cousinel",
+        pages: [
+          "And the audience wept, and rose, and applauded, and went home to sleep soundly. Which, if you think about it, is the saddest part."
+        ]
+      },
+      { type: "tint", color: [0, 0, 0], alpha: 255, frames: 60 },
+      { type: "title", text: "THE END", frames: 150 },
+      { type: "setFlag", flag: "legend-seen" },
+      { type: "grantItem", legendary: "gravemaul" },
+      { type: "credits" }
+    ]
   }
 });

@@ -802,6 +802,12 @@ function updateCutscene() {
   run.refreshNpcPresence(); // the scene may have ended an act
   resumeInputBlocked = true; // keys held through the scene do not act
   autosave();
+  if (run.creditsPending) {
+    run.creditsPending = false;
+    showTitleMenu(); // so the title is ready, with Continue, when the credits close
+    game.showCreditsFromRun();
+    return;
+  }
   if (result.next && CUTSCENES[result.next]) {
     activeCutscene.start(CUTSCENES[result.next], run, { preview: result.preview });
   }

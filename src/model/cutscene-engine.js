@@ -16,9 +16,9 @@
 
 const CUTSCENE_STEP_TYPES = Object.freeze([
   "cameraPan", "moveActor", "setPose", "dialogue", "emote", "flash", "shake", "tint", "wait", "sfx",
-  "title", "setFlag", "grantItem", "enterDomain", "teleport", "branch"
+  "title", "setFlag", "grantItem", "enterDomain", "teleport", "credits", "branch"
 ]);
-const CUTSCENE_EFFECT_TYPES = Object.freeze(["setFlag", "grantItem", "enterDomain", "teleport"]);
+const CUTSCENE_EFFECT_TYPES = Object.freeze(["setFlag", "grantItem", "enterDomain", "teleport", "credits"]);
 const CUTSCENE_BAR_FRAMES = 20; // the bars slide in and out over this many frames
 const CUTSCENE_SKIP_WINDOW = 120; // frames the second Esc has to come in
 const CUTSCENE_PAGE_LIMIT = 170; // the same budget as the story's dialogue (story-lines.js)
@@ -332,7 +332,8 @@ class CutscenePlayer {
         break;
       case "grantItem":
       case "enterDomain":
-      case "teleport": {
+      case "teleport":
+      case "credits": {
         const { type, ...rest } = step;
         this.effects.push({ type, ...rest });
         break;
@@ -464,6 +465,8 @@ function commitCutscene(run, result) {
       run.enterStoryDomain(effect.domain);
     } else if (effect.type === "teleport" && typeof run.teleportTo === "function") {
       run.teleportTo(effect);
+    } else if (effect.type === "credits") {
+      run.creditsPending = true; // the sketch rolls the credits once the scene is over
     }
   }
   if (!result.repeatable) addSeenCutscene(progress, result.id);
