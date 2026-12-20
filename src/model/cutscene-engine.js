@@ -216,6 +216,7 @@ class CutscenePlayer {
       effects: this.effects.slice(),
       seen: !this.preview,
       repeatable: this.script.repeatable === true,
+      next: this.script.next || null,
       preview: this.preview
     };
   }

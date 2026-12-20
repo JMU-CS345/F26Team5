@@ -24,6 +24,7 @@ let inventorySelection = null;
 let inventoryInfoLines = [];
 let resumeInputBlocked = false;
 let activeDialogue;
+let activeCutscene; // the cutscene playing, if any (model/cutscene-engine.js)
 let activeTraining; // the training screen, open while the player is buying levels from a trainer (model/training-menu.js)
 let activeShop; // the shop screen, open while the player is buying from a shopkeeper (model/shop-menu.js)
 const debugMenu = new DebugMenu(); // F4 or ` (controller/debug-menu.js)
@@ -152,6 +153,7 @@ function resetRunScreens() {
   activeDialogue.close();
   activeShop.close();
   activeTraining.close();
+  activeCutscene.reset();
 }
 
 // Makes the title menu. Continue is greyed out unless there is a save to load, so this runs each
@@ -552,6 +554,7 @@ async function setup() {
   game.profile = loadProfile(getBrowserStorage()); // what the last visit left: experience and levels
   game.profile.onChange = saveCurrentProfile;
   activeDialogue = new DialogueBox();
+  activeCutscene = new CutscenePlayer();
   activeShop = new ShopMenu();
   activeTraining = new TrainingMenu();
   settings = loadSettings(getBrowserStorage());
@@ -687,8 +690,11 @@ function draw() {
   // stops the whole room.
   const inputBlocked = heldInputBlocked || debugMenu.open;
   const none = new p5.Vector(0, 0);
-  const halted = activeDialogue.isActive() || activeShop.isActive() || activeTraining.isActive();
+  startDueCutscene();
+  const halted = activeDialogue.isActive() || activeShop.isActive() || activeTraining.isActive()
+    || activeCutscene.isActive();
   activeDialogue.update(); // the typewriter runs while the world is halted
+  updateCutscene();
   const facing = run.player.facingVector();
   let dead = [];
   // A melee hit freezes the world for a few frames.
@@ -751,9 +757,66 @@ function draw() {
   }
 }
 
-// Points the camera at the player. An area smaller than the zoomed view is centered instead.
+// Starts the first cutscene that is due, if the moment is a safe one (model/cutscene-triggers.js).
+function startDueCutscene() {
+  const state = {
+    playing: game.isPlaying(),
+    dialogue: activeDialogue.isActive(),
+    shop: activeShop.isActive(),
+    training: activeTraining.isActive(),
+    menuOpen: game.isMenuOpen(),
+    debugOpen: debugMenu.open,
+    cutscene: activeCutscene.isActive(),
+    dead: run.player.isDead(),
+    wiped: run.isWiped(),
+    liveEnemies: run.room.enemies.filter((e) => !e.isDead()).length
+  };
+  const script = findDueCutscene(run, state);
+  if (script) {
+    activeCutscene.start(script, run);
+  }
+}
+
+// Runs the cutscene on a frame. When one ends, its effects and seen marker are committed together,
+// the player gets control back, and a scene it chains to starts.
+function updateCutscene() {
+  if (!activeCutscene.isActive()) {
+    return;
+  }
+  activeCutscene.update();
+  for (const name of activeCutscene.takeSounds()) {
+    gameAudio.playSfx(name);
+  }
+  const result = activeCutscene.takeResult();
+  if (!result) {
+    return;
+  }
+  commitCutscene(run, result);
+  resumeInputBlocked = true; // keys held through the scene do not act
+  autosave();
+  if (result.next && CUTSCENES[result.next]) {
+    activeCutscene.start(CUTSCENES[result.next], run, { preview: result.preview });
+  }
+}
+
+// A key or click during a cutscene: advance the dialogue, ask to skip, or move the choice.
+function handleCutsceneAction(act) {
+  if (act === "advance") {
+    activeCutscene.advance();
+  } else if (act === "skip") {
+    activeCutscene.requestSkip();
+  } else if (act === "choiceUp") {
+    activeCutscene.moveChoice(-1);
+  } else if (act === "choiceDown") {
+    activeCutscene.moveChoice(1);
+  }
+}
+
+// Points the camera at the player, or where a cutscene has panned it. An area smaller than the
+// zoomed view is centered instead.
 function updateCamera() {
-  const center = run.player.getCenter();
+  const panned = activeCutscene.isActive() ? activeCutscene.view().camera : null;
+  const center = panned || run.player.getCenter();
   camera.follow(center.x, center.y, run.room);
 }
 
@@ -849,6 +912,11 @@ function drawRunWorld(run, advanceDeathFades) {
     drawEffects(run.effects.list);
   }
   drawLighting(run);
+  if (activeCutscene.isActive()) {
+    const view = activeCutscene.view();
+    drawCutsceneActors(view);
+    drawCutsceneWorldFx(view);
+  }
   for (const area of run.abilityAreas) {
     drawAbilityOverhead(area); // what falls on them, over the dark
   }
@@ -880,6 +948,19 @@ function playerScreenBox(player) {
 
 // Draws the HUD, which stays fixed on the screen however the camera moves.
 function drawRunHud(run) {
+  // A cutscene hides the whole HUD (it knows nothing of the HUD's layout) and draws its own bars,
+  // plate and dialogue box.
+  if (activeCutscene.isActive()) {
+    const view = activeCutscene.view();
+    push();
+    scale(WORLD_ZOOM);
+    const inset = CUTSCENE_LAYOUT.barHeight * (CANVAS_HEIGHT / WORLD_ZOOM) / CUTSCENE_LAYOUT.refHeight;
+    drawDialogueBox(view.dialogue, 0, 0, CANVAS_WIDTH / WORLD_ZOOM, CANVAS_HEIGHT / WORLD_ZOOM,
+      bindings.getKeyName("interact"), inset);
+    pop();
+    drawCutsceneOverlay(view, { skip: bindings.getKeyName("pause"), zoom: WORLD_ZOOM });
+    return;
+  }
   const { player, room } = run;
   drawPartyList(player, MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)));
   drawHealthBar(player);
@@ -1054,6 +1135,15 @@ function keyPressed() {
     return false; // Space would scroll the page
   }
   const action = bindings.getAction(keyCode);
+  if (game.isPlaying() && activeCutscene.isActive()) {
+    // Tab still opens the menu (the scene waits behind it); every other key is the cutscene's.
+    if (action === "menu") {
+      openGameMenu("inventory");
+    } else {
+      handleCutsceneAction(getCutsceneAction(action, keyCode));
+    }
+    return false; // Space and the arrows would scroll the page
+  }
   if (game.isPlaying() && activeDialogue.isActive() && !run.player.isDead()) {
     handleDialogueKey(action, keyCode);
     return false; // Space and the arrows would scroll the page
@@ -1205,7 +1295,12 @@ function handleDebugMenuKey(key, keyCode) {
   } else if (action.type === "tab") {
     debugMenu.moveTab(action.step);
   } else if (action.type === "activate") {
-    debugMenu.activate({ run, dialogue: activeDialogue });
+    debugMenu.activate({
+      run,
+      dialogue: activeDialogue,
+      cutscene: activeCutscene,
+      closeMenu: () => { debugMenu.close(); resumeInputBlocked = true; }
+    });
   } else {
     debugMenu.close();
     resumeInputBlocked = true;
@@ -1215,6 +1310,11 @@ function handleDebugMenuKey(key, keyCode) {
 function mousePressed() {
   if (game.isEditor()) {
     editorMousePressed();
+    return false;
+  }
+  if (game.isPlaying() && activeCutscene.isActive()) {
+    // The HUD is hidden, so a click only moves the scene on.
+    handleCutsceneAction(getCutsceneAction(null, 0, mouseButton === LEFT ? "left" : null));
     return false;
   }
   const trading = activeShop.isActive() || activeTraining.isActive();

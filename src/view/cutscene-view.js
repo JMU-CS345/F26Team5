@@ -76,10 +76,23 @@ function drawCutsceneOverlay(view, keyNames = {}) {
   }
 
   if (view.speaker && view.dialogue && view.dialogue.isActive()) {
-    const boxWidth = Math.min(DIALOGUE_BOX.maxWidth, Math.max(0, width - 2 * DIALOGUE_BOX.sideMargin));
+    // The dialogue box is drawn at the world zoom (keyNames.zoom, 1 if it is not), lifted clear of
+    // the bottom bar; the plate sits just above its top left corner, wherever its text wraps to.
+    const zoom = keyNames.zoom || 1;
+    const viewW = width / zoom;
+    const viewH = height / zoom;
+    push();
+    textSize(DIALOGUE_BOX.textSize);
+    textStyle(NORMAL);
+    const textMax = Math.min(DIALOGUE_BOX.maxWidth, Math.max(0, viewW - 2 * DIALOGUE_BOX.sideMargin))
+      - DIALOGUE_BOX.padding * 2;
+    const lines = wrapDialogueText(view.dialogue.getCurrentText(), textMax, (s) => textWidth(s));
+    pop();
+    const box = dialogueBoxRect(lines.length, viewW, viewH, view.dialogue.getChoiceCount(),
+      L.barHeight * viewH / L.refHeight);
     const plate = {
-      x: Math.max(8, (width - boxWidth) / 2 - L.plateSize - L.plateMargin),
-      y: height - bars.bottom.h - L.plateSize - L.plateMargin,
+      x: box.x * zoom,
+      y: box.y * zoom - L.plateSize - L.plateMargin / 2,
       w: L.plateSize,
       h: L.plateSize
     };
@@ -94,6 +107,29 @@ function drawCutsceneOverlay(view, keyNames = {}) {
     textAlign(RIGHT, CENTER);
     text(view.skipPrompt ? key + " again to skip" : "[" + key + "] Skip",
       width - L.skipHint.marginX, L.skipHint.centerY * (height / L.refHeight));
+  }
+  pop();
+}
+
+// Emote bubbles over the actors, in world coordinates (call it inside the world's transform).
+function drawCutsceneActors(view) {
+  if (!view) {
+    return;
+  }
+  push();
+  textSize(10);
+  textStyle(BOLD);
+  textAlign(CENTER, CENTER);
+  noStroke();
+  for (const actor of view.actors) {
+    if (!actor.emote) {
+      continue;
+    }
+    const w = textWidth(actor.emote) + 10;
+    fill(...PALETTE.black, 200);
+    rect(actor.x - w / 2, actor.y - 46, w, 14, 3);
+    fill(...PALETTE.offWhite);
+    text(actor.emote, actor.x, actor.y - 39);
   }
   pop();
 }

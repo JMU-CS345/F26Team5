@@ -286,9 +286,32 @@ function buildDebugCategories() {
     }
   ];
 
+  // One "Play" entry per cutscene, so a new script shows up by itself. A preview applies no
+  // effects and marks nothing seen.
+  const story = [
+    ...Object.keys(CUTSCENES).map((id) => ({
+      label: "Play (preview): " + id,
+      run: (ctx) => {
+        if (!ctx.cutscene || ctx.cutscene.isActive()) return "A cutscene is already playing";
+        ctx.cutscene.start(CUTSCENES[id], ctx.run, { preview: true });
+        if (ctx.closeMenu) ctx.closeMenu();
+        return "Playing " + id + " (preview: nothing is saved)";
+      }
+    })),
+    {
+      label: "Reset seen cutscenes",
+      run: (ctx) => {
+        const count = (ctx.run.storyProgress.seenCutscenes || []).length;
+        ctx.run.storyProgress.seenCutscenes = [];
+        return "Forgot " + count + " seen cutscene" + (count === 1 ? "" : "s");
+      }
+    }
+  ];
+
   return [
     { name: "Enemies", entries: enemies },
     { name: "Items", entries: items },
-    { name: "Player & Room", entries: playerAndRoom }
+    { name: "Player & Room", entries: playerAndRoom },
+    { name: "Story", entries: story }
   ];
 }
