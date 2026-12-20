@@ -1,5 +1,5 @@
 // The game menu (which tab shows, whose gear, the cursor and the slot under the mouse) and the
-// hotbar, with where everything on both of them sits. No p5 drawing calls, so Jasmine can test it.
+// HUD strip and corner buttons, with where everything on both of them sits. No p5 drawing calls, so Jasmine can test it.
 // Load before game.js. The party, stat and item classes it names are only needed once it is called.
 
 const MENU_TABS = Object.freeze([
@@ -13,9 +13,62 @@ const MENU_TABS = Object.freeze([
 const MENU_PANEL = Object.freeze({ x: 140, y: 40, w: 1000, h: 640 });
 const MENU_TAB_BOX = Object.freeze({ y: 56, w: 200, h: 46, gap: 8 });
 const SYSTEM_ROW = Object.freeze({ y: 230, w: 360, h: 48, gap: 12 });
-const MENU_BUTTON = Object.freeze({ x: 1150, y: 650, w: 116, h: 50 });
-const HOTBAR = Object.freeze({ x: 305, y: 636, w: 670, h: 76 });
 const TOOLTIP = Object.freeze({ w: 290, line: 19, padding: 10 });
+
+// The new in-game HUD (see docs/hud-redesign.md), all on the fixed 1280x720 canvas. Round things
+// give their middle (cx, cy) and radius r; the others a top left corner and a size. The pieces
+// are: a round minimap top left, a row of round menu icons top right, the party down the right
+// edge, one long health bar bottom center with a strip of weapon and quick slots over it, and the
+// skill, burst and dodge as round buttons in the bottom right corner.
+const HUD = Object.freeze({
+  minimap: Object.freeze({ cx: 84, cy: 84, r: 60 }),
+  stats: Object.freeze({ x: 22, y: 160 }), // the gold and XP text, under the minimap
+  topIcons: Object.freeze({ right: 1252, cy: 38, r: 20, gap: 12, ids: ["inventory", "party", "map", "system"] }),
+  partyList: Object.freeze({ x: 1088, y: 236, w: 172, h: 64, gap: 12, count: 3 }),
+  healthBar: Object.freeze({ x: 400, y: 682, w: 480, h: 16 }),
+  strip: Object.freeze({ y: 624, h: 46, weapon: 56, slot: 46, gap: 8 }), // centered over the health bar
+  corner: Object.freeze({
+    burst: Object.freeze({ cx: 1216, cy: 646, r: 42 }),
+    skill: Object.freeze({ cx: 1128, cy: 672, r: 32 }),
+    dodge: Object.freeze({ cx: 1138, cy: 596, r: 28 })
+  })
+});
+
+// The round icons at the top right, left to right: [{ id, cx, cy, r }].
+function hudTopIcons() {
+  const { right, cy, r, gap, ids } = HUD.topIcons;
+  return ids.map((id, i) => ({ id, cx: right - r - (ids.length - 1 - i) * (2 * r + gap), cy, r }));
+}
+
+// The id of the menu icon under a point ("inventory", "party", "map" or "system"), or null.
+function hudIconAt(x, y) {
+  const icon = hudTopIcons().find((c) => isInHudCircle(x, y, c));
+  return icon ? icon.id : null;
+}
+
+// The party slots down the right edge, top to bottom: [{ x, y, w, h }].
+function hudPartySlots() {
+  const { x, y, w, h, gap, count } = HUD.partyList;
+  return Array.from({ length: count }, (_, i) => ({ x, y: y + i * (h + gap), w, h }));
+}
+
+// The strip over the health bar: the weapon, then the quick slots, centered on the bar.
+function hudStripBoxes() {
+  const { y, h, weapon, slot, gap } = HUD.strip;
+  const total = weapon + QUICK_SLOT_COUNT * (slot + gap);
+  const left = HUD.healthBar.x + (HUD.healthBar.w - total + gap) / 2;
+  return {
+    weapon: { x: left, y, w: weapon, h },
+    quick: Array.from({ length: QUICK_SLOT_COUNT }, (_, i) =>
+      ({ x: left + weapon + gap + i * (slot + gap), y, w: slot, h }))
+  };
+}
+
+// True when a point is inside a round thing { cx, cy, r }.
+function isInHudCircle(px, py, circle) {
+  return (px - circle.cx) ** 2 + (py - circle.cy) ** 2 <= circle.r ** 2;
+}
+
 
 const PARTY_COLUMN = Object.freeze({ x: 170, y: 126, w: 300, h: 460, gap: 20 });
 
@@ -131,29 +184,25 @@ function tooltipRect(slot, lines) {
   return { x, y, w: TOOLTIP.w, h };
 }
 
-// Every box on the hotbar: the weapon, the skill, the burst, the party, the quick slots and the
-// dodge.
-function hotbarLayout() {
-  const y = HOTBAR.y + 10;
-  const h = HOTBAR.h - 20;
-  const row = (x, w, count, gap) =>
-    Array.from({ length: count }, (_, i) => ({ x: x + i * (w + gap), y, w, h }));
-  return {
-    panel: HOTBAR,
-    weapon: { x: HOTBAR.x + 10, y, w: 60, h },
-    skill: { x: HOTBAR.x + 78, y, w: 92, h },
-    burst: { x: HOTBAR.x + 176, y, w: 92, h },
-    party: row(HOTBAR.x + 284, 44, 3, 6),
-    quick: row(HOTBAR.x + 444, 48, QUICK_SLOT_COUNT, 6),
-    dodge: { x: HOTBAR.x + 606, y, w: 54, h }
-  };
+// True when a box on the screen, such as where the player stands, is under or close to a bottom HUD
+// piece (the strip, the health bar or a corner button), so it can be drawn see-through.
+function isUnderHud(box, margin = 24) {
+  const strip = hudStripBoxes();
+  const last = strip.quick[strip.quick.length - 1];
+  const bar = { x: strip.weapon.x, y: HUD.strip.y, w: last.x + last.w - strip.weapon.x, h: 720 - HUD.strip.y };
+  const nearRect = box.x < bar.x + bar.w + margin && bar.x - margin < box.x + box.w
+    && box.y + box.h > bar.y - margin;
+  return nearRect || Object.values(HUD.corner).some((c) => {
+    // the closest point of the box to the circle's middle
+    const nx = Math.max(box.x, Math.min(c.cx, box.x + box.w));
+    const ny = Math.max(box.y, Math.min(c.cy, box.y + box.h));
+    return (nx - c.cx) ** 2 + (ny - c.cy) ** 2 <= (c.r + margin) ** 2;
+  });
 }
 
-// True when a box on the screen, such as where the player stands, is under or close to the hotbar,
-// so it can be drawn see-through.
-function isUnderHotbar(box, margin = 24) {
-  return box.x < HOTBAR.x + HOTBAR.w + margin && HOTBAR.x - margin < box.x + box.w
-    && box.y + box.h > HOTBAR.y - margin;
+// Which round corner button a point is on: "burst", "skill", "dodge" or null.
+function hudCornerButtonAt(x, y) {
+  return Object.keys(HUD.corner).find((name) => isInHudCircle(x, y, HUD.corner[name])) || null;
 }
 
 // Whether the mouse is ignored: the debug, shop and lessons screens are keyboard only, so clicks
@@ -162,16 +211,16 @@ function areClicksBlocked(debugOpen, trading, menuOpen) {
   return debugOpen || (trading && !menuOpen);
 }
 
-// What a click at (x, y) on the hotbar means: { type: "member" | "quick", index }, or null.
+// What a click at (x, y) on the strip means: { type: "quick", index }, or null. The corner buttons
+// only show their cooldowns, so they are not clickable.
 function hotbarActionAt(x, y) {
-  const layout = hotbarLayout();
-  for (const type of ["party", "quick"]) {
-    const index = layout[type].findIndex((box) => uiPointInRect(x, y, box));
-    if (index !== -1) {
-      return { type: type === "party" ? "member" : "quick", index };
-    }
-  }
-  return null;
+  const index = hudStripBoxes().quick.findIndex((box) => uiPointInRect(x, y, box));
+  return index === -1 ? null : { type: "quick", index };
+}
+
+// The index of the party slot under (x, y), or -1. count is how many members there are.
+function hudPartySlotAt(x, y, count) {
+  return hudPartySlots().slice(0, count).findIndex((box) => uiPointInRect(x, y, box));
 }
 
 // The consumables in the quick slots, in bag order, stacks of one kind counted together:

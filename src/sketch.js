@@ -462,7 +462,9 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/view/spire-view.js", exists: () => typeof drawSpireHud !== "undefined" },
   { file: "src/model/party-manager.js", exists: () => typeof PartyManager !== "undefined" },
   { file: "src/view/party-hud-view.js (the newest one)", exists: () => typeof drawMemberPortrait !== "undefined" },
+  { file: "src/view/hud-party-view.js", exists: () => typeof drawPartyList !== "undefined" },
   { file: "src/model/ui-manager.js", exists: () => typeof UIManager !== "undefined" },
+  { file: "src/view/hud-buttons-art.js", exists: () => typeof hudButtonPiece !== "undefined" },
   { file: "src/view/hotbar-view.js", exists: () => typeof drawHotbar !== "undefined" },
   { file: "src/view/menu-overlay-view.js", exists: () => typeof drawMenuOverlay !== "undefined" },
   { file: "src/model/energy-orb.js", exists: () => typeof EnergyOrb !== "undefined" },
@@ -530,6 +532,9 @@ async function setup() {
   await loadChestSprite();
   await loadNpcSprites();
   await loadUiImages();
+  await loadHudPartyImage();
+  await loadHudIconImages();
+  await loadHudButtonImage();
   createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
   pixelDensity(1); // one canvas pixel per game pixel, so high density screens do not blur the art
   fitToWindow();
@@ -870,17 +875,17 @@ function playerScreenBox(player) {
 // Draws the HUD, which stays fixed on the screen however the camera moves.
 function drawRunHud(run) {
   const { player, room } = run;
-  drawPartyHud(player, MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)));
+  drawPartyList(player, MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)));
+  drawHealthBar(player);
   // the hotbar makes way for anything that talks or trades at the bottom of the screen
   const talking = activeDialogue.isActive() || activeShop.isActive() || activeTraining.isActive();
   if (game.showsHotbar() && !talking) {
     // see-through while the player is behind it, such as at a door in the bottom wall
     push();
-    if (isUnderHotbar(playerScreenBox(player))) {
+    if (isUnderHud(playerScreenBox(player))) {
       drawingContext.globalAlpha = 0.35;
     }
     drawHotbar(player, {
-      members: MEMBER_ACTIONS.map((a) => bindings.getKeyName(a)),
       skill: bindings.getKeyName("elementalSkill"),
       burst: bindings.getKeyName("elementalBurst"),
       dodge: bindings.getKeyName("dodge"),
@@ -894,11 +899,9 @@ function drawRunHud(run) {
   drawFirstBossBar(room);
   drawWaveHud(room);
   drawSpireHud(run.spire);
-  if (run.dungeon) {
-    drawMinimap(run.dungeon, room); // there is no dungeon map out in the overworld
-  }
+  drawMinimap(run.dungeon, room, player); // in the overworld, a house or Play Test there is no dungeon (null)
   if (game.isPlaying()) {
-    drawMenuButton();
+    drawMenuIcons(null, canvasPointer());
   }
   const choice = findChoiceDrop(player, room);
   if (choice && game.isPlaying() && !player.isDead() && !activeDialogue.isActive()) {
@@ -1213,11 +1216,17 @@ function mousePressed() {
     return false;
   }
   const pointer = canvasPointer();
-  if ((game.isPlaying() || game.isMenuOpen()) && uiPointInRect(pointer.x, pointer.y, MENU_BUTTON)) {
-    if (game.isMenuOpen()) {
+  const icon = game.isPlaying() || game.isMenuOpen() ? hudIconAt(pointer.x, pointer.y) : null;
+  if (icon !== null) {
+    const action = hudIconAction(icon, game.isMenuOpen(), game.ui.tab);
+    if (action === "close") {
       closeGameMenu();
+    } else if (action === "switch") {
+      game.ui.setTab(icon);
+      clearInventoryUiState();
+      gameAudio.playSfx("menu");
     } else {
-      openGameMenu("inventory");
+      openGameMenu(icon);
     }
     return false;
   }
@@ -1294,16 +1303,21 @@ function mousePressed() {
   return false;
 }
 
-// A click on a party key or a quick slot of the hotbar.
+// A click on a slot of the party list or a quick slot of the strip.
 function pressHotbar(pointer) {
+  const slot = hudPartySlotAt(pointer.x, pointer.y, run.player.party.members.length);
+  if (slot !== -1) {
+    if (run.player.swapCharacter(slot)) {
+      gameAudio.playSfx("menu");
+    }
+    return;
+  }
   const action = hotbarActionAt(pointer.x, pointer.y);
   if (action === null) {
     return;
   }
   if (action.type === "quick") {
     useQuickSlotAt(action.index);
-  } else if (run.player.swapCharacter(action.index)) {
-    gameAudio.playSfx("menu");
   }
 }
 
