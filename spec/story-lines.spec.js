@@ -3,7 +3,7 @@
 describe("STORY_LINES", function () {
   const KNOWN_FLAGS = ["contract-taken", "contract-balked", "sella-truth", "sella-lie", "mossa-walk",
     "monastery-open"];
-  const LATER_ACT_NPCS = ["Corvallo"]; // not around in Season 1, so no lines for it
+  const LATER_ACT_NPCS = ["Corvallo", "Joram"]; // not around in Season 1, so no lines for it
   // Season 1 (the first four stages) has lines for every NPC; later acts fall back to the latest of these.
   const SEASON_ONE_STAGES = STORY_STAGES.slice(0, 4);
   const MAX_PAGE_CHARS = 170;
@@ -46,9 +46,9 @@ describe("STORY_LINES", function () {
 
   const textOf = (page) => (typeof page === "string" ? page : page.text);
 
-  it("covers the six Season 1 story NPCs and Corvallo", function () {
+  it("covers the six Season 1 story NPCs and the later ones", function () {
     expect(Object.keys(STORY_LINES).sort()).toEqual(
-      ["Corvallo", "Cousinel", "Fench", "Hank", "Mossa", "Pazzik", "Sella"]);
+      ["Corvallo", "Cousinel", "Fench", "Hank", "Joram", "Mossa", "Pazzik", "Sella"]);
   });
 
   it("gives every NPC art and a place in some template", function () {

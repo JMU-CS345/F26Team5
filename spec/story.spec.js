@@ -193,8 +193,8 @@ describe("storyPagesFor in the later acts", function () {
     const pages = storyPagesFor({ name: "Pazzik" }, run);
     expect(pages).toEqual(STORY_LINES.Pazzik.finale.first);
     expect(pages).not.toEqual(STORY_LINES.Pazzik.contract.first);
-    // Fench has none for the reckoning act, so he says the monastery ones
-    expect(storyPagesFor({ name: "Fench" }, runAt(["act1-done", "raid-done"]))).toEqual(STORY_LINES.Fench.monastery.first);
+    // Fench has none for the exile act, so he says the reckoning ones
+    expect(storyPagesFor({ name: "Fench" }, runAt(["act1-done", "raid-done", "arrested"]))).toEqual(STORY_LINES.Fench.reckoning.first);
   });
 
   it("uses the repeat lines once met in this act", function () {

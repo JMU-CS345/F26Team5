@@ -592,6 +592,12 @@ const NPCS = {
   Lilt(s, f) {
     hair.long(s, "#e05a2a"); hats.bandana(s, "#c83c3c"); belt(s, "#2a1a10", "#c8a040");
     if (f) swayRows(s, 24, 29, 1);
+  },
+  // Inquisitor Joram Mossa, Mossa's father: tall and grey, a dark tabard and a thick ledger.
+  Joram(s, f) {
+    hair.short(s, "#b8b8b8"); beard(s, "#b8b8b8"); tabard(s, "#2a2a3a", "#c8c8d8");
+    items.book(s, "#2a2a3a", "#f0e8d0");
+    if (f) blink(s);
   }
 };
 
@@ -601,7 +607,7 @@ const TEMPLATE_OF = {
   Harvester: "tall", Herbalist: "robed", Smith: "stocky", Apprentice: "slim",
   Veteran: "tall", Traveler: "slim", Innkeeper: "stocky", Quartermaster: "slim",
   Fench: "stocky", Cousinel: "tall", Sella: "dress", Hank: "kid", Pazzik: "bulk", Mossa: "tall",
-  Corvallo: "tall", Rook: "bulk", Lilt: "slim"
+  Corvallo: "tall", Rook: "bulk", Lilt: "slim", Joram: "tall"
 };
 TEMPLATES.kid = { ...TEMPLATES.slim, dy: 2 };
 
@@ -627,7 +633,8 @@ const BODY = {
   Mossa: [SKIN.brown, EYE.dark, "#3a5a8a", "#2a2a3a", "#1a1a1a"],
   Corvallo: [SKIN.tan, EYE.dark, "#8a2a3a", "#2a2a3a", "#1a1a1a"],
   Rook: [SKIN.brown, EYE.dark, "#6a4a2a", "#3a2a2a", "#1a1a1a"],
-  Lilt: [SKIN.light, EYE.green, "#c8a040", "#3a3a5a", "#2a1a10"]
+  Lilt: [SKIN.light, EYE.green, "#c8a040", "#3a3a5a", "#2a1a10"],
+  Joram: [SKIN.brown, EYE.dark, "#3a3a4a", "#2a2a3a", "#1a1a1a"]
 };
 
 // ---------- outline, shading ----------
