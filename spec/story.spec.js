@@ -40,9 +40,9 @@ describe("isValidStoryFlags", function () {
     expect(isValidStoryFlags(["Bad Flag!"])).toBe(false);
     expect(isValidStoryFlags([5])).toBe(false);
     expect(isValidStoryFlags(["a", "a"])).toBe(false);
-    const many = Array.from({ length: 65 }, (_, i) => "f" + i);
+    const many = Array.from({ length: 193 }, (_, i) => "f" + i);
     expect(isValidStoryFlags(many)).toBe(false);
-    expect(isValidStoryFlags(many.slice(0, 64))).toBe(true);
+    expect(isValidStoryFlags(many.slice(0, 192))).toBe(true);
   });
 });
 
@@ -61,9 +61,9 @@ describe("addStoryFlag", function () {
   });
 
   it("refuses a new flag when full", function () {
-    const story = { flags: Array.from({ length: 64 }, (_, i) => "f" + i) };
+    const story = { flags: Array.from({ length: 192 }, (_, i) => "f" + i) };
     expect(addStoryFlag(story, "extra")).toBe(false);
-    expect(story.flags.length).toBe(64);
+    expect(story.flags.length).toBe(192);
   });
 });
 
@@ -124,5 +124,35 @@ describe("story NPC helpers", function () {
     recordStoryTalk(run, { name: "Hank" }, []);
     recordStoryTalk(run, { name: "Hank" }, []);
     expect(run.storyProgress.flags).toEqual(["met:Hank:contract"]);
+  });
+});
+
+describe("seen cutscenes", function () {
+  it("accepts a list of short unique ids and rejects the rest", function () {
+    expect(isValidSeenCutscenes([])).toBe(true);
+    expect(isValidSeenCutscenes(["a1-playhouse-arrival"])).toBe(true);
+    expect(isValidSeenCutscenes("a")).toBe(false);
+    expect(isValidSeenCutscenes(["Bad Id!"])).toBe(false);
+    expect(isValidSeenCutscenes([5])).toBe(false);
+    expect(isValidSeenCutscenes(["a", "a"])).toBe(false);
+    const many = Array.from({ length: 65 }, (_, i) => "c" + i);
+    expect(isValidSeenCutscenes(many)).toBe(false);
+    expect(isValidSeenCutscenes(many.slice(0, 64))).toBe(true);
+  });
+
+  it("adds an id once, refuses a bad one, and reads a save with no list as none seen", function () {
+    const story = { bossesBeaten: [] };
+    expect(hasSeenCutscene(story, "c1")).toBe(false);
+    expect(addSeenCutscene(story, "c1")).toBe(true);
+    expect(addSeenCutscene(story, "c1")).toBe(true);
+    expect(story.seenCutscenes).toEqual(["c1"]);
+    expect(hasSeenCutscene(story, "c1")).toBe(true);
+    expect(addSeenCutscene(story, "Bad Id!")).toBe(false);
+    expect(hasSeenCutscene(null, "c1")).toBe(false);
+  });
+
+  it("refuses a new id when the list is full", function () {
+    const story = { seenCutscenes: Array.from({ length: 64 }, (_, i) => "c" + i) };
+    expect(addSeenCutscene(story, "extra")).toBe(false);
   });
 });
