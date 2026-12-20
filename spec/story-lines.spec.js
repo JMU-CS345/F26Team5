@@ -1,7 +1,7 @@
 // The Barrow story text: every NPC has art and a home, and every page fits the dialogue box.
 
 describe("STORY_LINES", function () {
-  const KNOWN_FLAGS = ["contract-taken", "contract-balked", "sella-truth", "sella-lie"];
+  const KNOWN_FLAGS = ["contract-taken", "contract-balked", "sella-truth", "sella-lie", "mossa-walk"];
   const MAX_PAGE_CHARS = 170;
   const MAX_LABEL_CHARS = 26;
   const MAX_LINES = 3;
@@ -103,7 +103,7 @@ describe("STORY_LINES", function () {
     }
   });
 
-  it("only raises the four known choice flags", function () {
+  it("only raises the known choice flags", function () {
     for (const [label, pages] of allLists()) {
       for (const page of pages) {
         for (const choice of page.choices || []) {

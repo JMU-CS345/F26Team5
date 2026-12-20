@@ -869,9 +869,13 @@ function drawRunWorld(run, advanceDeathFades) {
   // The player, NPCs and their shadows are shifted by the camera's gap so they stay aligned with
   // the rest of the world.
   const followGap = () => translate(camera.gapX, camera.gapY);
+  // A scene that moves an NPC draws it itself, so the room's own copy is hidden meanwhile.
+  const taken = activeCutscene.isActive()
+    ? new Set(activeCutscene.view().actors.filter((a) => a.spawned).map((a) => a.name)) : null;
   push();
   followGap();
   for (const npc of room.npcs) {
+    if (taken && taken.has(npc.name)) continue;
     if (isNpcBehindPlayer(npc, player)) {
       drawNpcBody(npc);
     }
@@ -884,6 +888,7 @@ function drawRunWorld(run, advanceDeathFades) {
   }
   drawHypnoMark(player);
   for (const npc of room.npcs) {
+    if (taken && taken.has(npc.name)) continue;
     if (!isNpcBehindPlayer(npc, player)) {
       drawNpcBody(npc);
     }
@@ -927,7 +932,7 @@ function drawRunWorld(run, advanceDeathFades) {
   drawWaypointPrompt(room, player, interactKey);
   drawDomainLabels(room);
   drawSpireLabel(room, run.storyProgress, player, interactKey);
-  for (const npc of room.npcs) {
+  for (const npc of activeCutscene.isActive() ? [] : room.npcs) {
     const verb = isMerchant(npc) ? "Shop" : "Talk";
     drawNpcLabel(npc, player, activeDialogue.isActive(), "[" + interactKey + "] " + verb);
   }

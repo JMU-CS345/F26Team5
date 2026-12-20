@@ -94,6 +94,17 @@ describe("CutscenePlayer", function () {
       expect(player.view().actors[0].x).toBeCloseTo(5.5 * size, 5);
     });
 
+    it("a moved actor is drawn by the overlay, and tile offsets are from the player", function () {
+      const player = new CutscenePlayer();
+      player.start({ id: "t", steps: [{ type: "moveActor", actor: "Hank", from: { dx: -4, dy: 0 }, to: { dx: -2, dy: 1 }, frames: 5 }] }, makeRun());
+      player.update(CUTSCENE_BAR_FRAMES + 10);
+      const size = typeof TILE_SIZE !== "undefined" ? TILE_SIZE : CUTSCENE_FALLBACK_TILE;
+      const actor = player.view().actors[0];
+      expect(actor.spawned).toBe(true);
+      expect(actor.x).toBeCloseTo(10 - 2 * size, 5);
+      expect(actor.y).toBeCloseTo(20 + size, 5);
+    });
+
     it("emotes fade out, poses stay, flash and shake and tint show in the view", function () {
       const player = new CutscenePlayer();
       player.start({ id: "t", steps: [
