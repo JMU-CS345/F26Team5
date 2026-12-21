@@ -704,11 +704,12 @@ class Run {
     }
   }
 
-  // Puts the benched character in a team slot, from the menu out in the overworld. Returns false
-  // anywhere else, so a team cannot change in the middle of a fight.
-  swapTeamMember(slot) {
+  // Puts a benched character in a team slot, from the menu out in the overworld. Returns false
+  // anywhere else, so a team cannot change in the middle of a fight. id is who comes in (an owned
+  // character off the team); left out, it is the first on the bench.
+  swapTeamMember(slot, id = null) {
     const party = this.player.party;
-    const [benched] = party.bench();
+    const benched = id === null ? party.bench()[0] : party.bench().find((m) => m.id === id);
     if (!this.inOverworld() || this.player.isDead() || !benched
         || !party.replace(slot, benched.id)) {
       return false;

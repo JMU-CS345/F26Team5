@@ -319,8 +319,10 @@ function drawCustomizeMenu(game) {
   fill(0, 0, 0, 100);
   ellipse(0, feet + 4, 320, 18);
   // side by side, centered, close enough that all four fit the card
-  const spot = (i) => (i - (CHARACTER_DEFS.length - 1) / 2) * w * 0.88;
-  CHARACTER_DEFS.forEach((def, i) => {
+  // (the starters only: the roster can grow past what the card holds)
+  const shown = CHARACTER_DEFS.filter((def) => def.unlock === "starter");
+  const spot = (i) => (i - (shown.length - 1) / 2) * w * 0.88;
+  shown.forEach((def, i) => {
     drawPlayerSprite(game.selectedModel, getCharacterAppearance(game.appearance, def.color), 0, 0,
       -w / 2 + spot(i), feet - h - bob, w, h, 255, def.id);
   });
@@ -329,7 +331,7 @@ function drawCustomizeMenu(game) {
   textSize(26);
   fill(accent[0], accent[1], accent[2]);
   // they all share these colors; each has their own shirt color and clothes
-  CHARACTER_DEFS.forEach((def, i) => {
+  shown.forEach((def, i) => {
     text(def.name, spot(i), card.h / 2 - 38);
   });
   endMenuCard();
