@@ -16,6 +16,8 @@ let gameAudio; // sound effects and music (view/audio.js)
 let titleMenu;
 let pauseMenu; // the system tab's actions
 let travelMenu; // the waypoint's list of regions
+let worldMapScreen = null; // the world map while it is open (model/world-map-menu.js)
+let landmarkMessage = null; // { text, frames }: what the last landmark gave, shown over the world
 let settingsMenu;
 let pauseMessage = ""; // how the last Save Game went, or why it cannot be chosen
 let worldFrame = 0; // frames the world has moved, so animations stop with it
@@ -254,6 +256,7 @@ function openGameMenu(tab) {
         pauseMessage = "Wishes need a quiet moment, not a fight.";
       }
     },
+    worldMap: openWorldMapScreen,
     settings: openSettingsScreen,
     quit: () => {
       activeDialogue.close();
@@ -294,6 +297,41 @@ function applySettings() {
   saveSettings(getBrowserStorage(), settings);
   bindings = new KeyBindings(settings.preset);
   gameAudio.applyVolume();
+}
+
+function openWorldMapScreen() {
+  if (!game.openWorldMap()) {
+    return;
+  }
+  worldMapScreen = new WorldMapScreen(run, (travelled) => {
+    if (game.closeWorldMap(travelled) && travelled) {
+      clearInventoryUiState();
+      clearDyingEnemies();
+      resumeInputBlocked = true;
+    }
+  });
+}
+
+// What a landmark just gave, over the world for a few seconds.
+function drawLandmarkMessage() {
+  if (landmarkMessage === null) {
+    return;
+  }
+  landmarkMessage.frames--;
+  if (landmarkMessage.frames <= 0) {
+    landmarkMessage = null;
+    return;
+  }
+  push();
+  noStroke();
+  textAlign(CENTER, CENTER);
+  textSize(20);
+  const alpha = Math.min(255, landmarkMessage.frames * 6);
+  fill(...PALETTE.panel, alpha * 0.8);
+  rect(width / 2 - 360, 96, 720, 36, 6);
+  fill(...PALETTE.highlight, alpha);
+  text(landmarkMessage.text, width / 2, 114);
+  pop();
 }
 
 // Opens the waypoint's travel menu.
@@ -414,6 +452,19 @@ function interact() {
   if (openNearbyChest()) {
     return true;
   }
+  const found = run.useNearbyLandmark();
+  if (found !== null) {
+    gameAudio.playSfx(found.isNew ? "chest" : "menu");
+    if (found.isNew) {
+      const gold = found.gold > 0 ? ", " + found.gold + " gold" : "";
+      landmarkMessage = {
+        text: found.landmark.name + ": +" + found.starlight + " Starlight" + gold
+          + (found.bonuses.length > 0 ? " (" + found.bonuses.join("; ") + ")" : ""),
+        frames: 240
+      };
+    }
+    return true;
+  }
   const drop = findChoiceDrop(run.player, run.room);
   if (drop) {
     if (!storeChoiceDrop(run.player, run.room, drop)) {
@@ -493,6 +544,9 @@ function getScreenMenu() {
   if (game.isTravel()) {
     return travelMenu;
   }
+  if (game.isWorldMap()) {
+    return worldMapScreen.menu;
+  }
   return null;
 }
 
@@ -530,6 +584,9 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/shop.js", exists: () => typeof Shopkeeper !== "undefined" },
   { file: "src/model/shop-menu.js", exists: () => typeof ShopMenu !== "undefined" },
   { file: "src/controller/shop-input.js", exists: () => typeof getShopAction !== "undefined" },
+  { file: "src/model/exploration.js", exists: () => typeof useLandmark !== "undefined" },
+  { file: "src/model/world-map-menu.js", exists: () => typeof WorldMapScreen !== "undefined" },
+  { file: "src/view/world-map-view.js", exists: () => typeof drawWorldMapScreen !== "undefined" },
   { file: "src/model/wish-menu.js", exists: () => typeof WishMenu !== "undefined" },
   { file: "src/controller/wish-input.js", exists: () => typeof getWishAction !== "undefined" },
   { file: "src/view/wish-view.js", exists: () => typeof drawWishScreen !== "undefined" },
@@ -701,6 +758,11 @@ function draw() {
     drawTravelScreen(travelMenu);
     return;
   }
+  if (game.isWorldMap()) {
+    drawRunScene(run);
+    drawWorldMapScreen(worldMapScreen);
+    return;
+  }
   if (game.isDead()) {
     if (game.updateDefeat()) {
       run.respawnAtWaypoint();
@@ -785,7 +847,11 @@ function draw() {
     startEnemyDeath(enemy); // the model has already removed it from the room
   }
   updateCamera();
+  if (!halted) {
+    run.trackExploration(); // lifts the fog around the player; cheap unless they enter a new chunk
+  }
   drawRunScene(run);
+  drawLandmarkMessage();
   if (debugMenu.open) {
     drawDebugMenu(debugMenu);
   }
@@ -995,6 +1061,7 @@ function drawRunWorld(run, advanceDeathFades) {
   }
   drawShrinePrompt(room, player, interactKey);
   drawWaypointPrompt(room, player, interactKey);
+  drawLandmarks(run, interactKey);
   drawDomainLabels(room);
   drawSpireLabel(room, run.storyProgress, player, interactKey);
   for (const npc of activeCutscene.isActive() ? [] : room.npcs) {

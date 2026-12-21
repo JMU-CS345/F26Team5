@@ -97,6 +97,8 @@ class Run {
     this.storyProgress = { bossesBeaten: [], mainRunCleared: false, spire: {}, flags: [], seenCutscenes: [] };
     this.unlockedRegions = [0]; // the overworlds the waypoints can travel to, by index
     this.waypoint = 0; // the region whose waypoint a wiped player comes back to
+    this.exploration = createExplorationState(this.overworlds.length); // landmarks found and fog seen
+    this.exploreChunk = -1; // the fog chunk the player was last in, so walking checks only on a change
     this.autosavePending = false; // set when something worth keeping happens; the sketch saves
     this.openedChests = []; // chests the save says are opened, by name (see lastingRooms)
     this.takenKeys = []; // keys picked up off dungeon floors, by name, so a load does not remake them
@@ -280,6 +282,67 @@ class Run {
       return false;
     }
     this.goToRegion(region);
+    return true;
+  }
+
+  // Reveals the fog around the player as they walk the overworld. Cheap: it works only when they
+  // cross into another 8 x 8 tile chunk. Returns true when new map was seen.
+  trackExploration() {
+    if (!this.inOverworld()) {
+      return false;
+    }
+    const template = this.overworld.template;
+    const center = this.player.getCenter();
+    const col = Math.floor((center.x - this.overworld.x) / TILE_SIZE);
+    const row = Math.floor((center.y - this.overworld.y) / TILE_SIZE);
+    const chunk = this.stage * 100000 + Math.floor(row / FOG_CHUNK) * fogColumns(template.cols)
+      + Math.floor(col / FOG_CHUNK);
+    if (chunk === this.exploreChunk) {
+      return false;
+    }
+    this.exploreChunk = chunk;
+    const added = revealAround(this.exploration, this.stage, col, row, WALK_REVEAL_RADIUS,
+      template.cols, template.rows) > 0;
+    if (added) {
+      this.autosavePending = true;
+    }
+    return added;
+  }
+
+  // The landmark the player stands next to out in the overworld, or null.
+  landmarkAtPlayer() {
+    if (!this.inOverworld() || this.player.isDead()) {
+      return null;
+    }
+    const c = this.player.getCenter();
+    return landmarkNear(this.exploration, this.stage, c.x - this.overworld.x, c.y - this.overworld.y);
+  }
+
+  // Uses the landmark next to the player (see useLandmark). Returns its result, or null.
+  useNearbyLandmark() {
+    const landmark = this.landmarkAtPlayer();
+    if (landmark === null) {
+      return null;
+    }
+    const result = useLandmark(this, landmark);
+    if (result !== null && result.isNew) {
+      this.autosavePending = true;
+    }
+    return result;
+  }
+
+  // Fast travel from out in the overworld to a waypoint or found shrine (getFastTravelTargets).
+  // Returns false for an id that is not a target now, or when not out in the overworld.
+  fastTravelTo(id) {
+    const target = getFastTravelTargets(this).find((t) => t.id === id);
+    if (!this.inOverworld() || this.player.isDead() || !target) {
+      return false;
+    }
+    this.goToRegion(target.region);
+    const spot = landmarkSpot(target);
+    this.placePlayer({ x: this.overworld.x + spot.x, y: this.overworld.y + spot.y });
+    this.exploreChunk = -1;
+    this.autosavePending = true;
     return true;
   }
 

@@ -68,7 +68,7 @@ function buildCloudMenu(question, answer, signOut) {
   return new Menu(rows, later);
 }
 
-// actions is { resume, save, canSave, settings, quit }. Save Game is greyed out unless
+// actions is { resume, save, canSave, wish, worldMap, settings, quit }. Save Game is greyed out unless
 // canSave is true (see canSaveRun in save-game.js). Back resumes.
 function buildPauseMenu(actions) {
   const rows = [
@@ -78,6 +78,9 @@ function buildPauseMenu(actions) {
   if (actions.wish) {
     // The Wish row only shows where the sketch gives a way to open the wish screen.
     rows.push({ label: "Wish", action: actions.wish, disabled: actions.canWish === false });
+  }
+  if (actions.worldMap) {
+    rows.push({ label: "World Map", action: actions.worldMap });
   }
   rows.push(
     { label: "Settings", action: actions.settings },

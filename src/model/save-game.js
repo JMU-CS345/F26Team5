@@ -49,6 +49,9 @@
 //                   counters and wish history, wish.js). Items won are ordinary bag items. Saves
 //                   from before version 8 start with an empty wallet. A bad wish field never
 //                   spoils a save: it loads as a fresh wallet and state (see wishFromSave).
+//   exploration     { found, revealed, completed }: landmarks found and map fog seen (exploration.js).
+//                   Left out of saves written before it existed (they load with none found); a bad
+//                   one refuses the save.
 //   completionPending  the Archmage is dead but the completion screen has not been shown
 //   talked          the NPCs the player has heard out, as "overworld-1:Wanderer" or
 //                   "overworld-2/house-1:Healer". House ids repeat between overworlds, so the key
@@ -328,6 +331,7 @@ function runToSave(run, now = Date.now()) {
     takenKeys: run.takenKeys.slice(),
     completionPending: run.completionPending,
     wish: wishToSave(run),
+    exploration: copyExplorationState(run.exploration),
     dungeonSeeds: run.dungeonSeeds.slice(),
     storyProgress: {
       bossesBeaten: run.storyProgress.bossesBeaten.slice(),
@@ -489,6 +493,9 @@ function validateSave(data) {
   if (area === undefined) {
     return false;
   }
+  if (data.exploration !== undefined && !isValidExplorationState(data.exploration)) {
+    return false;
+  }
   if (data.house !== null && !(area.houses || []).some((h) => h.id === data.house)) {
     return false;
   }
@@ -576,6 +583,8 @@ function runFromSave(saveData, overworlds, dungeonFactory = null, finalRoom = nu
   run.waypoint = data.waypoint;
   run.completionPending = data.completionPending;
   wishFromSave(run, data.wish);
+  run.exploration = data.exploration === undefined
+    ? createExplorationState(overworlds.length) : copyExplorationState(data.exploration);
   run.openedChests = data.openedChests.slice();
   run.takenKeys = data.takenKeys.slice();
   for (const [name, lasting] of run.lastingRooms()) {

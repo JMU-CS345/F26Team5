@@ -13,6 +13,7 @@ const GAME_STATES = Object.freeze({
   PLAYING: "playing",
   DEAD: "dead", // the party is down: a short fade, then back to the last waypoint
   TRAVEL: "travel", // the waypoint's list of regions
+  WORLD_MAP: "worldMap", // the world map and fast travel, opened from the game menu
   COMPLETE: "complete" // the main run is won: the completion screen
 });
 
@@ -89,7 +90,7 @@ class Game {
 
   // True while a run waits behind the game menu, or the settings opened from it.
   isRunOnHold() {
-    return this.isMenuOpen() || (this.isSettings() && this.settingsReturn === GAME_STATES.MENU);
+    return this.isMenuOpen() || this.isWorldMap() || (this.isSettings() && this.settingsReturn === GAME_STATES.MENU);
   }
 
   isEditor() {
@@ -372,6 +373,33 @@ class Game {
       return false;
     }
     this.state = GAME_STATES.TRAVEL;
+    return true;
+  }
+
+  isWorldMap() {
+    return this.state === GAME_STATES.WORLD_MAP;
+  }
+
+  // The world map opens from the game menu and goes back to it.
+  openWorldMap() {
+    if (!this.isMenuOpen()) {
+      return false;
+    }
+    this.state = GAME_STATES.WORLD_MAP;
+    return true;
+  }
+
+  // Leaves the world map: back to the game menu, or straight to playing after a fast travel.
+  closeWorldMap(travelled = false) {
+    if (!this.isWorldMap()) {
+      return false;
+    }
+    if (travelled) {
+      this.state = GAME_STATES.PLAYING;
+      this.ui.close();
+    } else {
+      this.state = GAME_STATES.MENU;
+    }
     return true;
   }
 
