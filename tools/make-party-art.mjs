@@ -12,12 +12,17 @@
 //   node tools/make-party-art.mjs                  writes assets/player/party/<name>-<model>.png
 //   node tools/make-party-art.mjs <dir> [sheet]    writes to <dir>, and a preview of the frames,
 //                                                  put together as the game does, to [sheet]
-// To change a character, edit their rows in LOOKS, run it, and check the preview. In the rows,
+// The first four are drawn by hand in LOOKS. Everyone after them is built from a palette and a hair,
+// hat and outfit choice in src/model/character-looks.js (see tools/party-looks.mjs), so adding a
+// character needs no pixel drawing. Same input, same PNGs.
+// To change a hand drawn character, edit their rows in LOOKS, run it, and check the preview. In the rows,
 // "." leaves the pixel alone, "O" is the outline and other letters are looked up in the colors.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync, inflateSync } from "node:zlib";
+import vm from "node:vm";
+import { buildLook } from "./party-looks.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -442,6 +447,15 @@ const LOOKS = {
   }
 };
 
+// The generated looks, from the game's own data file (plain data, so it runs on its own).
+function loadGeneratedLooks() {
+  const context = vm.createContext({});
+  vm.runInContext(readFileSync(join(ROOT, "src/model/character-looks.js"), "utf8")
+    + "\nthis.out = CHARACTER_LOOKS;", context);
+  return Object.fromEntries(Object.entries(context.out).map(([id, spec]) => [id,
+    { look: buildLook(JSON.parse(JSON.stringify(spec))), shirt: null }]));
+}
+
 // ---------- PNG in and out ----------
 
 function readPng(path) {
@@ -632,6 +646,8 @@ mkdirSync(outDir, { recursive: true });
 
 const sources = {};
 const sheets = {};
+const generated = loadGeneratedLooks();
+const allLooks = { ...LOOKS, ...Object.fromEntries(Object.entries(generated).map(([id, g]) => [id, g.look])) };
 for (const [size, model] of Object.entries(MODELS)) {
   const layer = (name) => readPng(join(ROOT, "assets/player/customization",
     model.name + " " + name + ".png"));
@@ -639,7 +655,7 @@ for (const [size, model] of Object.entries(MODELS)) {
     body: readPng(join(ROOT, "assets/player", model.name + " Player.png")),
     pants: layer("Pants"), shirt: layer("Shirt"), eyes: layer("Eyes")
   };
-  for (const [name, look] of Object.entries(LOOKS)) {
+  for (const [name, look] of Object.entries(allLooks)) {
     const sheet = sheetFor(look, size, sources[size].body, sources[size].eyes);
     sheets[name + "-" + size] = sheet;
     writePng(join(outDir, name + "-" + size + ".png"), sheet);
@@ -650,7 +666,9 @@ console.log("wrote " + Object.keys(sheets).length + " sheets to " + outDir);
 // The preview: a row per character and model, tinted and stacked as drawPlayerSprite does it.
 if (previewPath) {
   const scale = 4;
-  const SHIRT = { pyra: "#ff8c28", frost: "#78d2ff", volt: "#be82ff", marin: "#2858e8" };
+  // the shirt tint is each character's color in CHARACTER_DEFS (src/model/party-manager.js)
+  const SHIRT = Object.fromEntries([...readFileSync(join(ROOT, "src/model/party-manager.js"), "utf8")
+    .matchAll(/id: "(\w+)",[^]*?color: "(#[0-9a-f]{6})"/g)].map((m) => [m[1], m[2]]));
   const COLORS = { body: "#f0d0b0", pants: "#503000", eyes: "#0078f8" };
   // [col, row]: standing and walking each way, turning, jumping, hurt
   const SHOWN = {

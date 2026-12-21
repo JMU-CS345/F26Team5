@@ -127,6 +127,82 @@ function meteorTarget(run) {
   return { x: center.x + ahead.x, y: center.y + ahead.y };
 }
 
+// ---------- builders for the wider roster ----------
+// Each makes a skill or burst out of the same pieces the first four use (AbilityArea kinds, IceWave
+// and homing sparks), so a new character is a few numbers. sound is a name in SFX (view/audio.js).
+
+// A circle around the caster that hurts once.
+function ringSkill(name, cooldown, sound, { radius, damage, push = 1, frames = 20 }) {
+  return Object.freeze({
+    name, cooldown, sound,
+    cast(run, member, cast) {
+      addArea(run, member, { kind: "ring", radius, damage, frames, push, cast });
+    }
+  });
+}
+
+// A wide wave that runs ahead of the caster.
+function waveSkill(name, cooldown, sound, { damage, range, finishes = false }) {
+  return Object.freeze({
+    name, cooldown, sound,
+    cast(run, member, cast) {
+      const center = run.player.getCenter();
+      const wave = new IceWave(center.x, center.y, run.player.facingVector(),
+        abilityDamage(run, member, damage));
+      wave.element = member.element;
+      wave.range = range;
+      wave.pierce = Infinity;
+      wave.cast = cast;
+      wave.finishes = finishes;
+      run.projectiles.push(wave);
+    }
+  });
+}
+
+// A fan of homing sparks. turns is the angle of each one from the way the caster faces.
+function sparkSkill(name, cooldown, sound, { damage, turns, range = 320 }) {
+  return Object.freeze({
+    name, cooldown, sound,
+    cast(run, member, cast) {
+      const center = run.player.getCenter();
+      const facing = run.player.facingVector();
+      for (const turn of turns) {
+        const angle = Math.atan2(facing.y, facing.x) + turn;
+        const spark = new Projectile(center.x, center.y,
+          new p5.Vector(Math.cos(angle), Math.sin(angle)), abilityDamage(run, member, damage), 4);
+        spark.element = member.element;
+        spark.art = RANGED_LOOKS[member.element].art;
+        spark.homing = SPARK_HOMING;
+        spark.isSpark = true;
+        spark.range = range;
+        spark.cast = cast;
+        run.projectiles.push(spark);
+      }
+    }
+  });
+}
+
+// A burst that drops a meteor-style blast on the nearest enemy.
+function blastBurst(name, cost, sound, { radius, damage, push = 2 }) {
+  return Object.freeze({
+    name, cost, sound,
+    cast(run, member) {
+      addArea(run, member, { kind: "meteor", ...meteorTarget(run), radius, damage, delay: 40,
+        frames: 60, push });
+    }
+  });
+}
+
+// A burst that leaves a field (kind: "domain", "storm" or "rain") pulsing around the caster.
+function fieldBurst(name, cost, sound, { kind, radius, damage, interval, frames }) {
+  return Object.freeze({
+    name, cost, sound,
+    cast(run, member) {
+      addArea(run, member, { kind, radius, damage, interval, frames, push: 0 });
+    }
+  });
+}
+
 // cooldown and cost: frames between skills, and the energy a burst takes (the member's maxEnergy).
 // sound is the cast's name in SFX (view/audio.js).
 // cast makes the thing; a skill's gets `cast`, which its hits share so one cast drops orbs once.
@@ -238,6 +314,45 @@ const CHARACTER_ABILITIES = Object.freeze({
           push: 0 });
       }
     })
+  }),
+  // Batch 1 of the wider roster. Sounds are borrowed from the first four until these have their own.
+  zephra: Object.freeze({
+    skill: sparkSkill("Gust Darts", 360, "marin_skill", { damage: 2, turns: [-0.9, -0.3, 0.3, 0.9] }),
+    burst: fieldBurst("Cyclone Field", 70, "volt_burst",
+      { kind: "storm", radius: 84, damage: 3, interval: 45, frames: 270 })
+  }),
+  aerin: Object.freeze({
+    skill: ringSkill("Slipstream", 300, "frost_skill", { radius: 56, damage: 4, push: 2 }),
+    burst: blastBurst("Updraft", 60, "frost_burst", { radius: 80, damage: 12, push: 3 })
+  }),
+  terrak: Object.freeze({
+    skill: ringSkill("Stone Ring", 330, "pyra_skill", { radius: 50, damage: 5 }),
+    burst: blastBurst("Mountainfall", 60, "widow_crush", { radius: 70, damage: 15 })
+  }),
+  onyxa: Object.freeze({
+    skill: sparkSkill("Shard Volley", 390, "pyra_skill", { damage: 2, turns: [-0.4, 0, 0.4] }),
+    burst: fieldBurst("Quake Field", 70, "widow_crush",
+      { kind: "domain", radius: 92, damage: 3, interval: 50, frames: 250 })
+  }),
+  ashka: Object.freeze({
+    skill: ringSkill("Cinder Ring", 330, "pyra_skill", { radius: 56, damage: 5, frames: 24 }),
+    burst: fieldBurst("Ember Rain", 60, "pyra_burst",
+      { kind: "storm", radius: 84, damage: 3, interval: 50, frames: 250 })
+  }),
+  nivara: Object.freeze({
+    skill: waveSkill("Rime Wave", 300, "frost_skill", { damage: 5, range: 170 }),
+    burst: fieldBurst("Whiteout", 70, "frost_burst",
+      { kind: "domain", radius: 96, damage: 3, interval: 60, frames: 240 })
+  }),
+  brontel: Object.freeze({
+    skill: ringSkill("Static Burst", 330, "volt_skill", { radius: 54, damage: 4 }),
+    burst: fieldBurst("Thunderhead", 80, "volt_burst",
+      { kind: "storm", radius: 76, damage: 4, interval: 50, frames: 250 })
+  }),
+  merrow: Object.freeze({
+    skill: waveSkill("Tide Song", 330, "marin_skill", { damage: 4, range: 160 }),
+    burst: fieldBurst("Downpour", 70, "marin_burst",
+      { kind: "rain", radius: 96, damage: 2, interval: 40, frames: 240 })
   })
 });
 

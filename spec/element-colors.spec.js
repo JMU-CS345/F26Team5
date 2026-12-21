@@ -1,6 +1,6 @@
 describe("Element colors", function () {
   it("has a color for every element", function () {
-    for (const element of ["Fire", "Ice", "Electric"]) {
+    for (const element of ["Fire", "Ice", "Electric", "Water", "Wind", "Earth"]) {
       expect(getElementColor(element).length).toBe(3);
     }
   });

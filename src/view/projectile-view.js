@@ -7,7 +7,9 @@ const TRAIL_STYLES = Object.freeze({
   Fire: Object.freeze({ sway: 1.5, rise: 6, spin: 0 }), // flames lick upward
   Ice: Object.freeze({ sway: 0.5, rise: -2, spin: 0.2 }), // shards tumble and settle
   Electric: Object.freeze({ sway: 4, rise: 0, spin: 0.1 }), // a wave
-  Water: Object.freeze({ sway: 2, rise: -3, spin: 0 }) // drops falling behind
+  Water: Object.freeze({ sway: 2, rise: -3, spin: 0 }), // drops falling behind
+  Wind: Object.freeze({ sway: 3, rise: 1, spin: 0.3 }), // gusts that curl
+  Earth: Object.freeze({ sway: 0.5, rise: -1, spin: 0.15 }) // grit that tumbles down
 });
 
 // The particle frame for each element's trail, and the way it points: Fire's tongues trail back

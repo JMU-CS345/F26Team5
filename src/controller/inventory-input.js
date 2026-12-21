@@ -149,7 +149,7 @@ function inventorySelectionAt(inventory, member, x, y) {
 
 // Why a member cannot equip a weapon, naming who can.
 function weaponUsersLabel(player, item) {
-  const names = player.party.roster.filter((m) => m.canEquip(item)).map((m) => m.name);
+  const names = player.party.owned().filter((m) => m.canEquip(item)).map((m) => m.name);
   return "Equip (" + names.join("/") + " only)";
 }
 
