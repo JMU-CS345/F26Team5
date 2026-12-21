@@ -469,7 +469,10 @@ function commitCutscene(run, result) {
       run.creditsPending = true; // the sketch rolls the credits once the scene is over
     }
   }
-  if (!result.repeatable) addSeenCutscene(progress, result.id);
+  if (!result.repeatable) {
+    addSeenCutscene(progress, result.id);
+    if (run.wishWallet) awardStarlightForCutscene(run, result.id);
+  }
   run.autosavePending = true;
   return true;
 }

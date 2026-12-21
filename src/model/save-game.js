@@ -40,6 +40,11 @@
 //   takenKeys       names of the dungeon keys picked up, so they are not left there again
 //   loot            reward items still on the floor when it was saved; a load puts them in the bag
 //                   (or at the player's feet when it is full). Their gold is already in gold.
+//   wish            { starlight, claimed, state }: the Starlight held, the keys of the one-time
+//                   bonuses already paid (bosses, cutscenes) and WishState.toSave() (the pity
+//                   counters and wish history, wish.js). Items won are ordinary bag items. Saves
+//                   from before version 8 start with an empty wallet. A bad wish field never
+//                   spoils a save: it loads as a fresh wallet and state (see wishFromSave).
 //   completionPending  the Archmage is dead but the completion screen has not been shown
 //   talked          the NPCs the player has heard out, as "overworld-1:Wanderer" or
 //                   "overworld-2/house-1:Healer". House ids repeat between overworlds, so the key
@@ -152,8 +157,8 @@ function generatedWeaponFromSave(entry) {
 
 const SAVE_KEY = "mageQuest.save";
 // 3 brought the party, 4 added updatedAt and what dungeons remember, 5 added Marin and the team,
-// 6 added storyProgress.flags, 7 added storyProgress.seenCutscenes
-const SAVE_VERSION = 7;
+// 6 added storyProgress.flags, 7 added storyProgress.seenCutscenes, 8 added wish
+const SAVE_VERSION = 8;
 const SAVE_FACINGS = Object.freeze(["down", "up", "left", "right"]);
 
 // One step per old version: takes a save of that version and returns one of the next.
@@ -174,7 +179,8 @@ const SAVE_MIGRATIONS = Object.freeze({
     version: 7,
     storyProgress: isPlainObject(data.storyProgress)
       ? { ...data.storyProgress, seenCutscenes: [] } : data.storyProgress
-  })
+  }),
+  7: (data) => ({ ...data, version: 8, wish: { starlight: 0, claimed: [], state: {} } })
 });
 
 // Marin as a newcomer, on the bench behind the team the save already had. Anything that is not a
@@ -317,6 +323,7 @@ function runToSave(run, now = Date.now()) {
     openedChests: run.spentChests(),
     takenKeys: run.takenKeys.slice(),
     completionPending: run.completionPending,
+    wish: wishToSave(run),
     dungeonSeeds: run.dungeonSeeds.slice(),
     storyProgress: {
       bossesBeaten: run.storyProgress.bossesBeaten.slice(),
@@ -335,6 +342,31 @@ function runToSave(run, now = Date.now()) {
     },
     talked
   };
+}
+
+// The wish field of a save: the wallet and, when wish.js is loaded, the pity state.
+function wishToSave(run) {
+  const wallet = run.wishWallet.toSave();
+  return {
+    starlight: wallet.starlight,
+    claimed: wallet.claimed,
+    state: run.wishState !== null && typeof run.wishState.toSave === "function"
+      ? run.wishState.toSave() : {}
+  };
+}
+
+// Puts a save's wish field into the run. Never fails: anything wrong leaves the fresh wallet and
+// state the run already has (losing pity beats losing the whole save).
+function wishFromSave(run, wish) {
+  const data = isPlainObject(wish) ? wish : {};
+  run.wishWallet = WishWallet.fromSave(data);
+  if (typeof WishState === "function" && typeof WishState.fromSave === "function") {
+    try {
+      run.wishState = WishState.fromSave(data.state) || new WishState();
+    } catch (error) {
+      run.wishState = new WishState();
+    }
+  }
 }
 
 // The player's inventory as the save had it, built new, or null when any of it is bad.
@@ -530,6 +562,7 @@ function runFromSave(saveData, overworlds, dungeonFactory = null, finalRoom = nu
   run.unlockedRegions = data.unlockedRegions.slice();
   run.waypoint = data.waypoint;
   run.completionPending = data.completionPending;
+  wishFromSave(run, data.wish);
   run.openedChests = data.openedChests.slice();
   run.takenKeys = data.takenKeys.slice();
   for (const [name, lasting] of run.lastingRooms()) {
