@@ -25,7 +25,7 @@ describe("wish input", function () {
     let stars;
 
     beforeEach(function () {
-      stars = 1000;
+      stars = 2000;
       const wallet = {
         getStars: () => stars,
         spendStars: (n) => { stars -= n; return true; },
@@ -59,7 +59,7 @@ describe("wish input", function () {
     it("confirm pulls while browsing and then moves the reveal on", function () {
       expect(performWishAction(menu, { type: "confirm" })).toBe(true);
       expect(menu.isRevealing()).toBe(true);
-      expect(stars).toBe(840);
+      expect(stars).toBe(1840);
       performWishAction(menu, { type: "confirm" });
       expect(menu.isSummary()).toBe(true);
       performWishAction(menu, { type: "confirm" });
