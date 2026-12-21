@@ -29,6 +29,12 @@ describe("story domains", function () {
       }
     });
 
+    it("ends the Grand Playhouse on the Brass Widow, reskinned as the Clockwork Patron", function () {
+      const waves = STORY_DOMAINS["grand-playhouse"].waves;
+      expect(waves[waves.length - 1]).toEqual(["BrassWidow"]);
+      expect(createEnemy("BrassWidow", 0, 0) instanceof BrassWidow).toBe(true);
+    });
+
     it("gives no domain for an unknown id", function () {
       expect(createStoryDomain("nowhere")).toBeNull();
       expect(createStoryDomain("toString")).toBeNull();

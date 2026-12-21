@@ -17,6 +17,14 @@ describe("storyAtmosphere", function () {
     expect(look.saturation).toBeLessThan(1);
   });
 
+  it("blows a few streaks of wind in the washed-out look, never more than 40, and none elsewhere", function () {
+    const look = storyAtmosphere("curtain", 2);
+    expect(look.wind).toBeGreaterThan(0);
+    expect(look.wind).toBeLessThanOrEqual(40);
+    expect(storyAtmosphere("curtain", 1).wind).toBe(0);
+    expect(storyAtmosphere("legend", 2).wind).toBe(0);
+  });
+
   it("copes with an unknown stage, including names that are object keys", function () {
     expect(storyAtmosphere("nowhere", 2).saturation).toBe(1);
     expect(storyAtmosphere("toString", 2).saturation).toBe(1);

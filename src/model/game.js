@@ -177,6 +177,18 @@ class Game {
     return true;
   }
 
+  // The credits, rolled from a run (the epilogue's last cutscene); closing them goes to the title.
+  showCreditsFromRun() {
+    if (!this.isPlaying()) {
+      return false;
+    }
+    this.ui.close();
+    this.resetChoices();
+    this.creditsScroll = 0;
+    this.state = GAME_STATES.CREDITS;
+    return true;
+  }
+
   closeCredits() {
     if (!this.isCredits()) {
       return false;

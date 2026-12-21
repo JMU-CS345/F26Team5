@@ -2,7 +2,7 @@
 
 describe("STORY_LINES", function () {
   const KNOWN_FLAGS = ["contract-taken", "contract-balked", "sella-truth", "sella-lie", "mossa-walk",
-    "monastery-open"];
+    "monastery-open", "playhouse-open"];
   const LATER_ACT_NPCS = ["Corvallo", "Joram"]; // not around in Season 1, so no lines for it
   // Season 1 (the first four stages) has lines for every NPC; later acts fall back to the latest of these.
   const SEASON_ONE_STAGES = STORY_STAGES.slice(0, 4);
