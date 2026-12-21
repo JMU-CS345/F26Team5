@@ -312,6 +312,18 @@ describe("debug menu player and room entries", function () {
       expect(entry.run({ run, cutscene })).toBe("A cutscene is already playing");
     });
 
+    it("has a Jump entry for every act that moves the story and unlocks the regions", function () {
+      const worlds = createOverworlds(320, 160);
+      const real = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), worlds,
+        () => generateDungeonFor(0, { seed: 1, screenX: 320, screenY: 160 }), new FinalRoom(320, 160));
+      for (const stage of Object.keys(STORY_JUMPS)) {
+        const message = entryNamed(menu, "Story", "Jump to " + STORY_JUMPS[stage].label).run({ run: real });
+        expect(message).toBe("Story is now at " + stage);
+        expect(storyStageOf(real.storyProgress)).toBe(stage);
+      }
+      expect(real.unlockedRegions).toEqual([0, 1, 2]);
+    });
+
     it("forgets the seen cutscenes", function () {
       const run = fakeRun();
       expect(entryNamed(menu, "Story", "Reset seen cutscenes").run({ run })).toBe("Forgot 2 seen cutscenes");

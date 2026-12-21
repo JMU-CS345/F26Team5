@@ -526,6 +526,7 @@ function runFromSave(saveData, overworlds, dungeonFactory = null, finalRoom = nu
     flags: data.storyProgress.flags.slice(),
     seenCutscenes: data.storyProgress.seenCutscenes.slice()
   };
+  run.refreshNpcPresence(); // the act the save is in decides who is standing here
   run.unlockedRegions = data.unlockedRegions.slice();
   run.waypoint = data.waypoint;
   run.completionPending = data.completionPending;

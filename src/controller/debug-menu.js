@@ -298,6 +298,16 @@ function buildDebugCategories() {
         return "Playing " + id + " (preview: nothing is saved)";
       }
     })),
+    ...Object.keys(STORY_JUMPS).map((stage) => ({
+      label: "Jump to " + STORY_JUMPS[stage].label,
+      run: (ctx) => {
+        storyJumpToAct(ctx.run.storyProgress, stage);
+        for (let region = 0; region < ctx.run.overworlds.length; region++) ctx.run.unlockRegion(region);
+        ctx.run.refreshNpcPresence();
+        ctx.run.autosavePending = true;
+        return "Story is now at " + stage;
+      }
+    })),
     {
       label: "Reset seen cutscenes",
       run: (ctx) => {

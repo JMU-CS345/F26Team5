@@ -340,6 +340,7 @@ class Run {
       this.player.dashFrames = 0; // a dash ends at the door
     }
     room.onEnter();
+    this.refreshNpcPresence();
     room.startEnemyDelay(); // enemies by the door hold still a moment, so they cannot hit on arrival
     this.autosavePending = true;
     if (room.isOverworld) {
@@ -381,6 +382,37 @@ class Run {
     this.enterRoom(dungeon.start);
     this.placePlayer(this.room.getOverworldExitEntry() || this.room.getPlayerSpawn());
     return true;
+  }
+
+  // Walks the player from the overworld into a story domain (story-domain.js), built new, just
+  // as they come in by the way out at the bottom. Does nothing (and returns false) outside the
+  // overworld or for an id that is not a story domain.
+  enterStoryDomain(id) {
+    if (!this.inOverworld() || !Object.hasOwn(STORY_DOMAINS, id)) {
+      return false;
+    }
+    this.overworldReturn = this.player.getCenter();
+    this.dungeon = createStoryDomain(id, this.overworld.screenX, this.overworld.screenY);
+    this.enterRoom(this.dungeon.start);
+    this.placePlayer(this.room.getOverworldExitEntry());
+    return true;
+  }
+
+  // True while the player is in a story domain (a particular one when id is given).
+  inStoryDomain(id = undefined) {
+    return this.dungeon !== null && !!this.dungeon.storyDomain
+      && (id === undefined || this.dungeon.storyDomain === id);
+  }
+
+  // Shows the NPCs that stand in the world in the current act and hides the rest (see
+  // isNpcPresent in story.js). Kept apart from the room's own list so they can come back.
+  refreshNpcPresence() {
+    const room = this.room;
+    if (!room || !Array.isArray(room.npcs)) return;
+    if (!room.npcPool) room.npcPool = room.npcs.slice();
+    const stage = storyStageOf(this.storyProgress);
+    const extras = room.npcs.filter((npc) => !room.npcPool.includes(npc)); // spawned by the debug menu
+    room.npcs = [...room.npcPool.filter((npc) => isNpcPresent(npc, stage)), ...extras];
   }
 
   // Walks the player from the overworld into the Skull Domain. It is built new every time, so
@@ -939,6 +971,10 @@ class Run {
     }
     if (!room.cleared && room.isBeaten()) {
       room.onClear(); // opens the doors
+      if (this.inStoryDomain() && room.finalOfDomain) {
+        addStoryFlag(this.storyProgress, this.dungeon.clearFlag); // the domain is cleared
+        this.autosavePending = true;
+      }
       if (this.dungeon !== null && room.role === "boss") {
         this.recordBossBeaten(this.stage);
       }
