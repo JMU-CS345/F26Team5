@@ -8,6 +8,10 @@
 const PROFILE_STORAGE_KEY = "mage-quest-profile"; // the name it is saved under in the browser
 const PROFILE_VERSION = 3; // goes in the saved data, in case its shape ever has to change
 
+// The characters everyone owns from the start (the starter ones in CHARACTER_DEFS, party-manager.js).
+// Others are locked until something grants them (the gacha, later).
+const DEFAULT_OWNED_CHARACTERS = Object.freeze(["pyra", "frost", "volt", "marin"]);
+
 // A whole number of 0 or more, or 0 for anything else. Used when reading saved data, which could
 // have been edited or damaged, so that a bad value never gets into the game.
 function wholeNumberOrZero(value) {
@@ -21,6 +25,7 @@ class Profile {
     for (const statName of STAT_NAMES) {
       this.statLevels[statName] = 0;
     }
+    this.ownedCharacters = [...DEFAULT_OWNED_CHARACTERS]; // ids; always holds the starters
     this.wins = 0; // wins counted before the world was persistent: kept, though nothing adds to it
     this.onChange = null; // a function called after every change, so the sketch can save
   }
@@ -66,6 +71,21 @@ class Profile {
     return this.statLevels[statName];
   }
 
+  owns(id) {
+    return this.ownedCharacters.includes(id);
+  }
+
+  // Unlocks a character by id. Returns false when they were already owned or the id is no text.
+  // Whether the id is a real character is for PartyManager to say, so this stays free of it.
+  grantCharacter(id) {
+    if (typeof id !== "string" || id === "" || this.owns(id)) {
+      return false;
+    }
+    this.ownedCharacters.push(id);
+    this._changed();
+    return true;
+  }
+
   // The player's overall level: every level bought in every stat, added up.
   get totalLevels() {
     return Object.values(this.statLevels).reduce((sum, level) => sum + level, 0);
@@ -76,6 +96,7 @@ class Profile {
     const fresh = new Profile();
     this.xp = fresh.xp;
     this.statLevels = fresh.statLevels;
+    this.ownedCharacters = fresh.ownedCharacters; // a new run starts with the starters again
     this._changed();
   }
 
@@ -85,6 +106,7 @@ class Profile {
       version: PROFILE_VERSION,
       xp: this.xp,
       statLevels: { ...this.statLevels },
+      ownedCharacters: [...this.ownedCharacters],
       wins: this.wins
     };
   }
@@ -102,8 +124,24 @@ class Profile {
     for (const statName of Object.keys(profile.statLevels)) {
       profile.statLevels[statName] = wholeNumberOrZero(levels[statName]);
     }
+    profile.ownedCharacters = ownedCharactersOrDefault(data.ownedCharacters);
     return profile;
   }
+}
+
+// The saved list of owned character ids, read leniently: anything that is not a list of texts is
+// ignored (so an older profile with no list gives the starters), repeats go, and the starters are
+// always owned.
+function ownedCharactersOrDefault(value) {
+  const owned = [...DEFAULT_OWNED_CHARACTERS];
+  if (Array.isArray(value)) {
+    for (const id of value) {
+      if (typeof id === "string" && id !== "" && !owned.includes(id)) {
+        owned.push(id);
+      }
+    }
+  }
+  return owned;
 }
 
 // Reads the saved profile out of a storage. With no storage, nothing saved, or saved data that

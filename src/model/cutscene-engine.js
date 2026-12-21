@@ -5,7 +5,7 @@
 //
 // A script is { id, act, trigger, repeatable?, next?, steps }. Steps run in order:
 //   presentation  cameraPan, moveActor, setPose, dialogue, emote, flash, shake, tint, wait, sfx, title
-//   effects       setFlag, grantItem (gold, shards, item or legendary), enterDomain, teleport
+//   effects       setFlag, grantItem, enterDomain, teleport
 //   control       branch  { ifFlag | ifNotFlag, then: [steps], else?: [steps] }
 // cameraPan, moveActor, wait, title and dialogue hold the script until they are done; the rest
 // carry on at once. Places are tiles: { col, row } of the room the scene plays in.
@@ -469,7 +469,10 @@ function commitCutscene(run, result) {
       run.creditsPending = true; // the sketch rolls the credits once the scene is over
     }
   }
-  if (!result.repeatable) addSeenCutscene(progress, result.id);
+  if (!result.repeatable) {
+    addSeenCutscene(progress, result.id);
+    if (run.wishWallet) awardStarlightForCutscene(run, result.id);
+  }
   run.autosavePending = true;
   return true;
 }
@@ -480,9 +483,6 @@ function grantCutsceneItem(run, effect) {
   const inventory = run.player.inventory;
   if (effect.gold > 0) {
     inventory.add(new Gold(), effect.gold);
-  }
-  if (effect.shards > 0 && run.gacha) {
-    grantShards(run.gacha, Math.floor(effect.shards));
   }
   if (typeof effect.legendary === "string") {
     inventory.add(createLegendary(effect.legendary), 1);
@@ -548,8 +548,8 @@ function checkCutsceneSteps(steps, id, problems) {
       problems.push(at + " has bad flag " + String(step.flag));
     }
     if (step.type === "grantItem") {
-      if (!(step.gold > 0) && !(step.shards > 0) && typeof step.item !== "string" && typeof step.legendary !== "string") {
-        problems.push(at + " needs gold, shards or an item");
+      if (!(step.gold > 0) && typeof step.item !== "string" && typeof step.legendary !== "string") {
+        problems.push(at + " needs gold or an item");
       } else if (typeof step.legendary === "string" && typeof LEGENDARIES !== "undefined"
           && !LEGENDARIES.some((l) => l.id === step.legendary)) {
         problems.push(at + " has unknown legendary " + step.legendary);

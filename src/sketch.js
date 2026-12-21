@@ -16,8 +16,7 @@ let gameAudio; // sound effects and music (view/audio.js)
 let titleMenu;
 let pauseMenu; // the system tab's actions
 let travelMenu; // the waypoint's list of regions
-let wishScreen = null; // the Wish screen while it is open (wish-menu.js)
-let worldMapScreen = null; // the world map while it is open
+let worldMapScreen = null; // the world map while it is open (model/world-map-menu.js)
 let landmarkMessage = null; // { text, frames }: what the last landmark gave, shown over the world
 let settingsMenu;
 let pauseMessage = ""; // how the last Save Game went, or why it cannot be chosen
@@ -29,6 +28,7 @@ let resumeInputBlocked = false;
 let activeDialogue;
 let activeCutscene; // the cutscene playing, if any (model/cutscene-engine.js)
 let activeTraining; // the training screen, open while the player is buying levels from a trainer (model/training-menu.js)
+let activeWish; // the wish screen (model/wish-menu.js), open while the player makes wishes
 let activeShop; // the shop screen, open while the player is buying from a shopkeeper (model/shop-menu.js)
 const debugMenu = new DebugMenu(); // F4 or ` (controller/debug-menu.js)
 let setupDone = false; // draw() waits for this, because setup() loads art with await
@@ -156,6 +156,7 @@ function resetRunScreens() {
   activeDialogue.close();
   activeShop.close();
   activeTraining.close();
+  activeWish.close();
   activeCutscene.reset();
 }
 
@@ -250,7 +251,11 @@ function openGameMenu(tab) {
       }
     },
     canSave,
-    wish: openWishScreen,
+    wish: typeof WishMenu === "undefined" ? null : () => {
+      if (!openWishScreen()) {
+        pauseMessage = "Wishes need a quiet moment, not a fight.";
+      }
+    },
     worldMap: openWorldMapScreen,
     settings: openSettingsScreen,
     quit: () => {
@@ -294,38 +299,15 @@ function applySettings() {
   gameAudio.applyVolume();
 }
 
-// The Wish screen, from the game menu. Its wishes use a seeded rng, so the same seed and state give
-// the same wishes.
-function openWishScreen() {
-  if (!game.openWish()) {
-    return;
-  }
-  wishScreen = new WishScreen(run, createRng(Math.floor(Math.random() * 4294967296)), () => {
-    if (game.closeWish()) {
-      saveWishes();
-    }
-  });
-}
-
-// Wishes are kept at once, so closing the browser cannot undo a pull.
-function saveWishes() {
-  if (run.autosavePending) {
-    run.autosavePending = false;
-    saveGame(getBrowserStorage(), run);
-  }
-}
-
 function openWorldMapScreen() {
   if (!game.openWorldMap()) {
     return;
   }
   worldMapScreen = new WorldMapScreen(run, (travelled) => {
-    if (game.closeWorldMap(travelled)) {
-      if (travelled) {
-        clearInventoryUiState();
-        clearDyingEnemies();
-        resumeInputBlocked = true;
-      }
+    if (game.closeWorldMap(travelled) && travelled) {
+      clearInventoryUiState();
+      clearDyingEnemies();
+      resumeInputBlocked = true;
     }
   });
 }
@@ -401,6 +383,39 @@ function openShopScreen(merchant) {
   return activeShop.open(merchant);
 }
 
+// The player's wishing purse for the wish screen: Starlight to spend and where rewards go. It reads
+// the current run each time, so a loaded save or a New Run is picked up with no rebuilding.
+function makeWishWallet() {
+  return {
+    getStars: () => (run ? run.getStarlight() : 0),
+    spendStars: (n) => (run ? run.spendStarlight(n) : false),
+    giveItem: (item) => {
+      if (run && item) {
+        run.player.inventory.add(item, 1);
+        run.autosavePending = true;
+      }
+    }
+  };
+}
+
+// Opens the wish screen. Like the shop it needs a quiet moment: not in a fight, a dialogue,
+// a cutscene or another screen. Closes the game menu first when it is the pause menu that asked.
+function openWishScreen() {
+  if (typeof WishMenu === "undefined" || typeof WishState === "undefined" || !game || !game.isPlaying()) {
+    return false;
+  }
+  if (run.player.isDead() || activeDialogue.isActive() || activeShop.isActive()
+      || activeTraining.isActive() || activeCutscene.isActive()
+      || run.room.enemies.some((e) => !e.isDead())) {
+    return false;
+  }
+  if (game.isMenuOpen()) {
+    closeGameMenu();
+  }
+  activeWish.state = run.wishState; // the pity counters are saved with the run
+  return activeWish.open();
+}
+
 // Opens the chest within reach, if there is one. An ordinary chest throws out its loot. A locked
 // one needs a key of its color from the bag, and without one the player is only told (by the prompt
 // over it) what it needs. Returns whether there was a chest to try.
@@ -443,7 +458,7 @@ function interact() {
     if (found.isNew) {
       const gold = found.gold > 0 ? ", " + found.gold + " gold" : "";
       landmarkMessage = {
-        text: found.landmark.name + ": +" + found.shards + " Star Shards" + gold
+        text: found.landmark.name + ": +" + found.starlight + " Starlight" + gold
           + (found.bonuses.length > 0 ? " (" + found.bonuses.join("; ") + ")" : ""),
         frames: 240
       };
@@ -529,9 +544,6 @@ function getScreenMenu() {
   if (game.isTravel()) {
     return travelMenu;
   }
-  if (game.isWish()) {
-    return wishScreen.menu;
-  }
   if (game.isWorldMap()) {
     return worldMapScreen.menu;
   }
@@ -546,12 +558,9 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/elemental-system.js", exists: () => typeof ElementalSystem !== "undefined" },
   { file: "src/model/artifact-system.js", exists: () => typeof rollArtifact !== "undefined" },
   { file: "src/model/skull-domain.js", exists: () => typeof createSkullDomain !== "undefined" },
-  { file: "src/model/gacha.js", exists: () => typeof wishPull !== "undefined" },
-  { file: "src/model/exploration.js", exists: () => typeof useLandmark !== "undefined" },
-  { file: "src/model/wish-menu.js", exists: () => typeof WishScreen !== "undefined" },
-  { file: "src/view/wish-view.js", exists: () => typeof drawWishScreen !== "undefined" },
   { file: "src/model/chaos-spire.js", exists: () => typeof createSpireChamber !== "undefined" },
   { file: "src/view/spire-view.js", exists: () => typeof drawSpireHud !== "undefined" },
+  { file: "src/model/character-looks.js", exists: () => typeof CHARACTER_LOOKS !== "undefined" },
   { file: "src/model/party-manager.js", exists: () => typeof PartyManager !== "undefined" },
   { file: "src/view/party-hud-view.js (the newest one)", exists: () => typeof drawMemberPortrait !== "undefined" },
   { file: "src/view/hud-party-view.js", exists: () => typeof drawPartyList !== "undefined" },
@@ -575,6 +584,12 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/shop.js", exists: () => typeof Shopkeeper !== "undefined" },
   { file: "src/model/shop-menu.js", exists: () => typeof ShopMenu !== "undefined" },
   { file: "src/controller/shop-input.js", exists: () => typeof getShopAction !== "undefined" },
+  { file: "src/model/exploration.js", exists: () => typeof useLandmark !== "undefined" },
+  { file: "src/model/world-map-menu.js", exists: () => typeof WorldMapScreen !== "undefined" },
+  { file: "src/view/world-map-view.js", exists: () => typeof drawWorldMapScreen !== "undefined" },
+  { file: "src/model/wish-menu.js", exists: () => typeof WishMenu !== "undefined" },
+  { file: "src/controller/wish-input.js", exists: () => typeof getWishAction !== "undefined" },
+  { file: "src/view/wish-view.js", exists: () => typeof drawWishScreen !== "undefined" },
   { file: "src/view/shop-view.js", exists: () => typeof drawShopMenu !== "undefined" },
   { file: "src/model/item-catalog.js", exists: () => typeof createCatalogItem !== "undefined" },
   { file: "src/model/height.js", exists: () => typeof stepHeight !== "undefined" },
@@ -649,6 +664,11 @@ async function setup() {
   activeDialogue = new DialogueBox();
   activeCutscene = new CutscenePlayer();
   activeShop = new ShopMenu();
+  if (typeof WishMenu !== "undefined" && typeof WishState !== "undefined") {
+    activeWish = new WishMenu(makeWishWallet(), new WishState()); // its state is the run's, set on open
+  } else {
+    activeWish = { isActive: () => false, close() {} }; // wish.js is not there: the screen never opens
+  }
   activeTraining = new TrainingMenu();
   settings = loadSettings(getBrowserStorage());
   bindings = new KeyBindings(settings.preset);
@@ -738,12 +758,6 @@ function draw() {
     drawTravelScreen(travelMenu);
     return;
   }
-  if (game.isWish()) {
-    drawRunScene(run);
-    wishScreen.tick();
-    drawWishScreen(wishScreen);
-    return;
-  }
   if (game.isWorldMap()) {
     drawRunScene(run);
     drawWorldMapScreen(worldMapScreen);
@@ -796,7 +810,7 @@ function draw() {
   const none = new p5.Vector(0, 0);
   startDueCutscene();
   const halted = activeDialogue.isActive() || activeShop.isActive() || activeTraining.isActive()
-    || activeCutscene.isActive();
+    || activeWish.isActive() || activeCutscene.isActive();
   activeDialogue.update(); // the typewriter runs while the world is halted
   updateCutscene();
   const facing = run.player.facingVector();
@@ -861,6 +875,7 @@ function draw() {
     activeDialogue.close();
     activeShop.close();
     activeTraining.close();
+    activeWish.close();
     game.playerDied();
   }
 }
@@ -870,7 +885,7 @@ function startDueCutscene() {
   const state = {
     playing: game.isPlaying(),
     dialogue: activeDialogue.isActive(),
-    shop: activeShop.isActive(),
+    shop: activeShop.isActive() || activeWish.isActive(),
     training: activeTraining.isActive(),
     menuOpen: game.isMenuOpen(),
     debugOpen: debugMenu.open,
@@ -1105,6 +1120,7 @@ function drawRunHud(run) {
   drawShrineBuff(player);
   drawGoldHud(player.inventory);
   drawXpHud(player);
+  drawStarlightHud(run);
   drawFirstBossBar(room);
   drawWaveHud(room);
   drawSpireHud(run.spire);
@@ -1126,6 +1142,9 @@ function drawRunHud(run) {
   pop();
   drawShopMenu(activeShop, player.inventory, player); // over everything else, like the inventory screen
   drawTrainingMenu(activeTraining, player);
+  if (typeof drawWishScreen === "function") {
+    drawWishScreen(activeWish);
+  }
 }
 
 function clearInventoryUiState() {
@@ -1162,7 +1181,7 @@ function keyPressed() {
   if (game.isEditor()) {
     return editorKeyPressed(key, keyCode) ? false : undefined;
   }
-  if (game.isPlaying() && !activeShop.isActive() && !activeTraining.isActive()
+  if (game.isPlaying() && !activeShop.isActive() && !activeTraining.isActive() && !activeWish.isActive()
       && isDebugMenuToggleKey(key, keyCode)) {
     debugMenu.toggle();
     resumeInputBlocked = !debugMenu.open; // keys still held when it closes do not move the player
@@ -1193,8 +1212,12 @@ function keyPressed() {
     }
     return false;
   }
-  if (game.isWish() && wishScreen.animating) {
-    wishScreen.skipAnimation(); // any key finishes the animation
+  if (game.isPlaying() && activeWish.isActive()) {
+    // Like the shop screen: it takes every key while it is open.
+    performWishAction(activeWish, getWishAction(key, keyCode));
+    if (!activeWish.isActive()) {
+      resumeInputBlocked = true;
+    }
     return false;
   }
   const menu = getScreenMenu();
@@ -1284,6 +1307,10 @@ function keyPressed() {
       openGameMenu(action === "menu" ? "inventory" : "system");
       return false;
     }
+    if (action === "wish") {
+      openWishScreen();
+      return false;
+    }
     if (MEMBER_ACTIONS.includes(action)) {
       if (run.player.swapCharacter(MEMBER_ACTIONS.indexOf(action))) {
         gameAudio.playSfx("menu");
@@ -1338,6 +1365,11 @@ function useQuickSlotAt(index) {
 
 // A key while the game menu is open: close it, change tab, or act on the tab that shows.
 function handleGameMenuKey(keyCode, menuKey) {
+  if (game.ui.picker !== null && game.ui.tab === "party") {
+    // the roster picker owns the keys (arrows, Q/E pages) until it closes
+    teamChanged(menuKey ? handleTeamKey(27, game.ui, run) : handleTeamKey(keyCode, game.ui, run));
+    return;
+  }
   if (menuKey) {
     closeGameMenu();
     return;
@@ -1443,7 +1475,7 @@ function mousePressed() {
     handleCutsceneAction(getCutsceneAction(null, 0, mouseButton === LEFT ? "left" : null));
     return false;
   }
-  const trading = activeShop.isActive() || activeTraining.isActive();
+  const trading = activeShop.isActive() || activeTraining.isActive() || activeWish.isActive();
   if (areClicksBlocked(debugMenu.open, trading, game.isMenuOpen())) {
     return false;
   }
@@ -1482,10 +1514,26 @@ function mousePressed() {
     return false;
   }
   if (game.ui.tab === "party") {
+    const bench = run.player.party.bench();
+    if (game.ui.picker !== null) {
+      const picked = rosterIndexAt(pointer.x, pointer.y, rosterPageOf(game.ui.picker.cursor), bench.length);
+      const buttons = rosterPageButtons();
+      if (picked !== -1) {
+        game.ui.picker.cursor = picked;
+        teamChanged(handleTeamKey(13, game.ui, run));
+      } else if (uiPointInRect(pointer.x, pointer.y, buttons.prev)) {
+        teamChanged(handleTeamKey(81, game.ui, run));
+      } else if (uiPointInRect(pointer.x, pointer.y, buttons.next)) {
+        teamChanged(handleTeamKey(69, game.ui, run));
+      } else {
+        game.ui.closePicker();
+      }
+      return false;
+    }
     const slot = teamSwapAt(pointer.x, pointer.y);
     if (slot !== -1) {
       game.ui.teamSlot = slot;
-      teamChanged(run.swapTeamMember(slot) ? "swap" : null);
+      teamChanged(handleTeamKey(13, game.ui, run));
     }
     return false;
   }

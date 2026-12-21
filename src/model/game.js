@@ -13,7 +13,6 @@ const GAME_STATES = Object.freeze({
   PLAYING: "playing",
   DEAD: "dead", // the party is down: a short fade, then back to the last waypoint
   TRAVEL: "travel", // the waypoint's list of regions
-  WISH: "wish", // the Wish screen, opened from the game menu (wish-menu.js)
   WORLD_MAP: "worldMap", // the world map and fast travel, opened from the game menu
   COMPLETE: "complete" // the main run is won: the completion screen
 });
@@ -91,8 +90,7 @@ class Game {
 
   // True while a run waits behind the game menu, or the settings opened from it.
   isRunOnHold() {
-    return this.isMenuOpen() || this.isWish() || this.isWorldMap()
-      || (this.isSettings() && this.settingsReturn === GAME_STATES.MENU);
+    return this.isMenuOpen() || this.isWorldMap() || (this.isSettings() && this.settingsReturn === GAME_STATES.MENU);
   }
 
   isEditor() {
@@ -378,31 +376,11 @@ class Game {
     return true;
   }
 
-  isWish() {
-    return this.state === GAME_STATES.WISH;
-  }
-
   isWorldMap() {
     return this.state === GAME_STATES.WORLD_MAP;
   }
 
-  // The Wish screen and the world map open from the game menu and go back to it.
-  openWish() {
-    if (!this.isMenuOpen()) {
-      return false;
-    }
-    this.state = GAME_STATES.WISH;
-    return true;
-  }
-
-  closeWish() {
-    if (!this.isWish()) {
-      return false;
-    }
-    this.state = GAME_STATES.MENU;
-    return true;
-  }
-
+  // The world map opens from the game menu and goes back to it.
   openWorldMap() {
     if (!this.isMenuOpen()) {
       return false;

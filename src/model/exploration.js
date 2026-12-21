@@ -1,7 +1,7 @@
 // Open-world exploration: landmarks standing in the overworlds (waypoint shrines, hidden chests and
 // viewpoint towers), the fog that hides the map until it is walked or a tower is climbed, and fast
 // travel between the shrines found. Model code: no p5 drawing calls. Load after overworld.js and
-// gacha.js, and before run.js and save-game.js.
+// wish-wallet.js, and before run.js and save-game.js. Landmarks pay Starlight into run.wishWallet.
 //
 // Landmarks are plain data laid over each overworld's drawing (the drawings themselves are not
 // changed, so the story triggers and NPCs stay where they are). Each one stands on grass, away
@@ -19,6 +19,15 @@ const TOWER_REVEAL_RADIUS = 36;
 const LANDMARK_REACH = 28; // pixels between middles to use a landmark
 const CHEST_SIGHT_TILES = 7; // a hidden chest only shows when the player is this close
 const CHEST_GOLD = 50;
+
+// Starlight (wish-wallet.js) each landmark pays, once. WISH_COST is 160.
+const EXPLORE_STARLIGHT = Object.freeze({
+  chest: 80, // half a wish
+  firstChest: 80, // extra, for the first hidden chest of a region
+  shrine: 40,
+  tower: 60,
+  regionComplete: 320 // every landmark of a region found
+});
 
 // [col, row] on grass, by overworld index. Spread so there is always something new a screen or two
 // away from the last thing found. kind: "tower", "shrine" or "chest".
@@ -138,16 +147,16 @@ function regionFullyFound(state, region) {
 }
 
 // Uses a landmark: shrines and towers are found (and reveal the map around them), chests are
-// opened. Pays Star Shards (and gold from a chest), including the one-time bonuses for the first
+// opened. Pays Starlight (and gold from a chest), including the one-time bonuses for the first
 // chest of a region and for finding every landmark of one. Returns
-//   { landmark, isNew, shards, gold, bonuses: [text] }
+//   { landmark, isNew, starlight, gold, bonuses: [text] }
 // or null for a landmark not in the game. Using a shrine or tower again pays nothing.
 function useLandmark(run, landmark) {
   if (!landmark || !findLandmark(landmark.id)) {
     return null;
   }
   const state = run.exploration;
-  const result = { landmark, isNew: false, shards: 0, gold: 0, bonuses: [] };
+  const result = { landmark, isNew: false, starlight: 0, gold: 0, bonuses: [] };
   if (state.found.includes(landmark.id)) {
     return result;
   }
@@ -160,24 +169,24 @@ function useLandmark(run, landmark) {
   state.found.push(landmark.id);
   if (landmark.kind === "tower") {
     revealAround(state, landmark.region, landmark.col, landmark.row, TOWER_REVEAL_RADIUS, cols, rows);
-    result.shards += SHARD_REWARDS.tower;
+    result.starlight += EXPLORE_STARLIGHT.tower;
   } else if (landmark.kind === "shrine") {
     revealAround(state, landmark.region, landmark.col, landmark.row, SHRINE_REVEAL_RADIUS, cols, rows);
-    result.shards += SHARD_REWARDS.shrine;
+    result.starlight += EXPLORE_STARLIGHT.shrine;
   } else {
-    result.shards += SHARD_REWARDS.chest;
+    result.starlight += EXPLORE_STARLIGHT.chest;
     result.gold = CHEST_GOLD;
     if (firstChest) {
-      result.shards += SHARD_REWARDS.firstChest;
+      result.starlight += EXPLORE_STARLIGHT.firstChest;
       result.bonuses.push("First hidden chest of the region");
     }
   }
   if (regionFullyFound(state, landmark.region) && !state.completed.includes(landmark.region)) {
     state.completed.push(landmark.region);
-    result.shards += SHARD_REWARDS.regionComplete;
+    result.starlight += EXPLORE_STARLIGHT.regionComplete;
     result.bonuses.push("Every landmark of the region found");
   }
-  result.shards = grantShards(run.gacha, result.shards);
+  result.starlight = run.wishWallet.add(result.starlight);
   if (result.gold > 0) {
     run.player.inventory.add(new Gold(), result.gold);
   }

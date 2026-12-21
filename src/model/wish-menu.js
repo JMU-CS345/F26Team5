@@ -1,240 +1,244 @@
-// The Wish screen and the World Map screen as models: the rows, what they do and the text around
-// them. No p5 drawing calls, so Jasmine can test them (the drawing is view/wish-view.js). Load after
-// menu.js, gacha.js and exploration.js.
+// The state of the wish screen: whether it is open, which banner tab is showing, whether the next
+// pull is a single or a ten-pull, and the reveal of what the last pull gave. No p5 drawing calls,
+// so Jasmine can test it without a canvas.
+// Load after wish.js (WishState, WISH_BANNERS, costFor). The sketch opens it from the pause menu or
+// with the Wish key. The screen reaches the player's stars and bag only through a "wallet":
+//   { getStars(): number, spendStars(n): boolean, giveItem(item): void }
+// so it does not depend on how the economy stores them.
 
-const WISH_ANIM_FRAMES = 60; // the pull animation, counted in frames of the draw loop, never in time
-const WISH_HISTORY_SHOWN = 12;
+// How many wishes each pull choice makes, in the order Up and Down step through them.
+const WISH_PULL_CHOICES = Object.freeze([1, 10]);
 
-// A short line for a result: "Emberbrand (new)", "Pyra - constellation 2", "Frostfang - 80 shards back".
-function describeWishResult(result) {
-  if (result.refund) {
-    return result.name + " (duplicate: " + result.refund + " shards back)";
+// The pity the banners count up to for a 5 star, and for a 4 star. Used only when the state cannot
+// say how many pulls are left itself (pullsUntilHardPity).
+const WISH_HARD_PITY = 90;
+const WISH_SOFT_PITY_4 = 10;
+
+// The three parts of a wish: picking a banner and a pull (browse), flipping through the cards one
+// at a time (reveal), and the whole haul laid out together (summary).
+const WISH_PHASES = Object.freeze({ BROWSE: "browse", REVEAL: "reveal", SUMMARY: "summary" });
+
+// A counter the state keeps once for the whole game or once for each banner (an object keyed by
+// banner id), read for one banner.
+function wishCounterFor(counter, bannerId) {
+  if (counter !== null && typeof counter === "object") {
+    return counter[bannerId] || 0;
   }
-  if (result.kind === "character") {
-    return result.dup ? result.name + " (constellation " + result.constellation + ")"
-      : result.name + " (new character)";
-  }
-  return result.name;
+  return counter || 0;
 }
 
-class WishScreen {
-  // run holds the gacha state; rng is a function giving 0 <= n < 1 (createRng); close leaves.
-  constructor(run, rng, close) {
-    this.run = run;
-    this.rng = rng;
-    this.close = close;
-    this.view = "main"; // "main", "rates" or "history"
-    this.results = []; // the last pull, shown after the animation
-    this.animFrame = WISH_ANIM_FRAMES; // WISH_ANIM_FRAMES means no animation is running
+class WishMenu {
+  // wallet: see the top of the file. state: a WishState. options (all optional, for tests):
+  // banners (default WISH_BANNERS), rng (a function giving 0 to 1, default Math.random), costFor
+  // and canAfford (default the ones of wish.js).
+  constructor(wallet, state, options = {}) {
+    this.wallet = wallet;
+    this.state = state;
+    this.banners = options.banners || (typeof WISH_BANNERS !== "undefined" ? WISH_BANNERS : []);
+    this.rng = options.rng || Math.random;
+    this.costOf = options.costFor || ((count) => costFor(count));
+    this.active = false;
+    this.bannerIndex = 0;
+    this.pullIndex = 0; // into WISH_PULL_CHOICES
+    this.phase = WISH_PHASES.BROWSE;
+    this.results = []; // what the last pull gave, in order
+    this.revealed = 0; // how many of results have been flipped over
     this.message = "";
-    this.menus = {};
-    this.menus.main = this.buildMain();
-    this.menus.rates = this.buildBack();
-    this.menus.history = this.buildBack();
   }
 
-  get state() {
-    return this.run.gacha;
+  isActive() {
+    return this.active;
   }
 
-  get menu() {
-    return this.menus[this.view];
-  }
-
-  get animating() {
-    return this.animFrame < WISH_ANIM_FRAMES;
-  }
-
-  // One frame of the animation. Returns true while it is still going.
-  tick() {
-    if (this.animating) {
-      this.animFrame++;
+  // Opens the screen on the first banner and a single pull.
+  open() {
+    if (this.banners.length === 0) {
+      return false;
     }
-    return this.animating;
+    this.active = true;
+    this.bannerIndex = 0;
+    this.pullIndex = 0;
+    this._clearResults();
+    this.message = "";
+    return true;
   }
 
-  skipAnimation() {
-    this.animFrame = WISH_ANIM_FRAMES;
+  close() {
+    this.active = false;
+    this._clearResults();
+    this.message = "";
   }
 
-  buildMain() {
-    const self = this;
-    return new Menu([
-      { get label() { return "Wish x1  (" + WISH_COST + " Star Shards)"; },
-        get disabled() { return self.state.shards < WISH_COST; },
-        action: () => this.pull(1) },
-      { get label() { return "Wish x10  (" + WISH_COST * 10 + " Star Shards)"; },
-        get disabled() { return self.state.shards < WISH_COST * 10; },
-        action: () => this.pull(10) },
-      { label: "Drop rates", action: () => this.show("rates") },
-      { label: "Wish history", action: () => this.show("history") },
-      { label: "Back", action: () => this.close() }
-    ], () => this.close());
+  _clearResults() {
+    this.phase = WISH_PHASES.BROWSE;
+    this.results = [];
+    this.revealed = 0;
   }
 
-  buildBack() {
-    return new Menu([{ label: "Back", action: () => this.show("main") }], () => this.show("main"));
+  isBrowsing() {
+    return this.active && this.phase === WISH_PHASES.BROWSE;
   }
 
-  show(view) {
-    this.view = view;
-    this.menu.selected = 0;
+  isRevealing() {
+    return this.active && this.phase === WISH_PHASES.REVEAL;
   }
 
-  // Makes the wishes and hands the prizes to the run. Returns the results, or null when there are
-  // not enough Star Shards.
-  pull(count) {
-    const owns = (id) => wishOwnsCharacter(this.run, id);
-    const banner = WISH_BANNERS[0];
-    const results = count === 10 ? wishTenPull(this.rng, this.state, banner, owns)
-      : [wishPull(this.rng, this.state, banner, owns)];
-    if (results === null || results[0] === null) {
-      this.message = "Not enough Star Shards.";
+  isSummary() {
+    return this.active && this.phase === WISH_PHASES.SUMMARY;
+  }
+
+  getBanner() {
+    return this.banners[this.bannerIndex] || null;
+  }
+
+  // The tabs along the top: [{ id, name, selected }].
+  getBannerTabs() {
+    return this.banners.map((banner, i) => ({
+      id: banner.id, name: banner.name, selected: i === this.bannerIndex
+    }));
+  }
+
+  // Shows the next (1) or previous (-1) banner, wrapping round. Only while browsing.
+  switchBanner(step) {
+    if (!this.isBrowsing()) {
+      return false;
+    }
+    const count = this.banners.length;
+    this.bannerIndex = (((this.bannerIndex + step) % count) + count) % count;
+    this.message = "";
+    return true;
+  }
+
+  // How many wishes the next pull makes: 1 or 10.
+  getPullCount() {
+    return WISH_PULL_CHOICES[this.pullIndex];
+  }
+
+  // Steps between a single pull and a ten-pull (Up and Down). Only while browsing.
+  switchPull(step) {
+    if (!this.isBrowsing()) {
+      return false;
+    }
+    const count = WISH_PULL_CHOICES.length;
+    this.pullIndex = (((this.pullIndex + step) % count) + count) % count;
+    this.message = "";
+    return true;
+  }
+
+  getStars() {
+    return this.wallet.getStars();
+  }
+
+  // What the next pull costs.
+  getCost() {
+    return this.costOf(this.getPullCount());
+  }
+
+  canAffordPull() {
+    return this.getStars() >= this.getCost();
+  }
+
+  // The pity facts the screen shows for the current banner:
+  // { pity5, hardPity, text: "Pity 37/90", guaranteed, guaranteedText, pity4, pity4Text }.
+  getPityInfo() {
+    const banner = this.getBanner();
+    const id = banner === null ? null : banner.id;
+    const pity5 = wishCounterFor(this.state.pity5, id);
+    let hardPity = WISH_HARD_PITY;
+    if (typeof this.state.pullsUntilHardPity === "function" && id !== null) {
+      hardPity = pity5 + this.state.pullsUntilHardPity(id);
+    }
+    const pity4 = wishCounterFor(this.state.pity4, id);
+    const guaranteed = wishCounterFor(this.state.guaranteedFeatured, id) ? true : false;
+    return {
+      pity5,
+      hardPity,
+      text: "Pity " + pity5 + "/" + hardPity,
+      guaranteed,
+      guaranteedText: guaranteed ? "Guaranteed featured next 5\u2605" : "50/50 for the featured 5\u2605",
+      pity4,
+      pity4Text: "4\u2605 pity " + pity4 + "/" + WISH_SOFT_PITY_4
+    };
+  }
+
+  // Makes the chosen pull. It costs stars, hands each reward to the wallet and starts the reveal.
+  // Returns the results, or null (with a message) when it could not be made.
+  pull() {
+    if (!this.isBrowsing() || this.getBanner() === null) {
       return null;
     }
-    for (const result of results) {
-      deliverWish(this.run, result);
+    const count = this.getPullCount();
+    const cost = this.getCost();
+    if (this.getStars() < cost || !this.wallet.spendStars(cost)) {
+      this.message = "Not enough stars. " + count + " wish" + (count === 1 ? "" : "es")
+        + " cost" + (count === 1 ? "s " : " ") + cost + ", you have " + this.getStars() + ".";
+      return null;
     }
-    this.run.autosavePending = true;
+    const id = this.getBanner().id;
+    const results = count === 1
+      ? [this.state.wish(id, this.rng)]
+      : this.state.wishTen(id, this.rng);
+    for (const result of results) {
+      this.wallet.giveItem(result.reward);
+    }
     this.results = results;
-    this.animFrame = 0;
+    this.revealed = 0;
+    this.phase = WISH_PHASES.REVEAL;
     this.message = "";
     return results;
   }
 
-  // The best tier among the last results (3 when there are none).
-  bestStars() {
-    return this.results.reduce((best, r) => Math.max(best, r.stars), 3);
+  // The card being flipped now, or null.
+  getCurrentResult() {
+    return this.isRevealing() ? this.results[this.revealed] || null : null;
   }
 
-  // The status lines: Star Shards and the pity counters.
-  infoLines() {
-    const s = this.state;
-    return [
-      "Star Shards: " + s.shards,
-      "Wishes since your last Legendary: " + s.pity + " / " + WISH_PITY_HARD
-        + "  (guaranteed within " + winsToGuarantee(s) + ")",
-      "Rare or better guaranteed every " + WISH_FOUR_STAR_PITY + " wishes (" + s.pity4 + " so far)"
-    ];
+  // The cards flipped so far (all of them in the summary).
+  getRevealedResults() {
+    return this.isBrowsing() ? [] : this.results.slice(0, this.isSummary() ? this.results.length : this.revealed + 1);
   }
 
-  // The lines of the rates screen: openly, every chance and every pity rule.
-  rateLines() {
-    const lines = getWishRateLines().map((l) => l.label + " (" + l.stars + " star): " + l.percent);
-    lines.push("Legendary chance rises from wish " + WISH_PITY_SOFT + " and is certain on wish "
-      + WISH_PITY_HARD + ".");
-    lines.push("A Legendary is one of: "
-      + WISH_BANNERS[0].fiveStar.map((e) => e.name).join(", ") + " (equal chances).");
-    lines.push("Rare: " + WISH_BANNERS[0].fourStar + ".  Common: " + WISH_BANNERS[0].threeStar + ".");
-    lines.push("A duplicate character adds a constellation (up to " + WISH_MAX_CONSTELLATION
-      + "), then gives " + WISH_DUPLICATE_REFUND + " shards back. A duplicate weapon gives "
-      + WISH_DUPLICATE_REFUND + " shards back.");
-    lines.push("Star Shards are earned in the game only. They cannot be bought.");
-    return lines;
+  // The best rarity in the last pull (3 when there was none), which colours the reveal.
+  getBestRarity() {
+    return this.results.reduce((best, r) => Math.max(best, r.rarity), 3);
   }
 
-  // The newest wishes first, WISH_HISTORY_SHOWN of them.
-  historyLines() {
-    const log = this.state.log.slice().reverse().slice(0, WISH_HISTORY_SHOWN);
-    if (log.length === 0) {
-      return ["No wishes yet."];
+  // Moves the reveal on: to the next card, and after the last one to the summary. In the summary
+  // it goes back to browsing. Returns false while browsing (nothing to move on).
+  advance() {
+    if (this.isRevealing()) {
+      if (this.revealed + 1 >= this.results.length) {
+        this.phase = WISH_PHASES.SUMMARY;
+      } else {
+        this.revealed++;
+      }
+      return true;
     }
-    return log.map((e) => "#" + e.n + "  " + e.stars + "*  " + e.name + (e.dup ? " (duplicate)" : ""));
-  }
-
-  // The lines for the animation's results, one per wish.
-  resultLines() {
-    return this.results.map(describeWishResult);
-  }
-}
-
-// Fraction (0 to 1) of an overworld's fog chunks seen.
-function exploredFraction(state, region) {
-  const t = OVERWORLD_TEMPLATES[region];
-  const total = fogColumns(t.rows[0].length) * Math.ceil(t.rows.length / FOG_CHUNK);
-  return (state.revealed[region] || []).length / total;
-}
-
-// What the map screen draws for one region: its size, which fog chunks are seen, the landmarks that
-// are known (shrines and towers once their chunk is seen, chests only once opened) and the player.
-function getWorldMapView(run, region) {
-  const template = OVERWORLD_TEMPLATES[region];
-  const cols = template.rows[0].length;
-  const rows = template.rows.length;
-  const state = run.exploration;
-  const landmarks = getLandmarks(region)
-    .filter((l) => state.found.includes(l.id)
-      || (l.kind !== "chest" && isRevealed(state, region, l.col, l.row, cols)))
-    .map((l) => ({
-      id: l.id, kind: l.kind, name: l.name, col: l.col, row: l.row, found: state.found.includes(l.id)
-    }));
-  let player = null;
-  if (run.stage === region && run.inOverworld()) {
-    const c = run.player.getCenter();
-    player = { col: Math.floor((c.x - run.overworld.x) / TILE_SIZE), row: Math.floor((c.y - run.overworld.y) / TILE_SIZE) };
-  }
-  return {
-    region, cols, rows, chunk: FOG_CHUNK, revealed: state.revealed[region].slice(), landmarks, player,
-    percent: Math.round(exploredFraction(state, region) * 100),
-    found: getLandmarks(region).filter((l) => state.found.includes(l.id)).length,
-    total: getLandmarks(region).length
-  };
-}
-
-class WorldMapScreen {
-  // run is the Run; close(travelled) leaves the screen.
-  constructor(run, close) {
-    this.run = run;
-    this.close = close;
-    this.region = run.stage; // the overworld being looked at
-    this.message = "";
-    this.menu = this.buildMenu();
-  }
-
-  // The unlocked regions, in order.
-  get regions() {
-    return this.run.overworlds.map((o, i) => i).filter((i) => this.run.unlockedRegions.includes(i));
-  }
-
-  get view() {
-    return getWorldMapView(this.run, this.region);
-  }
-
-  get regionName() {
-    return this.run.overworlds[this.region].getDisplayName();
-  }
-
-  // Looks at the next (1) or previous (-1) unlocked region.
-  stepRegion(step) {
-    const list = this.regions;
-    const at = list.indexOf(this.region);
-    this.region = list[(at + step + list.length) % list.length];
-    this.menu = this.buildMenu();
-  }
-
-  buildMenu() {
-    const targets = getFastTravelTargets(this.run).filter((t) => t.region === this.region);
-    const canTravel = this.run.inOverworld() && !this.run.player.isDead();
-    const rows = [{
-      get label() { return "Region: " + this.screen.regionName; },
-      screen: this,
-      action: () => this.stepRegion(1),
-      adjust: (step) => this.stepRegion(step)
-    }];
-    for (const target of targets) {
-      rows.push({
-        label: "Fast travel: " + target.name,
-        disabled: !canTravel,
-        action: () => {
-          if (this.run.fastTravelTo(target.id)) {
-            this.close(true);
-          } else {
-            this.message = "Cannot travel from here.";
-          }
-        }
-      });
+    if (this.isSummary()) {
+      this._clearResults();
+      return true;
     }
-    rows.push({ label: "Back", action: () => this.close(false) });
-    return new Menu(rows, () => this.close(false));
+    return false;
+  }
+
+  // Jumps from the middle of a reveal to the summary. Returns false outside a reveal.
+  skip() {
+    if (!this.isRevealing()) {
+      return false;
+    }
+    this.phase = WISH_PHASES.SUMMARY;
+    return true;
+  }
+
+  // What the Escape key does: skips a reveal, leaves a summary, and closes from the browse view.
+  back() {
+    if (this.isRevealing()) {
+      return this.skip();
+    }
+    if (this.isSummary()) {
+      return this.advance();
+    }
+    this.close();
+    return true;
   }
 }

@@ -211,6 +211,40 @@ describe("Saved game", function () {
     }
   });
 
+  it("keeps the Starlight, the claimed bonuses and the wish state through a save", function () {
+    run.wishWallet.add(480);
+    run.wishWallet.addOnce("boss:Test", 100);
+    if (run.wishState !== null) {
+      run.wishState.totalWishes = 3; // a fake WishState has these too, see below
+    }
+    const data = goodSave();
+    expect(data.wish.starlight).toBe(580);
+    expect(data.wish.claimed).toEqual(["boss:Test"]);
+    const loaded = runFromSave(JSON.parse(JSON.stringify(data)), createOverworlds(320, 160));
+    expect(loaded.getStarlight()).toBe(580);
+    expect(loaded.wishWallet.claimed).toEqual(["boss:Test"]);
+    if (run.wishState !== null) {
+      expect(loaded.wishState.toSave()).toEqual(run.wishState.toSave());
+    }
+  });
+
+  it("falls back to a fresh wallet when the wish field is garbage, and still loads", function () {
+    for (const bad of [null, 5, "x", [], { starlight: "lots", claimed: 3, state: 7 },
+      { starlight: -50 }, { starlight: NaN, claimed: [1, {}] }]) {
+      const data = goodSave();
+      data.wish = bad;
+      expect(validateSave(data)).toBe(true);
+      const loaded = runFromSave(data, createOverworlds(320, 160));
+      expect(loaded).not.toBeNull();
+      expect(loaded.getStarlight()).toBe(0);
+      expect(loaded.wishWallet.claimed).toEqual([]);
+    }
+  });
+
+  it("a new Run starts with no Starlight", function () {
+    expect(makeRun().getStarlight()).toBe(0);
+  });
+
   it("keeps the bag slot by slot and the gold", function () {
     const inventory = run.player.inventory;
     const rolled = generateWeapon(createRng(5), { depth: 3, source: "chest" });
@@ -358,7 +392,7 @@ describe("Saved game", function () {
       (d) => { d.player.facing = "sideways"; },
       (d) => { d.party = null; },
       (d) => { d.party.active = 3; },
-      (d) => { d.party.members.pop(); },
+      (d) => { d.party.members[0].id = "nobody"; },
       (d) => { d.party.members[0].id = "frost"; },
       (d) => { d.party.members[0].health = 0; },
       (d) => { d.party.members[1].health = -1; },
@@ -725,9 +759,19 @@ describe("Saving everything", function () {
     expect(converted.storyProgress.bossesBeaten).toEqual([0]);
     expect(v5.storyProgress.flags).toBeUndefined();
     expect(validateSave(converted)).toBe(true);
-    expect(migrateSave({ version: 5 })).toEqual({
-      version: 8, storyProgress: undefined, gacha: createGachaState(), exploration: createExplorationState()
-    });
+    expect(migrateSave({ version: 5 })).toEqual({ version: 8, storyProgress: undefined, wish: { starlight: 0, claimed: [], state: {} } });
+  });
+
+  it("converts a version 7 save to 8 with an empty wallet and fresh pity", function () {
+    const v7 = { ...migrateSave(JSON.parse(VERSION_3_SAVE)), version: 7 };
+    delete v7.wish;
+    const converted = migrateSave(v7);
+    expect(converted.version).toBe(8);
+    expect(converted.wish).toEqual({ starlight: 0, claimed: [], state: {} });
+    expect(v7.wish).toBeUndefined();
+    expect(validateSave(converted)).toBe(true);
+    const loaded = runFromSave(converted, createOverworlds(320, 160));
+    expect(loaded.getStarlight()).toBe(0);
   });
 
   it("converts a version 6 save to 8 with no seen cutscenes, keeping its flags", function () {

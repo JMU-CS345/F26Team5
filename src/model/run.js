@@ -86,6 +86,10 @@ class Run {
     this.dungeonSeeds = this.overworlds.map(() => Math.floor(Math.random() * 4294967296));
     this.stats = makeRunStats();
     this.chestsSinceRare = 0; // bad-luck protection (chest.js)
+    // Wishing (wish-wallet.js, wish.js): the Starlight held and the pity counters. Both are saved,
+    // and a new Run starts them fresh. wishState is null only if wish.js is not loaded.
+    this.wishWallet = new WishWallet();
+    this.wishState = typeof WishState === "function" ? new WishState() : null;
     this.feel = new GameFeel(); // hitstop, shake and damage numbers
     this.effects = new Effects(); // hit sparks and death poofs
     this.sounds = []; // names of the sounds this frame made, for the sketch to play (audio.js)
@@ -93,7 +97,6 @@ class Run {
     this.storyProgress = { bossesBeaten: [], mainRunCleared: false, spire: {}, flags: [], seenCutscenes: [] };
     this.unlockedRegions = [0]; // the overworlds the waypoints can travel to, by index
     this.waypoint = 0; // the region whose waypoint a wiped player comes back to
-    this.gacha = createGachaState(); // Star Shards, pity and wish history (gacha.js), all saved
     this.exploration = createExplorationState(this.overworlds.length); // landmarks found and fog seen
     this.exploreChunk = -1; // the fog chunk the player was last in, so walking checks only on a change
     this.autosavePending = false; // set when something worth keeping happens; the sketch saves
@@ -150,7 +153,6 @@ class Run {
   recordBossBeaten(region) {
     if (!this.storyProgress.bossesBeaten.includes(region)) {
       this.storyProgress.bossesBeaten.push(region);
-      grantShards(this.gacha, SHARD_REWARDS.boss); // only the first kill pays, however it is recorded
     }
     this.unlockRegion(region + 1);
   }
@@ -241,6 +243,22 @@ class Run {
   // Opens a chest, when the player can. Returns whether it opened.
   openChest(chest) {
     if (!chest.open(this)) {
+      return false;
+    }
+    awardStarlightForChest(this);
+    this.autosavePending = true;
+    return true;
+  }
+
+  // The wishing screen's way in to the wallet.
+  getStarlight() {
+    return this.wishWallet.balance;
+  }
+
+  // Takes n Starlight for wishes. False (nothing taken) when there is not enough. A spend is worth
+  // saving at once, so quitting cannot hand the wishes back.
+  spendStarlight(n) {
+    if (!this.wishWallet.spend(n)) {
       return false;
     }
     this.autosavePending = true;
@@ -619,7 +637,10 @@ class Run {
     if (reaction) {
       this.player.party.addEchoStack();
       this.showReaction(center, reaction);
-      this.burstReaction(enemy.getCenter(), reaction);
+      if (reaction.reaction === "crystallize") {
+        this.player.partyBuffs.grantShield();
+      }
+      this.burstReaction(enemy.getCenter(), reaction, enemy);
     }
   }
 
@@ -634,8 +655,9 @@ class Run {
   }
 
   // The part of a reaction on an enemy that reaches further than the hit: damage and a shove to
-  // every enemy around it, and Superconduct's buff for the party.
-  burstReaction(at, reaction) {
+  // every enemy around it, Superconduct's buff for the party, and Swirl's spread: the aura it took up
+  // lands on the others (not on `source`, the enemy it was taken from).
+  burstReaction(at, reaction, source = null) {
     const aoe = reaction.aoe;
     if (!aoe) {
       return;
@@ -649,6 +671,14 @@ class Run {
       }
       const center = e.getCenter();
       const before = e.health;
+      if (aoe.spreads) {
+        if (e !== source) {
+          e.takeDamage(aoe.damage, new p5.Vector(center.x - at.x, center.y - at.y), aoe.spreads,
+            { push: aoe.knockback });
+          this.recordHit(e, before - e.health, false); // it may set off a reaction of its own
+        }
+        continue;
+      }
       e.takeDamage(aoe.damage, new p5.Vector(center.x - at.x, center.y - at.y), null,
         { push: aoe.knockback });
       if (before > e.health) {
@@ -757,11 +787,12 @@ class Run {
     }
   }
 
-  // Puts the benched character in a team slot, from the menu out in the overworld. Returns false
-  // anywhere else, so a team cannot change in the middle of a fight.
-  swapTeamMember(slot) {
+  // Puts a benched character in a team slot, from the menu out in the overworld. Returns false
+  // anywhere else, so a team cannot change in the middle of a fight. id is who comes in (an owned
+  // character off the team); left out, it is the first on the bench.
+  swapTeamMember(slot, id = null) {
     const party = this.player.party;
-    const [benched] = party.bench();
+    const benched = id === null ? party.bench()[0] : party.bench().find((m) => m.id === id);
     if (!this.inOverworld() || this.player.isDead() || !benched
         || !party.replace(slot, benched.id)) {
       return false;
@@ -1008,6 +1039,7 @@ class Run {
       }
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
       player.gainXp(xpForEnemy(enemy, room.rewardScale)); // experience goes straight to the player
+      awardStarlightForKill(this, enemy); // and so does Starlight (a boss pays extra, once)
       room.items.push(...dropGearFor(enemy, this.stage + 1, Math.random, room)); // elites and bosses
     }
     const inFinalRoom = this.inFinalRoom();

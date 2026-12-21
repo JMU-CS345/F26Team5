@@ -57,7 +57,7 @@ const CUTSCENES = Object.freeze({
           "Mister Pazzik will be thrilled. I'll tell him you were efficient. I'll leave out the 'enthusiastic'."
         ]
       },
-      { type: "grantItem", gold: 150, shards: 80 },
+      { type: "grantItem", gold: 150 },
       { type: "moveActor", actor: "Hank", to: { dx: -9, dy: 0 }, frames: 90 },
       { type: "tint", color: [20, 20, 30], alpha: 0, frames: 20 }
     ]
@@ -274,7 +274,7 @@ const CUTSCENES = Object.freeze({
         speaker: "Lilt",
         pages: ["Ten. He is limping the right way, this time. Take the money, Barrow, and the sword. Uncle wants it gone."]
       },
-      { type: "grantItem", gold: 250, shards: 120 },
+      { type: "grantItem", gold: 250 },
       { type: "grantItem", legendary: "emberbrand" },
       { type: "moveActor", actor: "Rook", to: { dx: 12, dy: -6 }, frames: 90 },
       { type: "moveActor", actor: "Lilt", to: { dx: -12, dy: -6 }, frames: 70 },
@@ -354,7 +354,7 @@ const CUTSCENES = Object.freeze({
       { type: "tint", color: [0, 0, 0], alpha: 255, frames: 60 },
       { type: "title", text: "ACT III: THE RECKONING", frames: 150 },
       { type: "setFlag", flag: "raid-done" },
-      { type: "grantItem", gold: 400, shards: 160 },
+      { type: "grantItem", gold: 400 },
       { type: "tint", color: [0, 0, 0], alpha: 0, frames: 30 },
       { type: "wait", frames: 30 }
     ]

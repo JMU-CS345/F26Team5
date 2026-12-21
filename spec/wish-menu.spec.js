@@ -1,217 +1,201 @@
-describe("Wish screen", function () {
-  let run;
-  let closed;
-  let screen;
+// The wish screen's state, with a small fake WishState and wallet so it needs no wish.js.
 
-  beforeEach(function () {
-    run = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), createOverworlds(320, 160));
-    closed = 0;
-    screen = new WishScreen(run, createRng(42), () => closed++);
-  });
+// A WishState stand-in: each wish is a 3 star, except every third which is a 5 star.
+class FakeWishState {
+  constructor() {
+    this.pity5 = 37;
+    this.pity4 = 3;
+    this.guaranteedFeatured = false;
+    this.calls = [];
+  }
 
-  it("greys out wishes that cost more than the shards in hand", function () {
-    expect(screen.menu.items[0].disabled).toBe(true);
-    expect(screen.menu.items[1].disabled).toBe(true);
-    expect(screen.menu.getSelected().label).toBe("Drop rates");
-    run.gacha.shards = 160;
-    expect(screen.menu.items[0].disabled).toBe(false);
-    expect(screen.menu.items[1].disabled).toBe(true);
-    run.gacha.shards = 1600;
-    expect(screen.menu.items[1].disabled).toBe(false);
-  });
+  wish(bannerId) {
+    this.calls.push(["wish", bannerId]);
+    return { rarity: 3, reward: { name: "Plain" }, featured: false };
+  }
 
-  it("will not pull with too few shards", function () {
-    expect(screen.pull(1)).toBeNull();
-    expect(screen.message).toContain("Not enough");
-    expect(screen.animating).toBe(false);
-    expect(screen.pull(10)).toBeNull();
-  });
-
-  it("pulls, charges the cost, delivers prizes and runs the animation by frames only", function () {
-    run.gacha.shards = 1600;
-    const gold = run.player.inventory.gold;
-    const results = screen.pull(10);
-    expect(results.length).toBe(10);
-    expect(run.gacha.totalPulls).toBe(10);
-    expect(screen.animating).toBe(true);
-    expect(run.autosavePending).toBe(true);
-    const golds = results.filter((r) => r.kind === "gold").length * WISH_GOLD_PRIZE;
-    expect(run.player.inventory.gold).toBeGreaterThanOrEqual(gold + golds);
-    for (let i = 0; i < WISH_ANIM_FRAMES - 1; i++) {
-      expect(screen.tick()).toBe(true);
+  wishTen(bannerId) {
+    this.calls.push(["wishTen", bannerId]);
+    const out = [];
+    for (let i = 0; i < 10; i++) {
+      out.push({ rarity: i === 4 ? 5 : 3, reward: { name: "Item " + i }, featured: false });
     }
-    expect(screen.tick()).toBe(false);
-    expect(screen.animating).toBe(false);
-    expect(screen.resultLines().length).toBe(10);
-    expect(screen.bestStars()).toBeGreaterThanOrEqual(4);
-  });
+    return out;
+  }
 
-  it("can skip the animation", function () {
-    run.gacha.shards = 160;
-    screen.pull(1);
-    expect(screen.animating).toBe(true);
-    screen.skipAnimation();
-    expect(screen.animating).toBe(false);
-  });
+  pullsUntilHardPity() {
+    return 90 - this.pity5;
+  }
+}
 
-  it("makes the same wishes from the same seed", function () {
-    const names = (seed) => {
-      const r = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), createOverworlds(320, 160));
-      r.gacha.shards = 1600;
-      return new WishScreen(r, createRng(seed), () => {}).pull(10).map((x) => x.name);
-    };
-    expect(names(5)).toEqual(names(5));
-  });
+function makeWishWalletOf(stars) {
+  const wallet = {
+    stars,
+    given: [],
+    getStars: () => wallet.stars,
+    spendStars: (n) => {
+      if (wallet.stars < n) {
+        return false;
+      }
+      wallet.stars -= n;
+      return true;
+    },
+    giveItem: (item) => wallet.given.push(item)
+  };
+  return wallet;
+}
 
-  it("shows the pity counter and every rate openly", function () {
-    run.gacha.pity = 12;
-    const info = screen.infoLines().join("\n");
-    expect(info).toContain("12 / 80");
-    expect(info).toContain("68"); // wishes left to the guarantee
-    const rates = screen.rateLines().join("\n");
-    expect(rates).toContain("0.60%");
-    expect(rates).toContain("5.1%");
-    expect(rates).toContain("94.3%");
-    expect(rates).toContain("66");
-    expect(rates).toContain("80");
-    expect(rates).toContain("cannot be bought");
-  });
-
-  it("moves between the main, rates and history views, Esc going back a step", function () {
-    screen.menu.selected = 2; // Drop rates
-    screen.menu.confirm();
-    expect(screen.view).toBe("rates");
-    screen.menu.back();
-    expect(screen.view).toBe("main");
-    screen.menu.selected = 3;
-    screen.menu.confirm();
-    expect(screen.view).toBe("history");
-    expect(screen.historyLines()).toEqual(["No wishes yet."]);
-    screen.menu.confirm();
-    expect(screen.view).toBe("main");
-    screen.menu.back();
-    expect(closed).toBe(1);
-  });
-
-  it("lists the newest wishes first, at most a dozen", function () {
-    run.gacha.shards = 160 * 20;
-    for (let i = 0; i < 15; i++) {
-      screen.pull(1);
-    }
-    const lines = screen.historyLines();
-    expect(lines.length).toBe(WISH_HISTORY_SHOWN);
-    expect(lines[0]).toContain("#15");
-  });
-});
-
-describe("World map screen", function () {
-  let run;
-  let closed;
-  let screen;
+describe("WishMenu", function () {
+  const banners = [
+    { id: "standard", name: "Wanderer", description: "Always on." },
+    { id: "featured", name: "Event", description: "A featured mage." }
+  ];
+  let wallet;
+  let state;
+  let menu;
 
   beforeEach(function () {
-    run = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), createOverworlds(320, 160));
-    closed = [];
-    screen = new WorldMapScreen(run, (travelled) => closed.push(travelled));
+    wallet = makeWishWalletOf(2000);
+    state = new FakeWishState();
+    menu = new WishMenu(wallet, state, { banners, costFor: (n) => 160 * n, rng: () => 0.5 });
+    menu.open();
   });
 
-  it("shows nothing explored at the start but the player and the area walked", function () {
-    let view = screen.view;
-    expect(view.percent).toBe(0);
-    expect(view.landmarks).toEqual([]);
-    expect(view.player).not.toBeNull();
-    run.trackExploration();
-    view = screen.view;
-    expect(view.percent).toBeGreaterThan(0);
-    expect(view.revealed.length).toBeGreaterThan(0);
+  it("starts closed, opens on the first banner and a single wish, and closes", function () {
+    const fresh = new WishMenu(wallet, state, { banners });
+    expect(fresh.isActive()).toBe(false);
+    expect(fresh.open()).toBe(true);
+    expect(fresh.getBanner().id).toBe("standard");
+    expect(fresh.getPullCount()).toBe(1);
+    fresh.close();
+    expect(fresh.isActive()).toBe(false);
   });
 
-  it("shows a tower's neighbourhood and its landmarks once climbed, but chests only once opened", function () {
-    const tower = getLandmarks(0).find((l) => l.kind === "tower");
-    const chest = getLandmarks(0).find((l) => l.kind === "chest");
-    const spot = landmarkSpot(tower);
-    run.placePlayer({ x: spot.x, y: spot.y });
-    run.useNearbyLandmark();
-    const view = screen.view;
-    expect(view.landmarks.some((l) => l.id === tower.id && l.found)).toBe(true);
-    expect(view.landmarks.some((l) => l.id === chest.id)).toBe(false);
-    expect(view.found).toBe(1);
-    expect(view.total).toBe(getLandmarks(0).length);
+  it("will not open with no banners", function () {
+    expect(new WishMenu(wallet, state, { banners: [] }).open()).toBe(false);
   });
 
-  it("lists the waypoint and found shrines as fast travel rows, and travels", function () {
-    const shrine = getLandmarks(0).find((l) => l.kind === "shrine");
-    const spot = landmarkSpot(shrine);
-    run.placePlayer({ x: spot.x, y: spot.y });
-    run.useNearbyLandmark();
-    run.fastTravelTo("waypoint-0");
-    screen = new WorldMapScreen(run, (t) => closed.push(t));
-    const labels = screen.menu.items.map((i) => i.label);
-    expect(labels[0]).toBe("Region: First Meadow");
-    expect(labels).toContain("Fast travel: First Meadow Waypoint");
-    expect(labels).toContain("Fast travel: " + shrine.name);
-    screen.menu.selected = labels.indexOf("Fast travel: " + shrine.name);
-    screen.menu.confirm();
-    expect(closed).toEqual([true]);
-    expect(run.landmarkAtPlayer()).toBe(shrine);
+  it("switches banners, wrapping round, and marks the selected tab", function () {
+    menu.switchBanner(1);
+    expect(menu.getBanner().id).toBe("featured");
+    expect(menu.getBannerTabs().map((t) => t.selected)).toEqual([false, true]);
+    menu.switchBanner(1);
+    expect(menu.getBanner().id).toBe("standard");
+    menu.switchBanner(-1);
+    expect(menu.getBanner().id).toBe("featured");
   });
 
-  it("steps through unlocked regions only", function () {
-    screen.stepRegion(1);
-    expect(screen.region).toBe(0);
-    run.unlockRegion(1);
-    screen.stepRegion(1);
-    expect(screen.region).toBe(1);
-    expect(screen.menu.items[0].label).toBe("Region: Autumn Hollow");
-    expect(screen.view.player).toBeNull(); // the player is in the first region
-    screen.stepRegion(-1);
-    expect(screen.region).toBe(0);
+  it("toggles between a single wish and ten", function () {
+    expect(menu.getCost()).toBe(160);
+    menu.switchPull(1);
+    expect(menu.getPullCount()).toBe(10);
+    expect(menu.getCost()).toBe(1600);
+    menu.switchPull(1);
+    expect(menu.getPullCount()).toBe(1);
   });
 
-  it("greys out fast travel in a dungeon", function () {
-    const fresh = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), createOverworlds(320, 160),
-      (entrance, overworld, seed) => generateDungeonFor(overworld.index, { seed, screenX: 320, screenY: 160 }));
-    fresh.enterDungeon(fresh.overworld.entrances[0]);
-    const inDungeon = new WorldMapScreen(fresh, () => {});
-    const travel = inDungeon.menu.items.find((i) => i.label.startsWith("Fast travel"));
-    expect(travel.disabled).toBe(true);
-  });
-});
-
-describe("Game states for the wish and map screens", function () {
-  let game;
-  beforeEach(function () {
-    game = new Game();
-    game.state = GAME_STATES.PLAYING;
+  it("describes the pity of the shown banner", function () {
+    const pity = menu.getPityInfo();
+    expect(pity.text).toBe("Pity 37/90");
+    expect(pity.guaranteed).toBe(false);
+    state.guaranteedFeatured = true;
+    expect(menu.getPityInfo().guaranteedText).toBe("Guaranteed featured next 5\u2605");
   });
 
-  it("opens only from the game menu and goes back to it", function () {
-    expect(game.openWish()).toBe(false);
-    expect(game.openWorldMap()).toBe(false);
-    game.openMenu("system");
-    expect(game.openWish()).toBe(true);
-    expect(game.isWish()).toBe(true);
-    expect(game.isRunOnHold()).toBe(true);
-    expect(game.closeWish()).toBe(true);
-    expect(game.isMenuOpen()).toBe(true);
-    expect(game.closeWish()).toBe(false);
-    expect(game.openWorldMap()).toBe(true);
-    expect(game.closeWorldMap(false)).toBe(true);
-    expect(game.isMenuOpen()).toBe(true);
+  it("reads per-banner pity kept as an object", function () {
+    state.pity5 = { standard: 5, featured: 60 };
+    state.guaranteedFeatured = { standard: false, featured: true };
+    menu.switchBanner(1);
+    const pity = menu.getPityInfo();
+    expect(pity.pity5).toBe(60);
+    expect(pity.guaranteed).toBe(true);
   });
 
-  it("returns to playing after a fast travel", function () {
-    game.openMenu("system");
-    game.openWorldMap();
-    expect(game.closeWorldMap(true)).toBe(true);
-    expect(game.isPlaying()).toBe(true);
-    expect(game.isMenuOpen()).toBe(false);
+  describe("pulling", function () {
+    it("spends stars, gives the reward to the wallet and starts the reveal", function () {
+      const results = menu.pull();
+      expect(results.length).toBe(1);
+      expect(wallet.stars).toBe(1840);
+      expect(wallet.given.length).toBe(1);
+      expect(state.calls).toEqual([["wish", "standard"]]);
+      expect(menu.isRevealing()).toBe(true);
+    });
+
+    it("makes a ten-pull on the chosen banner and gives all ten rewards", function () {
+      menu.switchBanner(1);
+      menu.switchPull(1);
+      expect(menu.pull().length).toBe(10);
+      expect(wallet.stars).toBe(400);
+      expect(wallet.given.length).toBe(10);
+      expect(state.calls).toEqual([["wishTen", "featured"]]);
+      expect(menu.getBestRarity()).toBe(5);
+    });
+
+    it("refuses without enough stars, with a message, and changes nothing", function () {
+      wallet.stars = 100;
+      expect(menu.pull()).toBeNull();
+      expect(menu.message).toContain("Not enough stars");
+      expect(menu.message).toContain("160");
+      expect(wallet.stars).toBe(100);
+      expect(state.calls).toEqual([]);
+      expect(menu.isBrowsing()).toBe(true);
+    });
+
+    it("does not pull while a reveal is going on", function () {
+      menu.pull();
+      expect(menu.pull()).toBeNull();
+      expect(wallet.given.length).toBe(1);
+    });
+
+    it("does not switch banner or pull choice during a reveal", function () {
+      menu.pull();
+      expect(menu.switchBanner(1)).toBe(false);
+      expect(menu.switchPull(1)).toBe(false);
+    });
   });
 
-  it("adds Wish and World Map rows to the pause menu when given", function () {
-    const labels = (actions) => buildPauseMenu(actions).items.map((i) => i.label);
-    expect(labels({ resume() {} })).toEqual(["Resume", "Save Game", "Settings", "Quit to Title"]);
-    expect(labels({ resume() {}, wish() {}, worldMap() {} }))
-      .toEqual(["Resume", "Save Game", "Wish", "World Map", "Settings", "Quit to Title"]);
+  describe("reveal", function () {
+    beforeEach(function () {
+      menu.switchPull(1);
+      menu.pull();
+    });
+
+    it("shows one card at a time, then the summary, then browsing again", function () {
+      expect(menu.getRevealedResults().length).toBe(1);
+      menu.advance();
+      expect(menu.getRevealedResults().length).toBe(2);
+      for (let i = 0; i < 8; i++) {
+        menu.advance();
+      }
+      expect(menu.isRevealing()).toBe(true);
+      expect(menu.getRevealedResults().length).toBe(10);
+      menu.advance();
+      expect(menu.isSummary()).toBe(true);
+      expect(menu.getRevealedResults().length).toBe(10);
+      menu.advance();
+      expect(menu.isBrowsing()).toBe(true);
+      expect(menu.getRevealedResults()).toEqual([]);
+    });
+
+    it("skips straight to the summary", function () {
+      expect(menu.skip()).toBe(true);
+      expect(menu.isSummary()).toBe(true);
+      expect(menu.skip()).toBe(false);
+    });
+
+    it("goes back one step at a time: skip, summary, close", function () {
+      menu.back();
+      expect(menu.isSummary()).toBe(true);
+      menu.back();
+      expect(menu.isBrowsing()).toBe(true);
+      expect(menu.isActive()).toBe(true);
+      menu.back();
+      expect(menu.isActive()).toBe(false);
+    });
+
+    it("keeps the pulled items after the reveal is skipped", function () {
+      menu.skip();
+      expect(wallet.given.length).toBe(10);
+    });
   });
 });

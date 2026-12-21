@@ -1,6 +1,8 @@
 // Each party member's own look, skill and burst pictures and sounds.
 describe("Party identity", function () {
-  const IDS = CHARACTER_DEFS.map((def) => def.id);
+  const ALL_IDS = CHARACTER_DEFS.map((def) => def.id);
+  // The first four have sounds of their own; the later batches borrow (see roster.spec.js).
+  const IDS = CHARACTER_DEFS.filter((def) => def.unlock === "starter").map((def) => def.id);
 
   // Loads a picture the way the game does, so a missing file or a wrong case fails.
   function loadPicture(path) {
@@ -15,10 +17,10 @@ describe("Party identity", function () {
   for (const model of PLAYER_MODEL_NAMES) {
     it("has a body-sized sheet for each member on the " + model + " model", async function () {
       const art = PLAYER_ART[model];
-      expect(Object.keys(art.partySheets).sort()).toEqual([...IDS].sort());
-      expect(new Set(Object.values(art.partySheets)).size).toBe(4);
+      expect(Object.keys(art.partySheets).sort()).toEqual([...ALL_IDS].sort());
+      expect(new Set(Object.values(art.partySheets)).size).toBe(ALL_IDS.length);
       const body = await loadPicture(art.sheet);
-      for (const id of IDS) {
+      for (const id of ALL_IDS) {
         const path = art.partySheets[id];
         expect(path).toMatch(/^assets\/player\/party\/[a-z]+-[a-z]+\.png$/);
         const sheet = await loadPicture(path);

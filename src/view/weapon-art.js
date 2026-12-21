@@ -205,7 +205,9 @@ const ELEMENT_COLORS = Object.freeze({
   Fire: Object.freeze([255, 140, 40]),
   Ice: Object.freeze([120, 210, 255]),
   Electric: Object.freeze([190, 130, 255]),
-  Water: Object.freeze([60, 110, 255])
+  Water: Object.freeze([60, 110, 255]),
+  Wind: Object.freeze([110, 230, 190]),
+  Earth: Object.freeze([220, 170, 70])
 });
 
 // The colour of an element, or null for no element.

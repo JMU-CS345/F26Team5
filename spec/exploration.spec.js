@@ -60,21 +60,21 @@ describe("Exploration landmarks", function () {
       expect(run.landmarkAtPlayer()).toBe(tower);
     });
 
-    it("pays shards for a tower once, and reveals fog around it", function () {
+    it("pays Starlight for a tower once, and reveals fog around it", function () {
       const tower = getLandmarks(0).find((l) => l.kind === "tower");
       standAt(tower);
       expect(isRevealed(run.exploration, 0, tower.col, tower.row, 100)).toBe(false);
       const first = run.useNearbyLandmark();
       expect(first.isNew).toBe(true);
-      expect(first.shards).toBe(SHARD_REWARDS.tower);
-      expect(run.gacha.shards).toBe(SHARD_REWARDS.tower);
+      expect(first.starlight).toBe(EXPLORE_STARLIGHT.tower);
+      expect(run.wishWallet.balance).toBe(EXPLORE_STARLIGHT.tower);
       expect(isRevealed(run.exploration, 0, tower.col, tower.row, 100)).toBe(true);
       expect(isRevealed(run.exploration, 0, tower.col + 20, tower.row, 100)).toBe(true);
       expect(run.autosavePending).toBe(true);
       const again = run.useNearbyLandmark();
       expect(again.isNew).toBe(false);
-      expect(again.shards).toBe(0);
-      expect(run.gacha.shards).toBe(SHARD_REWARDS.tower);
+      expect(again.starlight).toBe(0);
+      expect(run.wishWallet.balance).toBe(EXPLORE_STARLIGHT.tower);
     });
 
     it("pays the first-chest bonus once per region, and gold for each chest", function () {
@@ -82,40 +82,31 @@ describe("Exploration landmarks", function () {
       standAt(chests[0]);
       const gold = run.player.inventory.gold;
       const first = run.useNearbyLandmark();
-      expect(first.shards).toBe(SHARD_REWARDS.chest + SHARD_REWARDS.firstChest);
+      expect(first.starlight).toBe(EXPLORE_STARLIGHT.chest + EXPLORE_STARLIGHT.firstChest);
       expect(first.bonuses.length).toBe(1);
       expect(run.player.inventory.gold).toBe(gold + CHEST_GOLD);
       expect(run.landmarkAtPlayer()).toBeNull(); // an opened chest is gone
       standAt(chests[1]);
-      expect(run.useNearbyLandmark().shards).toBe(SHARD_REWARDS.chest);
+      expect(run.useNearbyLandmark().starlight).toBe(EXPLORE_STARLIGHT.chest);
     });
 
     it("pays a bonus once when every landmark of a region is found", function () {
       let total = 0;
       for (const l of getLandmarks(0)) {
         standAt(l);
-        total += run.useNearbyLandmark().shards;
+        total += run.useNearbyLandmark().starlight;
       }
       expect(run.exploration.completed).toEqual([0]);
-      expect(run.gacha.shards).toBe(total);
-      const base = getLandmarks(0).reduce((sum, l) => sum + SHARD_REWARDS[
+      expect(run.wishWallet.balance).toBe(total);
+      const base = getLandmarks(0).reduce((sum, l) => sum + EXPLORE_STARLIGHT[
         l.kind === "chest" ? "chest" : l.kind], 0);
-      expect(total).toBe(base + SHARD_REWARDS.firstChest + SHARD_REWARDS.regionComplete);
+      expect(total).toBe(base + EXPLORE_STARLIGHT.firstChest + EXPLORE_STARLIGHT.regionComplete);
     });
 
     it("reveals fog by walking, only when the player enters a new chunk", function () {
       expect(run.trackExploration()).toBe(true);
       expect(run.exploration.revealed[0].length).toBeGreaterThan(0);
       expect(run.trackExploration()).toBe(false);
-    });
-
-    it("pays for the first kill of a boss once, however often it is recorded", function () {
-      run.recordBossBeaten(0);
-      run.recordBossBeaten(0);
-      run.recordBossBeaten(0);
-      expect(run.gacha.shards).toBe(SHARD_REWARDS.boss);
-      run.recordBossBeaten(1);
-      expect(run.gacha.shards).toBe(SHARD_REWARDS.boss * 2);
     });
 
     it("fast travels between the waypoint and found shrines, and only those", function () {
@@ -151,10 +142,7 @@ describe("Exploration landmarks", function () {
       expect(run.fastTravelTo("waypoint-0")).toBe(false);
     });
 
-    it("keeps Star Shards, wishes and discoveries through a save", function () {
-      run.gacha.shards = 480;
-      run.gacha.pity = 12;
-      run.gacha.constellations = { pyra: 2 };
+    it("keeps discoveries through a save, and an older v8 save without them loads with none", function () {
       const shrine = getLandmarks(0).find((l) => l.kind === "shrine");
       standAt(shrine);
       run.useNearbyLandmark();
@@ -162,24 +150,23 @@ describe("Exploration landmarks", function () {
       expect(data.version).toBe(SAVE_VERSION);
       expect(validateSave(data)).toBe(true);
       const loaded = runFromSave(data, createOverworlds(320, 160));
-      expect(loaded.gacha.shards).toBe(run.gacha.shards);
-      expect(loaded.gacha.pity).toBe(12);
-      expect(loaded.gacha.constellations).toEqual({ pyra: 2 });
       expect(loaded.exploration.found).toEqual([shrine.id]);
       expect(loaded.exploration.revealed[0]).toEqual(run.exploration.revealed[0]);
-      expect(loaded.gacha).not.toBe(run.gacha);
+      expect(loaded.exploration).not.toBe(run.exploration);
+      delete data.exploration;
+      expect(validateSave(data)).toBe(true);
+      expect(runFromSave(data, createOverworlds(320, 160)).exploration.found).toEqual([]);
     });
 
-    it("refuses saves with bad gacha or exploration values", function () {
+    it("refuses saves with bad exploration values", function () {
       const good = () => JSON.parse(JSON.stringify(runToSave(run)));
       const mutations = [
-        (d) => { d.gacha.shards = -5; }, (d) => { d.gacha.shards = 2.5; },
-        (d) => { d.gacha.pity = 80; }, (d) => { d.gacha = null; }, (d) => { delete d.gacha; },
+        (d) => { d.exploration = null; },
         (d) => { d.exploration.found = ["nope"]; },
         (d) => { d.exploration.found = ["r0-tower-1", "r0-tower-1"]; },
         (d) => { d.exploration.revealed = [[]]; },
         (d) => { d.exploration.revealed[0] = [99999]; },
-        (d) => { d.exploration.completed = [7]; }, (d) => { delete d.exploration; }
+        (d) => { d.exploration.completed = [7]; }
       ];
       for (const mutate of mutations) {
         const data = good();
@@ -187,29 +174,5 @@ describe("Exploration landmarks", function () {
         expect(validateSave(data)).withContext(mutate.toString()).toBe(false);
       }
     });
-
-    it("converts a version 7 save, paying shards for the bosses already beaten", function () {
-      const v7 = JSON.parse(JSON.stringify(runToSave(run)));
-      v7.version = 7;
-      delete v7.gacha;
-      delete v7.exploration;
-      v7.storyProgress.bossesBeaten = [0, 1];
-      const converted = migrateSave(v7);
-      expect(converted.version).toBe(8);
-      expect(converted.gacha.shards).toBe(SHARD_REWARDS.boss * 2);
-      expect(converted.exploration.found).toEqual([]);
-      expect(validateSave(converted)).toBe(true);
-      expect(v7.gacha).toBeUndefined();
-      expect(migrateSave({ version: 7 }).gacha.shards).toBe(0);
-    });
-  });
-
-  it("lets a cutscene grantItem step pay shards", function () {
-    const run = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), createOverworlds(320, 160));
-    grantCutsceneItem(run, { type: "grantItem", shards: 90 });
-    expect(run.gacha.shards).toBe(90);
-    expect(findCutsceneProblems({ id: "t-shards", steps: [{ type: "grantItem", shards: 50 }] })
-      .filter((p) => /gold|item/.test(p))).toEqual([]);
-    expect(findCutsceneProblems({ id: "t-none", steps: [{ type: "grantItem" }] }).length).toBeGreaterThan(0);
   });
 });

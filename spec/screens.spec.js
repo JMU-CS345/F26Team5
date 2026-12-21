@@ -35,6 +35,15 @@ describe("Screen menus", function () {
     expect(resumed).toBe(1);
   });
 
+  it("adds a Wish row to the pause menu when it is given a way to open it", function () {
+    let opened = 0;
+    const menu = buildPauseMenu({ resume: () => {}, wish: () => opened++ });
+    expect(menu.items.map((i) => i.label))
+      .toEqual(["Resume", "Save Game", "Wish", "Settings", "Quit to Title"]);
+    menu.items[2].action();
+    expect(opened).toBe(1);
+  });
+
   it("greys out Save Game where the run cannot be saved, and skips over it", function () {
     let saved = 0;
     const cannot = buildPauseMenu({ resume: () => {}, save: () => saved++, canSave: false });

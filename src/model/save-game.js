@@ -20,7 +20,11 @@
 //                   player; a spot outside the room falls back to entrySpot.
 //   party           { active, team, members }: team is the ids of the three on the team, active the
 //                   index in it of the member who is out, and members has one { id, health, energy,
-//                   weapon, artifacts } for each of CHARACTER_DEFS in order. weapon is an item
+//                   weapon, artifacts } for each of CHARACTER_DEFS. On load they are matched by id,
+//                   so a save from before more characters came (four of them) still loads: whoever
+//                   is not in it starts fresh. Who the player owns is not here but in the profile
+//                   (Profile.ownedCharacters); a team member the profile does not list is granted.
+//                   weapon is an item
 //                   (below); artifacts is { trowel, brush, lantern, skull }, each an artifact entry
 //                   or null.
 //   entrySpot       { x, y }, where a fall into a pit puts the player back
@@ -32,8 +36,6 @@
 //                   boss is dead, whether the Archmage is, the endgame's results (a plain object,
 //                   kept as it is), the story flags raised by conversations (story.js; a list of
 //                   short strings) and the ids of the cutscenes already seen (same kind of list)
-//   gacha           the wish system's state: Star Shards, pity and history (gacha.js)
-//   exploration     { found, revealed, completed }: landmarks found and map fog seen (exploration.js)
 //   unlockedRegions the overworlds the waypoints travel to, by index; stage and waypoint are in it
 //   waypoint        the overworld whose waypoint a wiped player comes back to
 //   chestsSinceRare bad-luck protection (chest.js)
@@ -42,6 +44,14 @@
 //   takenKeys       names of the dungeon keys picked up, so they are not left there again
 //   loot            reward items still on the floor when it was saved; a load puts them in the bag
 //                   (or at the player's feet when it is full). Their gold is already in gold.
+//   wish            { starlight, claimed, state }: the Starlight held, the keys of the one-time
+//                   bonuses already paid (bosses, cutscenes) and WishState.toSave() (the pity
+//                   counters and wish history, wish.js). Items won are ordinary bag items. Saves
+//                   from before version 8 start with an empty wallet. A bad wish field never
+//                   spoils a save: it loads as a fresh wallet and state (see wishFromSave).
+//   exploration     { found, revealed, completed }: landmarks found and map fog seen (exploration.js).
+//                   Left out of saves written before it existed (they load with none found); a bad
+//                   one refuses the save.
 //   completionPending  the Archmage is dead but the completion screen has not been shown
 //   talked          the NPCs the player has heard out, as "overworld-1:Wanderer" or
 //                   "overworld-2/house-1:Healer". House ids repeat between overworlds, so the key
@@ -154,7 +164,7 @@ function generatedWeaponFromSave(entry) {
 
 const SAVE_KEY = "mageQuest.save";
 // 3 brought the party, 4 added updatedAt and what dungeons remember, 5 added Marin and the team,
-// 6 added storyProgress.flags, 7 added storyProgress.seenCutscenes, 8 added gacha and exploration
+// 6 added storyProgress.flags, 7 added storyProgress.seenCutscenes, 8 added wish
 const SAVE_VERSION = 8;
 const SAVE_FACINGS = Object.freeze(["down", "up", "left", "right"]);
 
@@ -177,14 +187,7 @@ const SAVE_MIGRATIONS = Object.freeze({
     storyProgress: isPlainObject(data.storyProgress)
       ? { ...data.storyProgress, seenCutscenes: [] } : data.storyProgress
   }),
-  7: (data) => {
-    // Bosses already beaten pay their Star Shards now, as if they had paid when killed.
-    const beaten = isPlainObject(data.storyProgress) && Array.isArray(data.storyProgress.bossesBeaten)
-      ? new Set(data.storyProgress.bossesBeaten).size : 0;
-    const gacha = createGachaState();
-    gacha.shards = beaten * SHARD_REWARDS.boss;
-    return { ...data, version: 8, gacha, exploration: createExplorationState() };
-  }
+  7: (data) => ({ ...data, version: 8, wish: { starlight: 0, claimed: [], state: {} } })
 });
 
 // Marin as a newcomer, on the bench behind the team the save already had. Anything that is not a
@@ -327,6 +330,8 @@ function runToSave(run, now = Date.now()) {
     openedChests: run.spentChests(),
     takenKeys: run.takenKeys.slice(),
     completionPending: run.completionPending,
+    wish: wishToSave(run),
+    exploration: copyExplorationState(run.exploration),
     dungeonSeeds: run.dungeonSeeds.slice(),
     storyProgress: {
       bossesBeaten: run.storyProgress.bossesBeaten.slice(),
@@ -337,8 +342,6 @@ function runToSave(run, now = Date.now()) {
     },
     unlockedRegions: run.unlockedRegions.slice(),
     waypoint: run.waypoint,
-    gacha: copyGachaState(run.gacha),
-    exploration: copyExplorationState(run.exploration),
     chestsSinceRare: run.chestsSinceRare,
     stats: {
       roomsCleared: run.stats.roomsCleared,
@@ -347,6 +350,31 @@ function runToSave(run, now = Date.now()) {
     },
     talked
   };
+}
+
+// The wish field of a save: the wallet and, when wish.js is loaded, the pity state.
+function wishToSave(run) {
+  const wallet = run.wishWallet.toSave();
+  return {
+    starlight: wallet.starlight,
+    claimed: wallet.claimed,
+    state: run.wishState !== null && typeof run.wishState.toSave === "function"
+      ? run.wishState.toSave() : {}
+  };
+}
+
+// Puts a save's wish field into the run. Never fails: anything wrong leaves the fresh wallet and
+// state the run already has (losing pity beats losing the whole save).
+function wishFromSave(run, wish) {
+  const data = isPlainObject(wish) ? wish : {};
+  run.wishWallet = WishWallet.fromSave(data);
+  if (typeof WishState === "function" && typeof WishState.fromSave === "function") {
+    try {
+      run.wishState = WishState.fromSave(data.state) || new WishState();
+    } catch (error) {
+      run.wishState = new WishState();
+    }
+  }
 }
 
 // The player's inventory as the save had it, built new, or null when any of it is bad.
@@ -380,22 +408,31 @@ function inventoryFromSave(data) {
 function partyFromSave(data, profile = new Profile()) {
   const saved = data.party;
   if (saved === null || typeof saved !== "object" || !Array.isArray(saved.members)
-      || saved.members.length !== CHARACTER_DEFS.length
+      || saved.members.length > CHARACTER_DEFS.length
       || !isWholeNumber(saved.active) || saved.active >= TEAM_SIZE) {
     return null;
   }
   const party = new PartyManager(profile);
+  if (Array.isArray(saved.team)) {
+    // the profile and the save can come apart (cloud sync, a cleared profile): the team wins
+    for (const id of saved.team) {
+      if (party.member(id) !== null) {
+        profile.grantCharacter(id);
+      }
+    }
+  }
   if (!party.setTeam(saved.team)) {
     return null;
   }
-  for (let i = 0; i < party.roster.length; i++) {
-    const member = party.roster[i];
-    const entry = saved.members[i];
-    if (entry === null || typeof entry !== "object" || entry.id !== member.id
+  const seen = new Set();
+  for (const entry of saved.members) {
+    const member = entry === null || typeof entry !== "object" ? null : party.member(entry.id);
+    if (member === null || seen.has(member.id)
         || !Number.isFinite(entry.health) || entry.health < 0
         || !Number.isFinite(entry.energy) || entry.energy < 0) {
       return null;
     }
+    seen.add(member.id);
     const weapon = itemFromSave(entry.weapon);
     const loadout = loadoutFromSave(entry.artifacts);
     if (!(weapon instanceof Weapon) || !member.canEquip(weapon) || loadout === null) {
@@ -456,6 +493,9 @@ function validateSave(data) {
   if (area === undefined) {
     return false;
   }
+  if (data.exploration !== undefined && !isValidExplorationState(data.exploration)) {
+    return false;
+  }
   if (data.house !== null && !(area.houses || []).some((h) => h.id === data.house)) {
     return false;
   }
@@ -472,9 +512,6 @@ function validateSave(data) {
   if (stats === null || typeof stats !== "object"
       || !isWholeNumber(stats.roomsCleared) || !isWholeNumber(stats.kills)
       || !isWholeNumber(data.chestsSinceRare)) {
-    return false;
-  }
-  if (!isValidGachaState(data.gacha) || !isValidExplorationState(data.exploration)) {
     return false;
   }
   if (!(Array.isArray(data.dungeonSeeds) && data.dungeonSeeds.every(isWholeNumber))
@@ -544,9 +581,10 @@ function runFromSave(saveData, overworlds, dungeonFactory = null, finalRoom = nu
   run.refreshNpcPresence(); // the act the save is in decides who is standing here
   run.unlockedRegions = data.unlockedRegions.slice();
   run.waypoint = data.waypoint;
-  run.gacha = copyGachaState(data.gacha);
-  run.exploration = copyExplorationState(data.exploration);
   run.completionPending = data.completionPending;
+  wishFromSave(run, data.wish);
+  run.exploration = data.exploration === undefined
+    ? createExplorationState(overworlds.length) : copyExplorationState(data.exploration);
   run.openedChests = data.openedChests.slice();
   run.takenKeys = data.takenKeys.slice();
   for (const [name, lasting] of run.lastingRooms()) {

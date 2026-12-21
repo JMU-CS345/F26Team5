@@ -46,7 +46,9 @@ const RANGED_LOOKS = Object.freeze({
   Fire: Object.freeze({ art: "fireballer", effect: "power" }),
   Ice: Object.freeze({ art: "freezer", effect: "pierce" }),
   Electric: Object.freeze({ art: "dreamcatcher", effect: "seek" }),
-  Water: Object.freeze({ art: "freezer", effect: "pierce" })
+  Water: Object.freeze({ art: "freezer", effect: "pierce" }),
+  Wind: Object.freeze({ art: "dreamcatcher", effect: "seek" }),
+  Earth: Object.freeze({ art: "fireballer", effect: "power" })
 });
 
 // What is wrong with one row of the base table, as a list of messages. An empty list is a good row.
