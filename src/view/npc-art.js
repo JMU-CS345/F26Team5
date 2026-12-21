@@ -29,6 +29,10 @@ const NPC_ART = Object.freeze({
   Elder: { frames: 2, frameTime: 30 },
   // Autumn hollow
   Pazzik: { frames: 2, frameTime: 30 },
+  // Act II (cast of the story domains and the Parlour)
+  Corvallo: { frames: 2, frameTime: 30 },
+  Rook: { frames: 2, frameTime: 30 },
+  Lilt: { frames: 2, frameTime: 30 },
   Harvester: { frames: 2, frameTime: 30 },
   Herbalist: { frames: 2, frameTime: 30 },
   Smith: { frames: 2, frameTime: 30 },

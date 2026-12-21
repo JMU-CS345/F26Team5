@@ -188,15 +188,18 @@ describe("storyPagesFor in the later acts", function () {
   const runAt = (flags) => ({ storyProgress: { bossesBeaten: [0, 1, 2], mainRunCleared: true, spire: {}, flags } });
 
   it("falls back to the NPC's latest earlier lines, never the contract ones, and skips the cleared page", function () {
+    // Pazzik has no lines for the monastery act, so he says his finale ones
     const run = runAt(["act1-done"]);
-    const pages = storyPagesFor({ name: "Fench" }, run);
-    expect(pages).toEqual(STORY_LINES.Fench.finale.first);
-    expect(pages).not.toEqual(STORY_LINES.Fench.contract.first);
+    const pages = storyPagesFor({ name: "Pazzik" }, run);
+    expect(pages).toEqual(STORY_LINES.Pazzik.finale.first);
+    expect(pages).not.toEqual(STORY_LINES.Pazzik.contract.first);
+    // Fench has none for the reckoning act, so he says the monastery ones
+    expect(storyPagesFor({ name: "Fench" }, runAt(["act1-done", "raid-done"]))).toEqual(STORY_LINES.Fench.monastery.first);
   });
 
   it("uses the repeat lines once met in this act", function () {
-    const run = runAt(["act1-done", "met:Fench:monastery"]);
-    expect(storyPagesFor({ name: "Fench" }, run)).toEqual(STORY_LINES.Fench.finale.repeat);
+    const run = runAt(["act1-done", "met:Mossa:monastery"]);
+    expect(storyPagesFor({ name: "Mossa" }, run)).toEqual(STORY_LINES.Mossa.finale.repeat);
   });
 
   it("gives null for an NPC with no story lines", function () {

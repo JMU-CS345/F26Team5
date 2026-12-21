@@ -574,6 +574,24 @@ const NPCS = {
     hats.plumed(s, "#8a8a9a", "#c83c3c"); tabard(s, "#2a4a8a", "#c8a040");
     pauldrons(s, "#8a8a9a"); items.spear(s, "#6a4a2a", "#c8c8d8");
     if (f) moveRegion(s, 13, 0, 15, 30, 0, -1); // the spear taps
+  },
+  // The Act II cast (docs/BARROW_CUTSCENES_AND_ENDGAME_PLAN.md)
+  // Corvallo, the Monastery's warlord: tall and charming, a gold scarf, a crimson cape, gold pauldrons.
+  Corvallo(s, f) {
+    hair.sides(s, "#1a1a1a"); mustache(s, "#1a1a1a"); hats.scarf(s, "#c8a040");
+    cape(s, "#8a2a3a"); pauldrons(s, "#c8a040");
+    if (f) blink(s);
+  },
+  // Rook the Unfelled, the tavern brawler: broad, short hair, a thick beard, an apron and a mug.
+  Rook(s, f) {
+    hair.short(s, "#2a1a10"); beard(s, "#2a1a10", true); apron(s, "#8a8a7a", true);
+    items.mug(s, "#f0e8d0", "#6a4a2a");
+    if (f) moveRegion(s, 12, 18, 15, 24, 0, -1); // the mug lifts
+  },
+  // Lilt, his cursed acrobat niece: slim, long red hair under a red bandana.
+  Lilt(s, f) {
+    hair.long(s, "#e05a2a"); hats.bandana(s, "#c83c3c"); belt(s, "#2a1a10", "#c8a040");
+    if (f) swayRows(s, 24, 29, 1);
   }
 };
 
@@ -582,7 +600,8 @@ const TEMPLATE_OF = {
   Mentor: "robed", Trader: "stocky", Customer: "slim", Elder: "elder",
   Harvester: "tall", Herbalist: "robed", Smith: "stocky", Apprentice: "slim",
   Veteran: "tall", Traveler: "slim", Innkeeper: "stocky", Quartermaster: "slim",
-  Fench: "stocky", Cousinel: "tall", Sella: "dress", Hank: "kid", Pazzik: "bulk", Mossa: "tall"
+  Fench: "stocky", Cousinel: "tall", Sella: "dress", Hank: "kid", Pazzik: "bulk", Mossa: "tall",
+  Corvallo: "tall", Rook: "bulk", Lilt: "slim"
 };
 TEMPLATES.kid = { ...TEMPLATES.slim, dy: 2 };
 
@@ -605,7 +624,10 @@ const BODY = {
   Sella: [SKIN.tan, EYE.green, "#c84a4a", "#7a3a6a", "#2a1a10"],
   Hank: [SKIN.fair, EYE.blue, "#6ac8b8", "#e8e0d0", "#3a2a1a"],
   Pazzik: [SKIN.light, EYE.dark, "#3a2a2a", "#2a2a2a", "#1a1a1a"],
-  Mossa: [SKIN.brown, EYE.dark, "#3a5a8a", "#2a2a3a", "#1a1a1a"]
+  Mossa: [SKIN.brown, EYE.dark, "#3a5a8a", "#2a2a3a", "#1a1a1a"],
+  Corvallo: [SKIN.tan, EYE.dark, "#8a2a3a", "#2a2a3a", "#1a1a1a"],
+  Rook: [SKIN.brown, EYE.dark, "#6a4a2a", "#3a2a2a", "#1a1a1a"],
+  Lilt: [SKIN.light, EYE.green, "#c8a040", "#3a3a5a", "#2a1a10"]
 };
 
 // ---------- outline, shading ----------

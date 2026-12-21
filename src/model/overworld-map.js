@@ -71,6 +71,9 @@ const FENCH_CONTRACT = {
 // until the plan's Act III. An NPC with no `stages` list is always there (see isNpcPresent).
 const MOSSA_STAGES = Object.freeze(["contract", "two-lives", "loose-ends", "finale"]);
 
+// Corvallo holds the Parlour while the Monastery and the clan are at war (acts 2 and 3 of the plan).
+const CORVALLO_STAGES = Object.freeze(["monastery", "reckoning"]);
+
 const OVERWORLD_TEMPLATES = Object.freeze([
   {
     name: "first-meadow",
@@ -498,7 +501,12 @@ const OVERWORLD_TEMPLATES = Object.freeze([
               repeat: [
                 "Why are you still here? Ryn is still breathing. I can hear it from here."
               ]
-            } }
+            } },
+          // Sits in Pazzik's chair once Act I is over (see isNpcPresent).
+          { name: "Corvallo", col: 4, row: 4, stages: CORVALLO_STAGES,
+            dialogue: [
+              "Please, sit. This was Pazzik's chair. It is very comfortable, and he does not need it."
+            ] }
         ]
       },
       {
