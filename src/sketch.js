@@ -27,8 +27,6 @@ let activeDialogue;
 let activeCutscene; // the cutscene playing, if any (model/cutscene-engine.js)
 let activeTraining; // the training screen, open while the player is buying levels from a trainer (model/training-menu.js)
 let activeWish; // the wish screen (model/wish-menu.js), open while the player makes wishes
-let wishState; // the wish pity counters and history (model/wish.js)
-let wishStars = 0; // TODO(wish-economy): placeholder star balance, replaced by the economy branch
 let activeShop; // the shop screen, open while the player is buying from a shopkeeper (model/shop-menu.js)
 const debugMenu = new DebugMenu(); // F4 or ` (controller/debug-menu.js)
 let setupDone = false; // draw() waits for this, because setup() loads art with await
@@ -347,27 +345,16 @@ function openShopScreen(merchant) {
   return activeShop.open(merchant);
 }
 
-// The player's wishing purse for the wish screen: stars to spend and where rewards go.
-// TODO(wish-economy): swap these placeholders for the economy branch's currency and bag functions
-// once they exist. Until then stars live in the wishStars variable and rewards go in the bag.
+// The player's wishing purse for the wish screen: Starlight to spend and where rewards go. It reads
+// the current run each time, so a loaded save or a New Run is picked up with no rebuilding.
 function makeWishWallet() {
   return {
-    getStars: () => (typeof getWishStars === "function" ? getWishStars() : wishStars),
-    spendStars: (n) => {
-      if (typeof spendWishStars === "function") {
-        return spendWishStars(n);
-      }
-      if (wishStars < n) {
-        return false;
-      }
-      wishStars -= n;
-      return true;
-    },
+    getStars: () => (run ? run.getStarlight() : 0),
+    spendStars: (n) => (run ? run.spendStarlight(n) : false),
     giveItem: (item) => {
-      if (typeof giveWishReward === "function") {
-        giveWishReward(item);
-      } else if (run && item) {
+      if (run && item) {
         run.player.inventory.add(item, 1);
+        run.autosavePending = true;
       }
     }
   };
@@ -387,6 +374,7 @@ function openWishScreen() {
   if (game.isMenuOpen()) {
     closeGameMenu();
   }
+  activeWish.state = run.wishState; // the pity counters are saved with the run
   return activeWish.open();
 }
 
@@ -619,8 +607,7 @@ async function setup() {
   activeCutscene = new CutscenePlayer();
   activeShop = new ShopMenu();
   if (typeof WishMenu !== "undefined" && typeof WishState !== "undefined") {
-    wishState = new WishState(); // TODO(wish-economy): load from and save to the save file
-    activeWish = new WishMenu(makeWishWallet(), wishState);
+    activeWish = new WishMenu(makeWishWallet(), new WishState()); // its state is the run's, set on open
   } else {
     activeWish = { isActive: () => false, close() {} }; // wish.js is not there: the screen never opens
   }
