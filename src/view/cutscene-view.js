@@ -122,6 +122,16 @@ function drawCutsceneActors(view) {
   textAlign(CENTER, CENTER);
   noStroke();
   for (const actor of view.actors) {
+    if (actor.spawned && typeof drawNpcBody === "function") {
+      drawNpcBody({
+        name: actor.name,
+        pos: { x: actor.x - NPC_SIZE / 2, y: actor.y - NPC_SIZE / 2 },
+        length: NPC_SIZE,
+        width: NPC_SIZE
+      });
+    }
+  }
+  for (const actor of view.actors) {
     if (!actor.emote) {
       continue;
     }

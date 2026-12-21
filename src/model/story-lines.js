@@ -4,7 +4,8 @@
 // "cleared" pages play once the main run is won, and sit under the finale entry (the only act
 // where that can happen). Choice flags are stored on the run; see dialogue.js. A page reached only
 // by a goto ends its talk with an "end" choice, or else it is the last page of the list.
-// Pages stay within 170 characters and choice labels within 26 (spec/story-lines.spec.js).
+// Mossa's last cleared page raises "mossa-walk", which starts the Act I closing cutscene
+// (cutscene-data.js). Pages stay within 170 characters and choice labels within 26 (spec/story-lines.spec.js).
 
 const STORY_LINES = Object.freeze({
   Fench: {
@@ -339,7 +340,10 @@ const STORY_LINES = Object.freeze({
       cleared: [
         "Great show, Barrow. Really. I think I finally understand you.",
         "Walk with me. Somewhere quiet. I've got questions, and you've got... a lot of answers.",
-        "*Starting... now.*"
+        {
+          text: "*Starting... now.*",
+          choices: [{ label: "Walk with her.", action: "end", flag: "mossa-walk" }]
+        }
       ]
     }
   }

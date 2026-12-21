@@ -31,8 +31,14 @@ function cutsceneEase(t) {
 }
 
 // Where a tile of the room the scene plays in is, in world pixels (its middle).
+// { dx, dy } instead of { col, row } means that many tiles from the player, for scenes in rooms
+// whose layout changes (a dungeon's boss room).
 function cutsceneTilePoint(run, tile) {
   const size = typeof TILE_SIZE !== "undefined" ? TILE_SIZE : CUTSCENE_FALLBACK_TILE;
+  if (tile.dx !== undefined || tile.dy !== undefined) {
+    const at = run && run.player ? run.player.getCenter() : { x: 0, y: 0 };
+    return { x: at.x + (tile.dx || 0) * size, y: at.y + (tile.dy || 0) * size };
+  }
   const room = run && run.room ? run.room : {};
   return { x: (room.x || 0) + (tile.col + 0.5) * size, y: (room.y || 0) + (tile.row + 0.5) * size };
 }
@@ -271,8 +277,8 @@ class CutscenePlayer {
           const from = cutsceneTilePoint(this.run, step.from);
           actor.x = from.x;
           actor.y = from.y;
-          actor.spawned = true;
         }
+        actor.spawned = true; // from now on the overlay draws it, and the room's own NPC is hidden
         if (this.skipping) {
           actor.x = to.x;
           actor.y = to.y;
