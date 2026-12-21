@@ -247,7 +247,7 @@ describe("The roster", function () {
       const room = new NormalRoom(0, 0, 640, 400);
       room.getPlayerSpawn = () => ({ x: 208, y: 208 });
       return new Run({ start: room, rooms: [room] }, PLAYER_MODEL_NAMES[0], makeAppearance(), null,
-        null, null, null, profile);
+        null, null, profile);
     }
 
     it("loads a save that holds only the original four into the bigger roster", function () {
@@ -275,7 +275,8 @@ describe("The roster", function () {
     it("keeps a team of unlocked characters and grants them to the profile", function () {
       const profile = new Profile();
       profile.grantCharacter("zephra");
-      const run = runWith(profile);
+      const run = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), createOverworlds(320, 160),
+        null, null, profile);
       run.player.party.setTeam(["pyra", "frost", "zephra"]);
       const saved = runToSave(run, 0);
       expect(saved.party.team).toEqual(["pyra", "frost", "zephra"]);
@@ -339,7 +340,7 @@ describe("The roster", function () {
         const room = new NormalRoom(0, 0, 640, 400);
         room.getPlayerSpawn = () => ({ x: 208, y: 208 });
         run = new Run({ start: room, rooms: [room] }, PLAYER_MODEL_NAMES[0], makeAppearance(), null,
-          null, null, null, profile);
+          null, null, profile);
         run.inOverworld = () => true;
       });
 

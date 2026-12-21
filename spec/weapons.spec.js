@@ -647,7 +647,7 @@ describe("Elemental weak spots", function () {
 
   it("rejects bad weakTo and resists lists", function () {
     const bad = (extra) => validateEnemyTypes({ Jelly: { ...ENEMY_TYPES.Jelly, ...extra } });
-    expect(bad({ weakTo: ["Wind"] }).length).toBeGreaterThan(0);
+    expect(bad({ weakTo: ["Sand"] }).length).toBeGreaterThan(0);
     expect(bad({ resists: "Fire" }).length).toBeGreaterThan(0);
     expect(bad({ weakTo: ["Fire"], resists: ["Fire"] }).length).toBeGreaterThan(0);
     expect(bad({ weakTo: ["Fire"], resists: ["Ice"] }).length).toBe(0);

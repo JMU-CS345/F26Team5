@@ -422,7 +422,7 @@ describe("Saving the team", function () {
     const data = JSON.parse(storage.getItem(SAVE_KEY));
     expect(data.version).toBe(SAVE_VERSION);
     expect(data.party.team).toEqual(["marin", "frost", "volt"]);
-    expect(data.party.members.map((m) => m.id)).toEqual(["pyra", "frost", "volt", "marin"]);
+    expect(data.party.members.map((m) => m.id)).toEqual(CHARACTER_DEFS.map((def) => def.id));
     const party = load(data).player.party;
     expect(party.members.map((m) => m.id)).toEqual(["marin", "frost", "volt"]);
     expect(party.active().id).toBe("marin");
