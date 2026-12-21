@@ -134,8 +134,8 @@ describe("Legendaries", function () {
       const beside = foe(160, 100);
       const far = foe(400, 300);
       createLegendary("mistral-saber").onHit(run, [target]);
-      expect(beside.statuses.has("Water")).toBe(true);
-      expect(far.statuses.has("Water")).toBe(false);
+      expect(beside.statuses.aura.element).toBe("Water");
+      expect(far.statuses.aura.element).not.toBe("Water");
     });
 
     it("Wolfsbane Cleaver bites only the wounded", function () {
