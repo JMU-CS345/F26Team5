@@ -358,5 +358,221 @@ const CUTSCENES = Object.freeze({
       { type: "tint", color: [0, 0, 0], alpha: 0, frames: 30 },
       { type: "wait", frames: 30 }
     ]
+  },
+
+  // ---- Act III: the Reckoning (stage "reckoning") ----
+
+  // The clan and the Monastery stare across the square.
+  "a3-faction-war": {
+    id: "a3-faction-war",
+    act: 3,
+    trigger: { stage: "reckoning", place: { kind: "overworld", region: 1 } },
+    steps: [
+      { type: "tint", color: [50, 25, 25], alpha: 55, frames: 30 },
+      { type: "moveActor", actor: "Hank", from: { dx: -12, dy: -2 }, to: { dx: -5, dy: -2 }, frames: 80 },
+      { type: "moveActor", actor: "Corvallo", from: { dx: 12, dy: -2 }, to: { dx: 5, dy: -2 }, frames: 80 },
+      { type: "shake", frames: 20, power: 1 },
+      { type: "emote", actor: "Hank", glyph: "...", frames: 50 },
+      {
+        type: "dialogue",
+        speaker: "Hank",
+        pages: [
+          "Okay. Everyone. Calm down. Put the torches down. Put them down gently. Nobody has to light anything today."
+        ]
+      },
+      {
+        type: "dialogue",
+        speaker: "Corvallo",
+        pages: [
+          "Hank, my friend, you speak of lighting things as if it were a threat. I find it comforting. It is just a Tuesday.",
+          "Come back to the Monastery. We will argue it out in a room with no exits. Very civilized."
+        ]
+      },
+      { type: "moveActor", actor: "Hank", to: { dx: -14, dy: -2 }, frames: 60 },
+      { type: "moveActor", actor: "Corvallo", to: { dx: 14, dy: -2 }, frames: 60 },
+      { type: "tint", color: [50, 25, 25], alpha: 0, frames: 20 }
+    ]
+  },
+
+  // The Ashwife falls apart, in the order Sella announces it.
+  "a3-ashwife-collapse": {
+    id: "a3-ashwife-collapse",
+    act: 3,
+    trigger: { stage: "reckoning", place: { kind: "house", region: 0, house: "1" } },
+    steps: [
+      { type: "tint", color: [60, 30, 10], alpha: 50, frames: 30 },
+      { type: "cameraPan", to: { col: 3, row: 6 }, frames: 60 },
+      { type: "emote", actor: "Sella", glyph: "!!", frames: 50 },
+      {
+        type: "dialogue",
+        speaker: "Sella",
+        pages: [
+          "You are all fired! The cast! The crew! The lights! You, the lights, I mean the actual lights. Out!",
+          "Wait. Come back. Not you. The lights. The lights are fine. I'll hire the lights. I'll hire all of you."
+        ]
+      },
+      { type: "shake", frames: 18, power: 2 },
+      { type: "cameraPan", to: { col: 8, row: 4 }, frames: 60 },
+      { type: "emote", actor: "Cousinel", glyph: "...", frames: 50 },
+      {
+        type: "dialogue",
+        speaker: "Cousinel",
+        pages: [
+          "She will make a great artist. She has the two essential qualities: ego, and a fire extinguisher she does not use.",
+          "I once cried at a funeral for the wrong man. I am familiar with disasters. This one is very lively."
+        ]
+      },
+      { type: "cameraPan", to: "player", frames: 45 },
+      { type: "tint", color: [60, 30, 10], alpha: 0, frames: 20 }
+    ]
+  },
+
+  // The staged "final audition". Joram steps out of the wings.
+  "a3-final-audition": {
+    id: "a3-final-audition",
+    act: 3,
+    trigger: {
+      stage: "reckoning",
+      seenAll: ["a3-ashwife-collapse"],
+      flagsNone: ["tribunal-done"],
+      spire: STORY_SPIRE_GATE.reckoning,
+      place: { kind: "house", region: 0, house: "1" }
+    },
+    steps: [
+      { type: "tint", color: [20, 20, 35], alpha: 70, frames: 40 },
+      { type: "cameraPan", to: { col: 8, row: 4 }, frames: 60 },
+      { type: "emote", actor: "Cousinel", glyph: "*", frames: 50 },
+      {
+        type: "dialogue",
+        speaker: "Cousinel",
+        pages: [
+          "Barrow. A final audition. A small one, in front of a small, very quiet panel. Please do not look at the exits.",
+          {
+            id: "ask",
+            text: "Tell the room what you did. Do not act. Do the opposite of acting. Just be a man at a window.",
+            choices: [
+              { label: "I did it all.", goto: "all", flag: "confessed-all", skipDefault: true },
+              { label: "I did nothing.", goto: "none", flag: "confessed-none" }
+            ]
+          },
+          {
+            id: "all",
+            text: "Perfect. Heartbreaking. Entirely true. I wept, and I am not even in the scene.",
+            choices: [{ label: "...", action: "end" }]
+          },
+          { id: "none", text: "Beautiful. A lie so complete it is almost a gift. The panel is not moved, but I am." }
+        ]
+      },
+      { type: "moveActor", actor: "Joram", from: { dx: 0, dy: 7 }, to: { dx: 0, dy: 2 }, frames: 100 },
+      { type: "emote", actor: "Joram", glyph: "...", frames: 60 },
+      {
+        type: "dialogue",
+        speaker: "Joram",
+        pages: [
+          "Thank you. That was moving. It was also, by my notes, wrong in four places. I have all four written down.",
+          "I am an Inquisitor, Barrow. Cousinel gave me a lovely seat. I do wish he had told you which one."
+        ]
+      },
+      { type: "setFlag", flag: "tribunal-done" },
+      { type: "tint", color: [20, 20, 35], alpha: 0, frames: 20 }
+    ]
+  },
+
+  // The arrest. The captain comes back with her father, and with the notebook.
+  "a3-arrest": {
+    id: "a3-arrest",
+    act: 3,
+    trigger: { stage: "reckoning", flagsAll: ["tribunal-done"], flagsNone: ["arrested"], place: { kind: "overworld", region: 0 } },
+    steps: [
+      { type: "tint", color: [15, 20, 35], alpha: 80, frames: 40 },
+      { type: "moveActor", actor: "Joram", from: { dx: 8, dy: 0 }, to: { dx: 3, dy: 0 }, frames: 90 },
+      { type: "moveActor", actor: "Mossa", from: { dx: -9, dy: 0 }, to: { dx: -3, dy: 0 }, frames: 90 },
+      { type: "emote", actor: "Mossa", glyph: "...", frames: 50 },
+      {
+        type: "dialogue",
+        speaker: "Mossa",
+        pages: [
+          "You walked with me, Barrow. You answered everything. I wrote every word down, and every word was true.",
+          "I wanted it to be a lie. I want you to know that. I wanted it to be a very good lie."
+        ]
+      },
+      {
+        type: "dialogue",
+        speaker: "Joram",
+        pages: [
+          "Come along. Quietly, or loudly. The cell is the same, and so is the paperwork.",
+          "My daughter's notebook is a fine one. It is the only reason this is gentle."
+        ]
+      },
+      { type: "shake", frames: 14, power: 3 },
+      { type: "flash", frames: 20 },
+      { type: "tint", color: [0, 0, 0], alpha: 255, frames: 50 },
+      { type: "title", text: "THE IRON KEEP", frames: 150 },
+      { type: "setFlag", flag: "arrested" },
+      { type: "enterDomain", domain: "iron-keep" },
+      { type: "tint", color: [0, 0, 0], alpha: 0, frames: 30 },
+      { type: "wait", frames: 20 }
+    ]
+  },
+
+  // The Keep's first quiet moment: somewhere else, Fench is measuring a ring.
+  "a3-keep-stinger": {
+    id: "a3-keep-stinger",
+    act: 3,
+    trigger: { stage: "exile", flagsNone: ["keep-cleared"], place: { kind: "domain", domain: "iron-keep" } },
+    steps: [
+      { type: "tint", color: [30, 35, 45], alpha: 70, frames: 30 },
+      { type: "moveActor", actor: "Fench", from: { dx: -9, dy: -4 }, to: { dx: -4, dy: -2 }, frames: 90 },
+      { type: "emote", actor: "Fench", glyph: "hm", frames: 50 },
+      {
+        type: "dialogue",
+        speaker: "Fench",
+        pages: [
+          "*in grand new robes, to nobody* Too small. Everything is too small. I will need larger rings. And a title to go on them."
+        ]
+      },
+      { type: "moveActor", actor: "Fench", to: { dx: -12, dy: -5 }, frames: 70 },
+      { type: "tint", color: [30, 35, 45], alpha: 0, frames: 20 }
+    ]
+  },
+
+  // ---- Act IV opens: the Iron Keep (stage "exile") ----
+
+  // Out of the Keep without a clear? The paperwork catches up with you, every time.
+  "a4-recaptured": {
+    id: "a4-recaptured",
+    act: 4,
+    repeatable: true,
+    trigger: { stage: "exile", place: { kind: "overworld" } },
+    steps: [
+      { type: "tint", color: [15, 20, 35], alpha: 70, frames: 30 },
+      {
+        type: "dialogue",
+        speaker: "Joram",
+        pages: ["The paperwork caught up with you, Barrow. It always does. It is the one thing in this world that never runs."]
+      },
+      { type: "flash", frames: 15 },
+      { type: "enterDomain", domain: "iron-keep" },
+      { type: "tint", color: [15, 20, 35], alpha: 0, frames: 20 }
+    ]
+  },
+
+  // The wall, the wind, and the long way down.
+  "a4-breakout": {
+    id: "a4-breakout",
+    act: 4,
+    trigger: { flagsAll: ["keep-cleared"], flagsNone: ["keep-escaped"], place: { kind: "domain", domain: "iron-keep" } },
+    steps: [
+      { type: "tint", color: [200, 210, 230], alpha: 90, frames: 30 },
+      { type: "wait", frames: 40 },
+      { type: "shake", frames: 24, power: 2 },
+      { type: "flash", frames: 30 },
+      { type: "tint", color: [0, 0, 0], alpha: 255, frames: 60 },
+      { type: "title", text: "ACT IV: THE EXILE", frames: 150 },
+      { type: "setFlag", flag: "keep-escaped" },
+      { type: "teleport", region: 2 },
+      { type: "tint", color: [0, 0, 0], alpha: 0, frames: 40 },
+      { type: "wait", frames: 20 }
+    ]
   }
 });

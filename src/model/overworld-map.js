@@ -74,6 +74,9 @@ const MOSSA_STAGES = Object.freeze(["contract", "two-lives", "loose-ends", "fina
 // Corvallo holds the Parlour while the Monastery and the clan are at war (acts 2 and 3 of the plan).
 const CORVALLO_STAGES = Object.freeze(["monastery", "reckoning"]);
 
+// Her father, the Inquisitor, takes the captain's place on the road for Act III only.
+const JORAM_STAGES = Object.freeze(["reckoning"]);
+
 const OVERWORLD_TEMPLATES = Object.freeze([
   {
     name: "first-meadow",
@@ -204,6 +207,10 @@ const OVERWORLD_TEMPLATES = Object.freeze([
             "Evening. Keep out of the cellars. Bad lot down there."
           ]
         } },
+      { name: "Joram", col: 36, row: 58, stages: JORAM_STAGES,
+        dialogue: [
+          "I am Joram Mossa. My daughter says you are an actor. I collect other people's performances."
+        ] },
       { name: "Hank", col: 52, row: 22,
         dialogue: {
           first: [

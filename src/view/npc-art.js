@@ -33,6 +33,8 @@ const NPC_ART = Object.freeze({
   Corvallo: { frames: 2, frameTime: 30 },
   Rook: { frames: 2, frameTime: 30 },
   Lilt: { frames: 2, frameTime: 30 },
+  // Act III
+  Joram: { frames: 2, frameTime: 30 },
   Harvester: { frames: 2, frameTime: 30 },
   Herbalist: { frames: 2, frameTime: 30 },
   Smith: { frames: 2, frameTime: 30 },

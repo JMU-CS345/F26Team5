@@ -384,6 +384,15 @@ class Run {
     return true;
   }
 
+  // A cutscene's teleport: to the waypoint of a region (leaving a story domain on the way).
+  // Does nothing for a region that does not exist.
+  teleportTo(effect) {
+    if (!effect || !this.overworlds[effect.region]) return false;
+    this.unlockRegion(effect.region);
+    this.goToRegion(effect.region);
+    return true;
+  }
+
   // Walks the player from the overworld into a story domain (story-domain.js), built new, just
   // as they come in by the way out at the bottom. Does nothing (and returns false) outside the
   // overworld or for an id that is not a story domain.

@@ -8,6 +8,17 @@
 // (cutscene-data.js). Pages stay within 170 characters and choice labels within 26 (spec/story-lines.spec.js).
 
 const STORY_LINES = Object.freeze({
+  Joram: {
+    reckoning: {
+      first: [
+        "Barrow. I am Joram Mossa. My daughter says you are an actor. I collect other people's performances.",
+        "I have all the time in the world. It is the one thing a man in my line is rich in."
+      ],
+      repeat: [
+        "Take your time. I am very good at waiting. I have had a great deal of practice."
+      ]
+    }
+  },
   Corvallo: {
     monastery: {
       first: [
@@ -28,6 +39,15 @@ const STORY_LINES = Object.freeze({
     }
   },
   Fench: {
+    reckoning: {
+      first: [
+        "Everything is fine. I want that on record. Everything is fine, and I was nowhere near any of it.",
+        "They say Captain Mossa's father is in town. An Inquisitor. Patient men scare me. They never need to hurry."
+      ],
+      repeat: [
+        "I'm a pebble. Please stop looking at me like a landslide."
+      ]
+    },
     monastery: {
       first: [
         "A tray, Barrow! I'm so proud. Please never tell anyone I said that.",
@@ -134,6 +154,15 @@ const STORY_LINES = Object.freeze({
   },
 
   Cousinel: {
+    reckoning: {
+      first: [
+        "Sella's play, The Ashwife, is an experience. Do not sit near the front. There is fire. Also feelings.",
+        "The Inquisitor has bought a ticket. Seat F-14. He sits very still. Theatre has always wanted an audience like that."
+      ],
+      repeat: [
+        "Joram Mossa watches everything and never blinks. I am terrified, and also I have never been so well reviewed."
+      ]
+    },
     monastery: {
       first: [
         "A tray! You carry it so well. Like a man hiding a body under a napkin.",
@@ -205,6 +234,15 @@ const STORY_LINES = Object.freeze({
   },
 
   Sella: {
+    reckoning: {
+      first: [
+        "The Ashwife is going to change everything. Or burn it down. Both are acceptable reviews.",
+        "The lead quit, the budget caught fire and my director hid in a trunk. It's going wonderfully."
+      ],
+      repeat: [
+        "If you see my cast, tell them they are fired. And hired. I'll decide at dinner."
+      ]
+    },
     monastery: {
       first: [
         "Third Gentleman and Second Cousin to the Lead. We are practically colleagues now.",
@@ -289,6 +327,15 @@ const STORY_LINES = Object.freeze({
   },
 
   Hank: {
+    reckoning: {
+      first: [
+        "So the clan and the Monastery are at war. It's mostly paperwork and a little arson.",
+        "Corvallo says it's a misunderstanding. I say it's a war. We agreed to call it a Reorganization."
+      ],
+      repeat: [
+        "I haven't slept since the Reorganization. Please don't tell the fruit baskets."
+      ]
+    },
     monastery: {
       first: [
         "Barrow! A tray! You are a man of the theatre now. I cried a little. Hardly at all.",

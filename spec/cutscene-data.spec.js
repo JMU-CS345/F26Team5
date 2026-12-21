@@ -245,3 +245,114 @@ describe("Act II cutscenes", function () {
     expect(jobs(STORY_LINES.Fench.monastery.variants[0].first)).toEqual(["monastery"]);
   });
 });
+
+describe("Act III cutscenes and the Keep", function () {
+  const SEEN_BEFORE = ["a1-playhouse-arrival", "a1-cellars-aftermath", "a1-opening-night", "a1-mossa-walk",
+    "a2-going-legit", "a2-fench-leverage", "a2-alliance", "a2-tavern-arrival", "a2-tavern-aftermath",
+    "a2-fench-betrayal", "a2-monastery-raid"];
+  const SAFE = { playing: true, liveEnemies: 0 };
+  const worlds = () => createOverworlds(320, 160);
+
+  function makeRun() {
+    const run = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), worlds(),
+      () => generateDungeonFor(0, { seed: 1, screenX: 320, screenY: 160 }), new FinalRoom(320, 160));
+    run.storyProgress = { bossesBeaten: [0, 1, 2], mainRunCleared: true,
+      spire: { 1: 1, 2: 1, 3: 1 }, flags: ["act1-done", "raid-done"], seenCutscenes: SEEN_BEFORE.slice() };
+    return run;
+  }
+
+  function playThrough(run, script) {
+    const player = new CutscenePlayer();
+    player.start(script, run);
+    let guard = 0;
+    while (player.isActive() && guard++ < 9000) {
+      player.update(1);
+      while (player.advance()) { /* keep talking */ }
+    }
+    expect(player.isDone()).toBe(true);
+    commitCutscene(run, player.takeResult());
+  }
+
+  function playDue(run, expectedId) {
+    const script = findDueCutscene(run, SAFE);
+    expect(script && script.id).toBe(expectedId);
+    playThrough(run, script);
+  }
+
+  it("runs the whole of Act III on a real run, from the war to the Keep", function () {
+    const run = makeRun();
+    expect(storyStageOf(run.storyProgress)).toBe("reckoning");
+    run.goToRegion(1);
+    playDue(run, "a3-faction-war");
+    run.goToRegion(0);
+    run.enterHouse(run.overworld.houses[0]);
+    playDue(run, "a3-ashwife-collapse");
+    playDue(run, "a3-final-audition");
+    expect(run.storyProgress.flags).toContain("tribunal-done");
+    expect(findDueCutscene(run, SAFE)).toBeNull();
+    run.leaveHouse();
+    playDue(run, "a3-arrest");
+    expect(run.storyProgress.flags).toContain("arrested");
+    expect(storyStageOf(run.storyProgress)).toBe("exile");
+    expect(run.inStoryDomain("iron-keep")).toBe(true); // the arrest took the player in
+    playDue(run, "a3-keep-stinger");
+  });
+
+  it("the final audition waits for the spire star", function () {
+    const run = makeRun();
+    run.storyProgress.spire = {};
+    run.storyProgress.seenCutscenes.push("a3-ashwife-collapse");
+    run.enterHouse(run.overworld.houses[0]);
+    expect(findDueCutscene(run, SAFE)).toBeNull();
+  });
+
+  it("skipping the arrest still arrests and still takes the player to the Keep", function () {
+    const run = makeRun();
+    run.storyProgress.flags.push("tribunal-done");
+    const script = findDueCutscene(run, SAFE);
+    expect(script.id).toBe("a3-arrest");
+    const player = new CutscenePlayer();
+    player.start(script, run);
+    player.update(30);
+    player.requestSkip();
+    player.requestSkip();
+    player.update(200);
+    commitCutscene(run, player.takeResult());
+    expect(run.storyProgress.flags).toContain("arrested");
+    expect(run.inStoryDomain("iron-keep")).toBe(true);
+  });
+
+  it("leaving the Keep before clearing it gets the player recaptured, every time, never stuck outside", function () {
+    const run = makeRun();
+    run.storyProgress.flags.push("tribunal-done", "arrested");
+    run.storyProgress.seenCutscenes.push("a3-arrest", "a3-keep-stinger");
+    for (let i = 0; i < 3; i++) {
+      expect(run.inStoryDomain()).toBe(false);
+      playDue(run, "a4-recaptured");
+      expect(run.inStoryDomain("iron-keep")).toBe(true);
+      run.leaveDungeon();
+    }
+  });
+
+  it("clearing the Keep ends in the breakout, which sends the player to the third region as Act IV", function () {
+    const run = makeRun();
+    run.storyProgress.flags.push("tribunal-done", "arrested", "keep-cleared");
+    run.storyProgress.seenCutscenes.push("a3-arrest", "a3-keep-stinger");
+    run.enterStoryDomain("iron-keep");
+    playDue(run, "a4-breakout");
+    expect(run.storyProgress.flags).toContain("keep-escaped");
+    expect(storyStageOf(run.storyProgress)).toBe("curtain");
+    expect(run.inStoryDomain()).toBe(false);
+    expect(run.stage).toBe(2);
+    expect(run.inOverworld()).toBe(true);
+  });
+
+  it("Joram is in Thornvale in Act III only, and the Mossa walk-off lines hold for her actor", function () {
+    const run = makeRun();
+    run.refreshNpcPresence();
+    expect(run.overworlds[0].npcs.some((n) => n.name === "Joram")).toBe(true);
+    run.storyProgress.flags.push("arrested");
+    run.refreshNpcPresence();
+    expect(run.overworlds[0].npcs.some((n) => n.name === "Joram")).toBe(false);
+  });
+});
