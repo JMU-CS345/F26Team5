@@ -5,7 +5,8 @@
 
 const STORY_STAGES = Object.freeze(["contract", "two-lives", "loose-ends", "finale"]);
 const STORY_FLAG_PATTERN = /^[A-Za-z0-9:-]{1,40}$/;
-const STORY_FLAG_LIMIT = 64;
+const STORY_FLAG_LIMIT = 192; // acts 2 to 4 add many more "met:" and choice flags than act 1 did
+const SEEN_CUTSCENE_LIMIT = 64;
 
 // The act, from the dungeon bosses beaten. Order does not matter; the furthest boss wins.
 function storyStageOf(storyProgress) {
@@ -94,4 +95,31 @@ function recordStoryTalk(run, npc, flags) {
   for (const flag of flags || []) addStoryFlag(progress, flag);
   addStoryFlag(progress, "met:" + npc.name + ":" + storyStageOf(progress));
   run.autosavePending = true;
+}
+
+// Cutscene ids the player has seen, kept in storyProgress.seenCutscenes (a list of the same short
+// strings as the flags). A save with no list counts as having seen none.
+function isValidSeenCutscenes(value) {
+  if (!Array.isArray(value) || value.length > SEEN_CUTSCENE_LIMIT) return false;
+  const seen = new Set();
+  for (const id of value) {
+    if (typeof id !== "string" || !STORY_FLAG_PATTERN.test(id) || seen.has(id)) return false;
+    seen.add(id);
+  }
+  return true;
+}
+
+function hasSeenCutscene(storyProgress, id) {
+  return !!storyProgress && Array.isArray(storyProgress.seenCutscenes)
+    && storyProgress.seenCutscenes.includes(id);
+}
+
+// Marks a cutscene as seen, once. Returns false if the id is invalid or the list is full.
+function addSeenCutscene(storyProgress, id) {
+  if (!storyProgress || typeof id !== "string" || !STORY_FLAG_PATTERN.test(id)) return false;
+  if (!Array.isArray(storyProgress.seenCutscenes)) storyProgress.seenCutscenes = [];
+  if (storyProgress.seenCutscenes.includes(id)) return true;
+  if (storyProgress.seenCutscenes.length >= SEEN_CUTSCENE_LIMIT) return false;
+  storyProgress.seenCutscenes.push(id);
+  return true;
 }

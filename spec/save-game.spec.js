@@ -714,16 +714,43 @@ describe("Saving everything", function () {
     expect(runFromSave(old, createOverworlds(320, 160))).not.toBeNull();
   });
 
-  it("converts a version 5 save to 6 with no story flags", function () {
+  it("converts a version 5 save to 7 with no story flags and no seen cutscenes", function () {
     const v5 = { ...migrateSave(JSON.parse(VERSION_3_SAVE)), version: 5 };
     delete v5.storyProgress.flags;
+    delete v5.storyProgress.seenCutscenes;
     const converted = migrateSave(v5);
-    expect(converted.version).toBe(6);
+    expect(converted.version).toBe(7);
     expect(converted.storyProgress.flags).toEqual([]);
+    expect(converted.storyProgress.seenCutscenes).toEqual([]);
     expect(converted.storyProgress.bossesBeaten).toEqual([0]);
     expect(v5.storyProgress.flags).toBeUndefined();
     expect(validateSave(converted)).toBe(true);
-    expect(migrateSave({ version: 5 })).toEqual({ version: 6, storyProgress: undefined });
+    expect(migrateSave({ version: 5 })).toEqual({ version: 7, storyProgress: undefined });
+  });
+
+  it("converts a version 6 save to 7 with no seen cutscenes, keeping its flags", function () {
+    const v6 = { ...migrateSave(JSON.parse(VERSION_3_SAVE)), version: 6 };
+    delete v6.storyProgress.seenCutscenes;
+    v6.storyProgress.flags = ["contract-taken"];
+    const converted = migrateSave(v6);
+    expect(converted.version).toBe(7);
+    expect(converted.storyProgress.seenCutscenes).toEqual([]);
+    expect(converted.storyProgress.flags).toEqual(["contract-taken"]);
+    expect(v6.storyProgress.seenCutscenes).toBeUndefined();
+    expect(validateSave(converted)).toBe(true);
+  });
+
+  it("keeps seen cutscenes through a save and refuses a bad list", function () {
+    run.storyProgress.seenCutscenes = ["a1-playhouse-arrival"];
+    quitAndContinue();
+    expect(run.storyProgress.seenCutscenes).toEqual(["a1-playhouse-arrival"]);
+    const data = JSON.parse(JSON.stringify(runToSave(run)));
+    data.storyProgress.seenCutscenes = ["Bad Id!"];
+    expect(validateSave(data)).toBe(false);
+    data.storyProgress.seenCutscenes = "nope";
+    expect(validateSave(data)).toBe(false);
+    delete data.storyProgress.seenCutscenes;
+    expect(validateSave(data)).toBe(false);
   });
 
   it("keeps story flags through a save and refuses bad ones", function () {

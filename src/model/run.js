@@ -90,7 +90,7 @@ class Run {
     this.effects = new Effects(); // hit sparks and death poofs
     this.sounds = []; // names of the sounds this frame made, for the sketch to play (audio.js)
     // What the player has done in this world, all of it saved. spire is for the endgame's results.
-    this.storyProgress = { bossesBeaten: [], mainRunCleared: false, spire: {}, flags: [] };
+    this.storyProgress = { bossesBeaten: [], mainRunCleared: false, spire: {}, flags: [], seenCutscenes: [] };
     this.unlockedRegions = [0]; // the overworlds the waypoints can travel to, by index
     this.waypoint = 0; // the region whose waypoint a wiped player comes back to
     this.autosavePending = false; // set when something worth keeping happens; the sketch saves

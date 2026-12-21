@@ -13,13 +13,14 @@ const DIALOGUE_BOX = Object.freeze({
   minLines: 3
 });
 
-function dialogueBoxRect(lineCount, roomWidth, roomHeight, choiceCount = 0) {
+// bottomInset lifts the box, to clear a bar along the bottom edge.
+function dialogueBoxRect(lineCount, roomWidth, roomHeight, choiceCount = 0, bottomInset = 0) {
   const width = Math.min(DIALOGUE_BOX.maxWidth, Math.max(0, roomWidth - 2 * DIALOGUE_BOX.sideMargin));
   const height = DIALOGUE_BOX.textTop
     + Math.max(DIALOGUE_BOX.minLines, lineCount + choiceCount) * DIALOGUE_BOX.lineHeight + 18;
   return {
     x: (roomWidth - width) / 2,
-    y: roomHeight - height - DIALOGUE_BOX.bottomMargin,
+    y: roomHeight - height - DIALOGUE_BOX.bottomMargin - bottomInset,
     w: width,
     h: height
   };
@@ -27,7 +28,7 @@ function dialogueBoxRect(lineCount, roomWidth, roomHeight, choiceCount = 0) {
 
 // Draws the box anchored at the bottom-center of the area given (the zoomed view).
 // interactKey is the key name shown in the hint, from bindings.getKeyName("interact").
-function drawDialogueBox(dialogue, roomX, roomY, roomWidth, roomHeight, interactKey = "E") {
+function drawDialogueBox(dialogue, roomX, roomY, roomWidth, roomHeight, interactKey = "E", bottomInset = 0) {
   if (!dialogue || !dialogue.isActive()) {
     return;
   }
@@ -45,7 +46,7 @@ function drawDialogueBox(dialogue, roomX, roomY, roomWidth, roomHeight, interact
   const choices = dialogue.getChoices();
 
   // Sized for the choices from the start, so the box does not jump when they appear.
-  const box = dialogueBoxRect(lines.length, roomWidth, roomHeight, dialogue.getChoiceCount());
+  const box = dialogueBoxRect(lines.length, roomWidth, roomHeight, dialogue.getChoiceCount(), bottomInset);
   const boxHeight = box.h;
   const boxX = roomX + box.x;
   const boxY = roomY + box.y;

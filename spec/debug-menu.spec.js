@@ -41,7 +41,7 @@ describe("DebugMenu", function () {
   });
 
   it("has an Enemies, Items and Player & Room category, none of them empty", function () {
-    expect(menu.categories.map((c) => c.name)).toEqual(["Enemies", "Items", "Player & Room"]);
+    expect(menu.categories.map((c) => c.name)).toEqual(["Enemies", "Items", "Player & Room", "Story"]);
     for (const category of menu.categories) {
       expect(category.entries.length).toBeGreaterThan(0);
     }
@@ -271,6 +271,51 @@ describe("debug menu player and room entries", function () {
       expect(first).toBe("Unlocked " + real.overworlds.length + " regions and the Spire");
       expect(entry.run(realCtx)).toBe(first);
       expect(real.unlockedRegions.length).toBe(real.overworlds.length);
+    });
+  });
+
+  describe("Story", function () {
+    function fakeRun() {
+      return {
+        storyProgress: { bossesBeaten: [], mainRunCleared: false, spire: {}, flags: [], seenCutscenes: ["a", "b"] },
+        room: { x: 0, y: 0, npcs: [] },
+        player: { getCenter: () => ({ x: 0, y: 0 }), inventory: { add() {} } }
+      };
+    }
+    const id = "a1-playhouse-arrival";
+
+    it("has a Play entry for every cutscene and a Reset entry", function () {
+      const labels = menu.categories.find((c) => c.name === "Story").entries.map(debugEntryLabel);
+      for (const key of Object.keys(CUTSCENES)) {
+        expect(labels).toContain("Play (preview): " + key);
+      }
+      expect(labels).toContain("Reset seen cutscenes");
+    });
+
+    it("plays a preview, closes the menu, and commits nothing", function () {
+      const run = fakeRun();
+      const cutscene = new CutscenePlayer();
+      const closeMenu = jasmine.createSpy("closeMenu");
+      entryNamed(menu, "Story", "Play (preview): " + id).run({ run, cutscene, closeMenu });
+      expect(cutscene.isActive()).toBe(true);
+      expect(closeMenu).toHaveBeenCalled();
+      cutscene.update(5000);
+      expect(commitCutscene(run, cutscene.takeResult())).toBe(false);
+      expect(run.storyProgress.seenCutscenes).toEqual(["a", "b"]);
+    });
+
+    it("will not start a second cutscene on top of one playing", function () {
+      const run = fakeRun();
+      const cutscene = new CutscenePlayer();
+      const entry = entryNamed(menu, "Story", "Play (preview): " + id);
+      entry.run({ run, cutscene });
+      expect(entry.run({ run, cutscene })).toBe("A cutscene is already playing");
+    });
+
+    it("forgets the seen cutscenes", function () {
+      const run = fakeRun();
+      expect(entryNamed(menu, "Story", "Reset seen cutscenes").run({ run })).toBe("Forgot 2 seen cutscenes");
+      expect(run.storyProgress.seenCutscenes).toEqual([]);
     });
   });
 });

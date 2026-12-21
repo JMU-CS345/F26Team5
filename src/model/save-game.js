@@ -28,9 +28,10 @@
 //   bag             one entry per bag slot, in order: null, or { item, quantity }
 //   gold            all the gold carried
 //   dungeonSeeds    one seed per overworld, so its dungeon is laid out the same
-//   storyProgress   { bossesBeaten, mainRunCleared, spire, flags }: the stages whose boss is dead,
-//                   whether the Archmage is, the endgame's results (a plain object, kept as it is)
-//                   and the story flags raised by conversations (story.js; a list of short strings)
+//   storyProgress   { bossesBeaten, mainRunCleared, spire, flags, seenCutscenes }: the stages whose
+//                   boss is dead, whether the Archmage is, the endgame's results (a plain object,
+//                   kept as it is), the story flags raised by conversations (story.js; a list of
+//                   short strings) and the ids of the cutscenes already seen (same kind of list)
 //   unlockedRegions the overworlds the waypoints travel to, by index; stage and waypoint are in it
 //   waypoint        the overworld whose waypoint a wiped player comes back to
 //   chestsSinceRare bad-luck protection (chest.js)
@@ -151,8 +152,8 @@ function generatedWeaponFromSave(entry) {
 
 const SAVE_KEY = "mageQuest.save";
 // 3 brought the party, 4 added updatedAt and what dungeons remember, 5 added Marin and the team,
-// 6 added storyProgress.flags
-const SAVE_VERSION = 6;
+// 6 added storyProgress.flags, 7 added storyProgress.seenCutscenes
+const SAVE_VERSION = 7;
 const SAVE_FACINGS = Object.freeze(["down", "up", "left", "right"]);
 
 // One step per old version: takes a save of that version and returns one of the next.
@@ -167,6 +168,12 @@ const SAVE_MIGRATIONS = Object.freeze({
     version: 6,
     storyProgress: isPlainObject(data.storyProgress)
       ? { ...data.storyProgress, flags: [] } : data.storyProgress
+  }),
+  6: (data) => ({
+    ...data,
+    version: 7,
+    storyProgress: isPlainObject(data.storyProgress)
+      ? { ...data.storyProgress, seenCutscenes: [] } : data.storyProgress
   })
 });
 
@@ -315,7 +322,8 @@ function runToSave(run, now = Date.now()) {
       bossesBeaten: run.storyProgress.bossesBeaten.slice(),
       mainRunCleared: run.storyProgress.mainRunCleared,
       spire: run.storyProgress.spire,
-      flags: (run.storyProgress.flags || []).slice()
+      flags: (run.storyProgress.flags || []).slice(),
+      seenCutscenes: (run.storyProgress.seenCutscenes || []).slice()
     },
     unlockedRegions: run.unlockedRegions.slice(),
     waypoint: run.waypoint,
@@ -421,7 +429,7 @@ function isValidWorld(data) {
   const story = data.storyProgress;
   return isPlainObject(story) && isRegionList(story.bossesBeaten)
     && typeof story.mainRunCleared === "boolean" && isPlainObject(story.spire)
-    && isValidStoryFlags(story.flags)
+    && isValidStoryFlags(story.flags) && isValidSeenCutscenes(story.seenCutscenes)
     && isRegionList(data.unlockedRegions) && data.unlockedRegions.includes(data.stage)
     && data.unlockedRegions.includes(data.waypoint);
 }
@@ -515,7 +523,8 @@ function runFromSave(saveData, overworlds, dungeonFactory = null, finalRoom = nu
     bossesBeaten: data.storyProgress.bossesBeaten.slice(),
     mainRunCleared: data.storyProgress.mainRunCleared,
     spire: { ...data.storyProgress.spire },
-    flags: data.storyProgress.flags.slice()
+    flags: data.storyProgress.flags.slice(),
+    seenCutscenes: data.storyProgress.seenCutscenes.slice()
   };
   run.unlockedRegions = data.unlockedRegions.slice();
   run.waypoint = data.waypoint;

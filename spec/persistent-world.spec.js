@@ -40,7 +40,7 @@ describe("Persistent world", function () {
   it("starts with only the first region, and nothing beaten", function () {
     expect(run.unlockedRegions).toEqual([0]);
     expect(run.waypoint).toBe(0);
-    expect(run.storyProgress).toEqual({ bossesBeaten: [], mainRunCleared: false, spire: {}, flags: [] });
+    expect(run.storyProgress).toEqual({ bossesBeaten: [], mainRunCleared: false, spire: {}, flags: [], seenCutscenes: [] });
   });
 
   it("asks for an autosave on every change of room", function () {
@@ -199,7 +199,7 @@ describe("Persistent world", function () {
       expect(loaded.waypoint).toBe(2);
       expect(loaded.unlockedRegions).toEqual([0, 1, 2]);
       expect(loaded.storyProgress).toEqual(
-        { bossesBeaten: [0, 1], mainRunCleared: true, spire: { floor1: 3 }, flags: [] });
+        { bossesBeaten: [0, 1], mainRunCleared: true, spire: { floor1: 3 }, flags: [], seenCutscenes: [] });
       expect(loaded.autosavePending).toBe(false);
     });
 
