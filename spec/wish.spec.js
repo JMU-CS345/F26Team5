@@ -16,9 +16,9 @@ describe("Wishing", function () {
 
   it("rejects an unknown banner", function () {
     const state = new WishState();
-    expect(() => state.wish("nope", miss)).toThrow(RangeError);
-    expect(() => state.wishTen("nope", miss)).toThrow(RangeError);
-    expect(() => state.pullsUntilHardPity("nope")).toThrow(RangeError);
+    expect(() => state.wish("nope", miss)).toThrowError(RangeError);
+    expect(() => state.wishTen("nope", miss)).toThrowError(RangeError);
+    expect(() => state.pullsUntilHardPity("nope")).toThrowError(RangeError);
   });
 
   it("gives a real 5 star exactly at hard pity 90 when every roll misses", function () {
