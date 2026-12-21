@@ -2,7 +2,10 @@
 // different element sets off a reaction that uses the aura up. Physical damage (no element) leaves
 // no aura. Pure model code with no p5 calls. Load before status-effects.js.
 
-const ELEMENTS = Object.freeze(["Fire", "Ice", "Electric", "Water"]);
+// Fire, Ice, Electric and Water leave an aura (the reacting elements). Wind and Earth never stick:
+// they only act on an aura that is already there, swirling it on or crystallizing it.
+const ELEMENTS = Object.freeze(["Fire", "Ice", "Electric", "Water", "Wind", "Earth"]);
+const AURA_ELEMENTS = Object.freeze(["Fire", "Ice", "Electric", "Water"]);
 const AURA_FRAMES = 360; // how long an aura waits for a second element (6 s at 60 fps)
 const REACTION_RADIUS = 48; // pixels, center to center, an area reaction reaches
 const PHYSICAL_BUFF = 0.4; // Superconduct: this much more Physical damage
@@ -18,12 +21,20 @@ const REACTION_LABELS = Object.freeze({
   reverseVaporize: "Reverse Vaporize",
   freeze: "Freeze",
   electroCharged: "Electro-Charged",
+  swirl: "Swirl", // Wind on an aura: carries it to the enemies around
+  crystallize: "Crystallize", // Earth on an aura: turns it into a shield for the party
   shatter: "Shatter" // not a pair of elements: a sword blow on a frozen enemy (see Enemy)
 });
 
 // damage is what an area reaction does to every enemy in reach, playerDamage what it adds to the hit
 // when it goes off on the player (who has far less health). knockback 1 is a normal shove.
 const OVERLOAD_AOE = Object.freeze({ damage: 4, playerDamage: 1, knockback: 2, physicalBuff: false });
+// Swirl: spreads is set to the element of the aura it picked up, which every other enemy in reach
+// is hit with (so it leaves that element on them and can react there).
+const SWIRL_DAMAGE = 2;
+const CRYSTAL_SHIELD = 3; // damage the Crystallize shield soaks up, before armor
+const CRYSTAL_SHIELD_MAX = 6; // a second Crystallize adds to the shield, up to this
+const CRYSTAL_SHIELD_FRAMES = 600;
 const SUPERCONDUCT_AOE = Object.freeze({ damage: 2, playerDamage: 1, knockback: 1, physicalBuff: true });
 
 const ElementalSystem = Object.freeze({
@@ -33,8 +44,16 @@ const ElementalSystem = Object.freeze({
   react(auraElement, incoming) {
     const result = (reaction, multiplier = 1, aoe = null) =>
       ({ reaction, multiplier, consumes: reaction !== null, aoe });
-    if (!ELEMENTS.includes(auraElement) || !ELEMENTS.includes(incoming) || auraElement === incoming) {
+    if (!AURA_ELEMENTS.includes(auraElement) || !ELEMENTS.includes(incoming) || auraElement === incoming) {
       return result(null);
+    }
+    // Wind and Earth first: they react with any aura, and the rules below know only the four.
+    if (incoming === "Wind") {
+      return result("swirl", 1, Object.freeze({ damage: SWIRL_DAMAGE, playerDamage: 1, knockback: 1.5,
+        physicalBuff: false, spreads: auraElement }));
+    }
+    if (incoming === "Earth") {
+      return result("crystallize", 1);
     }
     // Water first: the Fire and Electric rules below would otherwise catch its pairs.
     if (incoming === "Water" || auraElement === "Water") {
@@ -76,7 +95,7 @@ class ElementalAura {
     const result = { ...ElementalSystem.react(this.element, element), element };
     if (result.consumes) {
       this.clear();
-    } else if (ELEMENTS.includes(element)) {
+    } else if (AURA_ELEMENTS.includes(element)) {
       this.element = element;
       this.frames = Math.round(AURA_FRAMES * duration);
     }
@@ -100,6 +119,25 @@ class ElementalAura {
 class PartyBuffs {
   constructor() {
     this.physicalFrames = 0;
+    this.shield = 0; // Crystallize: damage still to be soaked up
+    this.shieldFrames = 0;
+  }
+
+  // Crystallize: adds to the shield (up to the cap) and starts its time again.
+  grantShield(amount = CRYSTAL_SHIELD) {
+    this.shield = Math.min(CRYSTAL_SHIELD_MAX, this.shield + amount);
+    this.shieldFrames = CRYSTAL_SHIELD_FRAMES;
+  }
+
+  // Takes a hit's damage and returns what gets through the shield.
+  absorb(amount) {
+    const soaked = Math.min(this.shield, amount);
+    this.shield -= soaked;
+    if (this.shield <= 0) {
+      this.shield = 0;
+      this.shieldFrames = 0;
+    }
+    return amount - soaked;
   }
 
   // Another Superconduct restarts the time without adding up.
@@ -115,6 +153,9 @@ class PartyBuffs {
   update() {
     if (this.physicalFrames > 0) {
       this.physicalFrames--;
+    }
+    if (this.shieldFrames > 0 && --this.shieldFrames === 0) {
+      this.shield = 0;
     }
   }
 }

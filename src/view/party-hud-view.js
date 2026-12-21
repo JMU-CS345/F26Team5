@@ -19,6 +19,12 @@ function drawElementIcon(element, x, y, size) {
     line(x - r, y, x + r, y);
     line(x - r * 0.5, y - r * 0.87, x + r * 0.5, y + r * 0.87);
     line(x + r * 0.5, y - r * 0.87, x - r * 0.5, y + r * 0.87);
+  } else if (element === "Wind") {
+    noFill();
+    arc(x, y - r * 0.3, r * 1.6, r * 1.2, PI, TWO_PI + HALF_PI);
+    arc(x, y + r * 0.35, r * 1.0, r * 0.8, 0, PI + HALF_PI);
+  } else if (element === "Earth") {
+    quad(x, y - r, x + r * 0.8, y, x, y + r, x - r * 0.8, y);
   } else if (element === "Water") {
     noFill();
     for (const dy of [-r * 0.4, r * 0.4]) {

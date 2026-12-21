@@ -728,7 +728,8 @@ class Player {
     const reduced = bypassArmor
       ? amount
       : amount * ARMOR_SCALE / (ARMOR_SCALE + this.getDefense());
-    const left = this.health - Math.max(MIN_HIT_DAMAGE, reduced);
+    const through = this.partyBuffs.absorb(reduced); // Crystallize's shield
+    const left = this.health - (through <= 0 ? 0 : Math.max(MIN_HIT_DAMAGE, through));
     this.health = Math.max(0, Math.round(left * 100) / 100); // two decimals, so no stray slivers
     this.invulnFrames = PLAYER_IFRAMES;
     this.cancelCharge(); // a hit breaks the charge

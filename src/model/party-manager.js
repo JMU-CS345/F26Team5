@@ -1,6 +1,8 @@
-// The party: a team of three picked from Pyra, Frost, Volt and Marin. Each has their own health,
-// weapon, artifacts, aura, energy and Ancestral Echo stacks; one of the team at a time is out, and
-// the Player (player.js) is their body. The fourth waits on the bench, keeping what they wear.
+// The party: a team of three picked from the characters the player owns (profile.ownedCharacters;
+// Pyra, Frost, Volt and Marin from the start, the rest of CHARACTER_DEFS once something unlocks
+// them). Each has their own health, weapon, artifacts, aura, energy and Ancestral Echo stacks; one
+// of the team at a time is out, and the Player (player.js) is their body. The owned ones off the
+// team wait on the bench, keeping what they wear.
 // Model code: no p5 drawing calls. Load after items.js, weapons.js, artifact-system.js,
 // elemental-system.js and player-stats.js.
 
@@ -8,26 +10,28 @@ const SWAP_COOLDOWN = 60; // frames between swaps
 const ENERGY_BENCH_SHARE = 0.6; // the share of energy those waiting get when the one out gets some
 
 // weaponType is "melee" or "staff": a character only holds that kind. color tints their shirt.
+// unlock is "starter" (owned from the start, and listed in DEFAULT_OWNED_CHARACTERS) or "gacha"
+// (locked until granted). lore is a line or two for the roster screen.
 // maxEnergy is what their burst needs. weapon (a WEAPON_DEFS name) is what they start with.
 const CHARACTER_DEFS = Object.freeze([
   Object.freeze({
     id: "pyra", name: "Pyra", element: "Fire", weaponType: "staff", weapon: "Fireballer",
-    color: "#ff8c28", maxEnergy: 60,
+    color: "#ff8c28", maxEnergy: 60, unlock: "starter",
     base: Object.freeze({ hp: 8, atk: 11, def: 4, speed: BASE_SPEED })
   }),
   Object.freeze({
     id: "frost", name: "Frost", element: "Ice", weaponType: "melee", weapon: "DefaultSword",
-    color: "#78d2ff", maxEnergy: 60,
+    color: "#78d2ff", maxEnergy: 60, unlock: "starter",
     base: Object.freeze({ hp: 10, atk: 10, def: 6, speed: BASE_SPEED })
   }),
   Object.freeze({
     id: "volt", name: "Volt", element: "Electric", weaponType: "staff", weapon: "Dreamcatcher",
-    color: "#be82ff", maxEnergy: 80,
+    color: "#be82ff", maxEnergy: 80, unlock: "starter",
     base: Object.freeze({ hp: 8, atk: 10, def: 5, speed: BASE_SPEED })
   }),
   Object.freeze({
     id: "marin", name: "Marin", element: "Water", weaponType: "staff", weapon: "Tidecaller",
-    color: "#2858e8", maxEnergy: 70,
+    color: "#2858e8", maxEnergy: 70, unlock: "starter",
     base: Object.freeze({ hp: 9, atk: 10, def: 5, speed: BASE_SPEED })
   })
 ]);
@@ -159,7 +163,8 @@ class Character {
 
 class PartyManager {
   constructor(profile = new Profile()) {
-    this.roster = CHARACTER_DEFS.map((def) => new Character(def, profile)); // everyone
+    this.profile = profile;
+    this.roster = CHARACTER_DEFS.map((def) => new Character(def, profile)); // everyone, owned or not
     this.members = DEFAULT_TEAM.map((id) => this.member(id)); // the team, in swap key order
     this.activeIndex = 0;
     this.swapCooldown = 0; // frames before the next swap
@@ -175,17 +180,27 @@ class PartyManager {
     return this.roster.find((m) => m.id === id) || null;
   }
 
-  // Those not on the team.
+  // True when the player has unlocked this character.
+  owns(id) {
+    return this.member(id) !== null && this.profile.owns(id);
+  }
+
+  // Everyone the player owns, in roster order.
+  owned() {
+    return this.roster.filter((m) => this.profile.owns(m.id));
+  }
+
+  // The owned characters not on the team.
   bench() {
-    return this.roster.filter((m) => !this.members.includes(m));
+    return this.owned().filter((m) => !this.members.includes(m));
   }
 
   // Makes these the team, in order. The one out stays out if they are still on it, or else whoever
   // takes their slot does. Returns false, changing nothing, unless the ids are TEAM_SIZE different
-  // characters.
+  // characters the player owns.
   setTeam(ids) {
     if (!Array.isArray(ids) || ids.length !== TEAM_SIZE || new Set(ids).size !== TEAM_SIZE
-        || ids.some((id) => this.member(id) === null)) {
+        || ids.some((id) => !this.owns(id))) {
       return false;
     }
     const out = this.active();
@@ -219,7 +234,7 @@ class PartyManager {
       return this.active();
     }
     return this.members.find((m) => m.canEquip(item))
-      || this.roster.find((m) => m.canEquip(item)) || null;
+      || this.owned().find((m) => m.canEquip(item)) || null;
   }
 
   // The next member after the one out who is still standing, or -1.

@@ -554,7 +554,10 @@ class Run {
     if (reaction) {
       this.player.party.addEchoStack();
       this.showReaction(center, reaction);
-      this.burstReaction(enemy.getCenter(), reaction);
+      if (reaction.reaction === "crystallize") {
+        this.player.partyBuffs.grantShield();
+      }
+      this.burstReaction(enemy.getCenter(), reaction, enemy);
     }
   }
 
@@ -569,8 +572,9 @@ class Run {
   }
 
   // The part of a reaction on an enemy that reaches further than the hit: damage and a shove to
-  // every enemy around it, and Superconduct's buff for the party.
-  burstReaction(at, reaction) {
+  // every enemy around it, Superconduct's buff for the party, and Swirl's spread: the aura it took up
+  // lands on the others (not on `source`, the enemy it was taken from).
+  burstReaction(at, reaction, source = null) {
     const aoe = reaction.aoe;
     if (!aoe) {
       return;
@@ -584,6 +588,14 @@ class Run {
       }
       const center = e.getCenter();
       const before = e.health;
+      if (aoe.spreads) {
+        if (e !== source) {
+          e.takeDamage(aoe.damage, new p5.Vector(center.x - at.x, center.y - at.y), aoe.spreads,
+            { push: aoe.knockback });
+          this.recordHit(e, before - e.health, false); // it may set off a reaction of its own
+        }
+        continue;
+      }
       e.takeDamage(aoe.damage, new p5.Vector(center.x - at.x, center.y - at.y), null,
         { push: aoe.knockback });
       if (before > e.health) {
