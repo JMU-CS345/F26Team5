@@ -199,6 +199,23 @@ function drawXpHud(player) {
   drawHudCounter(xpHudText(player), HUD.stats.y + 22);
 }
 
+// The Starlight counter, a smaller line under the XP counter (HUD.stats). Drawn only once the
+// player has some or has made a wish, so the HUD stays as it was for anyone who ignores wishing.
+function drawStarlightHud(run) {
+  if (!run || !run.wishWallet || run.wishWallet.balance <= 0) {
+    return;
+  }
+  const words = "Starlight: " + run.wishWallet.balance;
+  const y = HUD.stats.y + 44;
+  noStroke();
+  textAlign(LEFT, TOP);
+  textSize(14);
+  fill(...PALETTE.black, 200);
+  text(words, HUD.stats.x + 1, y + 1);
+  fill(190, 170, 255);
+  text(words, HUD.stats.x, y);
+}
+
 // The fade over a wiped party. darkness is 0 to 1 (see Game.getDefeatDarkness).
 function drawDefeatFade(darkness) {
   push();

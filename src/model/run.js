@@ -86,6 +86,10 @@ class Run {
     this.dungeonSeeds = this.overworlds.map(() => Math.floor(Math.random() * 4294967296));
     this.stats = makeRunStats();
     this.chestsSinceRare = 0; // bad-luck protection (chest.js)
+    // Wishing (wish-wallet.js, wish.js): the Starlight held and the pity counters. Both are saved,
+    // and a new Run starts them fresh. wishState is null only if wish.js is not loaded.
+    this.wishWallet = new WishWallet();
+    this.wishState = typeof WishState === "function" ? new WishState() : null;
     this.feel = new GameFeel(); // hitstop, shake and damage numbers
     this.effects = new Effects(); // hit sparks and death poofs
     this.sounds = []; // names of the sounds this frame made, for the sketch to play (audio.js)
@@ -237,6 +241,22 @@ class Run {
   // Opens a chest, when the player can. Returns whether it opened.
   openChest(chest) {
     if (!chest.open(this)) {
+      return false;
+    }
+    awardStarlightForChest(this);
+    this.autosavePending = true;
+    return true;
+  }
+
+  // The wishing screen's way in to the wallet.
+  getStarlight() {
+    return this.wishWallet.balance;
+  }
+
+  // Takes n Starlight for wishes. False (nothing taken) when there is not enough. A spend is worth
+  // saving at once, so quitting cannot hand the wishes back.
+  spendStarlight(n) {
+    if (!this.wishWallet.spend(n)) {
       return false;
     }
     this.autosavePending = true;
@@ -943,6 +963,7 @@ class Run {
       }
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
       player.gainXp(xpForEnemy(enemy, room.rewardScale)); // experience goes straight to the player
+      awardStarlightForKill(this, enemy); // and so does Starlight (a boss pays extra, once)
       room.items.push(...dropGearFor(enemy, this.stage + 1, Math.random, room)); // elites and bosses
     }
     const inFinalRoom = this.inFinalRoom();

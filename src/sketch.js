@@ -1003,6 +1003,7 @@ function drawRunHud(run) {
   drawShrineBuff(player);
   drawGoldHud(player.inventory);
   drawXpHud(player);
+  drawStarlightHud(run);
   drawFirstBossBar(room);
   drawWaveHud(room);
   drawSpireHud(run.spire);
