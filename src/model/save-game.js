@@ -32,6 +32,8 @@
 //                   boss is dead, whether the Archmage is, the endgame's results (a plain object,
 //                   kept as it is), the story flags raised by conversations (story.js; a list of
 //                   short strings) and the ids of the cutscenes already seen (same kind of list)
+//   gacha           the wish system's state: Star Shards, pity and history (gacha.js)
+//   exploration     { found, revealed, completed }: landmarks found and map fog seen (exploration.js)
 //   unlockedRegions the overworlds the waypoints travel to, by index; stage and waypoint are in it
 //   waypoint        the overworld whose waypoint a wiped player comes back to
 //   chestsSinceRare bad-luck protection (chest.js)
@@ -152,8 +154,8 @@ function generatedWeaponFromSave(entry) {
 
 const SAVE_KEY = "mageQuest.save";
 // 3 brought the party, 4 added updatedAt and what dungeons remember, 5 added Marin and the team,
-// 6 added storyProgress.flags, 7 added storyProgress.seenCutscenes
-const SAVE_VERSION = 7;
+// 6 added storyProgress.flags, 7 added storyProgress.seenCutscenes, 8 added gacha and exploration
+const SAVE_VERSION = 8;
 const SAVE_FACINGS = Object.freeze(["down", "up", "left", "right"]);
 
 // One step per old version: takes a save of that version and returns one of the next.
@@ -174,7 +176,15 @@ const SAVE_MIGRATIONS = Object.freeze({
     version: 7,
     storyProgress: isPlainObject(data.storyProgress)
       ? { ...data.storyProgress, seenCutscenes: [] } : data.storyProgress
-  })
+  }),
+  7: (data) => {
+    // Bosses already beaten pay their Star Shards now, as if they had paid when killed.
+    const beaten = isPlainObject(data.storyProgress) && Array.isArray(data.storyProgress.bossesBeaten)
+      ? new Set(data.storyProgress.bossesBeaten).size : 0;
+    const gacha = createGachaState();
+    gacha.shards = beaten * SHARD_REWARDS.boss;
+    return { ...data, version: 8, gacha, exploration: createExplorationState() };
+  }
 });
 
 // Marin as a newcomer, on the bench behind the team the save already had. Anything that is not a
@@ -327,6 +337,8 @@ function runToSave(run, now = Date.now()) {
     },
     unlockedRegions: run.unlockedRegions.slice(),
     waypoint: run.waypoint,
+    gacha: copyGachaState(run.gacha),
+    exploration: copyExplorationState(run.exploration),
     chestsSinceRare: run.chestsSinceRare,
     stats: {
       roomsCleared: run.stats.roomsCleared,
@@ -462,6 +474,9 @@ function validateSave(data) {
       || !isWholeNumber(data.chestsSinceRare)) {
     return false;
   }
+  if (!isValidGachaState(data.gacha) || !isValidExplorationState(data.exploration)) {
+    return false;
+  }
   if (!(Array.isArray(data.dungeonSeeds) && data.dungeonSeeds.every(isWholeNumber))
       || !isValidWorld(data)) {
     return false;
@@ -529,6 +544,8 @@ function runFromSave(saveData, overworlds, dungeonFactory = null, finalRoom = nu
   run.refreshNpcPresence(); // the act the save is in decides who is standing here
   run.unlockedRegions = data.unlockedRegions.slice();
   run.waypoint = data.waypoint;
+  run.gacha = copyGachaState(data.gacha);
+  run.exploration = copyExplorationState(data.exploration);
   run.completionPending = data.completionPending;
   run.openedChests = data.openedChests.slice();
   run.takenKeys = data.takenKeys.slice();
