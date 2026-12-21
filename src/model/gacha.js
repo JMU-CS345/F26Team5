@@ -174,7 +174,8 @@ function wishPull(rng, state, banner = WISH_BANNERS[0], owns = null) {
     const has = entry.kind === "character" && (owns ? owns(entry.id) : wishOwnsCharacter(null, entry.id));
     reward = settleFiveStar(state, entry, has);
   } else if (stars === 4) {
-    const rarity = RARITIES.find((r) => r.id === (rng() < 0.75 ? "rare" : "epic"));
+    const rarityId = rng() < 0.75 ? "rare" : "epic";
+    const rarity = RARITIES.find((r) => r.id === rarityId);
     const base = WEAPON_BASES[Math.floor(rng() * WEAPON_BASES.length)];
     const item = makeGeneratedWeapon(rng, base, rarity);
     reward = { kind: "weapon", id: item.baseId, name: item.name, dup: false, item };
