@@ -3,7 +3,7 @@
 
 const ITEM_SPRITE_COLORS = {
   weapon: [220, 80, 70],
-  armor: [80, 150, 230],
+  artifact: [80, 150, 230],
   consumable: [80, 210, 110],
   gold: [245, 195, 45]
 };
@@ -16,7 +16,7 @@ async function loadItemSprites() {
   itemSprites.consumable = potionSheet.get(0, 0, 16, 16);
   itemSprites.normalPotion = potionSheet.get(16, 0, 16, 16);
   itemSprites.weapon = await loadImageFile("assets/item/weapon.png");
-  itemSprites.armor = await loadImageFile("assets/item/armor.png");
+  itemSprites.artifact = await loadImageFile("assets/item/armor.png");
 }
 
 function itemSpriteImage(item) {
@@ -29,8 +29,8 @@ function itemSpriteImage(item) {
   if (item instanceof Weapon) {
     return itemSprites.weapon;
   }
-  if (item instanceof Armor) {
-    return itemSprites.armor;
+  if (item instanceof ArtifactItem) {
+    return itemSprites.artifact;
   }
   if (item instanceof Gold) {
     return goldIconImage(); // the coin from the money sheet (money-art.js)
@@ -48,8 +48,8 @@ function itemSpriteColor(item) {
   if (item instanceof Weapon) {
     return ITEM_SPRITE_COLORS.weapon;
   }
-  if (item instanceof Armor) {
-    return ITEM_SPRITE_COLORS.armor;
+  if (item instanceof ArtifactItem) {
+    return ITEM_SPRITE_COLORS.artifact;
   }
   if (item instanceof Consumable) {
     return ITEM_SPRITE_COLORS.consumable;

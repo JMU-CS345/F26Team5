@@ -32,10 +32,15 @@ const COMPLETION_THEMES = Object.freeze({
     line: "The dungeon freezes over in your honor. Long live the Ice King.",
     particles: "snow"
   },
-  Mind: {
+  Electric: {
     color: [185, 120, 255],
-    line: "Every mind in the dungeon bows to yours. Long live the Mind King.",
+    line: "The whole dungeon crackles at your name. Long live the Electric King.",
     particles: "runes"
+  },
+  Water: {
+    color: [80, 140, 255],
+    line: "Every tide in the dungeon turns at your word. Long live the Water King.",
+    particles: "snow"
   }
 });
 

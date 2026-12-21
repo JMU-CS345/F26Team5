@@ -33,5 +33,9 @@ const PALETTE = Object.freeze({
   sky: Object.freeze([120, 210, 255]),
   blue: Object.freeze([80, 140, 255]),
   violet: Object.freeze([180, 90, 230]),
-  pink: Object.freeze([230, 110, 230])
+  pink: Object.freeze([230, 110, 230]),
+  woodDark: Object.freeze([66, 40, 22]),
+  wood: Object.freeze([122, 78, 41]),
+  woodLight: Object.freeze([178, 125, 68]),
+  parchment: Object.freeze([245, 224, 176])
 });

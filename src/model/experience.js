@@ -10,8 +10,9 @@ const XP_PER_POWER = 2;
 // The experience one defeated enemy is worth: a whole number, never under 1. An enemy that fell
 // into a pit still counts as defeated, unlike its gold, which is lost down the pit. A room can
 // spawn an enemy with extra health, and that pays more, as it does for gold.
-function xpForEnemy(enemy) {
+function xpForEnemy(enemy, scale = 1) {
   const table = LOOT_TABLES[enemy.type.lootTable];
   const multiplier = table && table.xpMultiplier !== undefined ? table.xpMultiplier : 1;
-  return Math.max(1, Math.round(enemyPower(enemy.type, enemy.maxHealth) * XP_PER_POWER * multiplier));
+  const power = enemyPower(enemy.type, enemy.maxHealth);
+  return Math.max(1, Math.round(power * XP_PER_POWER * multiplier * scale));
 }

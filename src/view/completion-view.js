@@ -219,7 +219,7 @@ function drawCompletionScreen(frame, stats, mageClass, gold) {
     textAlign(CENTER, CENTER);
     textSize(22);
     fill(255, 255, 255, 150 + 100 * Math.sin(frame * 0.08));
-    text("Press Enter to return to the title", cx, height - 60);
+    text("Press Enter to return to the world", cx, height - 60);
   }
 
   // White impact flash on top of everything at the start.

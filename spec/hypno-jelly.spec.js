@@ -2,11 +2,11 @@ describe("Hypno Jelly", () => {
   const open = () => new NormalRoom(0, 0, 320, 160);
   const noInput = () => ({ move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) });
 
-  it("hops like a Jelly, resists Mind, and keeps sending rings through its attack", () => {
+  it("hops like a Jelly, resists Electric, and keeps sending rings through its attack", () => {
     const type = ENEMY_TYPES.HypnoJelly;
     expect(type.move).toBe("hop");
     expect(type.attack.kind).toBe("hypnosis");
-    expect(type.resists).toContain("Mind");
+    expect(type.resists).toContain("Electric");
     expect(type.weakTo.length).toBeGreaterThan(0);
     expect(type.attack.recover - HYPNO_REVERSE_FRAMES).toBeGreaterThan(type.attack.interval * 2);
   });
@@ -16,7 +16,7 @@ describe("Hypno Jelly", () => {
     const start = (dx, dy) => {
       const jelly = new Enemy(160, 80, "HypnoJelly");
       const center = jelly.getCenter();
-      const player = new Player(center.x + dx - 8, center.y + dy - 8, "Fire");
+      const player = new Player(center.x + dx - 8, center.y + dy - 8);
       jelly.attackTimer = 0;
       jelly.tryAttack(player, room);
       return jelly.state;
@@ -31,7 +31,7 @@ describe("Hypno Jelly", () => {
     const room = open();
     const jelly = new Enemy(160, 80, "HypnoJelly");
     const center = jelly.getCenter();
-    const player = new Player(center.x - 50 - 8, center.y - 8, "Fire");
+    const player = new Player(center.x - 50 - 8, center.y - 8);
     jelly.attackTimer = 0;
     jelly.tryAttack(player, room);
     let rings = [];
@@ -88,7 +88,7 @@ describe("Hypno Jelly", () => {
   });
 
   it("reverses controls instead of hurting, and wears off", () => {
-    const player = new Player(100, 80, "Fire");
+    const player = new Player(100, 80);
     const ring = new HypnoRingProjectile(player.getCenter().x, player.getCenter().y, 1, 0.7, 5);
     const health = player.health;
     expect(projectileHitsPlayer(ring, player)).toBeTrue();
@@ -100,7 +100,7 @@ describe("Hypno Jelly", () => {
   it("reverses walking in a run for the right time", () => {
     const overworlds = createOverworlds(320, 160);
     const factory = () => generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(null, "Fire", PLAYER_MODEL_NAMES[1], makeAppearance(), overworlds, factory, null, null, 0);
+    const run = new Run(null, PLAYER_MODEL_NAMES[1], makeAppearance(), overworlds, factory, null, null, 0);
     run.room.enemies = [];
     const player = run.player;
     const startX = player.pos.x;

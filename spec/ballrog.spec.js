@@ -142,7 +142,7 @@ describe("Ballrog's attack pattern", () => {
   it("stalks, charges and throws fire off the walls, without hurting himself", () => {
     const den = new TemplateRoom(0, 0, parseRoomTemplate(ROOM_TEMPLATES.find((t) => t.name === "ballrog-den")));
     const boss = createEnemy("Ballrog", 200, 120);
-    const player = new Player(80, 120, "Fire");
+    const player = new Player(80, 120);
     const modes = new Set();
     let shots = 0;
     for (let i = 0; i < 600; i++) {

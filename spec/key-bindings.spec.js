@@ -10,23 +10,29 @@ describe("KeyBindings", function () {
     moveLeft: [65],
     moveRight: [68],
     interact: [70],
-    inventory: [73],
+    menu: [9],
     pause: [27],
-    switchWeapon: [81],
-    skill: [69],
-    jump: [32]
+    member1: [49],
+    member2: [50],
+    member3: [51],
+    quick1: [52],
+    quick2: [53],
+    quick3: [54],
+    elementalSkill: [69],
+    elementalBurst: [81],
+    jump: [32], dodge: [16],
+    wish: [80]
   };
 
   it("has the Classic keys", function () {
     expect(new KeyBindings("classic").keys).toEqual({
-      ...shared, melee: [74], fire: [75], strafe: [16], switchSkill: [82]
+      ...shared, melee: [74], fire: [75], strafe: [76]
     });
   });
 
   it("has the Twin-stick keys, and is the default", function () {
     expect(new KeyBindings().keys).toEqual({
       ...shared,
-      switchSkill: [16],
       fireUp: [38],
       fireDown: [40],
       fireLeft: [37],
@@ -53,37 +59,25 @@ describe("KeyBindings", function () {
     expect(new KeyBindings().getAction(999)).toBeNull();
   });
 
-  it("binds the skill keys in every preset, so a key never does two things", function () {
+  it("casts with E and Q in every preset, and leaves R unbound", function () {
     for (const preset of Object.keys(KEY_PRESETS)) {
       const bindings = new KeyBindings(preset);
-      expect(bindings.getAction(69)).toBe("skill");
-      expect(bindings.keys.switchSkill.length).toBeGreaterThan(0);
+      expect(bindings.getAction(69)).toBe("elementalSkill");
+      expect(bindings.getAction(81)).toBe("elementalBurst");
+      expect(bindings.getAction(82)).toBeNull();
     }
-  });
-
-  it("does not switch skills on the key that strafes (Shift in Classic)", function () {
-    const classic = new KeyBindings("classic");
-    expect(classic.getAction(16)).toBe("strafe");
-    expect(classic.keys.switchSkill).not.toContain(16);
-    expect(new KeyBindings().getAction(16)).toBe("switchSkill"); // nothing strafes in Twin-stick
   });
 
   it("names a key for a prompt, letters and the keys that are not", function () {
     const classic = new KeyBindings("classic");
     expect(classic.getKeyName("interact")).toBe("F");
-    expect(classic.getKeyName("skill")).toBe("E");
-    expect(classic.getKeyName("switchSkill")).toBe("R");
     expect(classic.getKeyName("jump")).toBe("Space");
-    expect(new KeyBindings().getKeyName("switchSkill")).toBe("Shift");
+    expect(classic.getKeyName("strafe")).toBe("L");
+    expect(classic.getKeyName("member1")).toBe("1");
     expect(new KeyBindings().getKeyName("pause")).toBe("Esc");
+    expect(new KeyBindings().getKeyName("menu")).toBe("Tab");
+    expect(new KeyBindings().getKeyName("quick1")).toBe("4");
     expect(new KeyBindings().getKeyName("fireUp")).toBe("Up");
-  });
-
-  it("takes a skill key off its old action when rebinding onto it", function () {
-    const bindings = new KeyBindings("classic");
-    bindings.rebind("interact", 69); // E
-    expect(bindings.getAction(69)).toBe("interact");
-    expect(bindings.keys.skill).toEqual([70]); // the skill gets interact's old key, not two actions on E
   });
 
   it("swaps keys when rebinding onto a used key, without changing the preset", function () {

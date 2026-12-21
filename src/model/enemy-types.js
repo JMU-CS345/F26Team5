@@ -91,7 +91,7 @@
 //                  the middle of a ring, on the line to the player. It may also have summon: { minion, count, max, every }: every "every"th shot it calls
 //                  count enemies of type minion in around itself, never more than max alive.
 //                  Summoned enemies drop nothing and do not count as kills.)
-//   weakTo         optional list of elements ("Fire", "Ice", "Mind") that hurt it ELEMENT_WEAK_MULTIPLIER
+//   weakTo         optional list of elements (see ELEMENTS) that hurt it ELEMENT_WEAK_MULTIPLIER
 //                  times as much. resists is the same for elements that hurt it
 //                  ELEMENT_RESIST_MULTIPLIER times as much. Neutral hits (the sword) and other
 //                  elements do normal damage. An element cannot be in both lists.
@@ -192,7 +192,7 @@ const ENEMY_TYPES = Object.freeze({
     },
     boss: false,
     weakTo: ["Ice"],
-    resists: ["Mind"],
+    resists: ["Electric"],
     color: [230, 150, 200]
   },
   // A slow, armored Jelly that jumps high and pounds the ground near the player.
@@ -248,7 +248,7 @@ const ENEMY_TYPES = Object.freeze({
     shatter: { damage: 1, speed: 2.4 },
     boss: false,
     weakTo: ["Fire"],
-    resists: [],
+    resists: ["Water"],
     color: [60, 110, 230]
   },
   BigJelly: {
@@ -285,7 +285,7 @@ const ENEMY_TYPES = Object.freeze({
     attack: null,
     boss: false,
     weakTo: ["Fire"],
-    resists: ["Mind"],
+    resists: ["Electric"],
     color: [90, 140, 90]
   },
   Skeleton: {
@@ -300,7 +300,7 @@ const ENEMY_TYPES = Object.freeze({
     attack: { kind: "shoot", cooldown: 110, damage: 1, speed: 2.5, windup: 18, lead: 0.5,
       color: [235, 235, 220] },
     boss: false,
-    weakTo: ["Mind"],
+    weakTo: ["Electric"],
     resists: ["Ice"],
     color: [235, 235, 220]
   },
@@ -330,7 +330,7 @@ const ENEMY_TYPES = Object.freeze({
     flies: true,
     attack: null,
     boss: false,
-    weakTo: ["Mind"],
+    weakTo: ["Electric"],
     resists: ["Ice"],
     color: [240, 170, 70]
   },
@@ -374,7 +374,7 @@ const ENEMY_TYPES = Object.freeze({
     },
     boss: false,
     weakTo: ["Ice"],
-    resists: ["Mind"],
+    resists: ["Electric"],
     color: [200, 40, 50]
   },
   Bouncer: {
@@ -391,7 +391,7 @@ const ENEMY_TYPES = Object.freeze({
     attack: { kind: "melee", cooldown: 34, damage: 1, reach: 34, windup: 8, recover: 12 },
     lootTable: "elite",
     boss: false,
-    weakTo: ["Mind"],
+    weakTo: ["Electric"],
     resists: ["Ice"],
     color: [90, 90, 200]
   },
@@ -407,6 +407,7 @@ const ENEMY_TYPES = Object.freeze({
     // Once the player has stayed in sight for `stare` frames it fires one spark along the
     // nearest of the eight directions to the player.
     attack: { kind: "shoot", cooldown: 60, damage: 1, speed: 2.2, windup: 14, aimSteps: 8, stare: 90,
+      element: "Electric",
       color: [120, 220, 90] },
     boss: false,
     weakTo: ["Fire"],
@@ -416,7 +417,7 @@ const ENEMY_TYPES = Object.freeze({
   BrassWidow: {
     length: 32, width: 32, speed: 98 / 60, maxHealth: 64,
     detectionRange: 400, contactDamage: 0, move: "chase", attack: null,
-    boss: true, multipart: true, noKnockback: true, lootTable: "boss", weakTo: ["Ice"], resists: ["Fire"], immuneToFireTraps: true,
+    boss: true, multipart: true, noKnockback: true, lootTable: "boss", weakTo: ["Ice", "Water"], resists: ["Fire"], immuneToFireTraps: true,
     color: [162, 128, 41]
   },
   DemonKnight: {
@@ -462,7 +463,7 @@ const ENEMY_TYPES = Object.freeze({
     ],
     lootTable: "boss",
     boss: true,
-    weakTo: ["Ice"],
+    weakTo: ["Ice", "Water"],
     resists: ["Fire"],
     color: [150, 30, 160]
   },
@@ -500,7 +501,7 @@ const ENEMY_TYPES = Object.freeze({
     lootTable: "boss",
     boss: true,
     weakTo: ["Fire"],
-    resists: ["Ice"],
+    resists: ["Ice", "Water"],
     color: [70, 150, 80]
   },
 
@@ -519,6 +520,7 @@ const ENEMY_TYPES = Object.freeze({
     noKnockback: true,
     attack: { kind: "shoot", cooldown: 130, damage: 1, speed: 2.6, windup: 30, recover: 10, lead: 0.4,
       count: 3, spread: 18, strikes: { count: 1, delay: 60, active: 12, size: 32 },
+      element: "Ice",
       color: [120, 200, 255] },
     phases: [
       {
@@ -530,7 +532,8 @@ const ENEMY_TYPES = Object.freeze({
           volleys: [{ count: 16, spread: 22.5, gap: 3 }, { count: 5, spread: 14 }],
           summon: { minion: "Bat", count: 1, max: 3, every: 2 },
           strikes: { count: 1, delay: 55, active: 12, size: 32 },
-          color: [255, 200, 80]
+          color: [255, 200, 80],
+          element: "Electric"
         }
       },
       {
@@ -542,13 +545,14 @@ const ENEMY_TYPES = Object.freeze({
           volleys: [{ count: 18, spread: 20, gap: 3 }, { count: 3, spread: 20 }],
           summon: { minion: "Skeleton", count: 1, max: 3, every: 3 },
           strikes: { count: 2, delay: 50, active: 12, size: 32 },
-          color: [255, 80, 80]
+          color: [255, 80, 80],
+          element: "Fire"
         }
       }
     ],
     lootTable: "boss",
     boss: true,
-    weakTo: ["Mind"],
+    weakTo: ["Electric"],
     resists: ["Ice"],
     color: [60, 40, 140]
   },
@@ -583,10 +587,10 @@ const ENEMY_TYPES = Object.freeze({
       },
       color: [248, 184, 0]
     },
-    lootTable: "elite",
+    lootTable: "boss",
     boss: true,
     weakTo: ["Fire"],
-    resists: ["Ice"],
+    resists: ["Ice", "Water"],
     color: [248, 184, 0]
   },
 
@@ -606,10 +610,10 @@ const ENEMY_TYPES = Object.freeze({
     damageOnlyFrom: "wallSpikes",
     noKnockback: true,
     attack: { kind: "ballrogBurst", cooldown: 1, damage: 1, speed: 2.2, count: 10, spread: 36,
-      color: [255, 120, 40] },
-    lootTable: "elite",
+      color: [255, 120, 40], element: "Fire" },
+    lootTable: "boss",
     boss: true, // health bar, always spawns, never falls
-    weakTo: ["Ice"],
+    weakTo: ["Ice", "Water"],
     resists: ["Fire"],
     color: [200, 40, 40]
   },
@@ -629,7 +633,7 @@ const ENEMY_TYPES = Object.freeze({
     blocksFront: true,
     attack: null,
     boss: false,
-    weakTo: ["Mind"],
+    weakTo: ["Electric"],
     resists: ["Fire"],
     color: [60, 150, 60]
   },
@@ -650,7 +654,7 @@ const ENEMY_TYPES = Object.freeze({
     swingFrames: 18,
     attack: null,
     boss: false,
-    weakTo: ["Mind"],
+    weakTo: ["Electric", "Water"],
     resists: ["Fire"],
     color: [60, 170, 200]
   },
@@ -671,7 +675,7 @@ const ENEMY_TYPES = Object.freeze({
       inLine: true, color: [150, 110, 255] },
     boss: false,
     weakTo: ["Fire"],
-    resists: ["Mind"],
+    resists: ["Electric"],
     color: [90, 60, 200]
   },
   // The Digger: wanders like a Shadow Wizard, and when it sees the player it winds up and shovels a
@@ -688,7 +692,7 @@ const ENEMY_TYPES = Object.freeze({
     attack: { kind: "shoot", cooldown: 170, damage: 1, speed: 1.6, windup: 54, recover: 24,
       projectile: "boulder", color: [150, 100, 50] },
     boss: false,
-    weakTo: ["Mind"],
+    weakTo: ["Electric", "Water"],
     resists: ["Fire"],
     color: [150, 100, 50]
   },
@@ -707,9 +711,9 @@ const ENEMY_TYPES = Object.freeze({
     // when it points up or down, to come out of his hands. The picture and the damage box both move.
     // inLine: he only zaps a player who is already standing in one of his four bolts.
     attack: { kind: "zap", cooldown: 90, damage: 1, reach: 40, thickness: 16, windup: 24, active: 10, recover: 14,
-      sideRaise: 4, verticalRaise: 4, inLine: true },
+      sideRaise: 4, verticalRaise: 4, inLine: true, element: "Electric" },
     boss: false,
-    weakTo: ["Ice"],
+    weakTo: ["Ice", "Water"],
     resists: ["Fire"],
     color: [250, 160, 60]
   },
@@ -732,7 +736,7 @@ const ENEMY_TYPES = Object.freeze({
     editorOnly: true,
     boss: false,
     weakTo: ["Fire"], // paper burns
-    resists: ["Mind"],
+    resists: ["Electric"],
     color: [60, 130, 110]
   },
   ShadowWizardGreen: {
@@ -749,7 +753,7 @@ const ENEMY_TYPES = Object.freeze({
     attack: { kind: "strike", cooldown: 150, damage: 2, windup: 30, delay: 28, active: 12, size: 24, recover: 12 },
     lootTable: "elite",
     boss: false,
-    weakTo: ["Mind"],
+    weakTo: ["Electric"],
     resists: ["Ice"],
     color: [0, 160, 0]
   },
@@ -812,7 +816,7 @@ const ENEMY_TYPES = Object.freeze({
     lootTable: "boss",
     boss: true,
     reflectOnly: true,
-    weakTo: ["Mind"],
+    weakTo: ["Electric"],
     resists: ["Ice"],
     color: [190, 220, 255]
   },
@@ -831,7 +835,7 @@ const ENEMY_TYPES = Object.freeze({
     boss: false,
     revives: { frames: 270, health: 1 },
     weakTo: ["Fire"],
-    resists: ["Mind"],
+    resists: ["Electric"],
     color: [205, 190, 150]
   }
 });
@@ -1113,8 +1117,8 @@ function validateEnemyTypes(types = ENEMY_TYPES) {
     for (const key of ["weakTo", "resists"]) {
       const list = type[key];
       if (list !== undefined
-          && (!Array.isArray(list) || list.some((e) => !Object.keys(ELEMENT_STAT).includes(e)))) {
-        bad(key + " must be a list of elements (Fire, Ice or Mind) or left out");
+          && (!Array.isArray(list) || list.some((e) => !ELEMENTS.includes(e)))) {
+        bad(key + " must be a list of elements (" + ELEMENTS.join(", ") + ") or left out");
       }
     }
     if (Array.isArray(type.weakTo) && Array.isArray(type.resists)

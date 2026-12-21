@@ -1,50 +1,48 @@
 // Game state model. No p5 drawing calls, so Jasmine can test it without a canvas.
-// Tracks which screen the game is on, and the playermodel, mage class and appearance the
-// player picked.
+// Tracks which screen the game is on, and the playermodel and appearance the player picked for
+// the party.
 
 const GAME_STATES = Object.freeze({
   TITLE: "title", // the first screen
   SETTINGS: "settings", // opened from the title or the pause menu
   CREDITS: "credits", // opened from the title
   EDITOR: "editor", // the room editor, opened from the title
-  PAUSED: "paused", // a run that is on hold
+  MENU: "menu", // the game menu is up and the run is on hold (ui-manager.js)
   MODEL: "model", // character creator, step 1: pick a playermodel
-  MENU: "menu", // character creator, step 2: pick a class
-  CUSTOMIZE: "customize", // character creator, step 3: pick the look (#23)
+  CUSTOMIZE: "customize", // character creator, step 2: pick the look (#23)
   PLAYING: "playing",
-  INVENTORY: "inventory",
-  DEAD: "dead",
-  COMPLETE: "complete" // the run is won: the completion screen
+  DEAD: "dead", // the party is down: a short fade, then back to the last waypoint
+  TRAVEL: "travel", // the waypoint's list of regions
+  WORLD_MAP: "worldMap", // the world map and fast travel, opened from the game menu
+  COMPLETE: "complete" // the main run is won: the completion screen
 });
 
-// Order matters: it is the order shown on the menu, left to right.
-const MAGE_CLASSES = Object.freeze(["Fire", "Ice", "Mind"]);
+// How long the "party defeated" fade lasts. The player respawns halfway, while the screen is dark.
+const DEFEAT_FADE_FRAMES = 90;
 
 class Game {
   constructor() {
     this.state = GAME_STATES.TITLE;
     this.settingsReturn = GAME_STATES.TITLE; // the screen Settings goes back to
+    this.ui = new UIManager(); // the game menu: its tab, cursor and hovered slot
     this.creditsScroll = 0; // the first line of the credits on screen
     this.selectedModel = null;
-    this.selectedClass = null;
-    this.menuIndex = 0; // which choice is highlighted on the playermodel or class screen
+    this.menuIndex = 0; // which choice is highlighted on the playermodel screen or in the creator
+    this.defeatFrames = 0; // frames into the "party defeated" fade
     this.hexBuffer = null; // the hex digits typed so far in the character creator, or null when not typing one
     this.appearance = makeAppearance(); // kept between runs, so it starts as last time's look
-    this.profile = new Profile(); // experience, levels and skills, kept between runs (profile.js)
+    this.profile = new Profile(); // experience and levels, kept between runs (profile.js)
   }
 
-  // The choices on the current menu screen: the playermodels (left to right) on the model screen, the
-  // classes on the class menu, and the parts of the look (top to bottom) in the character creator.
+  // The choices on the current menu screen: the playermodels (left to right) on the model screen
+  // and the parts of the look (top to bottom) in the character creator.
   // Empty on every other screen.
   getMenuChoices() {
     if (this.isModelSelect()) {
       return PLAYER_MODEL_NAMES;
     }
-    if (this.isMenu()) {
-      return MAGE_CLASSES;
-    }
     if (this.isCustomizing()) {
-      return APPEARANCE_PARTS; // the rows of the character creator, top to bottom
+      return CUSTOMIZE_PARTS; // the rows of the character creator, top to bottom
     }
     return [];
   }
@@ -66,14 +64,10 @@ class Game {
     return true;
   }
 
-  // Picks the highlighted choice: the model on the model screen, the class on the class menu.
-  // Returns false when there is nothing to pick.
+  // Picks the highlighted model on the model screen. Returns false when there is nothing to pick.
   confirmMenuChoice() {
     if (this.isModelSelect()) {
       return this.selectModel(this.getHighlightedChoice());
-    }
-    if (this.isMenu()) {
-      return this.selectClass(this.getHighlightedChoice());
     }
     return false;
   }
@@ -90,13 +84,13 @@ class Game {
     return this.state === GAME_STATES.CREDITS;
   }
 
-  isPaused() {
-    return this.state === GAME_STATES.PAUSED;
+  isMenuOpen() {
+    return this.state === GAME_STATES.MENU;
   }
 
-  // True while a run waits behind the pause menu, or the settings opened from it.
+  // True while a run waits behind the game menu, or the settings opened from it.
   isRunOnHold() {
-    return this.isPaused() || (this.isSettings() && this.settingsReturn === GAME_STATES.PAUSED);
+    return this.isMenuOpen() || this.isWorldMap() || (this.isSettings() && this.settingsReturn === GAME_STATES.MENU);
   }
 
   isEditor() {
@@ -130,42 +124,36 @@ class Game {
     return true;
   }
 
-  // Continue on the title screen: takes the model, class and look from a saved game (loadSave in
+  // Continue on the title screen: takes the model and look from a saved game (loadSave in
   // save-game.js) and goes straight to playing. The sketch makes the run. Restart Run then starts a
   // new run with the same choices.
   continueRun(save) {
     if (!this.isTitle() || save === null || typeof save !== "object" || !save.player) {
       return false;
     }
-    const { modelName, mageClass, appearance } = save.player;
-    if (!PLAYER_MODEL_NAMES.includes(modelName) || !MAGE_CLASSES.includes(mageClass)) {
+    const { modelName, appearance } = save.player;
+    if (!PLAYER_MODEL_NAMES.includes(modelName)) {
       return false;
     }
     this.resetChoices();
     this.selectedModel = modelName;
-    this.selectedClass = mageClass;
     this.appearance = makeAppearance(appearance);
     this.state = GAME_STATES.PLAYING;
     return true;
   }
 
-  // Back (Esc) in the character creator: the class menu goes to the model screen, and the model
-  // screen to the title. Returns false anywhere else.
+  // Back (Esc) on the model screen goes to the title. Returns false anywhere else.
   menuBack() {
-    if (this.isModelSelect()) {
-      this.state = GAME_STATES.TITLE;
-    } else if (this.isMenu()) {
-      this.state = GAME_STATES.MODEL;
-      this.selectedModel = null;
-    } else {
+    if (!this.isModelSelect()) {
       return false;
     }
+    this.state = GAME_STATES.TITLE;
     this.menuIndex = 0;
     return true;
   }
 
   openSettings() {
-    if (!this.isTitle() && !this.isPaused()) {
+    if (!this.isTitle() && !this.isMenuOpen()) {
       return false;
     }
     this.settingsReturn = this.state;
@@ -190,6 +178,18 @@ class Game {
     return true;
   }
 
+  // The credits, rolled from a run (the epilogue's last cutscene); closing them goes to the title.
+  showCreditsFromRun() {
+    if (!this.isPlaying()) {
+      return false;
+    }
+    this.ui.close();
+    this.resetChoices();
+    this.creditsScroll = 0;
+    this.state = GAME_STATES.CREDITS;
+    return true;
+  }
+
   closeCredits() {
     if (!this.isCredits()) {
       return false;
@@ -208,31 +208,30 @@ class Game {
     return true;
   }
 
-  pause() {
+  // Opens the game menu on a tab, showing the gear of the member at that index.
+  openMenu(tab, member = 0) {
     if (!this.isPlaying()) {
       return false;
     }
-    this.state = GAME_STATES.PAUSED;
+    this.state = GAME_STATES.MENU;
+    this.ui.open(tab, member);
     return true;
   }
 
-  resume() {
-    if (!this.isPaused()) {
+  closeMenu() {
+    if (!this.isMenuOpen()) {
       return false;
     }
     this.state = GAME_STATES.PLAYING;
+    this.ui.close();
     return true;
   }
 
-  // Restart Run on the pause menu: the same model, class and look. The sketch makes the new run.
-  restartRun() {
-    return this.resume();
-  }
-
   quitToTitle() {
-    if (!this.isPaused()) {
+    if (!this.isMenuOpen()) {
       return false;
     }
+    this.ui.close();
     this.resetChoices();
     this.state = GAME_STATES.TITLE;
     return true;
@@ -240,11 +239,6 @@ class Game {
 
   isModelSelect() {
     return this.state === GAME_STATES.MODEL;
-  }
-
-  // The class menu, the second step of the character creator.
-  isMenu() {
-    return this.state === GAME_STATES.MENU;
   }
 
   // The customization screen, the last step of the character creator.
@@ -256,59 +250,22 @@ class Game {
     return this.state === GAME_STATES.PLAYING;
   }
 
-  isInventory() {
-    return this.state === GAME_STATES.INVENTORY;
+  // The hotbar is up wherever a room is being played, which includes the room editor's Play Test.
+  showsHotbar() {
+    return this.isPlaying() || this.isDead() || this.isEditor();
   }
 
   isDead() {
     return this.state === GAME_STATES.DEAD;
   }
 
-  openInventory() {
-    if (!this.isPlaying()) {
-      return false;
-    }
-    this.state = GAME_STATES.INVENTORY;
-    return true;
-  }
-
-  closeInventory() {
-    if (!this.isInventory()) {
-      return false;
-    }
-    this.state = GAME_STATES.PLAYING;
-    return true;
-  }
-
-  toggleInventory() {
-    if (this.isPlaying()) {
-      return this.openInventory();
-    }
-    if (this.isInventory()) {
-      return this.closeInventory();
-    }
-    return false;
-  }
-
-  // Picks a playermodel and moves on to the class menu. Only works on the model
-  // screen, and only for a real model.
+  // Picks a playermodel and moves on to the customization screen. Only works on the model screen,
+  // and only for a real model, so a stray key press cannot change it mid-game.
   selectModel(modelName) {
     if (!this.isModelSelect() || !PLAYER_MODEL_NAMES.includes(modelName)) {
       return false;
     }
     this.selectedModel = modelName;
-    this.state = GAME_STATES.MENU;
-    this.menuIndex = 0;
-    return true;
-  }
-
-  // Picks a class and moves on to the customization screen. Only works from the class
-  // menu, and only for a real class, so a stray key press cannot change it mid-game.
-  selectClass(mageClass) {
-    if (!this.isMenu() || !MAGE_CLASSES.includes(mageClass)) {
-      return false;
-    }
-    this.selectedClass = mageClass;
     this.state = GAME_STATES.CUSTOMIZE;
     this.menuIndex = 0;
     return true;
@@ -407,20 +364,86 @@ class Game {
     return true;
   }
 
+  isTravel() {
+    return this.state === GAME_STATES.TRAVEL;
+  }
+
+  openTravel() {
+    if (!this.isPlaying()) {
+      return false;
+    }
+    this.state = GAME_STATES.TRAVEL;
+    return true;
+  }
+
+  isWorldMap() {
+    return this.state === GAME_STATES.WORLD_MAP;
+  }
+
+  // The world map opens from the game menu and goes back to it.
+  openWorldMap() {
+    if (!this.isMenuOpen()) {
+      return false;
+    }
+    this.state = GAME_STATES.WORLD_MAP;
+    return true;
+  }
+
+  // Leaves the world map: back to the game menu, or straight to playing after a fast travel.
+  closeWorldMap(travelled = false) {
+    if (!this.isWorldMap()) {
+      return false;
+    }
+    if (travelled) {
+      this.state = GAME_STATES.PLAYING;
+      this.ui.close();
+    } else {
+      this.state = GAME_STATES.MENU;
+    }
+    return true;
+  }
+
+  closeTravel() {
+    if (!this.isTravel()) {
+      return false;
+    }
+    this.state = GAME_STATES.PLAYING;
+    return true;
+  }
+
   // Called once the death animation has finished.
   playerDied() {
     if (!this.isPlaying()) {
       return false;
     }
     this.state = GAME_STATES.DEAD;
+    this.defeatFrames = 0;
     return true;
+  }
+
+  // One frame of the "party defeated" fade. Returns true on the one frame, halfway through, when
+  // the caller should respawn the player. Play carries on when the fade is over.
+  updateDefeat() {
+    if (!this.isDead()) {
+      return false;
+    }
+    this.defeatFrames++;
+    if (this.defeatFrames >= DEFEAT_FADE_FRAMES) {
+      this.state = GAME_STATES.PLAYING;
+    }
+    return this.defeatFrames === DEFEAT_FADE_FRAMES / 2;
+  }
+
+  // How dark the fade is, from 0 up to 1 (at the halfway point) and back down.
+  getDefeatDarkness() {
+    return Math.max(0, 1 - Math.abs(this.defeatFrames / (DEFEAT_FADE_FRAMES / 2) - 1));
   }
 
   isComplete() {
     return this.state === GAME_STATES.COMPLETE;
   }
 
-  // Called once the final boss is beaten (see Run.hasWon). Shows the completion screen.
+  // Called once the Archmage is beaten for the first time. Shows the completion screen.
   completeRun() {
     if (!this.isPlaying()) {
       return false;
@@ -429,33 +452,12 @@ class Game {
     return true;
   }
 
-  // Leaving the completion screen goes back to the title (the main menu), ready for a new run.
-  // Like the death screen, the look is kept and the other picks are cleared.
+  // Leaving the completion screen goes back to the world, which carries on.
   closeCompletion() {
     if (!this.isComplete()) {
       return false;
     }
-    this.resetChoices();
-    this.state = GAME_STATES.TITLE;
-    return true;
-  }
-
-  // Enter on the death screen: the same model, class and look. The sketch makes the new run.
-  restartAfterDeath() {
-    if (!this.isDead()) {
-      return false;
-    }
     this.state = GAME_STATES.PLAYING;
-    return true;
-  }
-
-  // Leaving the death screen goes back to the title, ready for a new run.
-  newRun() {
-    if (!this.isDead()) {
-      return false;
-    }
-    this.resetChoices();
-    this.state = GAME_STATES.TITLE;
     return true;
   }
 
@@ -463,7 +465,6 @@ class Game {
   // starts on the last look.
   resetChoices() {
     this.selectedModel = null;
-    this.selectedClass = null;
     this.menuIndex = 0;
     this.hexBuffer = null;
   }

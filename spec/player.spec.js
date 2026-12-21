@@ -116,7 +116,7 @@ describe("Player animation state", () => {
   const none = new p5.Vector(0, 0);
   let player;
   beforeEach(() => {
-    player = new Player(100, 100, "Fire");
+    player = new Player(100, 100);
   });
 
   it("faces the direction it moves", () => {
@@ -228,11 +228,12 @@ describe("Player firing", function () {
   });
 
   it("cannot fire again until the cooldown is over", function () {
-    expect(player.fire(up)).not.toBeNull();
-    expect(player.fire(up)).toBeNull();
-    for (let i = 0; i < FIRE_COOLDOWN - 1; i++) player.update();
-    expect(player.fire(up)).toBeNull();
+    const none = new p5.Vector(0, 0);
+    expect(shootTap(player, up)).not.toBeNull();
+    for (let i = 0; i < player.getActiveWeapon().cooldown - 1; i++) player.update();
+    expect(shootTap(player, up)).toBeNull();
     player.update();
+    player.fire(none);
     expect(player.fire(up)).not.toBeNull();
   });
 
@@ -242,6 +243,7 @@ describe("Player firing", function () {
   });
 
   it("cannot fire once dead", function () {
+    loneMember(noDefense(player));
     player.takeDamage(player.maxHealth);
     expect(player.fire(up)).toBeNull();
   });
@@ -258,7 +260,7 @@ describe("Player health and death", function () {
   let player;
 
   beforeEach(function () {
-    player = new Player(50, 50);
+    player = loneMember(noDefense(new Player(50, 50)));
   });
 
   function playDeathAnimation() {
@@ -388,6 +390,7 @@ describe("Player falling into pits", function () {
   });
 
   it("dies if the fall takes the last of its health", function () {
+    loneMember(player);
     player.health = PIT_FALL_DAMAGE;
     player.update(room);
     expect(player.isDead()).toBe(true);
@@ -396,134 +399,47 @@ describe("Player falling into pits", function () {
 
 
 // ===== from player-stats.spec.js =====
-describe("getStatsForClass", () => {
-  it("gives the base stats when there is no class", () => {
-    expect(getStatsForClass(null)).toEqual({
-      health: 8,
-      speed: 2,
-      resolve: 1,
-      constitution: 1,
-      intelligence: 1
-    });
+describe("applyStatLevels", () => {
+  const base = { hp: 8, atk: 10, def: 5, speed: 2 };
+
+  it("adds each level bought times its bonus", () => {
+    const stats = applyStatLevels(base, { hp: 2, atk: 1, def: 3, speed: 5 });
+    expect(stats).toEqual({ hp: 10, atk: 11, def: 8, speed: 2.5 });
+    expect(base.hp).toBe(8);
   });
 
-  it("gives the Fire mage extra resolve only", () => {
-    const stats = getStatsForClass("Fire");
-    expect(stats.resolve).toBe(3);
-    expect(stats.constitution).toBe(1);
-    expect(stats.intelligence).toBe(1);
-  });
-
-  it("gives the Ice mage extra constitution only", () => {
-    const stats = getStatsForClass("Ice");
-    expect(stats.constitution).toBe(3);
-    expect(stats.resolve).toBe(1);
-    expect(stats.intelligence).toBe(1);
-  });
-
-  it("gives the Mind mage extra intelligence only", () => {
-    const stats = getStatsForClass("Mind");
-    expect(stats.intelligence).toBe(3);
-    expect(stats.resolve).toBe(1);
-    expect(stats.constitution).toBe(1);
-  });
-
-  it("keeps health and speed the same for every class", () => {
-    for (const mageClass of MAGE_CLASSES) {
-      const stats = getStatsForClass(mageClass);
-      expect(stats.health).toBe(BASE_STATS.health);
-      expect(stats.speed).toBe(BASE_STATS.speed);
-    }
-  });
-
-  it("falls back to the base stats for an unknown class", () => {
-    expect(getStatsForClass("Wind")).toEqual(getStatsForClass(null));
-  });
-
-  it("returns a new object each time, so changing one does not affect the base", () => {
-    const a = getStatsForClass("Fire");
-    a.resolve = 99;
-    expect(getStatsForClass("Fire").resolve).toBe(3);
-    expect(BASE_STATS.resolve).toBe(1);
-  });
-});
-
-describe("ELEMENT_STAT", () => {
-  it("maps each element to the stat that scales its damage", () => {
-    expect(ELEMENT_STAT.Fire).toBe("resolve");
-    expect(ELEMENT_STAT.Ice).toBe("constitution");
-    expect(ELEMENT_STAT.Mind).toBe("intelligence");
-  });
-
-  it("has a stat for every mage class", () => {
-    for (const mageClass of MAGE_CLASSES) {
-      expect(BASE_STATS[ELEMENT_STAT[mageClass]]).toBeDefined();
-    }
+  it("skips a stat that does not exist", () => {
+    expect(applyStatLevels(base, { resolve: 4 })).toEqual(base);
   });
 });
 
 describe("scaleDamage", () => {
-  it("does not change damage when the matching stat is 1", () => {
-    expect(scaleDamage(1, "Fire", getStatsForClass(null))).toBe(1);
-  });
-
-  it("adds DAMAGE_PER_STAT_POINT of base damage per stat point above 1", () => {
-    const stats = { ...BASE_STATS, resolve: 3 };
-    expect(scaleDamage(1, "Fire", stats)).toBeCloseTo(1 + 2 * DAMAGE_PER_STAT_POINT);
-    expect(scaleDamage(2, "Fire", stats)).toBeCloseTo(2 * (1 + 2 * DAMAGE_PER_STAT_POINT));
-  });
-
-  it("uses the stat that matches the element", () => {
-    const stats = { ...BASE_STATS, resolve: 5, constitution: 1, intelligence: 3 };
-    expect(scaleDamage(1, "Fire", stats)).toBeCloseTo(1 + 4 * DAMAGE_PER_STAT_POINT);
-    expect(scaleDamage(1, "Ice", stats)).toBeCloseTo(1);
-    expect(scaleDamage(1, "Mind", stats)).toBeCloseTo(1 + 2 * DAMAGE_PER_STAT_POINT);
-  });
-
-  it("does not scale an unknown or missing element", () => {
-    const stats = { ...BASE_STATS, resolve: 5 };
-    expect(scaleDamage(1, "Wind", stats)).toBe(1);
-    expect(scaleDamage(1, null, stats)).toBe(1);
-  });
-
-  it("returns zero for zero base damage", () => {
-    expect(scaleDamage(0, "Fire", getStatsForClass("Fire"))).toBe(0);
+  it("leaves damage alone at ATK_BASE and scales it with attack", () => {
+    expect(scaleDamage(3, ATK_BASE)).toBe(3);
+    expect(scaleDamage(3, 2 * ATK_BASE)).toBe(6);
+    expect(scaleDamage(0, 25)).toBe(0);
   });
 });
 
 describe("Player stats", () => {
-  it("takes max health and speed from the stats", () => {
-    const player = new Player(0, 0, "Fire");
-    expect(player.maxHealth).toBe(player.stats.health);
-    expect(player.health).toBe(player.stats.health);
+  it("takes max health and speed from the member who is out", () => {
+    const player = new Player(0, 0);
+    expect(player.maxHealth).toBe(player.stats.hp);
+    expect(player.health).toBe(player.stats.hp);
     expect(player.speed).toBe(player.stats.speed);
   });
 
-  it("builds its base stats from its class", () => {
-    expect(new Player(0, 0, "Ice").baseStats.constitution).toBe(3);
-    expect(new Player(0, 0, "Mind").baseStats.intelligence).toBe(3);
+  it("scales every element by the attack of the member who is out", () => {
+    const player = new Player(0, 0);
+    expect(player.getDamage(1, "Fire")).toBeCloseTo(player.stats.atk / ATK_BASE);
+    expect(player.getDamage(1, "Ice")).toBeCloseTo(player.stats.atk / ATK_BASE);
   });
 
-  it("does not share its stats object with other players", () => {
-    const a = new Player(0, 0, "Fire");
-    const b = new Player(0, 0, "Fire");
-    a.baseStats.resolve = 99;
-    expect(b.baseStats.resolve).toBe(3);
-  });
-
-  it("scales damage by the matching stat", () => {
-    const player = new Player(0, 0, "Fire");
-    // resolve 6 gives 5 points of stat scaling, then the class-match bonus applies.
-    expect(player.getDamage(1, "Fire")).toBeCloseTo((1 + 5 * DAMAGE_PER_STAT_POINT) * CLASS_DAMAGE_BONUS);
-    expect(player.getDamage(1, "Ice")).toBeCloseTo(1);
-  });
-
-  it("fires projectiles with damage scaled to its class", () => {
-    const fire = new Player(0, 0, "Fire").fire(new p5.Vector(1, 0));
-    const ice = new Player(0, 0, "Ice").fire(new p5.Vector(1, 0));
-    const base = WEAPON_DEFS.Fireballer.options.damage; // all three starters hit for the same
-    expect(fire.damage).toBeCloseTo(base * (1 + 5 * DAMAGE_PER_STAT_POINT) * CLASS_DAMAGE_BONUS);
-    expect(ice.damage).toBeCloseTo(base * (1 + 5 * DAMAGE_PER_STAT_POINT) * CLASS_DAMAGE_BONUS);
+  it("fires projectiles with damage scaled to the caster", () => {
+    const player = new Player(0, 0);
+    const shot = player.fire(new p5.Vector(1, 0));
+    const base = WEAPON_DEFS.Fireballer.options.damage;
+    expect(shot.damage).toBeCloseTo(base * STAFF_POWER * player.stats.atk / ATK_BASE);
   });
 });
 
@@ -627,14 +543,13 @@ describe("Appearance", function () {
 });
 
 describe("Customization in the character creator", function () {
-  function gameAtCustomize(mageClass = "Fire") {
+  function gameAtCustomize() {
     const game = newGameAtModel();
     game.selectModel("Tall");
-    game.selectClass(mageClass);
     return game;
   }
 
-  it("comes after the class menu", function () {
+  it("comes after the model screen", function () {
     const game = gameAtCustomize();
     expect(game.isCustomizing()).toBe(true);
     expect(game.isPlaying()).toBe(false);
@@ -664,7 +579,6 @@ describe("Customization in the character creator", function () {
     const game = newGameAtModel();
     expect(game.changeAppearance("body", "#000000")).toBe(false);
     game.selectModel("Tall");
-    game.selectClass("Ice");
     game.finishCustomization();
     expect(game.changeAppearance("body", "#000000")).toBe(false);
     expect(game.appearance.body).toBe(DEFAULT_APPEARANCE.body);
@@ -684,13 +598,13 @@ describe("Customization in the character creator", function () {
     game.changeAppearance("eyes", "#00ff00");
     game.changeAppearance("shirt", "#ff00ff");
     game.finishCustomization();
-    const player = new Player(0, 0, game.selectedClass, game.selectedModel, game.appearance);
+    const player = new Player(0, 0, game.selectedModel, game.appearance);
     expect(player.appearance).toEqual(game.appearance);
   });
 
   it("gives the player their own copy of the look", function () {
     const game = gameAtCustomize();
-    const player = new Player(0, 0, "Fire", "Tall", game.appearance);
+    const player = new Player(0, 0, "Tall", game.appearance);
     player.appearance.body = "#000000";
     expect(game.appearance.body).toBe(DEFAULT_APPEARANCE.body);
   });
@@ -700,15 +614,13 @@ describe("Customization in the character creator", function () {
   });
 
   it("does not change stats (cosmetic only)", function () {
-    for (const mageClass of MAGE_CLASSES) {
-      const plain = new Player(0, 0, mageClass, "Tall");
-      const styled = new Player(0, 0, mageClass, "Tall", {
-        body: "#603020", eyes: "#dc2828", shirt: "#787882", pants: "#101010"
-      });
-      expect(styled.stats).toEqual(plain.stats);
-      expect(styled.speed).toBe(plain.speed);
-      expect(styled.maxHealth).toBe(plain.maxHealth);
-    }
+    const plain = new Player(0, 0, "Tall");
+    const styled = new Player(0, 0, "Tall", {
+      body: "#603020", eyes: "#dc2828", shirt: "#787882", pants: "#101010"
+    });
+    expect(styled.stats).toEqual(plain.stats);
+    expect(styled.speed).toBe(plain.speed);
+    expect(styled.maxHealth).toBe(plain.maxHealth);
   });
 
   it("keeps the look for the next run, on any model", function () {
@@ -716,11 +628,10 @@ describe("Customization in the character creator", function () {
     game.changeAppearance("pants", "#abcdef");
     const look = { ...game.appearance };
     game.finishCustomization();
-    game.playerDied();
-    game.newRun();
+    game.openMenu("system");
+    game.quitToTitle();
     game.startNewRun();
     game.selectModel("Short");
-    game.selectClass("Mind");
     expect(game.appearance).toEqual(look);
   });
 });
@@ -889,14 +800,8 @@ describe("Player i-frames and armor", function () {
   let player;
 
   beforeEach(function () {
-    player = new Player(100, 100);
+    player = noDefense(new Player(100, 100));
   });
-
-  const wear = (defense) => {
-    const robe = new ChestArmor({ id: "robe", name: "Robe", defense });
-    player.inventory.add(robe);
-    player.inventory.equip(robe);
-  };
 
   it("takes no second hit in the same frame, and is shoved", function () {
     player.takeDamage(1, right());
@@ -917,8 +822,8 @@ describe("Player i-frames and armor", function () {
     expect(player.health).toBe(player.maxHealth - 2);
   });
 
-  it("lowers damage by armor, never below the minimum", function () {
-    wear(10); // halves a hit
+  it("lowers damage by DEF, never below the minimum", function () {
+    player.active.base = { ...player.active.base, def: ARMOR_SCALE }; // halves a hit
     player.takeDamage(4);
     expect(player.health).toBe(player.maxHealth - 2);
     player.invulnFrames = 0;

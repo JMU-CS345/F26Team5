@@ -19,6 +19,7 @@ class BrassWidow extends Enemy {
       this[key]=Math.max(0,this[key]-1);
     }
     this.statuses.update();
+    this.shockTick=this.statuses.shockDue; // arcs to others; the rig takes no damage over time
     const before=this.pos.copy();
     this.faceToward(player);
     if(inactive){this.walkFrames=0;this.rig.idleEffects(player,room);return;}
@@ -123,7 +124,6 @@ class BrassWidow extends Enemy {
     const hurt=this.applyLocatedHit(hit,projectile.damage,projectile.element,{duration:projectile.statusBonus,statusElement:projectile.statusElement===undefined?projectile.element:projectile.statusElement});
     if(hurt&&projectile.pierce>0){projectile.pierce--;projectile.hitEnemies.push(this);}
     else projectile.alive=false;
-    if(hurt&&typeof projectile.bounceOffEnemy==="function")projectile.bounceOffEnemy(this);
     return true;
   }
   getHomingTarget(){

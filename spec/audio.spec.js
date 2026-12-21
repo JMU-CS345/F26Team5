@@ -101,12 +101,12 @@ describe("GameAudio", function () {
     expect(made.length).toBe(1);
   });
 
-  it("keeps the run on hold in the settings opened from the pause menu", function () {
+  it("keeps the run on hold in the settings opened from the game menu", function () {
     const game = new Game();
     game.openSettings();
     expect(game.isRunOnHold()).toBe(false);
     game.state = GAME_STATES.PLAYING;
-    game.pause();
+    game.openMenu("system");
     expect(game.isRunOnHold()).toBe(true);
     game.openSettings();
     expect(game.isRunOnHold()).toBe(true);
@@ -123,10 +123,11 @@ describe("Run sounds", function () {
     room.getPlayerSpawn = () => ({ x: 300, y: 200 });
     room.getOverworldExitAt = () => false;
     room.getOnwardDoorAt = () => false;
-    run = new Run(dungeon, "Fire", "Tall", DEFAULT_APPEARANCE);
+    run = new Run(dungeon, "Tall", DEFAULT_APPEARANCE);
   });
 
   it("names a swing once, on the frame it starts", function () {
+    useMember(run.player, "frost");
     run.update({ move: none, fire: none, melee: true });
     expect(run.sounds).toEqual(["swing"]);
     run.update({ move: none, fire: none, melee: true });

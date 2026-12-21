@@ -102,3 +102,35 @@ function shootTap(player, dir) {
   player.fire(new p5.Vector(0, 0));
   return shot;
 }
+
+// Brings a party member out, without the swap cooldown. Frost is the one with a sword.
+function useMember(player, id) {
+  player.party.activeIndex = player.party.members.findIndex((member) => member.id === id);
+  player.resetAttack();
+  return player.active;
+}
+
+// Takes away every member's DEF, so a hit does exactly its damage.
+function noDefense(player) {
+  for (const member of player.party.members) {
+    member.base = { ...member.base, def: 0 };
+  }
+  return player;
+}
+
+// Downs everyone but the one out, so when they fall there is nobody to step in.
+function loneMember(player) {
+  for (const member of player.party.members) {
+    if (member !== player.active) {
+      member.health = 0;
+    }
+  }
+  return player;
+}
+
+// A player with Frost out, holding the sword.
+function swordPlayer(x, y, modelName) {
+  const player = new Player(x, y, modelName);
+  useMember(player, "frost");
+  return player;
+}

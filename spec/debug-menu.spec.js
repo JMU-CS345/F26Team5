@@ -40,19 +40,16 @@ describe("DebugMenu", function () {
     expect(menu.open).toBe(false);
   });
 
-  it("has an Enemies, Money, Items and Player & Room category, none of them empty", function () {
-    expect(menu.categories.map((c) => c.name)).toEqual(["Enemies", "Money", "Items", "Player & Room"]);
+  it("has an Enemies, Items and Player & Room category, none of them empty", function () {
+    expect(menu.categories.map((c) => c.name)).toEqual(["Enemies", "Items", "Player & Room", "Story"]);
     for (const category of menu.categories) {
       expect(category.entries.length).toBeGreaterThan(0);
     }
   });
 
-  it("lists every enemy type, every kind of money and every weapon", function () {
+  it("lists every enemy type and every weapon", function () {
     const labels = (name) => menu.categories.find((c) => c.name === name).entries.map(debugEntryLabel);
     expect(labels("Enemies")).toEqual(ENEMY_TYPE_NAMES);
-    for (const id of MONEY_IDS) {
-      expect(labels("Money").some((label) => label.startsWith(MONEY_TYPES[id].name))).toBe(true);
-    }
     for (const name of Object.keys(WEAPON_DEFS)) {
       expect(labels("Items")).toContain(WEAPON_DEFS[name].options.name);
     }
@@ -158,27 +155,11 @@ describe("debug menu spawning", function () {
     expect(run.room.cleared).toBe(false);
   });
 
-  it("drops one piece of money, falling, worth its value", function () {
-    entryNamed(menu, "Money", "Blue Gem").run(ctx);
-    expect(run.room.items.length).toBe(1);
-    const drop = run.room.items[0];
-    expect(drop instanceof MoneyDrop).toBe(true);
-    expect(drop.money.id).toBe("blueGem");
-    expect(drop.quantity).toBe(50);
-    expect(drop.landed).toBe(false);
-  });
-
-  it("drops a gold shower worth exactly what it says", function () {
-    entryNamed(menu, "Money", "Gold shower").run(ctx);
-    expect(run.room.items.length).toBeGreaterThan(1);
-    expect(run.room.items.reduce((sum, drop) => sum + drop.quantity, 0)).toBe(DEBUG_SHOWER_GOLD);
-  });
-
-  it("gives weapons and armor to the player's bag", function () {
+  it("gives weapons and relics to the player's bag", function () {
     entryNamed(menu, "Items", "Freezer").run(ctx);
-    entryNamed(menu, "Items", "Iron Helm").run(ctx);
+    entryNamed(menu, "Items", "Relic Trowel").run(ctx);
     expect(run.player.inventory.quantityOf("freezer")).toBe(1);
-    expect(run.player.inventory.quantityOf("iron-helm")).toBe(1);
+    expect(run.player.inventory.quantityOf("artifact-trowel")).toBe(1);
     expect(run.room.items).toEqual([]);
   });
 
@@ -221,9 +202,8 @@ describe("debug menu player and room entries", function () {
   });
 
   it("adds gold", function () {
-    entryNamed(menu, "Player & Room", "Add 100 gold").run(ctx);
     entryNamed(menu, "Player & Room", "Add 1000 gold").run(ctx);
-    expect(run.player.inventory.gold).toBe(1100);
+    expect(run.player.inventory.gold).toBe(1000);
   });
 
   it("toggles invincibility and shows the state in its label", function () {
@@ -258,58 +238,96 @@ describe("debug menu player and room entries", function () {
     expect(run.room.cleared).toBe(true);
   });
 
-  it("goes to the cave, or says why it cannot", function () {
-    const entry = entryNamed(menu, "Player & Room", "Go to cave");
-    const caveRun = new Run(generateDungeon({ seed: 5, caveChance: 1 }), "Fire", PLAYER_MODEL_NAMES[0],
-      makeAppearance());
-    expect(entry.run({ run: caveRun, dialogue: ctx.dialogue })).toBe("Went to the cave");
-    expect(caveRun.room.isCave).toBe(true);
-    const plainRun = new Run(generateDungeon({ seed: 5 }), "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
-    expect(entry.run({ run: plainRun, dialogue: ctx.dialogue })).toBe("This dungeon has no cave");
-  });
-
-  it("adds and removes the Elder NPC", function () {
-    const entry = entryNamed(menu, "Player & Room", "Toggle Elder NPC");
-    expect(entry.run(ctx)).toBe("Elder added");
-    expect(run.room.npcs.length).toBe(1);
-    expect(entry.run(ctx)).toBe("Elder removed");
-    expect(run.room.npcs.length).toBe(0);
-  });
-});
-
-describe("debug menu test rooms", function () {
-  const names = ["crypt-wake", "bandage-pits", "embalming-hall", "tomb-crossfire"];
-  let menu;
-  beforeEach(function () {
-    menu = new DebugMenu();
-  });
-
-  function roomRun() {
-    const run = fakeRun();
-    run.overworlds = [];
-    run.entered = null;
-    run.enterRoom = function (room) { run.entered = room; run.room = room; };
-    run.placePlayer = function (spot) { run.placedAt = spot; };
-    return run;
-  }
-
-  for (const name of names) {
-    it("has an entry that puts the player in " + name + " with its Mummies", function () {
-      const run = roomRun();
-      const message = entryNamed(menu, "Player & Room", "Test room: " + name).run({ run, dialogue: new DialogueBox() });
-      expect(message).toBe("Entered " + name);
-      expect(run.entered.template.name).toBe(name);
-      expect(run.dungeon.rooms).toEqual([run.entered]);
-      expect(run.placedAt).toBeDefined();
-      run.entered.onEnter();
-      expect(run.entered.enemies.some((e) => e.typeName === "Mummy")).toBeTrue();
+  describe("Unlock all", function () {
+    let real;
+    let realCtx;
+    beforeEach(function () {
+      real = new Run(generateDungeon({ seed: 5 }), PLAYER_MODEL_NAMES[0], makeAppearance());
+      real.overworlds = [{}, {}, {}]; // unlockRegion only needs to know how many regions there are
+      realCtx = { run: real, dialogue: new DialogueBox() };
     });
-  }
 
-  it("gives each room the enemy health and tint of its dungeon", function () {
-    const run = roomRun();
-    entryNamed(menu, "Player & Room", "Test room: tomb-crossfire").run({ run, dialogue: new DialogueBox() });
-    expect(run.entered.healthScale).toBe(DUNGEON_DEFINITIONS[2].healthScale);
-    expect(run.entered.tileTint).toEqual(DUNGEON_DEFINITIONS[2].tileTint);
+    it("is the first entry of Player & Room", function () {
+      const entries = menu.categories.find((c) => c.name === "Player & Room").entries;
+      expect(debugEntryLabel(entries[0])).toBe("Unlock all");
+    });
+
+    it("opens every region for waypoint travel", function () {
+      expect(real.unlockedRegions.length).toBeLessThan(real.overworlds.length);
+      entryNamed(menu, "Player & Room", "Unlock all").run(realCtx);
+      expect(real.unlockedRegions).toEqual(real.overworlds.map((_, i) => i));
+    });
+
+    it("opens the Chaos Spire without beating any boss", function () {
+      expect(real.storyProgress.mainRunCleared).toBe(false);
+      entryNamed(menu, "Player & Room", "Unlock all").run(realCtx);
+      expect(real.storyProgress.mainRunCleared).toBe(true);
+      expect(real.storyProgress.bossesBeaten).toEqual([]);
+    });
+
+    it("says what it opened, and can be used twice", function () {
+      const entry = entryNamed(menu, "Player & Room", "Unlock all");
+      const first = entry.run(realCtx);
+      expect(first).toBe("Unlocked " + real.overworlds.length + " regions and the Spire");
+      expect(entry.run(realCtx)).toBe(first);
+      expect(real.unlockedRegions.length).toBe(real.overworlds.length);
+    });
+  });
+
+  describe("Story", function () {
+    function fakeRun() {
+      return {
+        storyProgress: { bossesBeaten: [], mainRunCleared: false, spire: {}, flags: [], seenCutscenes: ["a", "b"] },
+        room: { x: 0, y: 0, npcs: [] },
+        player: { getCenter: () => ({ x: 0, y: 0 }), inventory: { add() {} } }
+      };
+    }
+    const id = "a1-playhouse-arrival";
+
+    it("has a Play entry for every cutscene and a Reset entry", function () {
+      const labels = menu.categories.find((c) => c.name === "Story").entries.map(debugEntryLabel);
+      for (const key of Object.keys(CUTSCENES)) {
+        expect(labels).toContain("Play (preview): " + key);
+      }
+      expect(labels).toContain("Reset seen cutscenes");
+    });
+
+    it("plays a preview, closes the menu, and commits nothing", function () {
+      const run = fakeRun();
+      const cutscene = new CutscenePlayer();
+      const closeMenu = jasmine.createSpy("closeMenu");
+      entryNamed(menu, "Story", "Play (preview): " + id).run({ run, cutscene, closeMenu });
+      expect(cutscene.isActive()).toBe(true);
+      expect(closeMenu).toHaveBeenCalled();
+      cutscene.update(5000);
+      expect(commitCutscene(run, cutscene.takeResult())).toBe(false);
+      expect(run.storyProgress.seenCutscenes).toEqual(["a", "b"]);
+    });
+
+    it("will not start a second cutscene on top of one playing", function () {
+      const run = fakeRun();
+      const cutscene = new CutscenePlayer();
+      const entry = entryNamed(menu, "Story", "Play (preview): " + id);
+      entry.run({ run, cutscene });
+      expect(entry.run({ run, cutscene })).toBe("A cutscene is already playing");
+    });
+
+    it("has a Jump entry for every act that moves the story and unlocks the regions", function () {
+      const worlds = createOverworlds(320, 160);
+      const real = new Run(null, PLAYER_MODEL_NAMES[0], makeAppearance(), worlds,
+        () => generateDungeonFor(0, { seed: 1, screenX: 320, screenY: 160 }), new FinalRoom(320, 160));
+      for (const stage of Object.keys(STORY_JUMPS)) {
+        const message = entryNamed(menu, "Story", "Jump to " + STORY_JUMPS[stage].label).run({ run: real });
+        expect(message).toBe("Story is now at " + stage);
+        expect(storyStageOf(real.storyProgress)).toBe(stage);
+      }
+      expect(real.unlockedRegions).toEqual([0, 1, 2]);
+    });
+
+    it("forgets the seen cutscenes", function () {
+      const run = fakeRun();
+      expect(entryNamed(menu, "Story", "Reset seen cutscenes").run({ run })).toBe("Forgot 2 seen cutscenes");
+      expect(run.storyProgress.seenCutscenes).toEqual([]);
+    });
   });
 });

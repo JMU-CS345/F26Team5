@@ -17,11 +17,11 @@ const WEAPON_BASES = Object.freeze([
     damage: [4.2, 5.2], recover: [22, 28], reach: [20, 24], thickness: [32, 38] },
   { id: "hammer", name: "Hammer", kind: "melee",
     damage: [5.2, 6.4], recover: [28, 34], reach: [18, 22], thickness: [34, 40] },
-  { id: "wand", name: "Wand", kind: "ranged", look: "Mind",
+  { id: "wand", name: "Wand", kind: "ranged", look: "Electric",
     damage: [1.2, 1.6], cooldown: [20, 26], projectileSpeed: [6, 7], range: [200, 260] },
   { id: "staff", name: "Staff", kind: "ranged", look: "Fire",
     damage: [2.4, 3], cooldown: [36, 42], projectileSpeed: [4, 5], range: [260, 320] },
-  { id: "tome", name: "Tome", kind: "ranged", look: "Mind",
+  { id: "tome", name: "Tome", kind: "ranged", look: "Electric",
     damage: [2, 2.6], cooldown: [30, 36], projectileSpeed: [4, 5], range: [220, 280] },
   { id: "orb", name: "Orb", kind: "ranged", look: "Ice",
     damage: [3, 3.8], cooldown: [42, 50], projectileSpeed: [3, 4], range: [180, 240] },
@@ -32,7 +32,7 @@ const WEAPON_BASES = Object.freeze([
   { id: "burn-ball", name: "Burn Ball", kind: "melee", specialWeapon: "BurnBall", element: "Fire",
     damage: [3, 3], recover: [60, 60], reach: [12, 12], thickness: [24, 24] },
   { id: "brainstorm-fist", name: "Brainstorm Fist", kind: "melee",
-    specialWeapon: "BrainstormFist", element: "Mind",
+    specialWeapon: "BrainstormFist", element: "Electric",
     damage: [1, 1], recover: [0, 0], reach: [18, 18], thickness: [18, 18] }
 ]);
 
@@ -45,7 +45,10 @@ const WEAPON_BASE_STATS = Object.freeze({
 const RANGED_LOOKS = Object.freeze({
   Fire: Object.freeze({ art: "fireballer", effect: "power" }),
   Ice: Object.freeze({ art: "freezer", effect: "pierce" }),
-  Mind: Object.freeze({ art: "dreamcatcher", effect: "seek" })
+  Electric: Object.freeze({ art: "dreamcatcher", effect: "seek" }),
+  Water: Object.freeze({ art: "freezer", effect: "pierce" }),
+  Wind: Object.freeze({ art: "dreamcatcher", effect: "seek" }),
+  Earth: Object.freeze({ art: "fireballer", effect: "power" })
 });
 
 // What is wrong with one row of the base table, as a list of messages. An empty list is a good row.
@@ -68,7 +71,7 @@ function validateWeaponBase(base) {
       && (base.kind !== "melee" || !Object.hasOwn(WEAPON_DEFS, base.specialWeapon))) {
     problems.push(base.id + ": specialWeapon must name a handmade melee weapon");
   }
-  if (base.specialWeapon !== undefined && !["Fire", "Ice", "Mind"].includes(base.element)) {
+  if (base.specialWeapon !== undefined && !["Fire", "Ice", "Electric"].includes(base.element)) {
     problems.push(base.id + ": special weapons need a native element");
   }
   for (const stat of stats) {
@@ -171,7 +174,7 @@ const AFFIXES = Object.freeze([
   } },
   { name: "Blazing", group: "element", element: "Fire" },
   { name: "Frozen", group: "element", element: "Ice" },
-  { name: "Psychic", group: "element", element: "Mind" },
+  { name: "Shocking", group: "element", element: "Electric" },
   // The player heals this fraction of the damage the weapon deals (see Run.recordHit).
   { name: "Vampiric", group: "vampiric", apply: (w) => {
     w.lifeSteal = 0.1;

@@ -31,7 +31,7 @@ describe("balance rules", () => {
 
   it("does not heal the player for a cleared room", () => {
     const room = new FinalRoom(0, 0);
-    const run = new Run({ start: room }, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(),
+    const run = new Run({ start: room }, PLAYER_MODEL_NAMES[0], makeAppearance(),
       null, null, room);
     run.enterRoom(room);
     run.player.health = 3;

@@ -1,22 +1,11 @@
-// Drawing code for the playermodel and class screens, which are picked with the keyboard: A and D
-// or the arrows move the highlight, Enter or Space picks it and Esc goes back (menu-input.js). Reads
-// the model, never changes it. The customization screen further down is keyboard only too.
-
-let menuTint = MENU_TINT_WHITE.slice(); // the backdrop's colour right now, eased toward its target
-let menuAccent = MENU_ACCENT.slice(); // the arrows, cards, dots and motes' colour right now, eased the same way
+// Drawing code for the playermodel screen and the character creator. The playermodel is picked with
+// the keyboard: A and D or the arrows move the highlight, Enter or Space picks it and Esc goes back
+// (menu-input.js). Reads the model, never changes it.
 
 const MENU_CARD_GAP = 36;
 const MENU_CARD_Y = 420; // center y of the cards
 const MODEL_CARD = { w: 270, h: 340 };
-const CLASS_CARD = { w: 300, h: 400 };
 const MODEL_PREVIEW_SCALE = 6;
-
-// What a full charge does for each wand, shown on the class cards.
-const CHARGE_BLURB = {
-  power: "Charge: a huge fireball",
-  pierce: "Charge: a piercing spark",
-  seek: "Charge: seeking rings"
-};
 
 // Center x of the ith of count cards that are cardW wide, centered on the canvas.
 function menuSlotCenterX(i, count, cardW) {
@@ -24,20 +13,14 @@ function menuSlotCenterX(i, count, cardW) {
   return CANVAS_WIDTH / 2 - total / 2 + i * (cardW + MENU_CARD_GAP) + cardW / 2;
 }
 
-// A translucent window over the game's background, with little motes drifting upward in the accent
-// colour. It is white on the playermodel screen and washes into the colour of the class that is
-// highlighted on the class screen, easing there a little each frame. The accent colour used by
-// everything else on the screen (arrows, cards, dots, title) eases to the class colour the same
-// way, and is returned for the caller to pass on. highlightedClass is null on the playermodel screen.
-function drawMenuBackdrop(highlightedClass) {
-  menuTint = stepMenuTint(menuTint, getMenuTintTarget(highlightedClass));
-  menuAccent = stepMenuTint(menuAccent, getMenuAccentTarget(highlightedClass));
-  const accent = menuAccent.map(Math.round);
-  const [r, g, b] = menuTint.map(Math.round);
+// A translucent white window over the game's background, with little motes drifting upward in the
+// accent colour. Returns the accent colour used by everything else on the screen.
+function drawMenuBackdrop() {
+  const accent = MENU_ACCENT;
   push();
   const gradient = drawingContext.createLinearGradient(0, 0, 0, height);
-  gradient.addColorStop(0, "rgba(" + r + ", " + g + ", " + b + ", 0.8)");
-  gradient.addColorStop(1, "rgba(" + r + ", " + g + ", " + b + ", 0.92)");
+  gradient.addColorStop(0, "rgba(255, 255, 255, 0.8)");
+  gradient.addColorStop(1, "rgba(255, 255, 255, 0.92)");
   drawingContext.fillStyle = gradient;
   drawingContext.fillRect(0, 0, width, height);
   noStroke();
@@ -52,8 +35,8 @@ function drawMenuBackdrop(highlightedClass) {
   return accent;
 }
 
-// The game's name, a divider, the screen's instruction and three dots showing which of the three
-// character creator steps this is (step 0, 1 or 2).
+// The game's name, a divider, the screen's instruction and two dots showing which of the two
+// character creator steps this is (step 0 or 1).
 function drawMenuTitle(accent, instruction, step) {
   push();
   textAlign(CENTER, CENTER);
@@ -78,13 +61,13 @@ function drawMenuTitle(accent, instruction, step) {
   textSize(30);
   fill(45, 40, 80);
   text(instruction, width / 2, 198);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     if (i === step) {
       fill(accent[0], accent[1], accent[2]);
-      circle(width / 2 + (i - 1) * 28, 236, 13);
+      circle(width / 2 + (i - 0.5) * 28, 236, 13);
     } else {
       fill(140, 140, 175);
-      circle(width / 2 + (i - 1) * 28, 236, 8);
+      circle(width / 2 + (i - 0.5) * 28, 236, 8);
     }
   }
   pop();
@@ -103,7 +86,7 @@ function beginMenuCard(cx, cy, w, h, accent, selected) {
     drawingContext.shadowColor = "rgb(" + accent.join(",") + ")";
   }
   noStroke();
-  const base = getCardFill(menuAccent, selected); // takes on the colour of the class being hovered
+  const base = getCardFill(MENU_ACCENT, selected);
   fill(base[0], base[1], base[2], selected ? 245 : 215);
   rect(-w / 2, -h / 2, w, h, 18);
   drawingContext.shadowBlur = 0;
@@ -160,7 +143,7 @@ function drawMenuHints(accent) {
 }
 
 function drawModelMenu(game) {
-  const accent = drawMenuBackdrop(null);
+  const accent = drawMenuBackdrop();
   drawMenuTitle(accent, "Choose your playermodel", 0);
   const count = PLAYER_MODEL_NAMES.length;
   PLAYER_MODEL_NAMES.forEach((name, i) => {
@@ -187,98 +170,11 @@ function drawModelMenu(game) {
   drawMenuHints(accent);
 }
 
-// A class card's weapon rows: the starting wand with what charging it does, and the sword.
-function drawClassWeapons(mageClass, accent, selected) {
-  const wand = WEAPON_DEFS[STARTING_RANGED_WEAPON[mageClass]].options;
-  const sword = WEAPON_DEFS[STARTING_MELEE_WEAPON].options;
-  const alpha = selected ? 255 : 160;
-  textAlign(LEFT, CENTER);
-  textStyle(BOLD);
-  textSize(13);
-  fill(150, 150, 190, alpha);
-  text("STARTING WEAPONS", -112, 28);
-  const rows = [
-    { art: wand.art, name: wand.name, note: CHARGE_BLURB[wand.charge.effect], y: 80 },
-    { art: sword.art, name: sword.name, note: "Hold after a swing to spin", y: 144 }
-  ];
-  for (const row of rows) {
-    if (weaponIcons[row.art]) {
-      tint(255, alpha);
-      image(weaponIcons[row.art], -122, row.y - 22, 44, 44);
-      noTint();
-    }
-    textStyle(BOLD);
-    textSize(20);
-    fill(255, 255, 255, alpha);
-    text(row.name, -66, row.y - 10);
-    textStyle(NORMAL);
-    textSize(14);
-    fill(accent[0], accent[1], accent[2], alpha);
-    text(row.note, -66, row.y + 12);
-  }
-}
-
-function drawClassMenu(game) {
-  const highlighted = game.getHighlightedChoice();
-  const accentOfHighlighted = drawMenuBackdrop(highlighted); // eased toward the hovered class's colour
-  drawMenuTitle(accentOfHighlighted, "Choose your class", 1);
-  const count = MAGE_CLASSES.length;
-  MAGE_CLASSES.forEach((mageClass, i) => {
-    const selected = mageClass === highlighted;
-    const accent = CLASS_COLORS[mageClass];
-    const { w, h } = CLASS_CARD;
-    beginMenuCard(menuSlotCenterX(i, count, w), MENU_CARD_Y, w, h, accent, selected);
-    // The class's starting wand, big, bobbing when selected, over a glow in the class colour.
-    const wand = WEAPON_DEFS[STARTING_RANGED_WEAPON[mageClass]].options;
-    const bob = selected ? Math.sin(frameCount / 10) * 4 : 0;
-    noStroke();
-    fill(accent[0], accent[1], accent[2], selected ? 70 : 30);
-    ellipse(0, -h / 2 + 106, 128, 128);
-    if (weaponIcons[wand.art]) {
-      tint(255, selected ? 255 : 150);
-      image(weaponIcons[wand.art], -48, -h / 2 + 58 + bob, 96, 96);
-      noTint();
-    }
-    textAlign(CENTER, CENTER);
-    textStyle(BOLD);
-    textSize(38);
-    fill(accent[0], accent[1], accent[2], selected ? 255 : 170);
-    text(mageClass.toUpperCase(), 0, -50);
-    textSize(16);
-    fill(190, 190, 220, selected ? 255 : 140);
-    text("M A G E", 0, -18);
-    stroke(accent[0], accent[1], accent[2], selected ? 160 : 70);
-    strokeWeight(1);
-    line(-w / 2 + 30, 6, w / 2 - 30, 6);
-    noStroke();
-    drawClassWeapons(mageClass, accent, selected);
-    textAlign(CENTER, CENTER);
-    textStyle(BOLD);
-    textSize(15);
-    fill(255, 255, 255, selected ? 255 : 160);
-    text(getClassStatLine(mageClass), 0, 182);
-    endMenuCard();
-  });
-  drawMenuHints(accentOfHighlighted);
-}
-
-// Shows the chosen class during a run, top left, just under the health bar
-// (kept out of the top right, where the dungeon minimap goes).
-function drawClassLabel(mageClass) {
-  push();
-  noStroke();
-  fill(...CLASS_COLORS[mageClass]);
-  textSize(24);
-  textAlign(LEFT, CENTER);
-  text(mageClass + " Mage", 20, 66);
-  pop();
-}
-
 // The character creator (the customization screen): a preview card of the player on the left and
 // one row per part on the right. Each row shows a strip of color swatches with the current color in
 // the middle, and its hex code. W and S pick the row, A and D scroll its colors, H types a hex code
 // and Enter starts the run (see customize-input.js).
-const CUSTOMIZE_PREVIEW_SCALE = 8;
+const CUSTOMIZE_PREVIEW_SCALE = 6;
 const CUSTOMIZE_CARD = { x: 330, y: 450, w: 380, h: 390 };
 const CUSTOMIZE_ROWS = { x: 850, firstY: 304, gap: 92, w: 680, h: 76 };
 const CUSTOMIZE_STRIP = { radius: 5, size: 30, gap: 8, left: 150 }; // 11 swatches; left: from the panel's left edge
@@ -406,8 +302,8 @@ function drawColorStrip(game, part, selected, accent) {
 }
 
 function drawCustomizeMenu(game) {
-  const accent = drawMenuBackdrop(game.selectedClass); // stays the colour of the class just chosen
-  drawMenuTitle(accent, "Customize your " + game.selectedClass + " Mage", 2);
+  const accent = drawMenuBackdrop();
+  drawMenuTitle(accent, "Customize your party", 1);
 
   // Preview card: the player standing and facing down, feet on the same line for both models.
   const card = CUSTOMIZE_CARD;
@@ -421,18 +317,28 @@ function drawCustomizeMenu(game) {
   fill(accent[0], accent[1], accent[2], 60);
   ellipse(0, feet - 90, 250, 250);
   fill(0, 0, 0, 100);
-  ellipse(0, feet + 4, 150, 18);
-  drawPlayerSprite(game.selectedModel, game.appearance, 0, 0, -w / 2, feet - h - bob, w, h);
+  ellipse(0, feet + 4, 320, 18);
+  // side by side, centered, close enough that all four fit the card
+  // (the starters only: the roster can grow past what the card holds)
+  const shown = CHARACTER_DEFS.filter((def) => def.unlock === "starter");
+  const spot = (i) => (i - (shown.length - 1) / 2) * w * 0.88;
+  shown.forEach((def, i) => {
+    drawPlayerSprite(game.selectedModel, getCharacterAppearance(game.appearance, def.color), 0, 0,
+      -w / 2 + spot(i), feet - h - bob, w, h, 255, def.id);
+  });
   textAlign(CENTER, CENTER);
   textStyle(BOLD);
   textSize(26);
   fill(accent[0], accent[1], accent[2]);
-  text(game.selectedClass.toUpperCase() + " MAGE", 0, card.h / 2 - 38);
+  // they all share these colors; each has their own shirt color and clothes
+  shown.forEach((def, i) => {
+    text(def.name, spot(i), card.h / 2 - 38);
+  });
   endMenuCard();
 
   // One row per part: its name, then its color strip (or the hex field while typing into it).
   const rows = CUSTOMIZE_ROWS;
-  APPEARANCE_PARTS.forEach((part, i) => {
+  CUSTOMIZE_PARTS.forEach((part, i) => {
     const selected = i === game.menuIndex;
     const y = rows.firstY + i * rows.gap;
     beginMenuCard(rows.x, y, rows.w, rows.h, accent, selected);

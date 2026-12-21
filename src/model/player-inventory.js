@@ -1,12 +1,5 @@
-// Player-specific storage built from the generic inventory and slot models.
-
-const PLAYER_EQUIPMENT_TYPES = Object.freeze({
-  melee: MeleeWeapon,
-  projectile: ProjectileWeapon,
-  head: Helmet,
-  body: ChestArmor,
-  legs: LegArmor
-});
+// The party's shared storage: the bag and the gold. What each character wears is on the character
+// (party-manager.js); equip and unequip move items between the two.
 
 const PLAYER_BAG_SIZE = 16; // the slots the inventory screen shows
 
@@ -15,10 +8,6 @@ class PlayerInventory extends Inventory {
     super(capacityOrOptions);
     if (this.acceptedType !== Item) {
       throw new TypeError("a player bag must accept all Item types");
-    }
-    this._equipmentSlots = {};
-    for (const [name, acceptedType] of Object.entries(PLAYER_EQUIPMENT_TYPES)) {
-      this._equipmentSlots[name] = new InventorySlot(acceptedType);
     }
     this._goldSlot = new InventorySlot(Gold, { hidden: true });
   }
@@ -29,14 +18,6 @@ class PlayerInventory extends Inventory {
 
   get goldQuantity() {
     return this.gold;
-  }
-
-  get equipment() {
-    const inspected = {};
-    for (const [name, slot] of Object.entries(this._equipmentSlots)) {
-      inspected[name] = slot.inspect();
-    }
-    return Object.freeze(inspected);
   }
 
   contents(options = {}) {
@@ -138,38 +119,8 @@ class PlayerInventory extends Inventory {
     return super.placeInSlot(index, item, quantity);
   }
 
-  // Puts an item straight into an empty equipment slot, with no need for room in the bag. A saved
-  // game uses this. Throws for an unknown or full slot, the wrong kind of item, or an item the
-  // player already has.
-  placeEquipped(equipmentName, item) {
-    const slot = Object.hasOwn(this._equipmentSlots, equipmentName)
-      ? this._equipmentSlots[equipmentName]
-      : undefined;
-    if (slot === undefined) {
-      throw new TypeError("unknown equipment slot");
-    }
-    if (!slot.empty) {
-      throw new RangeError("that equipment slot is not empty");
-    }
-    const stack = new ItemStack(item);
-    const worn = Object.values(this._equipmentSlots).some((s) => !s.empty && s._stack.item === item);
-    if (worn || this._containsInstance(item)) {
-      throw new RangeError("the item is already in the inventory");
-    }
-    slot.insert(stack);
-    return item;
-  }
-
-  _equipmentNameFor(item) {
-    for (const [name, itemType] of Object.entries(PLAYER_EQUIPMENT_TYPES)) {
-      if (item instanceof itemType) {
-        return name;
-      }
-    }
-    return null;
-  }
-
-  equip(itemOrId) {
+  // Moves an item from the bag onto a character. What was in its slot goes back to the bag.
+  equip(itemOrId, member) {
     const matchingSlot = this._slots.find((slot) => (
       !slot.empty && this._matches(slot._stack.item, itemOrId)
     ));
@@ -177,80 +128,49 @@ class PlayerInventory extends Inventory {
       throw new RangeError("the item is not in the player bag");
     }
     const item = matchingSlot._stack.item;
-    const equipmentName = this._equipmentNameFor(item);
-    if (equipmentName === null) {
-      throw new TypeError("that item cannot be equipped");
+    if (!member.canEquip(item)) {
+      throw new TypeError(member.name + " cannot equip that");
     }
-
-    const state = this._captureState();
-    try {
-      super.remove(item, 1);
-      const equipmentSlot = this._equipmentSlots[equipmentName];
-      if (!equipmentSlot.empty) {
-        const previous = equipmentSlot.remove();
-        super.add(previous);
-      }
-      equipmentSlot.insert(new ItemStack(item));
-      return item;
-    } catch (error) {
-      this._restoreState(state);
-      throw error;
-    }
-  }
-
-  unequip(equipmentName) {
-    const slot = this._equipmentSlots[equipmentName];
-    if (slot === undefined) {
-      throw new TypeError("unknown equipment slot");
-    }
-    if (slot.empty) {
-      return null;
-    }
-    const item = slot._stack.item;
-    if (!super.canAdd(item)) {
-      return null;
-    }
-
-    const state = this._captureState();
-    try {
-      slot.remove();
-      super.add(item);
-      return item;
-    } catch (error) {
-      this._restoreState(state);
-      return null;
-    }
-  }
-
-  // Equips an item from outside the bag and hands back the one it replaces (or null), so a full
-  // bag does not stop a swap.
-  replaceEquipped(item) {
-    const slot = this._equipmentSlots[this._equipmentNameFor(item)];
-    let previous = null;
-    if (!slot.empty) {
-      previous = slot._stack.item;
-      slot.remove();
-    }
-    slot.insert(new ItemStack(item));
-    return previous;
-  }
-
-  getEquipped(equipmentName) {
-    const slot = this._equipmentSlots[equipmentName];
-    if (slot === undefined) {
-      throw new TypeError("unknown equipment slot");
-    }
-    return slot.empty ? null : slot._stack.item;
-  }
-
-  // Takes the item out of an equipment slot altogether, without putting it in the bag. Returns
-  // it, or null when the slot is empty.
-  removeEquipped(equipmentName) {
-    const item = this.getEquipped(equipmentName);
-    if (item !== null) {
-      this._equipmentSlots[equipmentName].remove();
+    super.remove(item, 1); // this frees a slot, so what comes off always fits
+    const previous = member.equip(item);
+    if (previous !== null) {
+      super.add(previous);
     }
     return item;
+  }
+
+  // Moves what a character wears in a slot to the bag. Returns it, or null when there is nothing
+  // to take off, it is a weapon (see Character.unequip) or the bag is full.
+  unequip(slotName, member) {
+    const item = member.gear[slotName];
+    if (!item || slotName === "weapon" || !super.canAdd(item)) {
+      return null;
+    }
+    member.unequip(slotName);
+    super.add(item);
+    return item;
+  }
+
+  // Buys one level for a relic in the bag or worn by the member, out of the gold. Returns the
+  // levelled relic that took its place, or null when nothing was bought.
+  levelArtifact(item, member, rng = Math.random) {
+    const bought = item instanceof ArtifactItem ? buyLevel(item.artifact, this.gold, rng) : null;
+    if (bought === null) {
+      return null;
+    }
+    const held = this._slots.find((slot) => !slot.empty && slot._stack.item === item);
+    const worn = member.gear[item.artifact.slot] === item;
+    if (!worn && held === undefined) {
+      return null;
+    }
+    const levelled = new ArtifactItem(bought.artifact);
+    if (worn) {
+      member.gear[item.artifact.slot] = levelled;
+    } else {
+      held._stack = new ItemStack(levelled);
+    }
+    this.remove("gold", bought.cost);
+    return levelled;
   }
 
   consume(itemOrId, target) {
@@ -261,7 +181,7 @@ class PlayerInventory extends Inventory {
       return false;
     }
     const item = matchingSlot._stack.item;
-    if (!item.canUse(target)) {
+    if (!item.canUse(target) || target.potionCooldown > 0) {
       return false;
     }
 
@@ -271,6 +191,9 @@ class PlayerInventory extends Inventory {
       super.remove(item, 1);
       if (!item.applyTo(target)) {
         throw new Error("the consumable effect could not be applied");
+      }
+      if (target.potionCooldown !== undefined) {
+        target.potionCooldown = BALANCE.potionCooldown;
       }
       return true;
     } catch (error) {
@@ -310,22 +233,12 @@ class PlayerInventory extends Inventory {
 
   _captureState() {
     const state = super._captureState();
-    state.equipmentSlots = {};
-    for (const [name, slot] of Object.entries(this._equipmentSlots)) {
-      state.equipmentSlots[name] = slot.clone();
-    }
     state.goldSlot = this._goldSlot.clone();
     return state;
   }
 
   _restoreState(state) {
     super._restoreState(state);
-    if (state.equipmentSlots !== undefined) {
-      this._equipmentSlots = {};
-      for (const [name, slot] of Object.entries(state.equipmentSlots)) {
-        this._equipmentSlots[name] = slot.clone();
-      }
-    }
     if (state.goldSlot !== undefined) {
       this._goldSlot = state.goldSlot.clone();
     }

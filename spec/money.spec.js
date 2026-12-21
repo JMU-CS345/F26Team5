@@ -319,7 +319,7 @@ describe("Run and money", function () {
 
   beforeEach(function () {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
   });
 
   it("drops money where a killed enemy stood, and the player can pick it up", function () {

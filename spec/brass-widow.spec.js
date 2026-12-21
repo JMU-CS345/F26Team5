@@ -6,7 +6,8 @@ describe("Brass Widow", function () {
     room.healthScale = 1.5;
     room.spawnEnemies();
     boss = room.enemies[0];
-    player = new Player(room.x + 190, room.y + 200, "Fire");
+    player = noDefense(new Player(room.x + 190, room.y + 200));
+    player.active.base = { ...player.active.base, def: 3 }; // takes 3 off each tick of a grab
     for(let i=0;i<200&&boss.rig.ai.state==="startup";i++)boss.update(player,room);
     boss.rig.ai.time=0;
     boss.rig.ai.elapsed=0;
@@ -78,8 +79,20 @@ describe("Brass Widow", function () {
     expect(removeDeadEnemies(room)).toEqual([boss]);
     expect(room.enemies.length).toBe(0);
   });
+  it("reacts on the exposed core, and leaves the aura alone on armor", function () {
+    boss.statuses.apply("Ice");
+    slashAt(boss.getCenter(), 10, "Fire");
+    expect(boss.statuses.aura.element).toBe("Ice");
+    breakBoth();
+    const before = boss.health;
+    expect(slashAt(boss.getCenter(), 10, "Fire")).toBeTrue();
+    // resisted Fire (half) and Melt (double)
+    expect(before - boss.health).toBe(10);
+    expect(boss.lastReaction.reaction).toBe("melt");
+    expect(boss.statuses.aura.element).toBeNull();
+  });
   it("feeds 0 and actual part damage through the existing damage-number pipeline", function () {
-    const run=new Run({start:room},"Fire");
+    const run=new Run({start:room});
     boss.wakeTimer=0;
     const center=boss.getCenter();
     slashAt(center,5);
@@ -100,7 +113,6 @@ describe("Brass Widow", function () {
     player.move(new p5.Vector(1,0),room);
     expect(player.pos.x).toBe(old.x);
     expect(player.fire(new p5.Vector(1,0))).toBeNull();
-    expect(player.dash(new p5.Vector(1,0))).toBeFalse();
     expect(player.jump()).toBeFalse();
     boss.stun(10);
     expect(player.isStunned()).toBeFalse();
@@ -214,7 +226,7 @@ describe("Brass Widow", function () {
   });
 
   it("resolves a normal projectile against parts through Run.update, rewards one kill and clears the room", function () {
-    const run=new Run({start:room},"Fire");
+    const run=new Run({start:room});
     boss.wakeTimer=0;
     run.player.pos.set(room.x+100,room.y+80);
     run.player.invulnFrames=1000;
@@ -329,6 +341,7 @@ describe("Brass Widow", function () {
     const leg=boss.rig.legs.find(l=>l.row===2),p=expose(leg);
     expect(slashAt(p,6,"Fire")).toBeTrue();
     expect(leg.hp).toBe(21);
+    boss.statuses.aura.clear(); // so the Fire just dealt sets off no reaction
     expect(slashAt(p,6,"Ice")).toBeTrue();
     expect(leg.hp).toBe(9);
   });
@@ -708,7 +721,7 @@ describe("Brass Widow", function () {
 
   it("takes no damage over a full run with repeated dashes, trails and fire bursts and no player attacks", function () {
     breakBoth();
-    const run=new Run({start:room},"Ice"),s=boss.rig.viewState();
+    const run=new Run({start:room}),s=boss.rig.viewState();
     boss.wakeTimer=0;run.player.invulnFrames=100000;
     const hp=boss.health;
     let trailFrames=0,overlapFrames=0,fireFrames=0;

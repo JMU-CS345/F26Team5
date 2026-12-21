@@ -1,19 +1,23 @@
 // Items and inventory: item data, inventory rules, the player inventory, drops and the inventory screen.
 // Shared helpers live in helpers.js.
 
+// A stand-in for gear: an Item that does not stack.
+class TestGear extends Item {
+  constructor(options) {
+    super({ ...options, maxStackSize: 1 });
+  }
+}
+
 // ===== from items.spec.js =====
 describe("Item hierarchy", () => {
   it("uses the requested inheritance relationships", () => {
     const weapon = new Weapon({ id: "sword", name: "Sword" });
-    const armor = new Armor({ id: "robe", name: "Robe" });
+    const armor = new TestGear({ id: "robe", name: "Robe" });
 
     expect(weapon instanceof Item).toBe(true);
     expect(armor instanceof Item).toBe(true);
     expect(new MeleeWeapon({ id: "axe", name: "Axe" }) instanceof Weapon).toBe(true);
     expect(new ProjectileWeapon({ id: "bow", name: "Bow" }) instanceof Weapon).toBe(true);
-    expect(new Helmet({ id: "hat", name: "Hat" }) instanceof Armor).toBe(true);
-    expect(new ChestArmor({ id: "coat", name: "Coat" }) instanceof Armor).toBe(true);
-    expect(new LegArmor({ id: "boots", name: "Boots" }) instanceof Armor).toBe(true);
     expect(new Consumable({ id: "potion", name: "Potion" }) instanceof Item).toBe(true);
     expect(new Gold() instanceof Item).toBe(true);
   });
@@ -49,13 +53,13 @@ describe("Item hierarchy", () => {
     expect(limited.maxStackSize).toBe(5);
   });
 
-  it("never allows weapons or armor to stack", () => {
+  it("never allows weapons or gear to stack", () => {
     const weapon = new Weapon({
       id: "sword",
       name: "Sword",
       maxStackSize: 20
     });
-    const armor = new Armor({
+    const armor = new TestGear({
       id: "robe",
       name: "Robe",
       maxStackSize: 20
@@ -94,12 +98,6 @@ describe("Item hierarchy", () => {
     expect(gold.name).toBe("Coins");
     expect(gold.maxStackSize).toBe(Infinity);
     expect(gold.stackable).toBe(true);
-  });
-
-  it("stores armor defense on specialized armor subclasses", () => {
-    const armor = new ChestArmor({ id: "robe", name: "Robe", defense: 4 });
-    expect(armor.defense).toBe(4);
-    expect(armor.maxStackSize).toBe(1);
   });
 
   it("stores consumable descriptions and healing effects", () => {
@@ -186,13 +184,13 @@ describe("InventorySlot", () => {
   it("accepts Item and every subclass by default", () => {
     const slot = new InventorySlot();
     expect(slot.accepts(new Gold())).toBe(true);
-    expect(slot.accepts(new Armor({ id: "robe", name: "Robe" }))).toBe(true);
+    expect(slot.accepts(new TestGear({ id: "robe", name: "Robe" }))).toBe(true);
   });
 
   it("uses inheritance for restricted slot types", () => {
     const weaponSlot = new InventorySlot(Weapon);
     const weapon = new Weapon({ id: "sword", name: "Sword" });
-    const armor = new Armor({ id: "robe", name: "Robe" });
+    const armor = new TestGear({ id: "robe", name: "Robe" });
 
     expect(weaponSlot.accepts(weapon)).toBe(true);
     expect(weaponSlot.accepts(armor)).toBe(false);
@@ -226,7 +224,7 @@ describe("InventorySlot", () => {
     slot.insert(new ItemStack(sword));
 
     expect(() => slot.insert(new ItemStack(
-      new Armor({ id: "robe", name: "Robe" })
+      new TestGear({ id: "robe", name: "Robe" })
     ))).toThrow();
     expect(slot.inspect().item).toBe(sword);
     expect(slot.inspect().quantity).toBe(1);
@@ -306,11 +304,11 @@ describe("Inventory", () => {
   it("finds items by type and definition ID", () => {
     const inventory = new Inventory(3);
     inventory.add(potion, 2);
-    inventory.add(new Armor({ id: "robe", name: "Robe" }));
+    inventory.add(new TestGear({ id: "robe", name: "Robe" }));
 
     expect(inventory.findByType(Consumable).length).toBe(1);
-    expect(inventory.findByType(Armor).length).toBe(1);
-    expect(inventory.findById("robe")[0].item instanceof Armor).toBe(true);
+    expect(inventory.findByType(TestGear).length).toBe(1);
+    expect(inventory.findById("robe")[0].item instanceof TestGear).toBe(true);
   });
 
   it("reports available storage space", () => {
@@ -375,16 +373,6 @@ describe("Inventory", () => {
 
 // ===== from player-inventory.spec.js =====
 describe("PlayerInventory", () => {
-  function makeEquipment() {
-    return {
-      melee: new MeleeWeapon({ id: "sword", name: "Sword" }),
-      projectile: new ProjectileWeapon({ id: "wand", name: "Wand" }),
-      head: new Helmet({ id: "hat", name: "Hat" }),
-      body: new ChestArmor({ id: "robe", name: "Robe" }),
-      legs: new LegArmor({ id: "boots", name: "Boots" })
-    };
-  }
-
   it("is a reusable specialization of Inventory", () => {
     expect(new PlayerInventory() instanceof Inventory).toBe(true);
   });
@@ -404,38 +392,12 @@ describe("PlayerInventory", () => {
     const sword = new MeleeWeapon({ id: "sword", name: "Sword" });
     inventory.placeInSlot(0, sword);
 
-    expect(() => inventory.placeInSlot(2, new Helmet({ id: "hat", name: "Hat" }))).toThrowError(RangeError);
-    expect(() => inventory.placeInSlot(-1, new Helmet({ id: "hat", name: "Hat" }))).toThrowError(RangeError);
-    expect(() => inventory.placeInSlot(0, new Helmet({ id: "hat", name: "Hat" }))).toThrowError(RangeError);
+    expect(() => inventory.placeInSlot(2, new TestGear({ id: "hat", name: "Hat" }))).toThrowError(RangeError);
+    expect(() => inventory.placeInSlot(-1, new TestGear({ id: "hat", name: "Hat" }))).toThrowError(RangeError);
+    expect(() => inventory.placeInSlot(0, new TestGear({ id: "hat", name: "Hat" }))).toThrowError(RangeError);
     expect(() => inventory.placeInSlot(1, sword)).toThrowError(RangeError);
     expect(() => inventory.placeInSlot(1, new Gold(), 5)).toThrowError(TypeError);
     expect(inventory.slots[1].empty).toBe(true);
-  });
-
-  it("places an item straight into its equipment slot, even with a full bag", () => {
-    const inventory = new PlayerInventory(1);
-    inventory.add(new Consumable({ id: "potion", name: "Potion" }));
-    const equipment = makeEquipment();
-    for (const [name, item] of Object.entries(equipment)) {
-      inventory.placeEquipped(name, item);
-      expect(inventory.getEquipped(name)).toBe(item);
-    }
-  });
-
-  it("will not place equipment in the wrong, an unknown or a full slot, or twice", () => {
-    const inventory = new PlayerInventory(2);
-    const { melee, head } = makeEquipment();
-    inventory.placeEquipped("melee", melee);
-
-    expect(() => inventory.placeEquipped("head", new MeleeWeapon({ id: "axe", name: "Axe" })))
-      .toThrowError(TypeError);
-    expect(() => inventory.placeEquipped("feet", head)).toThrowError(TypeError);
-    expect(() => inventory.placeEquipped("toString", head)).toThrowError(TypeError);
-    expect(() => inventory.placeEquipped("melee", new MeleeWeapon({ id: "axe", name: "Axe" })))
-      .toThrowError(RangeError);
-    inventory.add(head);
-    expect(() => inventory.placeEquipped("head", head)).toThrowError(RangeError);
-    expect(inventory.getEquipped("head")).toBeNull();
   });
 
   it("routes all incoming gold to one hidden slot", () => {
@@ -457,96 +419,49 @@ describe("PlayerInventory", () => {
     expect(inventory.slots[0].inspect().item instanceof Consumable).toBe(true);
   });
 
-  it("equips each supported item into its specialized slot", () => {
-    const inventory = new PlayerInventory(5);
-    const equipment = makeEquipment();
-    for (const item of Object.values(equipment)) {
-      inventory.add(item);
-      inventory.equip(item);
-    }
+  it("equips a weapon from the bag, and takes back the one it replaces", () => {
+    const inventory = new PlayerInventory(1);
+    const frost = new PartyManager().member("frost");
+    const old = frost.weapon;
+    const spike = createWeapon("IceSpike");
+    inventory.add(spike);
 
-    for (const [slotName, item] of Object.entries(equipment)) {
-      expect(inventory.getEquipped(slotName)).toBe(item);
-      expect(inventory.quantityOf(item)).toBe(0);
-    }
+    inventory.equip(spike, frost);
+
+    expect(frost.weapon).toBe(spike);
+    expect(inventory.quantityOf(spike)).toBe(0);
+    expect(inventory.contents()[0].item).toBe(old);
   });
 
-  it("rejects attempts to equip an unsupported item", () => {
-    const inventory = new PlayerInventory(1);
+  it("will not equip the wrong kind of weapon, a potion, or an item it does not hold", () => {
+    const inventory = new PlayerInventory(2);
+    const pyra = new PartyManager().member("pyra");
+    const sword = createWeapon("IceSpike");
     const potion = new Consumable({ id: "potion", name: "Potion" });
+    inventory.add(sword);
     inventory.add(potion);
 
-    expect(() => inventory.equip(potion)).toThrow();
-    expect(inventory.quantityOf(potion)).toBe(1);
-  });
-
-  it("requires the equipped item to be in the bag", () => {
-    const inventory = new PlayerInventory(1);
-    const sword = makeEquipment().melee;
-    expect(() => inventory.equip(sword)).toThrow();
-    expect(inventory.getEquipped("melee")).toBeNull();
-  });
-
-  it("enforces the concrete type for every equipment slot", () => {
-    const inventory = new PlayerInventory(2);
-    const genericWeapon = new Weapon({ id: "generic", name: "Generic Weapon" });
-    const genericArmor = new Armor({ id: "generic-armor", name: "Generic Armor" });
-    inventory.add(genericWeapon);
-    inventory.add(genericArmor);
-
-    expect(() => inventory.equip(genericWeapon)).toThrow();
-    expect(() => inventory.equip(genericArmor)).toThrow();
-    expect(inventory.quantityOf(genericWeapon)).toBe(1);
-    expect(inventory.quantityOf(genericArmor)).toBe(1);
-  });
-
-  it("unequips an item back into the bag", () => {
-    const inventory = new PlayerInventory(1);
-    const sword = makeEquipment().melee;
-    inventory.add(sword);
-    inventory.equip(sword);
-
-    expect(inventory.unequip("melee")).toBe(sword);
-    expect(inventory.getEquipped("melee")).toBeNull();
+    expect(() => inventory.equip(sword, pyra)).toThrowError(TypeError);
+    expect(() => inventory.equip(potion, pyra)).toThrowError(TypeError);
+    expect(() => inventory.equip(createWeapon("Freezer"), pyra)).toThrowError(RangeError);
     expect(inventory.quantityOf(sword)).toBe(1);
   });
 
-  it("swaps occupied equipment without duplication or loss", () => {
+  it("takes an artifact off into the bag, unless the bag is full, and never a weapon", () => {
     const inventory = new PlayerInventory(1);
-    const first = new MeleeWeapon({ id: "first", name: "First Sword" });
-    const second = new MeleeWeapon({ id: "second", name: "Second Sword" });
-    inventory.add(first);
-    inventory.equip(first);
-    inventory.add(second);
+    const pyra = new PartyManager().member("pyra");
+    const relic = createCatalogItem("RelicBrush");
+    inventory.add(relic);
+    inventory.equip(relic, pyra);
+    expect(inventory.unequip("weapon", pyra)).toBeNull();
 
-    inventory.equip(second);
-
-    expect(inventory.getEquipped("melee")).toBe(second);
-    expect(inventory.quantityOf(first)).toBe(1);
-    expect(inventory.quantityOf(second)).toBe(0);
-    expect(inventory.contents().length).toBe(1);
-  });
-
-  it("keeps an equipped item in place when the bag cannot accept it", () => {
-    const inventory = new PlayerInventory(1);
-    const sword = makeEquipment().melee;
-    inventory.add(sword);
-    inventory.equip(sword);
     inventory.add(new Consumable({ id: "potion", name: "Potion" }));
-
-    expect(inventory.unequip("melee")).toBeNull();
-    expect(inventory.getEquipped("melee")).toBe(sword);
-    expect(inventory.quantityOf(sword)).toBe(0);
-  });
-
-  it("exposes read-only equipment inspection", () => {
-    const inventory = new PlayerInventory(1);
-    const sword = makeEquipment().melee;
-    inventory.add(sword);
-    inventory.equip(sword);
-
-    expect(inventory.equipment.melee.item).toBe(sword);
-    expect(Object.isFrozen(inventory.equipment)).toBe(true);
+    expect(inventory.unequip("brush", pyra)).toBeNull();
+    expect(pyra.gear.brush).toBe(relic);
+    inventory.remove("potion");
+    expect(inventory.unequip("brush", pyra)).toBe(relic);
+    expect(pyra.gear.brush).toBeNull();
+    expect(inventory.quantityOf(relic)).toBe(1);
   });
 
   it("transfers gold to a generic inventory", () => {
@@ -673,26 +588,6 @@ describe("ItemDrop", () => {
 
 // ===== from inventory-ui.spec.js =====
 describe("Inventory controls and context actions", () => {
-  function playingGame() {
-    const game = newGameAtModel();
-    game.selectModel("Tall");
-    game.selectClass("Fire");
-    game.finishCustomization();
-    return game;
-  }
-
-  it("uses the same state transition for the keyboard and HUD button controls", () => {
-    const game = playingGame();
-    expect(toggleInventoryFromControl(game)).toBe(true);
-    expect(game.isInventory()).toBe(true);
-    expect(toggleInventoryFromControl(game)).toBe(true);
-    expect(game.isPlaying()).toBe(true);
-    expect(inventoryHudButtonAt(
-      INVENTORY_HUD_BUTTON.x + 1,
-      INVENTORY_HUD_BUTTON.y + 1
-    )).toBe(true);
-  });
-
   it("reads the gameplay gold label directly from PlayerInventory", () => {
     const inventory = new PlayerInventory();
     expect(goldHudText(inventory)).toBe("Gold: 0");
@@ -702,60 +597,70 @@ describe("Inventory controls and context actions", () => {
     expect(goldHudText(inventory)).toBe("Gold: 7");
   });
 
-  it("preserves drag-and-drop equipping for typed slots", () => {
-    const inventory = new PlayerInventory(2);
-    const sword = new MeleeWeapon({ id: "sword", name: "Sword" });
-    inventory.add(sword);
-    const layout = inventoryUiLayout(inventory);
+  it("equips by dragging onto the matching slot of the member shown", () => {
+    const player = new Player(0, 0);
+    const inventory = player.inventory;
+    const member = player.party.member("frost");
+    const spike = createWeapon("IceSpike");
+    inventory.add(spike);
+    const layout = inventoryUiLayout(inventory, member);
     const bag = layout.bagSlots[0];
-    const melee = layout.equipmentSlots.find((slot) => slot.equipmentName === "melee");
-    const drag = beginInventoryDrag(inventory, bag.x + 2, bag.y + 2);
+    const weapon = layout.equipmentSlots.find((slot) => slot.equipmentName === "weapon");
+    const drag = beginInventoryDrag(inventory, member, bag.x + 2, bag.y + 2);
 
-    expect(finishInventoryDrag(inventory, drag, melee.x + 2, melee.y + 2)).toBe(true);
-    expect(inventory.getEquipped("melee")).toBe(sword);
-    expect(inventory.quantityOf(sword)).toBe(0);
+    expect(finishInventoryDrag(inventory, member, drag, weapon.x + 2, weapon.y + 2)).toBe(true);
+    expect(member.weapon).toBe(spike);
   });
 
-  it("rejects dragging an item into an incompatible equipment slot", () => {
-    const inventory = new PlayerInventory(2);
-    const sword = new MeleeWeapon({ id: "sword", name: "Sword" });
-    inventory.add(sword);
-    const layout = inventoryUiLayout(inventory);
-    const bag = layout.bagSlots[0];
-    const head = layout.equipmentSlots.find((slot) => slot.equipmentName === "head");
-    const drag = beginInventoryDrag(inventory, bag.x + 2, bag.y + 2);
+  it("rejects dragging onto a slot the item does not fit, or a member who cannot use it", () => {
+    const player = new Player(0, 0);
+    const inventory = player.inventory;
+    const pyra = player.party.member("pyra");
+    inventory.add(createCatalogItem("RelicBrush"));
+    inventory.add(createWeapon("IceSpike"));
+    const layout = inventoryUiLayout(inventory, pyra);
+    const trowel = layout.equipmentSlots.find((slot) => slot.equipmentName === "trowel");
+    const weapon = layout.equipmentSlots.find((slot) => slot.equipmentName === "weapon");
+    const relic = beginInventoryDrag(inventory, pyra, layout.bagSlots[0].x + 2, layout.bagSlots[0].y + 2);
+    const sword = beginInventoryDrag(inventory, pyra, layout.bagSlots[1].x + 2, layout.bagSlots[1].y + 2);
 
-    expect(finishInventoryDrag(inventory, drag, head.x + 2, head.y + 2)).toBe(false);
-    expect(inventory.quantityOf(sword)).toBe(1);
-    expect(inventory.getEquipped("head")).toBeNull();
+    expect(finishInventoryDrag(inventory, pyra, relic, trowel.x + 2, trowel.y + 2)).toBe(false);
+    expect(finishInventoryDrag(inventory, pyra, sword, weapon.x + 2, weapon.y + 2)).toBe(false);
+    expect(inventory.contents().length).toBe(2);
   });
 
   it("offers and performs context actions for weapons", () => {
-    const inventory = new PlayerInventory(2);
-    const player = { health: 3, maxHealth: 5 };
-    const wand = new ProjectileWeapon({
-      id: "wand",
-      name: "Ice Wand",
-      damage: 4,
-      element: "Ice"
-    });
-    inventory.add(wand);
-    const bag = inventoryUiLayout(inventory).bagSlots[0];
-    const selection = inventorySelectionAt(inventory, bag.x + 2, bag.y + 2);
+    const player = new Player(0, 0);
+    const inventory = player.inventory;
+    const member = player.party.member("pyra");
+    const staff = createWeapon("Freezer");
+    inventory.add(staff);
+    const bag = inventoryUiLayout(inventory, member).bagSlots[0];
+    const selection = inventorySelectionAt(inventory, member, bag.x + 2, bag.y + 2);
 
-    expect(inventoryContextActions(inventory, player, selection).map((a) => a.id))
+    expect(inventoryContextActions(inventory, player, selection, member).map((a) => a.id))
       .toEqual(["equip", "view"]);
-    const info = performInventoryContextAction(inventory, player, selection, "view");
-    expect(info.infoLines).toContain("Damage: 4");
-    expect(info.infoLines).toContain("Element: Ice");
+    const info = performInventoryContextAction(inventory, player, selection, "view", member);
+    expect(info.infoLines).toContain("Shots carry the user's element");
     expect(info.infoLines).toContain("Attack: Projectile");
-    expect(performInventoryContextAction(inventory, player, selection, "equip").success)
+    expect(performInventoryContextAction(inventory, player, selection, "equip", member).success)
       .toBe(true);
-    expect(inventory.getEquipped("projectile")).toBe(wand);
+    expect(member.weapon).toBe(staff);
+  });
+
+  it("names who can use a weapon the member shown cannot", () => {
+    const player = new Player(0, 0);
+    const sword = createWeapon("IceSpike");
+    player.inventory.add(sword);
+    const selection = { sourceKind: "bag", item: sword };
+    const equip = inventoryContextActions(player.inventory, player, selection)[0];
+    expect(equip.enabled).toBe(false);
+    expect(equip.label).toBe("Equip (Frost only)");
   });
 
   it("consumes one item through its context action and disables invalid use", () => {
     const inventory = new PlayerInventory(1);
+    const target = new PartyManager().member("pyra");
     const player = { health: 1, maxHealth: 5 };
     const potion = new Consumable({
       id: "potion",
@@ -765,34 +670,16 @@ describe("Inventory controls and context actions", () => {
       description: "Bright red medicine."
     });
     inventory.add(potion, 2);
-    const bag = inventoryUiLayout(inventory).bagSlots[0];
-    const selection = inventorySelectionAt(inventory, bag.x + 2, bag.y + 2);
+    const bag = inventoryUiLayout(inventory, target).bagSlots[0];
+    const selection = inventorySelectionAt(inventory, target, bag.x + 2, bag.y + 2);
 
-    expect(performInventoryContextAction(inventory, player, selection, "consume").success)
+    expect(performInventoryContextAction(inventory, player, selection, "consume", target).success)
       .toBe(true);
     expect(player.health).toBe(5);
     expect(inventory.quantityOf(potion)).toBe(1);
-    expect(inventoryContextActions(inventory, player, selection)[0].enabled).toBe(false);
-    expect(performInventoryContextAction(inventory, player, selection, "consume").success)
+    expect(inventoryContextActions(inventory, player, selection, target)[0].enabled).toBe(false);
+    expect(performInventoryContextAction(inventory, player, selection, "consume", target).success)
       .toBe(false);
     expect(inventory.quantityOf(potion)).toBe(1);
-  });
-
-  it("does not duplicate or lose an item across context-menu swaps", () => {
-    const inventory = new PlayerInventory(1);
-    const player = { health: 5, maxHealth: 5 };
-    const first = new Helmet({ id: "first", name: "First Hat" });
-    const second = new Helmet({ id: "second", name: "Second Hat" });
-    inventory.add(first);
-    inventory.equip(first);
-    inventory.add(second);
-    const bag = inventoryUiLayout(inventory).bagSlots[0];
-    const selection = inventorySelectionAt(inventory, bag.x + 2, bag.y + 2);
-
-    expect(performInventoryContextAction(inventory, player, selection, "equip").success)
-      .toBe(true);
-    expect(inventory.getEquipped("head")).toBe(second);
-    expect(inventory.quantityOf(first)).toBe(1);
-    expect(inventory.quantityOf(second)).toBe(0);
   });
 });

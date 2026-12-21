@@ -1,4 +1,4 @@
-// Weapons: the catalog, starting loadouts, shots, the sword swing and elemental weak spots.
+// Weapons: the catalog, shots, the sword swing and elemental weak spots.
 // Shared helpers live in helpers.js.
 
 describe("Weapon catalog", function () {
@@ -133,14 +133,14 @@ describe("Elemental melee weapons", function () {
 
   function equipMelee(player, weaponName) {
     const weapon = createWeapon(weaponName);
-    player.inventory.add(weapon);
-    player.inventory.equip(weapon);
-    player.activeSlot = "melee";
+    useMember(player, "frost");
+    player.active.equip(weapon);
+    player.resetAttack();
     return weapon;
   }
 
   it("charges and releases Ice Spike into a long-reaching Ice Stab", function () {
-    const player = new Player(100, 100, "Ice");
+    const player = new Player(100, 100);
     const spike = equipMelee(player, "IceSpike");
     player.fire(right());
     const swingFrames = spike.swing.windup + spike.swing.reaches.length + spike.swing.recover;
@@ -157,7 +157,7 @@ describe("Elemental melee weapons", function () {
   });
 
   it("scales Burn Ball dash distance with charge and damages in front during the dash", function () {
-    const player = new Player(100, 100, "Fire");
+    const player = new Player(100, 100);
     const weapon = equipMelee(player, "BurnBall");
     player.fire(right());
     for (let i = 0; i < 10; i++) {
@@ -166,9 +166,9 @@ describe("Elemental melee weapons", function () {
     player.fire(zero());
     const shortDash = player.burnBallDashDuration;
     expect(player.getRamHitbox()).not.toBeNull();
-    expect(player.getRamDamage()).toBeCloseTo(player.getDamage(weapon.damage, weapon.element));
+    expect(player.getRamDamage()).toBeCloseTo(player.getWeaponDamage(weapon));
 
-    const fullyCharged = new Player(100, 100, "Fire");
+    const fullyCharged = new Player(100, 100);
     const fullWeapon = equipMelee(fullyCharged, "BurnBall");
     for (let i = 0; i < fullWeapon.chargeAttack.chargeFrames; i++) {
       fullyCharged.fire(right());
@@ -176,11 +176,11 @@ describe("Elemental melee weapons", function () {
     fullyCharged.fire(zero());
     expect(fullyCharged.burnBallDashDuration).toBe(fullWeapon.chargeAttack.maxDashFrames);
     expect(fullyCharged.burnBallDashDuration).toBeGreaterThan(shortDash);
-    expect(fullyCharged.getRamDamage()).toBeGreaterThan(weapon.damage);
+    expect(fullyCharged.getRamDamage()).toBeCloseTo(fullyCharged.getWeaponDamage(fullWeapon));
   });
 
   it("waits for the Burn Ball attack cooldown before charging another dash", function () {
-    const player = new Player(100, 100, "Fire");
+    const player = new Player(100, 100);
     equipMelee(player, "BurnBall");
     player.fire(right());
     player.fire(zero());
@@ -201,7 +201,7 @@ describe("Elemental melee weapons", function () {
   });
 
   it("repeats Brainstorm Fist punches while attack remains held", function () {
-    const player = new Player(100, 100, "Mind");
+    const player = new Player(100, 100);
     const fist = equipMelee(player, "BrainstormFist");
     const swordDamage = player.getDamage(createWeapon("DefaultSword").damage, null);
     player.fire(right());
@@ -219,7 +219,7 @@ describe("Elemental melee weapons", function () {
     for (const modelName of PLAYER_MODEL_NAMES) {
       for (const facing of ["down", "up", "right", "left"]) {
         for (const weaponName of ["DefaultSword", "IceSpike", "BurnBall", "BrainstormFist"]) {
-          const player = new Player(100, 100, "Mind", modelName);
+          const player = new Player(100, 100, modelName);
           equipMelee(player, weaponName);
           player.facing = facing;
           if (weaponName === "BurnBall") {
@@ -256,7 +256,7 @@ describe("Elemental melee weapons", function () {
         }
       }
     }
-    const rangedPlayer = new Player(100, 100, "Fire");
+    const rangedPlayer = new Player(100, 100);
     rangedPlayer.fire(new p5.Vector(1, 0));
     rangedPlayer.walkFrames = STEP_TIME * 2;
     expect(getPlayerFrame(rangedPlayer)).toEqual({
@@ -271,53 +271,24 @@ describe("Elemental melee weapons", function () {
   });
 });
 
-describe("Starting weapons", function () {
-  const expected = { Fire: "fireballer", Ice: "freezer", Mind: "dreamcatcher" };
-
-  for (const [mageClass, id] of Object.entries(expected)) {
-    it(`gives the ${mageClass} mage the default sword and a ${id}`, function () {
-      const player = new Player(0, 0, mageClass);
-      expect(player.getMeleeWeapon().id).toBe("default-sword");
-      expect(player.getRangedWeapon().id).toBe(id);
-      expect(player.getRangedWeapon().element).toBe(mageClass);
-    });
-  }
-
-  it("leaves the bag empty once the weapons are equipped", function () {
-    expect(new Player(0, 0, "Fire").inventory.contents().length).toBe(0);
-  });
-
-  it("gives a player with no class no weapons", function () {
-    const player = new Player(0, 0);
-    expect(player.getMeleeWeapon()).toBeNull();
-    expect(player.getRangedWeapon()).toBeNull();
-  });
-});
-
 describe("Firing the equipped weapon", function () {
-  it("shoots with the weapon's element and picture", function () {
-    const shot = shootTap(new Player(0, 0, "Ice"), new p5.Vector(1, 0));
-    expect(shot.element).toBe("Ice");
-    expect(shot.art).toBe("freezer");
+  it("shoots in the caster's element, with that element's picture", function () {
+    const shot = shootTap(new Player(0, 0), new p5.Vector(1, 0));
+    expect(shot.element).toBe("Fire");
+    expect(shot.art).toBe(RANGED_LOOKS.Fire.art);
   });
 
-  it("scales the damage by the stat for the weapon's element", function () {
-    const player = new Player(0, 0, "Fire");
+  it("scales the damage by the caster's attack", function () {
+    const player = new Player(0, 0);
     const shot = player.fire(new p5.Vector(1, 0));
     expect(shot.damage)
-      .toBeCloseTo(scaleDamage(player.getRangedWeapon().damage, "Fire", player.stats) * CLASS_DAMAGE_BONUS);
+      .toBeCloseTo(scaleDamage(player.getRangedWeapon().damage * STAFF_POWER, player.stats.atk));
   });
 
   it("uses the weapon's cooldown", function () {
-    const player = new Player(0, 0, "Mind");
+    const player = new Player(0, 0);
     shootTap(player, new p5.Vector(1, 0));
     expect(player.fireCooldown).toBe(player.getRangedWeapon().cooldown);
-  });
-
-  it("still shoots a plain bolt with no weapon equipped", function () {
-    const shot = new Player(0, 0).fire(new p5.Vector(1, 0));
-    expect(shot.art).toBeNull();
-    expect(shot.damage).toBe(PROJECTILE_DAMAGE);
   });
 });
 
@@ -333,7 +304,7 @@ describe("Sword swing", function () {
   };
 
   beforeEach(function () {
-    player = new Player(100, 100, "Fire");
+    player = swordPlayer(100, 100);
     swing = player.getMeleeWeapon().swing;
   });
 
@@ -376,7 +347,7 @@ describe("Sword swing", function () {
       up: (h) => h.y + h.h === bounds.y && h.h === swing.reaches[0] && h.w === swing.thickness
     };
     for (const facing of Object.keys(expected)) {
-      const p = new Player(100, 100, "Fire");
+      const p = swordPlayer(100, 100);
       p.facing = facing;
       p.startSlash();
 
@@ -415,10 +386,10 @@ describe("Sword swing", function () {
   });
 
   it("does not start when dead, falling or without a sword", function () {
-    const dead = new Player(0, 0, "Fire");
+    const dead = loneMember(swordPlayer(0, 0));
     dead.takeDamage(999);
     expect(dead.startSlash()).toBe(false);
-    const falling = new Player(0, 0, "Fire");
+    const falling = swordPlayer(0, 0);
     falling.startFall();
     expect(falling.startSlash()).toBe(false);
     expect(new Player(0, 0).startSlash()).toBe(false);
@@ -429,7 +400,7 @@ describe("Sword swing", function () {
     player.takeDamage(999);
     player.update();
     expect(player.isSlashing()).toBe(false);
-    const other = new Player(0, 0, "Fire");
+    const other = swordPlayer(0, 0);
     other.startSlash();
     other.startFall();
     expect(other.isSlashing()).toBe(false);
@@ -451,7 +422,7 @@ describe("Sword swing frames", function () {
   it("turns first, then raises the weapon arm, for every facing", function () {
     for (const model of PLAYER_MODEL_NAMES) {
       for (const facing of ["down", "up", "right", "left"]) {
-        const player = new Player(0, 0, "Fire", model);
+        const player = swordPlayer(0, 0, model);
         player.facing = facing;
         player.startSlash();
         expect(getPlayerFrame(player)).toEqual({ row: TURN_ROW, col: TURN_COLUMN[facing] });
@@ -473,7 +444,7 @@ describe("Held weapon", function () {
   let player;
 
   beforeEach(function () {
-    player = new Player(100, 100, "Fire");
+    player = swordPlayer(100, 100);
   });
 
   it("has a hand position for every model and facing", function () {
@@ -494,13 +465,14 @@ describe("Held weapon", function () {
   });
 
   it("holds nothing when idle and the projectile weapon with the arm up", function () {
+    useMember(player, "pyra");
     expect(getHeldWeapon(player)).toBeNull();
     player.fire(new p5.Vector(1, 0));
     expect(getHeldWeapon(player).id).toBe("fireballer");
   });
 
   it("holds the sword for the whole swing, starting on the turning frame", function () {
-    const swinger = new Player(0, 0, "Fire");
+    const swinger = swordPlayer(0, 0);
     swinger.startSlash();
     expect(swinger.getSlashPhase()).toBe("windup");
     while (swinger.isSlashing()) {
@@ -513,7 +485,7 @@ describe("Held weapon", function () {
     player.fire(new p5.Vector(1, 0));
     player.takeDamage(999);
     expect(getHeldWeapon(player)).toBeNull();
-    const falling = new Player(0, 0, "Fire");
+    const falling = swordPlayer(0, 0);
     falling.fire(new p5.Vector(1, 0));
     falling.startFall();
     expect(getHeldWeapon(falling)).toBeNull();
@@ -529,7 +501,7 @@ describe("Held weapon", function () {
   it("starts the sword where another facing would put it, on the turning frame", function () {
     expect(WINDUP_FACING).toEqual({ left: "up", down: "left", right: "down", up: "right" });
     for (const [facing, start] of Object.entries(WINDUP_FACING)) {
-      const swinger = new Player(0, 0, "Fire");
+      const swinger = swordPlayer(0, 0);
       swinger.facing = facing;
       swinger.startSlash();
       expect(getHeldWeaponFacing(swinger)).toBe(start);
@@ -542,7 +514,7 @@ describe("Held weapon", function () {
 
   it("holds the sword straight out in front from the first active frame to the end", function () {
     for (const facing of Object.keys(FACING_ANGLE)) {
-      const swinger = new Player(0, 0, "Fire");
+      const swinger = swordPlayer(0, 0);
       swinger.facing = facing;
       swinger.startSlash();
       while (swinger.isSlashing()) {
@@ -581,7 +553,8 @@ describe("Sword hits in a run", function () {
 
   beforeEach(function () {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
+    useMember(run.player, "frost");
     run.player.facing = "right";
     enemy = createEnemy("Jelly", run.player.pos.x + PLAYER_LENGTH + 2, run.player.pos.y);
     run.room.enemies = [enemy];
@@ -609,15 +582,15 @@ describe("Sword hits in a run", function () {
     expect(enemy.health).toBe(enemy.type.maxHealth);
   });
 
-  it("swings the sword toward the arrow keys when the sword is out", function () {
-    run.player.switchWeapon();
+  it("swings the sword toward the arrow keys", function () {
     run.update({ move: new p5.Vector(0, 0), fire: new p5.Vector(1, 0) });
     expect(run.player.isSlashing()).toBe(true);
     expect(run.player.facing).toBe("right");
     expect(run.projectiles.length).toBe(0);
   });
 
-  it("shoots instead of swinging when the projectile weapon is out", function () {
+  it("shoots instead of swinging when a staff is out", function () {
+    useMember(run.player, "pyra");
     run.room.enemies = []; // or the shot would hit the enemy standing in front of the player
     run.update({ move: new p5.Vector(0, 0), fire: new p5.Vector(1, 0) });
     expect(run.player.isSlashing()).toBe(false);
@@ -625,98 +598,8 @@ describe("Sword hits in a run", function () {
   });
 
   it("does not swing while frozen", function () {
-    run.player.switchWeapon();
     run.update({ move: new p5.Vector(0, 0), fire: new p5.Vector(1, 0), frozen: true });
     expect(run.player.isSlashing()).toBe(false);
-  });
-
-  it("reads Q as the weapon switch key", function () {
-    expect(isWeaponSwitchKey("q")).toBe(true);
-    expect(isWeaponSwitchKey("Q")).toBe(true);
-    expect(isWeaponSwitchKey("w")).toBe(false);
-    expect(isGameplayInputHeld((code) => code === 81)).toBe(false);
-  });
-});
-
-describe("Holding two weapons", function () {
-  let player;
-  const right = () => new p5.Vector(1, 0);
-
-  beforeEach(function () {
-    player = new Player(100, 100, "Mind");
-  });
-
-  it("starts with the projectile weapon out", function () {
-    expect(player.isMeleeActive()).toBe(false);
-    expect(player.getActiveWeapon().id).toBe("dreamcatcher");
-  });
-
-  it("swaps between the two weapons", function () {
-    expect(player.switchWeapon()).toBe(true);
-    expect(player.getActiveWeapon().id).toBe("default-sword");
-    expect(player.switchWeapon()).toBe(true);
-    expect(player.getActiveWeapon().id).toBe("dreamcatcher");
-  });
-
-  it("cannot swap without both weapons, mid-swing, dead or falling", function () {
-    expect(new Player(0, 0).switchWeapon()).toBe(false);
-    const swinging = new Player(0, 0, "Fire");
-    swinging.switchWeapon();
-    swinging.fire(right());
-    expect(swinging.switchWeapon()).toBe(false);
-    const dead = new Player(0, 0, "Fire");
-    dead.takeDamage(999);
-    expect(dead.switchWeapon()).toBe(false);
-    const falling = new Player(0, 0, "Fire");
-    falling.startFall();
-    expect(falling.switchWeapon()).toBe(false);
-  });
-
-  it("falls back to the projectile weapon if the sword is taken off", function () {
-    player.switchWeapon();
-    player.inventory.unequip("melee");
-    expect(player.isMeleeActive()).toBe(false);
-    expect(player.fire(right())).not.toBeNull();
-  });
-
-  it("swings toward the arrow direction and returns no shot with the sword out", function () {
-    player.switchWeapon();
-    expect(player.fire(new p5.Vector(-1, 0))).toBeNull();
-    expect(player.facing).toBe("left");
-    expect(player.isSlashing()).toBe(true);
-  });
-
-  it("raises the weapon arm while the attack key is held, and lowers it for the sword when let go", function () {
-    player.fire(right());
-    expect(player.isArmUp()).toBe(true);
-    const sword = new Player(0, 0, "Mind");
-    sword.switchWeapon();
-    sword.fire(right());
-    expect(sword.isArmUp()).toBe(true); // the sword stays out while the key is held on
-    sword.fire(new p5.Vector(0, 0));
-    expect(sword.isArmUp()).toBe(false); // the swing's own pose plays on, but the arm is not held up
-  });
-
-  it("ignores the projectile cooldown when swinging", function () {
-    player.fireCooldown = 30; // the projectile weapon is still cooling down
-    player.switchWeapon();
-    player.fire(right());
-    expect(player.isSlashing()).toBe(true);
-  });
-
-  it("lists both weapons for the HUD, marking the one that is out", function () {
-    let slots = getWeaponHudSlots(player);
-    expect(slots.map((s) => s.slot)).toEqual(["melee", "projectile"]);
-    expect(slots.map((s) => s.item.id)).toEqual(["default-sword", "dreamcatcher"]);
-    expect(slots.map((s) => s.active)).toEqual([false, true]);
-    player.switchWeapon();
-    slots = getWeaponHudSlots(player);
-    expect(slots.map((s) => s.active)).toEqual([true, false]);
-  });
-
-  it("shows empty slots for a player with no weapons", function () {
-    const slots = getWeaponHudSlots(new Player(0, 0));
-    expect(slots.map((s) => s.item)).toEqual([null, null]);
   });
 });
 
@@ -737,7 +620,7 @@ describe("Elemental weak spots", function () {
 
   it("does normal damage for other elements and for neutral hits", function () {
     const mind = jelly();
-    mind.takeDamage(1, null, "Mind");
+    mind.takeDamage(1, null, "Electric");
     const neutral = jelly();
     neutral.takeDamage(1);
     expect(mind.health).toBe(mind.type.maxHealth - 1);
@@ -764,7 +647,7 @@ describe("Elemental weak spots", function () {
 
   it("rejects bad weakTo and resists lists", function () {
     const bad = (extra) => validateEnemyTypes({ Jelly: { ...ENEMY_TYPES.Jelly, ...extra } });
-    expect(bad({ weakTo: ["Water"] }).length).toBeGreaterThan(0);
+    expect(bad({ weakTo: ["Sand"] }).length).toBeGreaterThan(0);
     expect(bad({ resists: "Fire" }).length).toBeGreaterThan(0);
     expect(bad({ weakTo: ["Fire"], resists: ["Fire"] }).length).toBeGreaterThan(0);
     expect(bad({ weakTo: ["Fire"], resists: ["Ice"] }).length).toBe(0);
@@ -792,12 +675,12 @@ describe("Charging a shot", function () {
   const holdToFull = () => hold(1 + charge().delay + charge().frames);
 
   beforeEach(function () {
-    player = new Player(100, 100, "Fire");
+    player = new Player(100, 100);
   });
 
   it("gives all three starter weapons a charge, a delay and a longer cooldown than before", function () {
-    for (const mageClass of ["Fire", "Ice", "Mind"]) {
-      const weapon = new Player(0, 0, mageClass).getRangedWeapon();
+    for (const name of ["Fireballer", "Freezer", "Dreamcatcher"]) {
+      const weapon = createWeapon(name);
       expect(weapon.charge).not.toBeNull();
       expect(weapon.charge.delay).toBeGreaterThan(0);
       expect(weapon.cooldown).toBeGreaterThan(15);
@@ -806,7 +689,7 @@ describe("Charging a shot", function () {
   });
 
   it("gives each starter weapon its own effect", function () {
-    const effects = ["Fire", "Ice", "Mind"].map((c) => new Player(0, 0, c).getRangedWeapon().charge.effect);
+    const effects = ["Fireballer", "Freezer", "Dreamcatcher"].map((n) => createWeapon(n).charge.effect);
     expect(new Set(effects).size).toBe(3);
   });
 
@@ -904,9 +787,9 @@ describe("Charging a shot", function () {
     expect(player.fire(right())).toBeNull(); // and the same press does not shoot again
   });
 
-  it("is broken by a hit, a pit, switching weapons and dying, and the key must be let go to shoot again", function () {
+  it("is broken by a hit, a pit, swapping character and dying, and the key must be let go to shoot again", function () {
     const broken = (action) => {
-      const p = new Player(100, 100, "Fire");
+      const p = new Player(100, 100);
       for (let i = 0; i < 1 + charge().delay + 10; i++) {
         p.fire(right());
       }
@@ -915,7 +798,7 @@ describe("Charging a shot", function () {
     };
     expect(broken((p) => p.takeDamage(1, right()))).toBe(false);
     expect(broken((p) => p.startFall())).toBe(false);
-    expect(broken((p) => p.switchWeapon())).toBe(false);
+    expect(broken((p) => p.swapCharacter(1))).toBe(false);
     expect(broken((p) => p.takeDamage(999))).toBe(false);
   });
 
@@ -935,10 +818,6 @@ describe("Charging a shot", function () {
     hold(charge().delay + 5);
     expect(getHeldWeapon(player).id).toBe("fireballer");
     expect(player.isArmUp()).toBe(true);
-  });
-
-  it("still shoots a plain bolt at once with no weapon", function () {
-    expect(new Player(0, 0).fire(right())).not.toBeNull();
   });
 });
 
@@ -1025,7 +904,7 @@ describe("Charge effects", function () {
 
   it("a run steers a seeking shot toward an enemy", function () {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(dungeon, "Mind", PLAYER_MODEL_NAMES[0], makeAppearance());
+    const run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
     const shot = new Projectile(run.player.pos.x, run.player.pos.y, new p5.Vector(1, 0), 1, 3);
     shot.homing = 0.05;
     run.projectiles = [shot];
@@ -1067,15 +946,13 @@ describe("Spin attack", function () {
     hold(sword.spin.chargeFrames);
   };
   const spinFrom = (facing) => {
-    player = new Player(100, 100, "Fire");
-    player.switchWeapon();
+    player = swordPlayer(100, 100);
     player.facing = facing;
     player.startSpin();
   };
 
   beforeEach(function () {
-    player = new Player(100, 100, "Fire");
-    player.switchWeapon();
+    player = swordPlayer(100, 100);
     sword = player.getMeleeWeapon();
   });
 
@@ -1302,9 +1179,8 @@ describe("Spin attack", function () {
     }
   });
 
-  it("cannot shoot, swap weapons or start another swing during a spin, and keeps turning", function () {
+  it("cannot shoot or start another swing during a spin, and keeps turning", function () {
     spinFrom("down");
-    expect(player.switchWeapon()).toBe(false);
     expect(player.startSlash()).toBe(false);
     expect(player.startSpin()).toBe(false);
     player.update();
@@ -1313,31 +1189,31 @@ describe("Spin attack", function () {
     expect(player.facing).toBe(SPIN_ORDER[1]); // still the first way of the spin
   });
 
-  it("is broken by a hit while charging, and by swapping weapons", function () {
+  it("is broken by a hit while charging, and by swapping character", function () {
     chargeToFull();
     player.takeDamage(1, right());
     expect(player.isCharging()).toBe(false);
     chargeToFull();
-    player.switchWeapon();
+    player.swapCharacter(0);
     expect(player.isCharging()).toBe(false);
   });
 
   it("does not start with no sword, no spin, or when dead or falling", function () {
-    const plain = new Player(0, 0);
-    expect(plain.startSpin()).toBe(false);
-    const dead = new Player(0, 0, "Fire");
+    const staff = new Player(0, 0);
+    expect(staff.startSpin()).toBe(false);
+    const dead = loneMember(swordPlayer(0, 0));
     dead.takeDamage(999);
     expect(dead.startSpin()).toBe(false);
-    const falling = new Player(0, 0, "Fire");
+    const falling = swordPlayer(0, 0);
     falling.startFall();
     expect(falling.startSpin()).toBe(false);
-    const noSpin = new Player(0, 0, "Fire");
+    const noSpin = swordPlayer(0, 0);
     noSpin.getMeleeWeapon().spin = null;
     expect(noSpin.startSpin()).toBe(false);
   });
 
   it("does not charge a spin with the projectile weapon out", function () {
-    const mage = new Player(0, 0, "Fire");
+    const mage = swordPlayer(0, 0);
     for (let i = 0; i < 100; i++) {
       mage.fire(right());
     }
@@ -1348,9 +1224,9 @@ describe("Spin attack", function () {
 describe("Spin attack hits in a run", function () {
   it("hurts enemies on all four sides once each, and harder than a swing", function () {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    const run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
     const player = run.player;
-    player.switchWeapon();
+    useMember(player, "frost");
     const gap = 2;
     const spots = [
       [player.pos.x + 16 + gap, player.pos.y],
@@ -1378,9 +1254,9 @@ describe("Spin attack hits in a run", function () {
 
   it("spins when the attack key is held after the swing and let go at a full charge", function () {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    const run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
     run.room.enemies = [];
-    run.player.switchWeapon();
+    useMember(run.player, "frost");
     const input = (fire) => run.update({ move: new p5.Vector(0, 0), fire });
     const sword = run.player.getMeleeWeapon();
     input(new p5.Vector(1, 0));
@@ -1406,8 +1282,7 @@ describe("Running into enemies with the sword out", function () {
   };
 
   beforeEach(function () {
-    player = new Player(100, 100, "Fire");
-    player.switchWeapon();
+    player = swordPlayer(100, 100);
     player.facing = "right";
     sword = player.getMeleeWeapon();
     player.vel.set(1, 0); // walking
@@ -1436,8 +1311,7 @@ describe("Running into enemies with the sword out", function () {
   it("is outstretched during a spin and while a spin charges", function () {
     player.startSpin();
     expect(player.isSwordOutstretched()).toBe(true);
-    const charger = new Player(0, 0, "Fire");
-    charger.switchWeapon();
+    const charger = swordPlayer(0, 0);
     charger.swordCharge = 5;
     expect(charger.isSwordOutstretched()).toBe(true);
   });
@@ -1457,8 +1331,7 @@ describe("Running into enemies with the sword out", function () {
 
   it("puts the ram area in front of the player for every facing", function () {
     for (const facing of Object.keys(FACING_ANGLE)) {
-      const p = new Player(100, 100, "Fire");
-      p.switchWeapon();
+      const p = swordPlayer(100, 100);
       p.facing = facing;
       p.startSpin(); // out from the first frame
       p.facing = facing;
@@ -1491,7 +1364,7 @@ describe("Running into enemies with the sword out", function () {
   it("ignores a zero shove, and a shove while dead", function () {
     player.shove(new p5.Vector(0, 0));
     expect(player.isKnockedBack()).toBe(false);
-    const dead = new Player(0, 0, "Fire");
+    const dead = loneMember(swordPlayer(0, 0));
     dead.takeDamage(999);
     dead.shove(new p5.Vector(1, 0));
     expect(dead.isKnockedBack()).toBe(false);
@@ -1508,8 +1381,8 @@ describe("Running into enemies with the sword out", function () {
 
     beforeEach(function () {
       const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-      run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
-      run.player.switchWeapon();
+      run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
+      useMember(run.player, "frost");
       run.player.facing = "right";
       enemy = createEnemy("Jelly", run.player.pos.x + PLAYER_LENGTH + 4, run.player.pos.y);
       enemy.health = 100;
@@ -1581,12 +1454,12 @@ describe("Staying turned the way the attack went", function () {
 
   beforeEach(function () {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
     run.room.enemies = [];
   });
 
   it("keeps the sword's way through the swing and into the spin charge while walking another way", function () {
-    run.player.switchWeapon();
+    useMember(run.player, "frost");
     input(up(), right()); // press right while walking up: swings right
     expect(run.player.facing).toBe("right");
     let charging = false;
@@ -1611,7 +1484,7 @@ describe("Staying turned the way the attack went", function () {
   });
 
   it("turns with the walk again once the key is let go", function () {
-    run.player.switchWeapon();
+    useMember(run.player, "frost");
     input(up(), right());
     for (let i = 0; i < 60; i++) {
       input(up(), right());

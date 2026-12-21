@@ -7,7 +7,6 @@
 // { run, dialogue } and run returns the message to show.
 
 const DEBUG_SPAWN_DISTANCE = 72; // pixels from the player's middle to the first spot tried
-const DEBUG_SHOWER_GOLD = 500; // the gold in the "gold shower"
 
 // What a key does in the menu: { type: "row" | "tab" | "activate" | "close", step? }, or null.
 // W and S or Up and Down pick an entry, A and D or Left and Right change category, PageUp and PageDown
@@ -139,27 +138,6 @@ function debugSpawnEnemy(ctx, typeName) {
   return "Spawned " + typeName;
 }
 
-// Drops one piece of money, falling onto a spot near the player.
-function debugDropMoney(ctx, moneyId) {
-  const spot = findDebugSpawnSpot(ctx.run, 16, 16);
-  if (spot === null) {
-    return "No free spot near the player";
-  }
-  ctx.run.room.items.push(...tossMoney([moneyId], spot.x + 8, spot.y + 8));
-  return "Dropped a " + MONEY_TYPES[moneyId].name + " (" + MONEY_TYPES[moneyId].value + " gold)";
-}
-
-// Drops a pile of money worth `gold`, tossed out round a spot near the player.
-function debugGoldShower(ctx, gold) {
-  const spot = findDebugSpawnSpot(ctx.run, 16, 16, DEBUG_SPAWN_DISTANCE * 1.5);
-  if (spot === null) {
-    return "No free spot near the player";
-  }
-  const pieces = makeChange(gold);
-  ctx.run.room.items.push(...tossMoney(pieces, spot.x + 8, spot.y + 8));
-  return "Dropped " + pieces.length + " pieces worth " + gold + " gold";
-}
-
 // Puts an item in the player's bag, or on the floor near them when the bag cannot take it.
 function debugGiveItem(ctx, item, quantity, label) {
   const inventory = ctx.run.player.inventory;
@@ -175,83 +153,35 @@ function debugGiveItem(ctx, item, quantity, label) {
   return "Bag full: dropped " + label + " on the floor";
 }
 
-// Stands a locked chest of this color on a free spot near the player.
-function debugSpawnLockedChest(ctx, color) {
-  const spot = findDebugSpawnSpot(ctx.run, CHEST_SIZE, CHEST_SIZE);
-  if (spot === null) {
-    return "No free spot near the player";
-  }
-  ctx.run.room.chests.push(new Chest(spot.x, spot.y, color));
-  return "Spawned a " + color + " locked chest";
-}
-
-// Armor and potions for the menu, from the item catalog (model/item-catalog.js). make() builds a
+// Potions and artifacts for the menu, from the item catalog (model/item-catalog.js). make() builds a
 // fresh item each time it is used.
 const DEBUG_ITEMS = Object.freeze([
-  { label: "Small Health Potion", quantity: 1, make: () => createCatalogItem("HealthPotion") },
   { label: "Small Health Potion x5", quantity: 5, make: () => createCatalogItem("HealthPotion") },
-  { label: "Health Potion", quantity: 1, make: () => createCatalogItem("NormalPotion") },
   { label: "Health Potion x5", quantity: 5, make: () => createCatalogItem("NormalPotion") },
-  { label: "Apprentice Hood", quantity: 1, make: () => createCatalogItem("ApprenticeHood") },
-  { label: "Apprentice Robe", quantity: 1, make: () => createCatalogItem("ApprenticeRobe") },
-  { label: "Apprentice Trousers", quantity: 1, make: () => createCatalogItem("ApprenticeTrousers") },
-  { label: "Iron Helm", quantity: 1, make: () => createCatalogItem("IronHelm") },
-  { label: "Iron Chestplate", quantity: 1, make: () => createCatalogItem("IronChestplate") },
-  { label: "Iron Greaves", quantity: 1, make: () => createCatalogItem("IronGreaves") }
+  { label: "Relic Trowel", quantity: 1, make: () => createCatalogItem("RelicTrowel") },
+  { label: "Relic Brush", quantity: 1, make: () => createCatalogItem("RelicBrush") },
+  { label: "Relic Lantern", quantity: 1, make: () => createCatalogItem("RelicLantern") },
+  { label: "Relic Skull", quantity: 1, make: () => createCatalogItem("RelicSkull") }
 ]);
 
-// New rooms to try out from the debug menu: the room's name in room-templates.js, and the dungeon
-// (0, 1 or 2) whose enemy health and tint it gets.
-const DEBUG_TEST_ROOMS = Object.freeze([
-  { name: "crypt-wake", stage: 1 },
-  { name: "bandage-pits", stage: 1 },
-  { name: "embalming-hall", stage: 2 },
-  { name: "tomb-crossfire", stage: 2 }
-]);
-
-// Puts the player in one room template on its own, as Play Test in the room editor does, with the
-// health scale, enemy density and tint of the dungeon it belongs to. The doors stay shut: "Clear
-// room (open doors)" and "Kill all enemies" work as usual.
-function debugEnterTestRoom(ctx, templateName, stage) {
-  const template = ROOM_TEMPLATES.find((t) => t.name === templateName);
-  if (!template) {
-    return "No room named " + templateName;
-  }
+// Opens everything the player would otherwise have to earn: every region's waypoint, and the Chaos
+// Spire (which the Archmage keeps sealed). The bosses stay unbeaten, so the story does not move on.
+function debugUnlockAll(ctx) {
   const run = ctx.run;
-  const definition = DUNGEON_DEFINITIONS[stage];
-  const room = buildEditorTestRoom(
-    template,
-    typeof ROOM_X === "number" ? ROOM_X : 0, // the screen's room position, which sketch.js sets (specs have none)
-    typeof ROOM_Y === "number" ? ROOM_Y : 0
-  );
-  room.healthScale = definition.healthScale;
-  room.enemyDensity = 1; // every enemy the room draws, so it can be seen whole
-  room.tileTint = definition.tileTint;
-  run.stage = stage;
-  if (run.overworlds[stage]) run.overworld = run.overworlds[stage];
-  run.dungeon = { start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn(), name: definition.name, stage };
-  run.enterRoom(room);
-  run.placePlayer(room.getPlayerSpawn());
-  return "Entered " + templateName;
+  for (let region = 0; region < run.overworlds.length; region++) {
+    run.unlockRegion(region);
+  }
+  run.storyProgress.mainRunCleared = true;
+  return "Unlocked " + run.unlockedRegions.length + " regions and the Spire";
 }
 
-// The categories and entries. Enemies, money and weapons come from their own tables (ENEMY_TYPES,
-// MONEY_TYPES, WEAPON_DEFS), so a new one shows up here by itself.
+// The categories and entries. Enemies and weapons come from their own tables (ENEMY_TYPES,
+// WEAPON_DEFS), so a new one shows up here by itself.
 function buildDebugCategories() {
   const enemies = ENEMY_TYPE_NAMES.map((name) => ({
     label: name,
     run: (ctx) => debugSpawnEnemy(ctx, name)
   }));
-
-  const moneyIdsSmallestFirst = [...MONEY_IDS].reverse();
-  const money = moneyIdsSmallestFirst.map((id) => ({
-    label: MONEY_TYPES[id].name + " (" + MONEY_TYPES[id].value + ")",
-    run: (ctx) => debugDropMoney(ctx, id)
-  }));
-  money.push({
-    label: "Gold shower (" + DEBUG_SHOWER_GOLD + ")",
-    run: (ctx) => debugGoldShower(ctx, DEBUG_SHOWER_GOLD)
-  });
 
   const items = [
     ...Object.keys(WEAPON_DEFS).map((name) => ({
@@ -269,18 +199,12 @@ function buildDebugCategories() {
   ];
 
   const playerAndRoom = [
+    { label: "Unlock all", run: debugUnlockAll },
     {
       label: "Heal to full",
       run: (ctx) => {
-        ctx.run.player.health = ctx.run.player.maxHealth;
+        ctx.run.player.party.restore();
         return "Health is full";
-      }
-    },
-    {
-      label: "Add 100 gold",
-      run: (ctx) => {
-        ctx.run.player.inventory.add(new Gold(), 100);
-        return "Added 100 gold";
       }
     },
     {
@@ -291,38 +215,19 @@ function buildDebugCategories() {
       }
     },
     {
-      label: () => "Invincible: " + (debugTools.invincible ? "ON" : "OFF"),
-      run: () => {
-        debugTools.invincible = !debugTools.invincible;
-        return debugTools.invincible ? "Invincible on" : "Invincible off";
-      }
-    },
-    {
       label: "Add 500 XP",
       run: (ctx) => {
         ctx.run.player.gainXp(500);
         return "Added 500 XP";
       }
     },
-    ...SKILL_IDS.map((id) => ({
-      label: "Learn " + SKILL_DEFS[id].name,
-      run: (ctx) => {
-        return learnSkill(ctx.run.player.profile, id) ? "Learned " + SKILL_DEFS[id].name : "Already know " + SKILL_DEFS[id].name;
-      }
-    })),
     {
-      label: "Forget all skills",
-      run: (ctx) => {
-        const profile = ctx.run.player.profile;
-        profile.unlockedSkills.splice(0);
-        profile.equipSkill(null);
-        return "Forgot every skill";
+      label: () => "Invincible: " + (debugTools.invincible ? "ON" : "OFF"),
+      run: () => {
+        debugTools.invincible = !debugTools.invincible;
+        return debugTools.invincible ? "Invincible on" : "Invincible off";
       }
     },
-    ...LOCK_COLORS.map((color) => ({
-      label: "Spawn " + LOCK_TYPES[color].name + " locked chest",
-      run: (ctx) => debugSpawnLockedChest(ctx, color)
-    })),
     {
       label: "Kill all enemies",
       run: (ctx) => {
@@ -372,31 +277,6 @@ function buildDebugCategories() {
         return "Entered Moss Wyrm test arena";
       }
     },
-    ...DEBUG_TEST_ROOMS.map((entry) => ({
-      label: "Test room: " + entry.name + " (" + DUNGEON_DEFINITIONS[entry.stage].name + ")",
-      run: (ctx) => debugEnterTestRoom(ctx, entry.name, entry.stage)
-    })),
-    {
-      label: "Go to cave",
-      run: (ctx) => {
-        const dungeon = ctx.run.dungeon;
-        const cave = dungeon ? dungeon.rooms.find((room) => room.isCave) : null;
-        if (!cave) {
-          return dungeon ? "This dungeon has no cave" : "Not in a dungeon";
-        }
-        // Walk in through a door of the room next to it, so the player lands just inside the cave.
-        const exit = dungeon.rooms.flatMap((room) => room.exits).find((e) => e.toId === cave.id);
-        ctx.run.useExit(exit);
-        return "Went to the cave";
-      }
-    },
-    {
-      label: "Toggle Elder NPC",
-      run: (ctx) => {
-        toggleTopRightNpc(ctx.run, ctx.dialogue);
-        return ctx.run.room.npcs.some((npc) => npc.name === "Elder") ? "Elder added" : "Elder removed";
-      }
-    },
     {
       label: () => "Enemy hitboxes: " + (debugTools.overlay ? "ON" : "OFF"),
       run: () => {
@@ -406,10 +286,42 @@ function buildDebugCategories() {
     }
   ];
 
+  // One "Play" entry per cutscene, so a new script shows up by itself. A preview applies no
+  // effects and marks nothing seen.
+  const story = [
+    ...Object.keys(CUTSCENES).map((id) => ({
+      label: "Play (preview): " + id,
+      run: (ctx) => {
+        if (!ctx.cutscene || ctx.cutscene.isActive()) return "A cutscene is already playing";
+        ctx.cutscene.start(CUTSCENES[id], ctx.run, { preview: true });
+        if (ctx.closeMenu) ctx.closeMenu();
+        return "Playing " + id + " (preview: nothing is saved)";
+      }
+    })),
+    ...Object.keys(STORY_JUMPS).map((stage) => ({
+      label: "Jump to " + STORY_JUMPS[stage].label,
+      run: (ctx) => {
+        storyJumpToAct(ctx.run.storyProgress, stage);
+        for (let region = 0; region < ctx.run.overworlds.length; region++) ctx.run.unlockRegion(region);
+        ctx.run.refreshNpcPresence();
+        ctx.run.autosavePending = true;
+        return "Story is now at " + stage;
+      }
+    })),
+    {
+      label: "Reset seen cutscenes",
+      run: (ctx) => {
+        const count = (ctx.run.storyProgress.seenCutscenes || []).length;
+        ctx.run.storyProgress.seenCutscenes = [];
+        return "Forgot " + count + " seen cutscene" + (count === 1 ? "" : "s");
+      }
+    }
+  ];
+
   return [
     { name: "Enemies", entries: enemies },
-    { name: "Money", entries: money },
     { name: "Items", entries: items },
-    { name: "Player & Room", entries: playerAndRoom }
+    { name: "Player & Room", entries: playerAndRoom },
+    { name: "Story", entries: story }
   ];
 }

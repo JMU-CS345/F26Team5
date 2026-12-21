@@ -5,13 +5,12 @@ describe("Ranged weapons", function () {
 
   function equip(options) {
     const weapon = new ProjectileWeapon({ id: "wand", name: "Wand", damage: 3, ...options });
-    player.inventory.add(weapon);
-    player.inventory.equip(weapon);
+    player.active.equip(weapon);
     return weapon;
   }
 
   beforeEach(function () {
-    player = new Player(100, 100, "Fire");
+    player = new Player(100, 100);
   });
 
   it("defaults to one unlimited shot that stops at the first enemy", function () {
@@ -23,7 +22,7 @@ describe("Ranged weapons", function () {
   it("applies damage, speed, range, pierce and cooldown", function () {
     equip({ projectileSpeed: 7, cooldown: 22, range: 100, pierce: 2 });
     const shot = player.fire(right());
-    expect(shot.damage).toBe(3);
+    expect(shot.damage).toBeCloseTo(player.getWeaponDamage(player.getRangedWeapon()));
     expect(shot.vel.x).toBeCloseTo(7);
     expect(shot.range).toBe(100);
     expect(shot.pierce).toBe(2);

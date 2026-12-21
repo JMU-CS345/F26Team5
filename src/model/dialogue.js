@@ -14,7 +14,7 @@
 const DIALOGUE_CHARS_PER_SECOND = 40;
 const DIALOGUE_FRAMES_PER_SECOND = 60; // the sketch runs at a fixed 60 frames a second
 const DIALOGUE_CHARS_PER_FRAME = DIALOGUE_CHARS_PER_SECOND / DIALOGUE_FRAMES_PER_SECOND;
-const DIALOGUE_ACTIONS = ["end", "shop"];
+const DIALOGUE_ACTIONS = ["end", "shop", "job"]; // "job" sends the player to the story domain the choice names
 
 class DialogueBox {
   constructor() {
@@ -25,24 +25,33 @@ class DialogueBox {
     this.revealed = 0; // characters of the current page shown so far, may be fractional
     this.choiceMenu = null;
     this.action = null; // an action a choice left for the sketch, see takeAction()
+    this.job = null; // the story domain a "job" choice named, see takeJob()
+    this.raisedFlags = []; // story flags picked choices raised, see takeRaisedFlags()
+    this.completed = false; // true after the conversation was read to an end (not cancelled)
   }
 
   isActive() {
     return this.active;
   }
 
-  // Starts conversation with an NPC
-  start(npc) {
+  // Starts conversation with an NPC. pages replaces the NPC's own dialogue when given.
+  start(npc, pages = undefined) {
     if (!npc) {
       return false;
     }
     this.active = true;
     this.npc = npc;
-    this.pages = typeof npc.getDialoguePages === "function" ? npc.getDialoguePages() : ["..."];
-    if (!this.pages || this.pages.length === 0) {
+    if (pages === undefined || pages === null) {
+      pages = typeof npc.getDialoguePages === "function" ? npc.getDialoguePages() : ["..."];
+    }
+    this.pages = pages;
+    if (!Array.isArray(this.pages) || this.pages.length === 0) {
       this.pages = ["..."];
     }
     this.action = null;
+    this.job = null;
+    this.raisedFlags = [];
+    this.completed = false;
     this.showPage(0);
     return true;
   }
@@ -81,8 +90,12 @@ class DialogueBox {
   }
 
   // Ends the conversation early (Escape). The NPC still counts as not yet met.
+  // Escape forfeits any flag a choice raised, and the conversation does not count as completed.
   cancel() {
     this.close();
+    this.raisedFlags = [];
+    this.job = null;
+    this.completed = false;
   }
 
   close() {
@@ -92,6 +105,20 @@ class DialogueBox {
     this.pageIndex = 0;
     this.revealed = 0;
     this.choiceMenu = null;
+  }
+
+  // The story flags raised by choices since the conversation started, once. Empty after a cancel.
+  takeRaisedFlags() {
+    const flags = this.raisedFlags;
+    this.raisedFlags = [];
+    return flags;
+  }
+
+  // The story domain a "job" choice named, once, or null.
+  takeJob() {
+    const job = this.job;
+    this.job = null;
+    return job;
   }
 
   // The action the last choice asked for ("shop"), once, or null.
@@ -186,6 +213,12 @@ class DialogueBox {
       return this.nextPage();
     }
     const choice = item.choice;
+    if (typeof choice.flag === "string") {
+      this.raisedFlags.push(choice.flag);
+    }
+    if (choice.action === "job" && typeof choice.job === "string") {
+      this.job = choice.job;
+    }
     if (choice.action && DIALOGUE_ACTIONS.includes(choice.action)) {
       this.finish(choice.action === "end" ? null : choice.action);
       return false;
@@ -205,10 +238,18 @@ class DialogueBox {
     const npc = this.npc;
     this.close();
     this.action = action;
+    this.completed = true;
     if (npc && typeof npc.markTalked === "function") {
       npc.markTalked();
     }
   }
+}
+
+// A story flag is a string matching STORY_FLAG_PATTERN (story.js loads after this file, so it
+// is looked up when called, with a local copy as the fallback).
+function isValidDialogueFlag(flag) {
+  const pattern = typeof STORY_FLAG_PATTERN !== "undefined" ? STORY_FLAG_PATTERN : /^[A-Za-z0-9:-]{1,40}$/;
+  return typeof flag === "string" && pattern.test(flag);
 }
 
 // Checks a dialogue (a page list, or { first, repeat }) and returns a list of problems, empty
@@ -233,8 +274,13 @@ function findDialogueProblems(dialogue) {
       for (const choice of page.choices || []) {
         if (!choice || typeof choice.label !== "string" || choice.label.length === 0) {
           problems.push("a choice needs a label");
+        } else if (choice.flag !== undefined && !isValidDialogueFlag(choice.flag)) {
+          problems.push("bad flag " + String(choice.flag));
         } else if (choice.action !== undefined && !DIALOGUE_ACTIONS.includes(choice.action)) {
           problems.push("unknown action " + choice.action);
+        } else if (choice.action === "job" && !(typeof choice.job === "string"
+            && (typeof STORY_DOMAINS === "undefined" || Object.hasOwn(STORY_DOMAINS, choice.job)))) {
+          problems.push("job needs a known story domain");
         } else if (choice.goto !== undefined && !ids.includes(choice.goto)) {
           problems.push("goto to missing page " + choice.goto);
         }

@@ -142,6 +142,17 @@ function makeLayer(old, w, h) {
   return g;
 }
 
+// Writes a layer's pixels straight into a kept ImageData and puts it on the canvas. p5's
+// loadPixels() reads the whole canvas back first, which is slow and was done three times a frame.
+function fillLayer(layer, write) {
+  const ctx = layer.drawingContext;
+  if (!layer.lightImage || layer.lightImage.width !== layer.width || layer.lightImage.height !== layer.height) {
+    layer.lightImage = ctx.createImageData(layer.width, layer.height);
+  }
+  write(layer.lightImage.data);
+  ctx.putImageData(layer.lightImage, 0, 0);
+}
+
 function drawFullLighting(room, lights, glow) {
   if (lightField === null || lightField.room !== room) {
     lightField = new LightField(room);
@@ -150,15 +161,9 @@ function drawFullLighting(room, lights, glow) {
   levelLayer = makeLayer(levelLayer, lightField.cols, lightField.rows);
   glowLayer = makeLayer(glowLayer, lightField.cols, lightField.rows);
   overlayLayer = makeLayer(overlayLayer, lightField.cols, lightField.rows);
-  levelLayer.loadPixels();
-  lightField.writeLevels(levelLayer.pixels);
-  levelLayer.updatePixels();
-  overlayLayer.loadPixels();
-  lightField.writeOverlay(overlayLayer.pixels, OVERLAY_STRENGTH);
-  overlayLayer.updatePixels();
-  glowLayer.loadPixels();
-  lightField.writeGlow(glowLayer.pixels, GLOW_STRENGTH);
-  glowLayer.updatePixels();
+  fillLayer(levelLayer, (out) => lightField.writeLevels(out));
+  fillLayer(overlayLayer, (out) => lightField.writeOverlay(out, OVERLAY_STRENGTH));
+  fillLayer(glowLayer, (out) => lightField.writeGlow(out, GLOW_STRENGTH));
   push();
   smooth(); // stretched up soft, so light fades instead of showing its cells
   blendMode(MULTIPLY);

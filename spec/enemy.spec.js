@@ -10,7 +10,7 @@ describe("Enemy movement", function () {
   beforeEach(function () {
     room = new NormalRoom(0, 0, 160, 160); // floor spans 16 to 144 on both axes
     enemy = new Enemy(20, 20);
-    player = new Player(50, 20);
+    player = noDefense(new Player(50, 20));
   });
 
   it("moves toward a player in detection range", function () {
@@ -66,7 +66,7 @@ describe("Enemy health and contact damage", function () {
 
   beforeEach(function () {
     enemy = new Enemy(50, 50);
-    player = new Player(50, 50);
+    player = noDefense(new Player(50, 50));
   });
 
   it("starts at full health, alive", function () {
@@ -182,7 +182,7 @@ describe("Enemy sight, timers and facing", function () {
   beforeEach(function () {
     room = new NormalRoom(0, 0, 640, 320);
     enemy = new Enemy(100, 100);
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
   });
 
   it("sees the player exactly at its detection range but not one pixel past it", function () {
@@ -257,7 +257,7 @@ describe("Big Jelly splitting", function () {
     room.healthScale = 2;
     room.getPlayerSpawn = () => ({ x: 320, y: 200 });
     room.enemies = [createEnemy("BigJelly", 80, 80)];
-    const run = new Run({ start: room }, "Fire");
+    const run = new Run({ start: room });
     room.enemies[0].health = 0;
 
     run.update({ move: new p5.Vector(0, 0), fire: new p5.Vector(0, 0) });
@@ -293,7 +293,7 @@ describe("DemonKnight", function () {
   it("chases the player", function () {
     const room = new NormalRoom(0, 0, 640, 320);
     const demon = new Enemy(48, 96, "DemonKnight"); // on the tile grid, so it runs straight along its row
-    const player = new Player(0, 0);
+    const player = noDefense(new Player(0, 0));
     placePlayerRightOf(demon, player, 150);
     for (let frame = 0; frame < demon.type.stompFrames; frame++) {
       demon.update(player, room);
@@ -306,7 +306,7 @@ describe("DemonKnight", function () {
 
   it("hurts the player by its contact damage", function () {
     const demon = new Enemy(50, 100, "DemonKnight");
-    const player = new Player(60, 110);
+    const player = noDefense(new Player(60, 110));
     const before = player.health;
     expect(demon.damagePlayer(player)).toBe(true);
     expect(player.health).toBe(before - demon.contactDamage);
@@ -641,7 +641,7 @@ describe("Every enemy type", function () {
       const type = ENEMY_TYPES[name];
       beforeEach(function () {
         room = new NormalRoom(0, 0, 640, 400);
-        player = new Player(320, 200);
+        player = noDefense(new Player(320, 200));
         enemy = createEnemy(name, 100, 100);
       });
 
@@ -848,7 +848,7 @@ describe("New enemies", function () {
 
   beforeEach(function () {
     room = new NormalRoom(0, 0, 640, 400);
-    player = new Player(320, 200);
+    player = noDefense(new Player(320, 200));
   });
 
   function make(name, x, y) {
@@ -1017,7 +1017,7 @@ describe("New enemies", function () {
       player.pos.set(96 + 20, 96);
       const visited = new Set();
       for (let frame = 0; frame < 3000; frame++) {
-        block.update(new Player(560, 340), room);
+        block.update(noDefense(new Player(560, 340)), room);
         visited.add(block.patrolIndex);
       }
       expect(visited.size).toBe(block.patrolPath.length);
@@ -1028,7 +1028,7 @@ describe("New enemies", function () {
       const block = make("Blockette", 96, 96);
       block.patrolPath = [{ dx: 4, dy: 0 }, { dx: 4, dy: 3 }, { dx: 0, dy: 3 }, { dx: 0, dy: 0 }];
       for (let frame = 0; frame < 60; frame++) {
-        block.update(new Player(560, 340), room);
+        block.update(noDefense(new Player(560, 340)), room);
       }
       expect(block.facingDir).toBe("right");
     });
@@ -1037,7 +1037,7 @@ describe("New enemies", function () {
       const block = make("Blockette", 96, 96);
       block.patrolPath = [{ dx: 0, dy: 3 }, { dx: 0, dy: 0 }];
       for (let frame = 0; frame < 60; frame++) {
-        block.update(new Player(560, 340), room);
+        block.update(noDefense(new Player(560, 340)), room);
       }
       expect(block.pos.y).toBeGreaterThan(96);
       expect(block.pos.x).toBe(96);
@@ -1163,7 +1163,7 @@ describe("Enemy phases", function () {
 
   beforeEach(function () {
     room = new NormalRoom(0, 0, 640, 400);
-    player = new Player(320, 200);
+    player = noDefense(new Player(320, 200));
   });
 
   describe("getPhase", function () {
@@ -1379,7 +1379,7 @@ describe("A halted run", function () {
 
   beforeEach(function () {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
     room = dungeon.rooms.find((r) => r.role === "normal" && r.template.spawns.length > 0);
     run.enterRoom(room);
     for (const e of room.enemies) {

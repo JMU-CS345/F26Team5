@@ -21,16 +21,15 @@ describe("Melee combo", function () {
   };
 
   beforeEach(function () {
-    player = new Player(100, 100, "Fire");
+    player = swordPlayer(100, 100);
   });
 
-  it("swings with the ranged weapon out, toward the facing or the aim", function () {
+  it("swings toward the facing or the aim", function () {
     player.facing = "left";
     player.fire(none(), true);
     expect(player.isSlashing()).toBe(true);
     expect(player.facing).toBe("left");
-    expect(player.isMeleeActive()).toBe(false);
-    player = new Player(100, 100, "Fire");
+    player = swordPlayer(100, 100);
     player.fire(right(), true);
     expect(player.facing).toBe("right");
   });
@@ -85,7 +84,8 @@ describe("Melee combo", function () {
 
   it("hits only in front", function () {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    const run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
+    useMember(run.player, "frost");
     const p = run.player;
     const front = new Enemy(p.pos.x + 18, p.pos.y);
     const back = new Enemy(p.pos.x - 18, p.pos.y);
@@ -102,7 +102,8 @@ describe("Melee combo", function () {
 
   it("heals the player by the weapon's life steal", function () {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    const run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
+    useMember(run.player, "frost");
     run.player.health = 1;
     run.player.getMeleeWeapon().lifeSteal = 0.5;
     const enemy = new Enemy(run.player.pos.x + 18, run.player.pos.y);

@@ -30,8 +30,8 @@ describe("StatusEffects", function () {
   });
 
   it("stuns briefly", function () {
-    statuses.apply("Mind");
-    run(STATUS_EFFECTS.Mind.frames - 1);
+    statuses.apply("Electric");
+    run(STATUS_EFFECTS.Electric.frames - 1);
     expect(statuses.isStunned()).toBe(true);
     run(1);
     expect(statuses.isStunned()).toBe(false);
@@ -107,13 +107,13 @@ describe("StatusEffects", function () {
     });
 
     it("neither moves nor attacks while stunned", function () {
-      enemy.takeDamage(1, null, "Mind");
+      enemy.takeDamage(1, null, "Electric");
       const x = enemy.pos.x;
       enemy.update(player, room);
       expect(enemy.pos.x).toBe(x);
       const shooter = new Enemy(100, 100, "DemonKnight");
       shooter.attackTimer = 0;
-      shooter.takeDamage(1, null, "Mind");
+      shooter.takeDamage(1, null, "Electric");
       expect(shooter.tryAttack(player, room)).toEqual([]);
       expect(shooter.state).toBe("idle");
     });

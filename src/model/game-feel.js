@@ -36,6 +36,11 @@ class GameFeel {
     this.numbers.push({ x, y, amount, age: 0, element });
   }
 
+  // A word floating up from (x, y), like the name of a reaction, in the element's color.
+  addLabel(x, y, label, element = null) {
+    this.numbers.push({ x, y, amount: 0, age: 0, element, label });
+  }
+
   // Uses up one frame of freeze. True while the world should stand still.
   consumeHitstop() {
     if (this.hitstop === 0) {

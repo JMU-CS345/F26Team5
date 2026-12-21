@@ -3,10 +3,13 @@
 // overworld) starts in the overworld and goes into a dungeon through one of its entrances, or into
 // a house through one of its doors. Given a list of overworlds it goes on from there: the door in
 // a boss room (open once the boss is dead) leads on to the next overworld, and past the last
-// one's dungeon to the final room. It
+// one's dungeon to the final room. The run is the persistent world: it keeps the story progress and
+// the regions unlocked, waypoints travel between them, and a wipe only sends the player back to the
+// last waypoint. It
 // draws nothing and reads no keys, so Jasmine can play it. The sketch tells it what the player is
 // doing each frame (update) and draws whatever it holds.
-// Load this after dungeon-generator.js, overworld.js, player.js, enemy.js and collision.js.
+// Load this after dungeon-generator.js, skull-domain.js, chaos-spire.js, overworld.js, player.js, enemy.js,
+// collision.js and character-abilities.js.
 
 // The living enemy closest to a shot, or null. Seeking shots steer toward it.
 function nearestEnemy(enemies, shot) {
@@ -26,22 +29,8 @@ function nearestEnemy(enemies, shot) {
   return best;
 }
 
-// Death costs the gold picked up since the player was last somewhere safe (the overworld or a
-// house). This fraction of it is lost. Gold from before that, the bank, is never lost. Items and
-// equipment are not kept between runs at all, so a death always empties the bag.
-const DEATH_GOLD_LOSS = 0.5;
-
-// The bank as read back from storage (a string, or null when nothing was saved). Anything that is
-// not a whole, non-negative number counts as an empty bank.
-function readBankedGold(saved) {
-  const gold = Math.floor(Number(saved));
-  if (!Number.isFinite(gold) || gold < 0) {
-    return 0;
-  }
-  return gold;
-}
-
 const RUN_WIN_DELAY = 150; // frames between the Archmage dying and the portal opening
+const RESTORED_CHEST_FRAMES = 1000000; // far past a chest's opening animation
 
 // Creates the children of an enemy that splits on death. Hopping minions leap away from the spot
 // where it fell; other minions use the regular harmless spawn-in.
@@ -74,7 +63,8 @@ class Run {
   // when the player walks onto an entrance (see enterDungeon). overworld can also be a list of
   // overworlds, in the order the player reaches them; the run starts in the first. finalRoom is
   // where the boss room of the last overworld's dungeon leads (see advance).
-  constructor(dungeon, mageClass, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null, profile = null, bankedGold = 0) {
+  constructor(dungeon, modelName, appearance, overworld = null, dungeonFactory = null, finalRoom = null,
+    profile = null) {
     this.dungeon = dungeon;
     this.overworlds = Array.isArray(overworld) ? overworld : overworld ? [overworld] : [];
     this.stage = 0; // which of the overworlds the player is on (or has just come out of)
@@ -87,20 +77,39 @@ class Run {
     this.room = null;
     this.projectiles = []; // the player's shots
     this.enemyProjectiles = [];
+    this.abilityAreas = []; // skills and bursts still going on (character-abilities.js)
+    this.energyOrbs = [];
+    this.skillHeld = false; // so holding a key casts only once
+    this.burstHeld = false;
     // One dungeon seed per overworld, picked up front and kept in the save, so Continue gives the
     // same dungeons.
     this.dungeonSeeds = this.overworlds.map(() => Math.floor(Math.random() * 4294967296));
     this.stats = makeRunStats();
     this.chestsSinceRare = 0; // bad-luck protection (chest.js)
+    // Wishing (wish-wallet.js, wish.js): the Starlight held and the pity counters. Both are saved,
+    // and a new Run starts them fresh. wishState is null only if wish.js is not loaded.
+    this.wishWallet = new WishWallet();
+    this.wishState = typeof WishState === "function" ? new WishState() : null;
     this.feel = new GameFeel(); // hitstop, shake and damage numbers
     this.effects = new Effects(); // hit sparks and death poofs
     this.sounds = []; // names of the sounds this frame made, for the sketch to play (audio.js)
+    // What the player has done in this world, all of it saved. spire is for the endgame's results.
+    this.storyProgress = { bossesBeaten: [], mainRunCleared: false, spire: {}, flags: [], seenCutscenes: [] };
+    this.unlockedRegions = [0]; // the overworlds the waypoints can travel to, by index
+    this.waypoint = 0; // the region whose waypoint a wiped player comes back to
+    this.exploration = createExplorationState(this.overworlds.length); // landmarks found and fog seen
+    this.exploreChunk = -1; // the fog chunk the player was last in, so walking checks only on a change
+    this.autosavePending = false; // set when something worth keeping happens; the sketch saves
+    this.openedChests = []; // chests the save says are opened, by name (see lastingRooms)
+    this.takenKeys = []; // keys picked up off dungeon floors, by name, so a load does not remake them
+    this.creditsPending = false; // a cutscene asked for the credits (cutscene-engine.js)
+    this.completionPending = false; // the main run was just cleared and its screen is still to show
+    this.spire = null; // the Chaos Spire climb in progress (chaos-spire.js)
     this.enterRoom(this.overworld || dungeon.start);
     const spawn = this.room.getPlayerSpawn(); // the @ in the start room's (or overworld's) drawing
     this.player = new Player(
       spawn.x - PLAYER_LENGTH / 2,
       spawn.y - PLAYER_WIDTH / 2,
-      mageClass,
       modelName,
       appearance,
       profile || undefined // the profile the game keeps between runs, or a new one
@@ -111,18 +120,6 @@ class Run {
     this.winFrames = 0; // counts up once the final boss is dead
     this.wasInVictoryPortal = false;
     this.won = false;
-    this.bankedGold = bankedGold; // gold that is safe: a death cannot take it
-    if (bankedGold > 0) {
-      this.player.inventory.add(new Gold(), bankedGold);
-    }
-  }
-
-  // The gold the player starts the next run with if they die now: the bank, plus what is left of the
-  // gold picked up since the last safe place after the loss.
-  goldAfterDeath() {
-    const gold = this.player.inventory.gold;
-    const safe = Math.min(gold, this.bankedGold);
-    return safe + Math.floor((gold - safe) * (1 - DEATH_GOLD_LOSS));
   }
 
   // True while the player is out in the overworld, not inside a dungeon.
@@ -144,6 +141,269 @@ class Run {
     return this.finalRoom !== null && this.room === this.finalRoom;
   }
 
+  // Lets the waypoints travel to a region from now on.
+  unlockRegion(region) {
+    if (region < this.overworlds.length && !this.unlockedRegions.includes(region)) {
+      this.unlockedRegions.push(region);
+      this.unlockedRegions.sort((a, b) => a - b);
+    }
+  }
+
+  // The boss of a region's dungeon is dead: the next region opens, and this one stays open.
+  recordBossBeaten(region) {
+    if (!this.storyProgress.bossesBeaten.includes(region)) {
+      this.storyProgress.bossesBeaten.push(region);
+    }
+    this.unlockRegion(region + 1);
+  }
+
+  // The rooms that last as long as the run, as [name, room]: the overworlds, their houses and
+  // every dungeon walked into. A room has the same name after a load, so a save can point at it.
+  lastingRooms() {
+    const rooms = [];
+    for (const overworld of this.overworlds) {
+      rooms.push([overworld.id, overworld]);
+      for (const house of overworld.houses) {
+        rooms.push([overworld.id + "/" + house.id, house]);
+      }
+    }
+    for (const [key, dungeon] of this.dungeons) {
+      rooms.push(...dungeon.rooms.map((room) => [key + "/" + room.id, room]));
+    }
+    return rooms;
+  }
+
+  // The names of every chest that has been opened, before the last load or since.
+  spentChests() {
+    const names = new Set(this.openedChests);
+    for (const [name, room] of this.lastingRooms()) {
+      room.chests.forEach((chest, i) => {
+        if (chest.opened) {
+          names.add(name + "#" + i);
+        }
+      });
+    }
+    return [...names];
+  }
+
+  // Puts a freshly built room back the way the save left it: opened chests stay open, and a key
+  // already picked up is not there again.
+  restoreRoom(name, room) {
+    room.chests.forEach((chest, i) => {
+      if (this.openedChests.includes(name + "#" + i)) {
+        chest.opened = true;
+        chest.openFrames = RESTORED_CHEST_FRAMES;
+      }
+    });
+    for (const drop of room.items) {
+      if (drop.item instanceof Key) {
+        drop.keyName = name + ":" + drop.item.color;
+      }
+    }
+    room.items = room.items.filter((drop) => !this.takenKeys.includes(drop.keyName));
+  }
+
+  // A dungeon built for the first time since the run started or was loaded. A boss beaten before
+  // the load stays dead, so its loot cannot be had again, and the door onward is open.
+  restoreDungeon(key, dungeon) {
+    for (const room of dungeon.rooms) {
+      this.restoreRoom(key + "/" + room.id, room);
+    }
+    if (dungeon.boss && this.storyProgress.bossesBeaten.includes(this.stage)) {
+      dungeon.boss.spawned = true;
+      dungeon.boss.bossDefeated = true;
+      dungeon.boss.onClear();
+    }
+  }
+
+  // The rewards lying on the floor, which a load would otherwise lose: gold, gear from chests and
+  // bosses, and keys thrown down. Gear the player threw down stays thrown away.
+  unclaimedLoot() {
+    const rooms = new Set(this.lastingRooms().map(([, room]) => room));
+    for (const room of [this.finalRoom, ...(this.dungeon ? this.dungeon.rooms : [])]) {
+      if (room) {
+        rooms.add(room);
+      }
+    }
+    let gold = 0;
+    const items = [];
+    for (const room of rooms) {
+      for (const drop of room.items) {
+        if (drop.item instanceof Gold) {
+          gold += drop.quantity;
+        } else if (drop.item instanceof Key ? drop.discarded
+          : drop.collectible === false && !drop.discarded) {
+          items.push(drop.item);
+        }
+      }
+    }
+    return { gold, items };
+  }
+
+  // Opens a chest, when the player can. Returns whether it opened.
+  openChest(chest) {
+    if (!chest.open(this)) {
+      return false;
+    }
+    awardStarlightForChest(this);
+    this.autosavePending = true;
+    return true;
+  }
+
+  // The wishing screen's way in to the wallet.
+  getStarlight() {
+    return this.wishWallet.balance;
+  }
+
+  // Takes n Starlight for wishes. False (nothing taken) when there is not enough. A spend is worth
+  // saving at once, so quitting cannot hand the wishes back.
+  spendStarlight(n) {
+    if (!this.wishWallet.spend(n)) {
+      return false;
+    }
+    this.autosavePending = true;
+    return true;
+  }
+
+  // One row per region, for the waypoint's travel menu.
+  getRegions() {
+    return this.overworlds.map((overworld, index) => ({
+      index,
+      name: overworld.getDisplayName(),
+      unlocked: this.unlockedRegions.includes(index),
+      current: index === this.stage
+    }));
+  }
+
+  // Waypoint travel: from out in one overworld to the waypoint of an unlocked one. Returns false
+  // when the player is not in an overworld or the region is still locked.
+  travelTo(region) {
+    if (!this.inOverworld() || !this.unlockedRegions.includes(region) || !this.overworlds[region]) {
+      return false;
+    }
+    this.goToRegion(region);
+    return true;
+  }
+
+  // Reveals the fog around the player as they walk the overworld. Cheap: it works only when they
+  // cross into another 8 x 8 tile chunk. Returns true when new map was seen.
+  trackExploration() {
+    if (!this.inOverworld()) {
+      return false;
+    }
+    const template = this.overworld.template;
+    const center = this.player.getCenter();
+    const col = Math.floor((center.x - this.overworld.x) / TILE_SIZE);
+    const row = Math.floor((center.y - this.overworld.y) / TILE_SIZE);
+    const chunk = this.stage * 100000 + Math.floor(row / FOG_CHUNK) * fogColumns(template.cols)
+      + Math.floor(col / FOG_CHUNK);
+    if (chunk === this.exploreChunk) {
+      return false;
+    }
+    this.exploreChunk = chunk;
+    const added = revealAround(this.exploration, this.stage, col, row, WALK_REVEAL_RADIUS,
+      template.cols, template.rows) > 0;
+    if (added) {
+      this.autosavePending = true;
+    }
+    return added;
+  }
+
+  // The landmark the player stands next to out in the overworld, or null.
+  landmarkAtPlayer() {
+    if (!this.inOverworld() || this.player.isDead()) {
+      return null;
+    }
+    const c = this.player.getCenter();
+    return landmarkNear(this.exploration, this.stage, c.x - this.overworld.x, c.y - this.overworld.y);
+  }
+
+  // Uses the landmark next to the player (see useLandmark). Returns its result, or null.
+  useNearbyLandmark() {
+    const landmark = this.landmarkAtPlayer();
+    if (landmark === null) {
+      return null;
+    }
+    const result = useLandmark(this, landmark);
+    if (result !== null && result.isNew) {
+      this.autosavePending = true;
+    }
+    return result;
+  }
+
+  // Fast travel from out in the overworld to a waypoint or found shrine (getFastTravelTargets).
+  // Returns false for an id that is not a target now, or when not out in the overworld.
+  fastTravelTo(id) {
+    const target = getFastTravelTargets(this).find((t) => t.id === id);
+    if (!this.inOverworld() || this.player.isDead() || !target) {
+      return false;
+    }
+    this.goToRegion(target.region);
+    const spot = landmarkSpot(target);
+    this.placePlayer({ x: this.overworld.x + spot.x, y: this.overworld.y + spot.y });
+    this.exploreChunk = -1;
+    this.autosavePending = true;
+    return true;
+  }
+
+  // Puts the player on a region's waypoint, leaving whatever they were in.
+  goToRegion(region) {
+    this.stage = region;
+    this.overworld = this.overworlds[region];
+    this.dungeon = null;
+    this.enterRoom(this.overworld);
+    this.placePlayer(this.overworld.getWaypointSpot());
+  }
+
+  // True once everyone the player controls is down and the death animation is over.
+  isWiped() {
+    return this.player.showDeathScreen();
+  }
+
+  // Stands the party back up at full health. A new Player drops everything that only lasts a
+  // fight (stun, shove, swing, buffs); the party, the bag and the profile carry over.
+  reviveParty() {
+    const fallen = this.player;
+    fallen.party.clearEffects();
+    fallen.party.restore();
+    this.player = new Player(fallen.pos.x, fallen.pos.y, fallen.modelName,
+      fallen.appearance, fallen.profile, fallen.party);
+    this.player.inventory = fallen.inventory;
+  }
+
+  // After a wipe: back to the last waypoint with nothing lost. Dungeons stay as they were left, but
+  // the final fight starts over. Returns false when the player is alive.
+  respawnAtWaypoint() {
+    if (!this.player.isDead() || !this.overworlds[this.waypoint]) {
+      return false;
+    }
+    if (this.inFinalRoom()) {
+      this.resetFinalFight();
+    }
+    this.reviveParty();
+    if (this.spire) {
+      this.leaveDungeon(); // back to the Spire's way in, to try again
+      return true;
+    }
+    this.goToRegion(this.waypoint);
+    return true;
+  }
+
+  // Empties the final room, so the Archmage is waiting again the next time the player walks in.
+  resetFinalFight() {
+    this.finalRoom.reset();
+    this.winFrames = 0;
+    this.wasInVictoryPortal = false;
+    this.won = false;
+  }
+
+  // The player left through the victory portal: back out into the world.
+  finishMainRun() {
+    this.completionPending = false;
+    this.resetFinalFight();
+    this.goToRegion(this.waypoint);
+  }
+
   // True while the player is inside a house.
   inHouse() {
     return this.room !== null && this.room.isHouse === true;
@@ -153,15 +413,24 @@ class Run {
   enterRoom(room) {
     if (this.player && this.player.isStunned()) this.player.clearStun();
     this.room = room;
+    if (this.spire && this.spire.room !== room) this.spire = null; // walked or sent out of it
     this.projectiles = [];
     this.enemyProjectiles = [];
+    this.abilityAreas = [];
+    this.energyOrbs = [];
     this.feel.clear(); // these belong to places in the old room
     this.effects.clear();
     if (this.player) {
       this.player.dashFrames = 0; // a dash ends at the door
     }
     room.onEnter();
+    this.refreshNpcPresence();
     room.startEnemyDelay(); // enemies by the door hold still a moment, so they cannot hit on arrival
+    this.autosavePending = true;
+    if (room.isOverworld) {
+      this.unlockRegion(room.index);
+      this.waypoint = room.index; // the last waypoint is the one of the last region walked into
+    }
   }
 
   // Walks the player through an exit into the next room.
@@ -190,12 +459,90 @@ class Run {
       }
       dungeon = this.dungeonFactory(entrance, this.overworld, this.dungeonSeeds[this.stage]);
       this.dungeons.set(key, dungeon);
+      this.restoreDungeon(key, dungeon);
     }
     this.overworldReturn = this.overworld.getEntranceLanding(entrance);
     this.dungeon = dungeon;
     this.enterRoom(dungeon.start);
     this.placePlayer(this.room.getOverworldExitEntry() || this.room.getPlayerSpawn());
     return true;
+  }
+
+  // A cutscene's teleport: to the waypoint of a region (leaving a story domain on the way).
+  // Does nothing for a region that does not exist.
+  teleportTo(effect) {
+    if (!effect || !this.overworlds[effect.region]) return false;
+    this.unlockRegion(effect.region);
+    this.goToRegion(effect.region);
+    return true;
+  }
+
+  // Walks the player from the overworld into a story domain (story-domain.js), built new, just
+  // as they come in by the way out at the bottom. Does nothing (and returns false) outside the
+  // overworld or for an id that is not a story domain.
+  enterStoryDomain(id) {
+    if (!this.inOverworld() || !Object.hasOwn(STORY_DOMAINS, id)) {
+      return false;
+    }
+    this.overworldReturn = this.player.getCenter();
+    this.dungeon = createStoryDomain(id, this.overworld.screenX, this.overworld.screenY);
+    this.enterRoom(this.dungeon.start);
+    this.placePlayer(this.room.getOverworldExitEntry());
+    return true;
+  }
+
+  // True while the player is in a story domain (a particular one when id is given).
+  inStoryDomain(id = undefined) {
+    return this.dungeon !== null && !!this.dungeon.storyDomain
+      && (id === undefined || this.dungeon.storyDomain === id);
+  }
+
+  // Shows the NPCs that stand in the world in the current act and hides the rest (see
+  // isNpcPresent in story.js). Kept apart from the room's own list so they can come back.
+  refreshNpcPresence() {
+    const room = this.room;
+    if (!room || !Array.isArray(room.npcs)) return;
+    if (!room.npcPool) room.npcPool = room.npcs.slice();
+    const stage = storyStageOf(this.storyProgress);
+    const extras = room.npcs.filter((npc) => !room.npcPool.includes(npc)); // spawned by the debug menu
+    room.npcs = [...room.npcPool.filter((npc) => isNpcPresent(npc, stage)), ...extras];
+  }
+
+  // Walks the player from the overworld into the Skull Domain. It is built new every time, so
+  // nothing of the last visit is left. Does nothing (and returns false) outside the overworld.
+  enterDomain(entrance) {
+    if (!this.inOverworld()) {
+      return false;
+    }
+    this.overworldReturn = this.overworld.getEntranceLanding(entrance);
+    this.dungeon = createSkullDomain(this.overworld.screenX, this.overworld.screenY);
+    this.enterRoom(this.dungeon.start);
+    this.placePlayer(this.room.getOverworldExitEntry());
+    return true;
+  }
+
+  // Starts a climb of a Chaos Spire floor. Does nothing (and returns false) outside the overworld
+  // that has its way in, or while it is still sealed.
+  enterSpire(floor) {
+    const entrance = this.inOverworld() ? this.room.spires[0] : null;
+    if (!entrance || !this.storyProgress.mainRunCleared) {
+      return false;
+    }
+    this.overworldReturn = this.overworld.getEntranceLanding(entrance);
+    this.spire = new SpireAttempt(floor);
+    this.loadSpireChamber();
+    return true;
+  }
+
+  // Puts the party, at full health, in the climb's current chamber.
+  loadSpireChamber() {
+    this.dungeon = createSpireChamber(this.spire, this.overworld.screenX, this.overworld.screenY);
+    Object.assign(this.spire, {
+      room: this.dungeon.start, timeLeft: this.spire.total, result: null
+    });
+    this.enterRoom(this.dungeon.start);
+    this.placePlayer(this.room.getPlayerSpawn());
+    this.player.party.restore();
   }
 
   // Walks the player out of the dungeon and back onto the overworld, just outside the entrance
@@ -218,6 +565,7 @@ class Run {
     if (this.dungeon === null || !this.room.onwardDoor) {
       return false;
     }
+    this.recordBossBeaten(this.stage);
     const next = this.overworlds[this.stage + 1];
     if (next) {
       this.stage += 1;
@@ -231,7 +579,7 @@ class Run {
       this.dungeon = null;
       this.enterRoom(this.finalRoom);
       this.placePlayer(this.finalRoom.getEntryPoint());
-      this.player.heal(this.player.maxHealth); // the last fight starts at full health
+      this.player.party.restore(); // the last fight starts with everyone at full health
       return true;
     }
     return false;
@@ -273,6 +621,8 @@ class Run {
   recordHit(enemy, dealt, melee, lifeSteal = 0) {
     const feedback = enemy.lastHitFeedback;
     if (feedback) enemy.lastHitFeedback = null;
+    const reaction = enemy.lastReaction;
+    enemy.lastReaction = null;
     if (dealt <= 0) {
       if (feedback && feedback.blocked) {
         this.feel.addHit(feedback.x, feedback.y, 0, false, true);
@@ -284,6 +634,81 @@ class Run {
     this.feel.addHit(center.x, center.y, dealt, melee);
     if (!enemy.rig) this.effects.add("spark", center.x, center.y);
     this.player.heal(dealt * lifeSteal);
+    if (reaction) {
+      this.player.party.addEchoStack();
+      this.showReaction(center, reaction);
+      if (reaction.reaction === "crystallize") {
+        this.player.partyBuffs.grantShield();
+      }
+      this.burstReaction(enemy.getCenter(), reaction, enemy);
+    }
+  }
+
+  // The label, sound and flash of a reaction at a spot, on an enemy or on the player.
+  showReaction(at, reaction) {
+    this.feel.addLabel(at.x, at.y, REACTION_LABELS[reaction.reaction], reaction.element);
+    this.sounds.push(reaction.aoe ? "widow_furnace_explosion" : "widow_steam");
+    if (reaction.aoe) {
+      this.effects.add("blast", at.x, at.y);
+      this.feel.shake = Math.max(this.feel.shake, REACTION_SHAKE);
+    }
+  }
+
+  // The part of a reaction on an enemy that reaches further than the hit: damage and a shove to
+  // every enemy around it, Superconduct's buff for the party, and Swirl's spread: the aura it took up
+  // lands on the others (not on `source`, the enemy it was taken from).
+  burstReaction(at, reaction, source = null) {
+    const aoe = reaction.aoe;
+    if (!aoe) {
+      return;
+    }
+    if (aoe.physicalBuff) {
+      this.player.partyBuffs.grantPhysical();
+    }
+    for (const e of this.room.enemies) {
+      if (e.isDead() || e.isDowned() || e.isSpawning() || !inReactionRadius(at, e.getCenter())) {
+        continue;
+      }
+      const center = e.getCenter();
+      const before = e.health;
+      if (aoe.spreads) {
+        if (e !== source) {
+          e.takeDamage(aoe.damage, new p5.Vector(center.x - at.x, center.y - at.y), aoe.spreads,
+            { push: aoe.knockback });
+          this.recordHit(e, before - e.health, false); // it may set off a reaction of its own
+        }
+        continue;
+      }
+      e.takeDamage(aoe.damage, new p5.Vector(center.x - at.x, center.y - at.y), null,
+        { push: aoe.knockback });
+      if (before > e.health) {
+        this.feel.addNumber(center.x, center.y, before - e.health, reaction.element);
+      }
+    }
+  }
+
+  // An Electro-Charged tick: shows it on the enemy it hit and jumps to every other one close by.
+  // The arc carries no element, so it cannot set off another reaction and chain forever.
+  arcCharge(source) {
+    const from = source.getCenter();
+    if (!source.rig) {
+      this.feel.addNumber(from.x, from.y, source.shockTick, "Electric");
+      this.effects.add("spark", from.x, from.y);
+    }
+    for (const e of this.room.enemies) {
+      const center = e.getCenter();
+      if (e === source || e.isDead() || e.isDowned() || e.isSpawning()
+          || Math.hypot(center.x - from.x, center.y - from.y) > BALANCE.reactions.arcRadius) {
+        continue;
+      }
+      const before = e.health;
+      e.takeDamage(source.shockTick, new p5.Vector(center.x - from.x, center.y - from.y), null,
+        { push: 0 });
+      if (before > e.health) {
+        this.feel.addNumber(center.x, center.y, before - e.health, "Electric");
+        this.effects.add("spark", center.x, center.y);
+      }
+    }
   }
 
   // Hurts every enemy the sword touches this frame, once per enemy per swing.
@@ -303,9 +728,9 @@ class Run {
       dir: player.facingVector(),
       damage: player.getSlashDamage(),
       knockback: player.getSlashKnockback(),
-      element: sword.element,
-      statusElement: player.matchesClass(sword.element) ? sword.element : null,
-      duration: player.getStatusBonus(sword.element),
+      element: null, // melee hits are Physical
+      statusElement: null,
+      duration: 1,
       onHit: null
     });
     if (sword.onHit) {
@@ -330,9 +755,8 @@ class Run {
     let bounced = false;
     for (const e of this.room.enemies) {
       const before = e.health;
-      if (e.damageFromRam(hitbox, player.getRamDamage(), dir, sword.element, sword.ram.cooldown,
-        player.getStatusBonus(sword.element),
-        player.matchesClass(sword.element) ? sword.element : null, player)) {
+      if (e.damageFromRam(hitbox, player.getRamDamage(), dir, null, sword.ram.cooldown,
+        1, null, player)) {
         bounced = true;
         this.recordHit(e, before - e.health, true, sword.lifeSteal);
       }
@@ -342,19 +766,41 @@ class Run {
     }
   }
 
-  // A sword swing that touches a reflectable enemy shot sends it back at its owner. A wand shot
-  // flies through it, so shooting the shooter is no way to win.
+  // A sword swing that touches a reflectable enemy shot sends it back at its owner, and so does a
+  // water wave, so a team without a sword can still win. A wand shot flies through it, so shooting
+  // the shooter is no way to win.
   reflectShots() {
     const swing = this.player.getSlashHitbox();
-    if (swing === null) {
-      return;
-    }
+    const waves = this.projectiles.filter((p) => p.reflects);
     for (const orb of this.enemyProjectiles) {
-      if (orb.reflectable && orb.isInReach(this.player.getCenter())
-          && rectsOverlap(swing, orb.getBounds()) && orb.sendBack()) {
+      if (!orb.reflectable) {
+        continue;
+      }
+      const slashed = swing !== null && orb.isInReach(this.player.getCenter())
+        && rectsOverlap(swing, orb.getBounds());
+      // The wave is too wide to aim, so it leaves cursed orbs alone: sent back, they heal.
+      const washed = orb.kind !== "cursed"
+        && waves.some((w) => rectsOverlap(w.getBounds(), orb.getBounds()));
+      if ((slashed || washed) && orb.sendBack()) {
         this.sounds.push("hit");
       }
     }
+  }
+
+  // Puts a benched character in a team slot, from the menu out in the overworld. Returns false
+  // anywhere else, so a team cannot change in the middle of a fight. id is who comes in (an owned
+  // character off the team); left out, it is the first on the bench.
+  swapTeamMember(slot, id = null) {
+    const party = this.player.party;
+    const benched = id === null ? party.bench()[0] : party.bench().find((m) => m.id === id);
+    if (!this.inOverworld() || this.player.isDead() || !benched
+        || !party.replace(slot, benched.id)) {
+      return false;
+    }
+    party.restore(); // the overworld is safe
+    this.player.resetAttack();
+    this.autosavePending = true;
+    return true;
   }
 
   // Keeps the shots still flying. A shot that stopped against a barrel or keg breaks it first. A
@@ -371,17 +817,19 @@ class Run {
   // Plays one frame. input is what the player is doing:
   //   move    p5.Vector, the direction to walk
   //   fire    p5.Vector, the direction to attack: shoots the projectile weapon or swings the melee
-  //           weapon that way, whichever the player has out (see Player.switchWeapon)
-  //   melee   true while the melee key is held: swings the sword whichever weapon is out
+  //           weapon that way, whichever the party member who is out holds
+  //   melee   true while the melee key is held: attacks the way the player faces
   //   strafe  true while the strafe key is held: walking does not turn the player
+  //   skill   true while the elemental skill key is held: casts once per press
+  //   burst   the same for the elemental burst
   //   frozen  true while something (a dialogue) has the player's attention: no walking or shooting
   //   halted  true while the whole world stands still (pause, dialogue): nothing moves at all
   // Returns the enemies that died this frame, so the view can play their death.
-  update({ move, fire, melee = false, strafe = false, frozen = false,
+  update({ move, fire, melee = false, strafe = false, skill = false, burst = false, frozen = false,
     halted = false }) {
     const player = this.player;
     this.sounds = [];
-    const healthBefore = player.health;
+    const healthBefore = player.party.totalHealth();
     if (halted) {
       player.walkFrames = 0;
       return [];
@@ -400,10 +848,13 @@ class Run {
     if (!player.isDead()) {
       const center = player.getCenter();
       const entrance = this.inOverworld() ? this.room.getEntranceAt(center.x, center.y) : null;
+      const domain = this.inOverworld() ? this.room.getDomainAt(center.x, center.y) : null;
       const house = this.inOverworld() ? this.room.getHouseAt(center.x, center.y) : null;
       const exit = this.room.getExitAt(center.x, center.y);
       if (entrance) {
         this.enterDungeon(entrance);
+      } else if (domain) {
+        this.enterDomain(domain);
       } else if (house) {
         this.enterHouse(house);
       } else if (exit && this.inHouse()) {
@@ -418,11 +869,9 @@ class Run {
     }
     const room = this.room;
     if (!player.isDead() && (this.inOverworld() || this.inHouse())) {
-      player.heal(player.maxHealth); // the overworld is safe: a trip starts at full health
-      this.bankedGold = player.inventory.gold; // out of the dungeon, everything carried is safe
+      player.party.restore(); // the overworld is safe: a trip starts with everyone at full health
     }
 
-    player.moveIntent.set(frozen ? 0 : move.x, frozen ? 0 : move.y); // the dash skill goes this way
     if (frozen) {
       player.walkFrames = 0;
     } else {
@@ -437,6 +886,10 @@ class Run {
     for (const drop of pickupItemDrops(player, room)) {
       recordFoundItem(this.stats, drop.item);
       this.sounds.push("pickup");
+      if (drop.keyName) {
+        this.takenKeys.push(drop.keyName);
+      }
+      this.autosavePending = true;
     }
 
     if (!player.isDead()) {
@@ -448,6 +901,9 @@ class Run {
         if (e.burnTick > 0) {
           const center = e.getCenter();
           this.feel.addNumber(center.x, center.y, e.burnTick, "Fire");
+        }
+        if (e.shockTick > 0) {
+          this.arcCharge(e);
         }
         e.damagePlayer(player);
         e.meleeHit(player);
@@ -474,14 +930,19 @@ class Run {
         this.sounds.push("shoot");
         this.projectiles.push(...[].concat(shot)); // one shot, or a fan of them
       }
+      if (skill && !this.skillHeld) {
+        castSkill(this);
+      }
+      if (burst && !this.burstHeld) {
+        castBurst(this);
+      }
     }
+    this.skillHeld = skill;
+    this.burstHeld = burst;
     player.update(room);
-    if (player.basketballProjectile !== null
-      && !this.projectiles.includes(player.basketballProjectile)) {
-      this.projectiles.push(player.basketballProjectile);
-    }
     this.resolveSlash();
     this.resolveRam();
+    updateAbilityAreas(this);
     if (player.hasFinishedFalling() && !player.isDead()) {
       player.respawnAt(this.entrySpot.x, this.entrySpot.y); // back at the door they came in through
     }
@@ -500,6 +961,9 @@ class Run {
         const before = e.health;
         if (e.damageFromProjectile(p)) {
           this.recordHit(e, before - e.health, false, p.lifeSteal);
+          if (p.cast && before > e.health) {
+            dropEnergyOrbs(this, p.cast, e.getCenter());
+          }
         }
       }
     }
@@ -528,9 +992,20 @@ class Run {
     }
     this.enemyProjectiles = this.breakWithShots(this.enemyProjectiles);
     updateHazards(this); // traps, and kegs set off by other kegs
+    updateEnergyOrbs(this);
+    if (player.lastReaction) {
+      this.showReaction(player.getCenter(), player.lastReaction);
+      player.lastReaction = null;
+    }
 
-    if (player.health < healthBefore) {
+    if (player.party.totalHealth() < healthBefore) {
       this.sounds.push("hurt");
+    }
+    if (player.lastDowned) {
+      const center = player.getCenter();
+      this.feel.addLabel(center.x, center.y - 12, player.lastDowned.name + " is down",
+        player.lastDowned.element);
+      player.lastDowned = null;
     }
 
     // Consume multipart boss cues after combat so claw breaks and the final death
@@ -542,6 +1017,9 @@ class Run {
     for (const enemy of dead) {
       if (!enemy.summoned && !enemy.selfDestructed) {
         this.stats.kills++;
+      }
+      if (!enemy.selfDestructed) {
+        player.party.addEchoStack();
       }
       spawnSplitEnemies(enemy, room);
       if (enemy.shattered) {
@@ -560,13 +1038,25 @@ class Run {
         continue; // summoned enemies and enemies that blew themselves up do not give rewards
       }
       room.items.push(...dropMoneyFor(enemy, room)); // coins, ingots and gems for the kill
-      player.gainXp(xpForEnemy(enemy)); // experience goes straight to the player
+      player.gainXp(xpForEnemy(enemy, room.rewardScale)); // experience goes straight to the player
+      awardStarlightForKill(this, enemy); // and so does Starlight (a boss pays extra, once)
       room.items.push(...dropGearFor(enemy, this.stage + 1, Math.random, room)); // elites and bosses
     }
     const inFinalRoom = this.inFinalRoom();
-    if (findDeadBosses(dead).some((boss) => !inFinalRoom || boss.typeName === FINAL_BOSS_TYPE)) {
+    const deadBosses = findDeadBosses(dead);
+    // Recorded on the kill, not on the way through the door, so quitting here keeps it.
+    if (deadBosses.length > 0 && this.dungeon !== null && room.role === "boss"
+        && !room.enemies.some((e) => e.type.boss && !e.isDead())) {
+      this.recordBossBeaten(this.stage);
+    }
+    if (deadBosses.some((boss) => !inFinalRoom || boss.typeName === FINAL_BOSS_TYPE)) {
       room.bossDefeated = true;
+      this.autosavePending = true;
       if (inFinalRoom) {
+        if (!this.storyProgress.mainRunCleared) {
+          this.storyProgress.mainRunCleared = true;
+          this.completionPending = true; // shown once, on the way out through the portal
+        }
         // The Archmage takes its minions and its shots with it.
         for (const e of room.enemies) {
           e.kill();
@@ -583,11 +1073,26 @@ class Run {
       this.wasInVictoryPortal = inPortal;
       this.winFrames++;
     }
-    if (!room.cleared && room.enemies.every((e) => e.isDead())) {
+    if (!player.isDead() && !this.spire?.result) {
+      room.updateWaves(player);
+    }
+    if (!room.cleared && room.isBeaten()) {
       room.onClear(); // opens the doors
+      if (this.inStoryDomain() && room.finalOfDomain) {
+        addStoryFlag(this.storyProgress, this.dungeon.clearFlag); // the domain is cleared
+        this.autosavePending = true;
+      }
+      if (this.dungeon !== null && room.role === "boss") {
+        this.recordBossBeaten(this.stage);
+      }
       if (dead.length > 0) {
         this.stats.roomsCleared++; // rooms that never had enemies do not count
       }
+    }
+    const spireResult = this.spire?.result;
+    updateSpire(this);
+    if (this.spire?.result && !spireResult) {
+      this.autosavePending = true; // the chamber's stars and rewards
     }
     return dead;
   }

@@ -8,6 +8,9 @@ function projectileHitsPlayer(projectile, player) {
   if (player.isDead() || player.isFalling() || !projectile.alive) {
     return false;
   }
+  if (player.isDodging()) {
+    return false; // shots fly on past a dodge, hypnosis rings too
+  }
   if (typeof projectile.canHurt === "function" && !projectile.canHurt()) {
     return false; // a lightning strike that is only warning yet
   }
@@ -19,9 +22,6 @@ function projectileHitsPlayer(projectile, player) {
   if (!overlapsInHeight(projectile, player)) {
     return false; // the player is jumping over it
   }
-  if (player.isUntouchable()) {
-    return false; // the player is underground: the shot flies on over them
-  }
   if (projectile.hypnotizes) {
     player.hypnotize(projectile.hypnotizes);
     projectile.alive = false;
@@ -29,7 +29,7 @@ function projectileHitsPlayer(projectile, player) {
   }
   // The shot shoves the player along its path (a strike shoves them away from its middle).
   const shove = typeof projectile.hitDirection === "function" ? projectile.hitDirection(player) : projectile.vel;
-  player.takeDamage(projectile.damage, shove);
+  player.takeDamage(projectile.damage, shove, { element: projectile.element });
   if (typeof projectile.onHit === "function") {
     projectile.onHit();
   } else {
@@ -43,12 +43,12 @@ function pickupItemDrops(player, room) {
   const collected = [];
   const remaining = [];
   for (const drop of room.items) {
-    // A jumping player flies over floor pickups, and a drilling player cannot collect them.
+    // A jumping player flies over floor pickups.
     const horizontalOverlap = rectsOverlap(player.getBounds(), drop.getBounds());
     if (!horizontalOverlap) {
       drop.heldBack = false; // a dropped item can be picked up once the player has stepped off it
     }
-    const overlaps = !player.isDrilling() && horizontalOverlap && overlapsInHeight(player, drop);
+    const overlaps = horizontalOverlap && overlapsInHeight(player, drop);
     if (drop.collectible === false || drop.heldBack || !overlaps
         || !player.inventory.canAdd(drop.item, drop.quantity)) {
       remaining.push(drop);

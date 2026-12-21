@@ -1,0 +1,31 @@
+// Publish these in the Firebase console: Firestore Database > Rules.
+// Each signed-in player can read, write and delete only their own document, users/{their uid}.
+// Nothing can be listed, and nothing else exists. The size limits match CLOUD_LIMITS in
+// src/model/cloud-sync.js. rev must go up by one each write, so an out of date copy cannot land on
+// top of a newer one.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      function isValid(data) {
+        return data.keys().hasOnly(['rev', 'save', 'profile', 'settings', 'updatedAt'])
+          && data.keys().hasAll(['rev', 'save', 'profile', 'settings', 'updatedAt'])
+          && data.rev is int
+          && data.updatedAt == request.time
+          && (data.save == null || (data.save is string && data.save.size() <= 100000))
+          && data.profile is string && data.profile.size() <= 4000
+          && data.settings is string && data.settings.size() <= 4000;
+      }
+
+      allow get, delete: if isOwner();
+      allow create: if isOwner() && isValid(request.resource.data)
+        && request.resource.data.rev > 0;
+      allow update: if isOwner() && isValid(request.resource.data)
+        && request.resource.data.rev == resource.data.rev + 1;
+    }
+  }
+}

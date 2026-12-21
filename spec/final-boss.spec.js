@@ -1,7 +1,7 @@
 describe("final boss", () => {
   function finalRun() {
     const room = new FinalRoom(0, 0);
-    const run = new Run({ start: room }, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(),
+    const run = new Run({ start: room }, PLAYER_MODEL_NAMES[0], makeAppearance(),
       null, null, room);
     run.enterRoom(room);
     run.placePlayer(room.getEntryPoint());
@@ -68,7 +68,7 @@ describe("final boss", () => {
   it("does not open the portal when an earlier dungeon boss dies", () => {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
     const finalRoom = new FinalRoom();
-    const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance(),
+    const run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance(),
       null, null, finalRoom);
     const bossRoom = dungeon.rooms.find((room) => room.role === "boss");
     run.enterRoom(bossRoom);
@@ -122,7 +122,7 @@ describe("final boss", () => {
       const nearAim = shots.filter((s) => Math.abs(Math.atan2(s.vel.y, s.vel.x)) < 0.3);
       expect(nearAim.length).toBe(0);
     }
-    const player = new Player(100, 100, "Fire");
+    const player = new Player(100, 100);
     const bolts = callStrikes(boss, player, { count: 3, delay: 40, active: 12, size: 32 }, {});
     expect(bolts.length).toBe(3);
     expect(bolts.every((b) => b.isStrike)).toBe(true);

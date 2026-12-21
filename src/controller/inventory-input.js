@@ -1,6 +1,7 @@
-// Inventory slot layout and drag interactions. Rendering stays in inventory-view.js.
+// Inventory slot layout and drag interactions. Rendering stays in inventory-view.js. The screen
+// shows one party member's gear at a time (member), beside the bag the whole party shares.
 
-const INVENTORY_PANEL = Object.freeze({ x: 140, y: 50, w: 1000, h: 620 });
+const INVENTORY_PANEL = MENU_PANEL; // the inventory is a tab of the game menu (ui-manager.js)
 const INVENTORY_SLOT_SIZE = 76;
 const INVENTORY_SLOT_GAP = 16;
 const INVENTORY_BAG_COLUMNS = 4;
@@ -8,14 +9,14 @@ const INVENTORY_BAG_ROWS = 4;
 const INVENTORY_DRAG_THRESHOLD = 5;
 const INVENTORY_CONTEXT_WIDTH = 210;
 const INVENTORY_CONTEXT_ROW_HEIGHT = 34;
-const INVENTORY_HUD_BUTTON = Object.freeze({ x: 1040, y: 650, w: 220, h: 50 });
-const PLAYER_EQUIPMENT_LABELS = Object.freeze({
-  melee: "Melee",
-  projectile: "Projectile",
-  head: "Head",
-  body: "Body",
-  legs: "Legs"
+const GEAR_SLOT_LABELS = Object.freeze({
+  weapon: "Weapon",
+  trowel: "Trowel",
+  brush: "Brush",
+  lantern: "Lantern",
+  skull: "Skull"
 });
+const INVENTORY_MEMBER_TAB = Object.freeze({ x: 210, y: 204, w: 112, h: 34, gap: 8 });
 
 function inventoryPointInRect(x, y, rectangle) {
   return x >= rectangle.x
@@ -24,19 +25,19 @@ function inventoryPointInRect(x, y, rectangle) {
     && y <= rectangle.y + rectangle.h;
 }
 
-function inventoryUiLayout(inventory) {
+function inventoryUiLayout(inventory, member) {
   const equipmentPositions = {
-    melee: { x: 210, y: 245 },
-    projectile: { x: 330, y: 245 },
-    head: { x: 210, y: 385 },
-    body: { x: 330, y: 385 },
-    legs: { x: 450, y: 385 }
+    weapon: { x: 210, y: 270 },
+    trowel: { x: 210, y: 382 },
+    brush: { x: 302, y: 382 },
+    lantern: { x: 394, y: 382 },
+    skull: { x: 486, y: 382 }
   };
-  const equipmentSlots = Object.keys(PLAYER_EQUIPMENT_TYPES).map((equipmentName) => ({
+  const equipmentSlots = GEAR_SLOTS.map((equipmentName) => ({
     kind: "equipment",
     equipmentName,
-    label: PLAYER_EQUIPMENT_LABELS[equipmentName],
-    item: inventory.getEquipped(equipmentName),
+    label: GEAR_SLOT_LABELS[equipmentName],
+    item: member.gear[equipmentName],
     quantity: 1,
     ...equipmentPositions[equipmentName],
     w: INVENTORY_SLOT_SIZE,
@@ -46,7 +47,7 @@ function inventoryUiLayout(inventory) {
   const contents = inventory.contents();
   const bagSlots = [];
   const bagX = 650;
-  const bagY = 245;
+  const bagY = 270;
   const slotStep = INVENTORY_SLOT_SIZE + INVENTORY_SLOT_GAP;
   const slotCount = INVENTORY_BAG_COLUMNS * INVENTORY_BAG_ROWS;
   for (let index = 0; index < slotCount; index++) {
@@ -66,14 +67,26 @@ function inventoryUiLayout(inventory) {
   return { equipmentSlots, bagSlots };
 }
 
-function inventorySlotAt(inventory, x, y) {
-  const layout = inventoryUiLayout(inventory);
+// The tabs that pick whose gear shows, one per party member.
+function inventoryMemberTabs(party) {
+  const { x, y, w, h, gap } = INVENTORY_MEMBER_TAB;
+  return party.members.map((member, index) => ({ member, index, x: x + index * (w + gap), y, w, h }));
+}
+
+// The index of the member whose tab is at (x, y), or -1.
+function inventoryMemberTabAt(party, x, y) {
+  const tab = inventoryMemberTabs(party).find((one) => inventoryPointInRect(x, y, one));
+  return tab === undefined ? -1 : tab.index;
+}
+
+function inventorySlotAt(inventory, member, x, y) {
+  const layout = inventoryUiLayout(inventory, member);
   return [...layout.equipmentSlots, ...layout.bagSlots]
     .find((slot) => inventoryPointInRect(x, y, slot)) || null;
 }
 
-function beginInventoryDrag(inventory, x, y) {
-  const slot = inventorySlotAt(inventory, x, y);
+function beginInventoryDrag(inventory, member, x, y) {
+  const slot = inventorySlotAt(inventory, member, x, y);
   if (slot === null || slot.item === null) {
     return null;
   }
@@ -94,36 +107,31 @@ function inventoryDragMoved(drag, x, y) {
   return Math.hypot(x - drag.startX, y - drag.startY) >= INVENTORY_DRAG_THRESHOLD;
 }
 
-function finishInventoryDrag(inventory, drag, x, y) {
+function finishInventoryDrag(inventory, member, drag, x, y) {
   if (drag === null) {
     return false;
   }
-  const target = inventorySlotAt(inventory, x, y);
+  const target = inventorySlotAt(inventory, member, x, y);
   if (target === null) {
     return false;
   }
 
   if (drag.sourceKind === "bag" && target.kind === "equipment") {
-    const acceptedType = PLAYER_EQUIPMENT_TYPES[target.equipmentName];
-    if (!(drag.item instanceof acceptedType)) {
+    if (!member.canEquip(drag.item) || member.slotFor(drag.item) !== target.equipmentName) {
       return false;
     }
-    try {
-      inventory.equip(drag.item);
-      return true;
-    } catch (error) {
-      return false;
-    }
+    inventory.equip(drag.item, member);
+    return true;
   }
 
   if (drag.sourceKind === "equipment" && target.kind === "bag") {
-    return inventory.unequip(drag.equipmentName) !== null;
+    return inventory.unequip(drag.equipmentName, member) !== null;
   }
   return false;
 }
 
-function inventorySelectionAt(inventory, x, y) {
-  const slot = inventorySlotAt(inventory, x, y);
+function inventorySelectionAt(inventory, member, x, y) {
+  const slot = inventorySlotAt(inventory, member, x, y);
   if (slot === null || slot.item === null) {
     return null;
   }
@@ -139,38 +147,48 @@ function inventorySelectionAt(inventory, x, y) {
   });
 }
 
-function equipmentNameForItem(item) {
-  for (const [equipmentName, acceptedType] of Object.entries(PLAYER_EQUIPMENT_TYPES)) {
-    if (item instanceof acceptedType) {
-      return equipmentName;
-    }
-  }
-  return null;
+// Why a member cannot equip a weapon, naming who can.
+function weaponUsersLabel(player, item) {
+  const names = player.party.owned().filter((m) => m.canEquip(item)).map((m) => m.name);
+  return "Equip (" + names.join("/") + " only)";
 }
 
-function inventoryContextActions(inventory, player, selection) {
+function inventoryContextActions(inventory, player, selection, member = player.party.active()) {
   if (selection === null) {
     return Object.freeze([]);
   }
   const item = selection.item;
   const actions = [];
-  if (item instanceof Weapon || item instanceof Armor) {
+  if (item instanceof Weapon || item instanceof ArtifactItem) {
     if (selection.sourceKind === "equipment") {
-      actions.push({ id: "unequip", label: "Unequip", enabled: inventory.canAdd(item) });
-    } else if (equipmentNameForItem(item) !== null) {
+      if (item instanceof ArtifactItem) {
+        actions.push({ id: "unequip", label: "Unequip", enabled: inventory.canAdd(item) });
+      }
+    } else {
+      const fits = member.canEquip(item);
       actions.push({
         id: "equip",
-        label: "Equip",
-        enabled: inventory.quantityOf(item) > 0
+        label: fits ? "Equip" : weaponUsersLabel(player, item),
+        enabled: fits && inventory.quantityOf(item) > 0
+      });
+    }
+    if (item instanceof ArtifactItem) {
+      const cost = getArtifactLevelCost(item.artifact);
+      actions.push({
+        id: "level",
+        label: cost === null ? "Max level" : "Level up (" + cost + " gold)",
+        enabled: cost !== null && inventory.gold >= cost
       });
     }
     actions.push({
       id: "view",
-      label: item instanceof Weapon ? "View attack data" : "View armor info",
+      label: item instanceof Weapon ? "View attack data" : "View relic stats",
       enabled: true
     });
   } else if (item instanceof Consumable) {
-    actions.push({ id: "consume", label: "Consume", enabled: item.canUse(player) });
+    const wait = Math.ceil((player.potionCooldown || 0) / 60);
+    actions.push({ id: "consume", label: wait > 0 ? "Consume (" + wait + "s)" : "Consume",
+      enabled: wait === 0 && item.canUse(player) });
     actions.push({ id: "view", label: "View description", enabled: true });
   } else {
     actions.push({ id: "view", label: "View item info", enabled: true });
@@ -178,23 +196,51 @@ function inventoryContextActions(inventory, player, selection) {
   return Object.freeze(actions.map((action) => Object.freeze(action)));
 }
 
-// The lines that describe an item. Give the player to show a weapon's damage as they would deal it.
-function inventoryItemInformation(item, player = null) {
+// "ATK +1" or "DEF% +12".
+function artifactStatText(stat, value) {
+  return ARTIFACT_STAT_LABELS[stat] + " +" + formatStat(value);
+}
+
+// The index of the slot at (x, y), counting as the keyboard cursor does, or -1.
+function inventorySlotIndexAt(inventory, member, x, y) {
+  const layout = inventoryUiLayout(inventory, member);
+  return [...layout.equipmentSlots, ...layout.bagSlots]
+    .findIndex((slot) => inventoryPointInRect(x, y, slot));
+}
+
+// The lines of the tooltip over an item: its description, and for a relic what the set gives.
+function inventoryTooltipLines(item, player, member) {
+  const lines = [...inventoryItemInformation(item, player, member)];
+  if (item instanceof ArtifactItem) {
+    lines.push("2: ATK +" + SET_TWO_ATK_PERCENT + "%   4: Ancestral Echo");
+  }
+  return lines;
+}
+
+// The lines that describe an item. Give the player to show a weapon's damage as they would deal it,
+// and the member to show it for that one.
+function inventoryItemInformation(item, player = null, member = null) {
   const lines = [item.name];
   if (item instanceof Weapon) {
-    lines.push(...weaponDamageLines(item, player));
-    lines.push(`Element: ${item.elementalType || "None"}`);
+    lines.push(...weaponDamageLines(item, player, member));
+    if (item instanceof MeleeWeapon) {
+      lines.push("Physical damage");
+    } else {
+      lines.push("Shots carry the user's element");
+    }
     lines.push(`Attack: ${item.attackType}`);
-  } else if (item instanceof Armor) {
-    lines.push(`Defense: ${item.defense}`);
-    for (const [statName, amount] of Object.entries(item.statBonuses)) {
-      const label = statName.charAt(0).toUpperCase() + statName.slice(1);
-      lines.push(`${label}: ${amount > 0 ? "+" : ""}${amount}`);
+  } else if (item instanceof ArtifactItem) {
+    const artifact = item.artifact;
+    lines.push("Level +" + artifact.level + " of " + ARTIFACT_MAX_LEVEL);
+    lines.push("Main: " + artifactStatText(artifact.main, getMainStatValue(artifact)));
+    for (const sub of artifact.subs) {
+      lines.push("  " + artifactStatText(sub.stat, sub.value));
     }
-    const equipmentName = equipmentNameForItem(item);
-    if (equipmentName !== null) {
-      lines.push(`Slot: ${PLAYER_EQUIPMENT_LABELS[equipmentName]}`);
+    if (member !== null) {
+      lines.push(member.name + " wears " + getSetBonus(member.loadout).pieces + "/4 of the set");
     }
+    const cost = getArtifactLevelCost(artifact);
+    lines.push(cost === null ? "Max level" : "Next level: " + cost + " gold (U)");
   } else if (item instanceof Consumable) {
     if (item.description !== "") {
       lines.push(item.description);
@@ -213,8 +259,9 @@ function inventoryItemInformation(item, player = null) {
   return Object.freeze(lines);
 }
 
-function performInventoryContextAction(inventory, player, selection, actionId) {
-  const action = inventoryContextActions(inventory, player, selection)
+function performInventoryContextAction(inventory, player, selection, actionId,
+  member = player.party.active()) {
+  const action = inventoryContextActions(inventory, player, selection, member)
     .find((candidate) => candidate.id === actionId);
   if (action === undefined || !action.enabled) {
     return Object.freeze({ success: false, infoLines: Object.freeze([]) });
@@ -222,16 +269,25 @@ function performInventoryContextAction(inventory, player, selection, actionId) {
   if (actionId === "view") {
     return Object.freeze({
       success: true,
-      infoLines: inventoryItemInformation(selection.item, player)
+      infoLines: inventoryItemInformation(selection.item, player, member)
     });
   }
   try {
+    if (actionId === "level") {
+      // the box shows what the level gave
+      const levelled = inventory.levelArtifact(selection.item, member);
+      return Object.freeze({
+        success: levelled !== null,
+        infoLines: levelled === null ? Object.freeze([])
+          : inventoryItemInformation(levelled, player, member)
+      });
+    }
     if (actionId === "equip") {
-      inventory.equip(selection.item);
+      inventory.equip(selection.item, member);
       return Object.freeze({ success: true, infoLines: Object.freeze([]) });
     }
     if (actionId === "unequip") {
-      const item = inventory.unequip(selection.equipmentName);
+      const item = inventory.unequip(selection.equipmentName, member);
       return Object.freeze({ success: item !== null, infoLines: Object.freeze([]) });
     }
     if (actionId === "consume") {
@@ -246,8 +302,8 @@ function performInventoryContextAction(inventory, player, selection, actionId) {
   return Object.freeze({ success: false, infoLines: Object.freeze([]) });
 }
 
-function inventoryContextMenuLayout(inventory, player, selection) {
-  const actions = inventoryContextActions(inventory, player, selection);
+function inventoryContextMenuLayout(inventory, player, selection, member) {
+  const actions = inventoryContextActions(inventory, player, selection, member);
   if (selection === null || actions.length === 0) {
     return null;
   }
@@ -273,8 +329,8 @@ function inventoryContextMenuLayout(inventory, player, selection) {
   };
 }
 
-function inventoryContextActionAt(inventory, player, selection, x, y) {
-  const menu = inventoryContextMenuLayout(inventory, player, selection);
+function inventoryContextActionAt(inventory, player, selection, x, y, member) {
+  const menu = inventoryContextMenuLayout(inventory, player, selection, member);
   if (menu === null) {
     return null;
   }
@@ -282,8 +338,9 @@ function inventoryContextActionAt(inventory, player, selection, x, y) {
 }
 
 // A key while the inventory is open: movement keys or arrows move the cursor, Enter uses the item,
-// X drops it and Escape closes. Returns { type: "move", dx, dy }, { type: "use" | "drop" |
-// "close" }, or null.
+// X drops it, U levels a relic up, 1 to 3 show that member and Tab or Escape closes. Returns
+// { type: "move", dx, dy }, { type: "member", index }, { type: "use" | "drop" | "level" | "close" },
+// or null.
 function getInventoryKeyAction(keyCode, bindings) {
   const action = bindings.getAction(keyCode);
   if (keyCode === 38 || action === "moveUp") {
@@ -304,22 +361,28 @@ function getInventoryKeyAction(keyCode, bindings) {
   if (keyCode === 88) {
     return { type: "drop" };
   }
-  if (action === "pause") {
+  if (keyCode === 85) {
+    return { type: "level" };
+  }
+  if (MEMBER_ACTIONS.includes(action)) {
+    return { type: "member", index: MEMBER_ACTIONS.indexOf(action) };
+  }
+  if (action === "pause" || action === "menu") {
     return { type: "close" };
   }
   return null;
 }
 
 // The slot under the keyboard cursor. The cursor counts the equipment slots first, then the bag.
-function inventoryCursorSlot(inventory, cursor) {
-  const layout = inventoryUiLayout(inventory);
+function inventoryCursorSlot(inventory, member, cursor) {
+  const layout = inventoryUiLayout(inventory, member);
   return [...layout.equipmentSlots, ...layout.bagSlots][cursor];
 }
 
 // The cursor after one step in the direction (dx, dy): the nearest slot that way, favouring the
 // ones in line with it. At an edge it stays where it is.
-function moveInventoryCursor(inventory, cursor, dx, dy) {
-  const layout = inventoryUiLayout(inventory);
+function moveInventoryCursor(inventory, member, cursor, dx, dy) {
+  const layout = inventoryUiLayout(inventory, member);
   const slots = [...layout.equipmentSlots, ...layout.bagSlots];
   const from = slots[cursor];
   let best = cursor;
@@ -335,26 +398,28 @@ function moveInventoryCursor(inventory, cursor, dx, dy) {
   return best;
 }
 
-// Enter on a slot: equips or consumes a bag item, unequips an equipped one. Returns whether it did.
-function useInventorySlot(inventory, player, slot) {
-  const selection = inventorySelectionAt(inventory, slot.x, slot.y);
-  const action = inventoryContextActions(inventory, player, selection)
+// Enter on a slot: equips or consumes a bag item, unequips a worn one. Returns whether it did.
+function useInventorySlot(inventory, player, slot, member = player.party.active()) {
+  const selection = inventorySelectionAt(inventory, member, slot.x, slot.y);
+  const action = inventoryContextActions(inventory, player, selection, member)
     .find((candidate) => candidate.id !== "view");
   if (action === undefined) {
     return false;
   }
-  return performInventoryContextAction(inventory, player, selection, action.id).success;
+  return performInventoryContextAction(inventory, player, selection, action.id, member).success;
 }
 
 // Takes the slot's whole stack out of the inventory and puts it on the floor at the player's
 // feet. Returns the new ItemDrop, or null for an empty slot.
-function dropInventorySlot(inventory, player, room, slot) {
+function dropInventorySlot(inventory, player, room, slot, member = player.party.active()) {
   const { item, quantity } = slot;
   if (item === null) {
     return null;
   }
   if (slot.kind === "equipment") {
-    inventory.removeEquipped(slot.equipmentName);
+    if (member.unequip(slot.equipmentName) === null) {
+      return null; // a weapon stays in hand
+    }
   } else {
     inventory.remove(item, quantity);
   }
@@ -365,17 +430,10 @@ function dropInventorySlot(inventory, player, room, slot) {
     quantity
   );
   drop.heldBack = true; // or it would be picked straight back up
+  drop.discarded = true; // a save does not take thrown away gear back (see Run.unclaimedLoot)
   if (item.rarity !== undefined) {
-    drop.collectible = false; // generated weapons are picked up by choice (see compare.js)
+    drop.collectible = false; // generated weapons and relics are picked up by choice (see compare.js)
   }
   room.items.push(drop);
   return drop;
-}
-
-function inventoryHudButtonAt(x, y) {
-  return inventoryPointInRect(x, y, INVENTORY_HUD_BUTTON);
-}
-
-function toggleInventoryFromControl(game) {
-  return game.toggleInventory();
 }

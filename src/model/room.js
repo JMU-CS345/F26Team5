@@ -59,6 +59,14 @@ class Room {
     // Room entry behavior will be implemented later.
   }
 
+  // True once nothing is left to fight here, which is when the doors may open.
+  isBeaten() {
+    return this.enemies.every((enemy) => enemy.isDead());
+  }
+
+  // Called once a frame while the party stands. Rooms fought in waves send the next one in here.
+  updateWaves() {}
+
   // Holds every enemy in the room still and harmless for a moment. Call it each time the player
   // walks in, so enemies next to a door do not hit the player the instant they arrive.
   startEnemyDelay(frames) {
@@ -188,10 +196,8 @@ class Room {
   }
 
   // True when the pixel is on a solid tile (wall, closed door, interior wall). Pits are not solid.
-  // With passDrillable, a tile that can be drilled through (an interior wall) does not count.
-  isWallAt(px, py, passDrillable = false) {
-    const properties = TILE_PROPERTIES[this.tileAtPixel(px, py)];
-    return properties.solid && !(passDrillable && properties.drillable);
+  isWallAt(px, py) {
+    return TILE_PROPERTIES[this.tileAtPixel(px, py)].solid;
   }
 
   // True when the pixel is over a pit.
@@ -281,13 +287,35 @@ class Room {
   // returns a boolean value of whether or not it can collide based on
   // the 4 statements
   
-  collidesWithWall(b, passDrillable = false) {
+  collidesWithWall(b) {
     return (
-      this.isWallAt(b.x, b.y, passDrillable) ||
-      this.isWallAt(b.x + b.w - 1, b.y, passDrillable) ||
-      this.isWallAt(b.x, b.y + b.h - 1, passDrillable) ||
-      this.isWallAt(b.x + b.w - 1, b.y + b.h - 1, passDrillable)
+      this.isWallAt(b.x, b.y) ||
+      this.isWallAt(b.x + b.w - 1, b.y) ||
+      this.isWallAt(b.x, b.y + b.h - 1) ||
+      this.isWallAt(b.x + b.w - 1, b.y + b.h - 1)
     );
   }
 
+}
+
+// The nearest spot to this entity where its box is clear of walls and pits, found by looking in a
+// ring around it that grows a little at a time, up to ten tiles out. Returns a p5.Vector, or null
+// when there is none. Leaves the entity where it was.
+function findOpenSpot(room, entity) {
+  const start = entity.pos.copy();
+  const reach = room.tileSize * 10;
+  for (let radius = 2; radius <= reach; radius += 2) {
+    for (let i = 0; i < 16; i++) {
+      const angle = (i / 16) * Math.PI * 2;
+      entity.pos.set(start.x + Math.cos(angle) * radius, start.y + Math.sin(angle) * radius);
+      const bounds = entity.getBounds();
+      if (!room.collidesWithWall(bounds) && room.pitTilesUnder(bounds).length === 0) {
+        const spot = entity.pos.copy();
+        entity.pos.set(start.x, start.y);
+        return spot;
+      }
+    }
+  }
+  entity.pos.set(start.x, start.y);
+  return null;
 }

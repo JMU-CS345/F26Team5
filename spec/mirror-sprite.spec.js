@@ -22,7 +22,7 @@ describe("Mirror Sprite", () => {
     const boss = createEnemy("MirrorSprite", 304, 84);
     boss.attackTimer = 0;
     room.enemies.push(boss);
-    const player = new Player(322, 242, "Fire");
+    const player = new Player(322, 242);
     return { room, boss, player };
   }
 
@@ -256,7 +256,9 @@ describe("Mirror Sprite", () => {
   describe("sending an orb back in a run", () => {
     function bossRun() {
       const { dungeon, room } = findMirrorDungeon(5);
-      const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+      const run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
+      useMember(run.player, "frost");
+      loneMember(run.player);
       run.enterRoom(room);
       run.placePlayer(room.getPlayerSpawn());
       const boss = room.enemies[0];
@@ -545,7 +547,9 @@ describe("Mirror Sprite", () => {
   describe("whole fights run by bots", () => {
     function start(seed = 7) {
       const { dungeon, room } = findMirrorDungeon(seed);
-      const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+      const run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
+      useMember(run.player, "frost");
+      loneMember(run.player); // one life, as a fight is judged
       run.enterRoom(room);
       run.placePlayer(room.getPlayerSpawn());
       return { run, room, boss: room.enemies[0] };
@@ -691,6 +695,7 @@ describe("Mirror Sprite", () => {
 
     it("a bot that only shoots the sprite itself never wins, and the room stays shut", () => {
       const { run, room, boss } = start();
+      useMember(run.player, "pyra").health = run.player.maxHealth; // shooting takes a staff
       const bot = (r, frame) => {
         const me = r.player.getCenter();
         const it = boss.getCenter();

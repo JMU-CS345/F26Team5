@@ -202,41 +202,6 @@ function drawPlayerWithWeapon(player) {
   pop();
 }
 
-// The two weapons the player holds, bottom left. The one that is out has a bright frame and the
-// other is dimmed. Q swaps them.
-const WEAPON_HUD = Object.freeze({ x: 20, y: 620, size: 56, gap: 12 });
-
-function drawWeaponHud(player) {
-  const { x, y, size, gap } = WEAPON_HUD;
-  const slots = getWeaponHudSlots(player);
-  push();
-  for (let i = 0; i < slots.length; i++) {
-    const sx = x + i * (size + gap);
-    const { item, active } = slots[i];
-    noStroke();
-    fill(0, 0, 0, 170);
-    rect(sx, y, size, size);
-    if (item !== null) {
-      if (!active) {
-        tint(255, 110);
-      }
-      drawItemSprite(item, sx + 6, y + 6, size - 12);
-      noTint();
-    }
-    noFill();
-    stroke(active ? 255 : 110);
-    strokeWeight(active ? 3 : 1);
-    rect(sx, y, size, size);
-  }
-  noStroke();
-  fill(255);
-  textSize(18);
-  textAlign(LEFT, CENTER);
-  const out = player.getActiveWeapon();
-  text("[Q] " + (out === null ? "No weapon" : out.name), x, y + size + 16);
-  pop();
-}
-
 // A small bar under the player that fills as a shot (or the sword's spin) charges, in the weapon's
 // colour. It flashes
 // white at full charge. Nothing is drawn when not charging.
@@ -252,7 +217,9 @@ function drawChargeBar(player) {
     return; // taken away in the inventory, and the player has not moved since
   }
   const ratio = player.getChargeRatio();
-  const [r, g, b] = ELEMENT_COLORS[weapon.element] || SWORD_CHARGE_COLOR;
+  // a staff charges in its holder's element; the sword is Physical
+  const [r, g, b] = getElementColor(weapon instanceof ProjectileWeapon ? player.element : null)
+    || SWORD_CHARGE_COLOR;
   const { width, height, gap } = CHARGE_BAR;
   const x = player.pos.x + player.length / 2 - width / 2;
   const y = player.pos.y + player.width + gap;

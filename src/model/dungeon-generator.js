@@ -258,7 +258,10 @@ function generateDungeon(options = {}) {
     if (roomCount >= 2) {
       const dist = doorDistances(placed, 0, (p) => p.links);
       const farthestFirst = placed.slice().sort((x, y) => dist[y.id] - dist[x.id]);
-      if (!farthestFirst.some((a) => attach(a, poolFor("boss"), "boss"))) {
+      // Pick the boss room first and then look for a spot for it, so a big boss room that rarely fits is
+      // still chosen as often as the others. Only when it fits nowhere does the next one get a turn.
+      const bossRooms = shuffled(poolFor("boss"), rng);
+      if (!bossRooms.some((t) => farthestFirst.some((a) => attach(a, [t], "boss")))) {
         return null;
       }
     }

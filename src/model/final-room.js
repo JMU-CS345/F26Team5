@@ -73,6 +73,14 @@ class FinalRoom extends Room {
     };
   }
 
+  // Clears away a finished or abandoned fight, so onEnter puts a fresh boss in.
+  reset() {
+    this.enemies = [];
+    this.items = [];
+    this.bossDefeated = false;
+    this.cleared = false;
+  }
+
   // Puts the boss in, once.
   onEnter() {
     if (this.enemies.length > 0) {

@@ -49,7 +49,7 @@ describe("xpForEnemy", function () {
 describe("Player experience", function () {
   let player;
   beforeEach(function () {
-    player = new Player(0, 0, "Fire");
+    player = new Player(0, 0);
   });
 
   it("starts at 0", function () {
@@ -75,7 +75,7 @@ describe("Player experience", function () {
 
   it("is not shared between players", function () {
     player.gainXp(7);
-    expect(new Player(0, 0, "Fire").xp).toBe(0);
+    expect(new Player(0, 0).xp).toBe(0);
   });
 
   it("is not lost by taking damage or by jumping", function () {
@@ -93,7 +93,7 @@ describe("Run and experience", function () {
 
   beforeEach(function () {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
   });
 
   function killInRoom(...typeNames) {
@@ -144,7 +144,7 @@ describe("Run and experience", function () {
 
 describe("the XP counter", function () {
   it("reads XP and the amount", function () {
-    const player = new Player(0, 0, "Fire");
+    const player = new Player(0, 0);
     player.gainXp(42);
     expect(xpHudText(player)).toBe("XP: 42");
   });

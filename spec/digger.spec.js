@@ -59,7 +59,7 @@ describe("Digger", () => {
   });
 
   it("hurts the player once and breaks", () => {
-    const player = new Player(100, 100, "Fire");
+    const player = new Player(100, 100);
     const shot = new BoulderProjectile(player.getCenter().x, player.getCenter().y, new p5.Vector(1, 0), 1, 1.6);
     const before = player.health;
     expect(projectileHitsPlayer(shot, player)).toBe(true);
@@ -68,7 +68,7 @@ describe("Digger", () => {
   });
 
   it("can be jumped over once the player is high enough", () => {
-    const player = new Player(100, 100, "Fire");
+    const player = new Player(100, 100);
     player.z = BOULDER_SIZE + 1;
     const shot = new BoulderProjectile(player.getCenter().x, player.getCenter().y, new p5.Vector(1, 0), 1, 1.6);
     expect(projectileHitsPlayer(shot, player)).toBe(false);
@@ -77,7 +77,7 @@ describe("Digger", () => {
   it("shows a poof when a boulder breaks in a run", () => {
     const overworlds = createOverworlds(320, 160);
     const factory = () => generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(null, "Fire", PLAYER_MODEL_NAMES[1], makeAppearance(), overworlds, factory, null, null, 0);
+    const run = new Run(null, PLAYER_MODEL_NAMES[1], makeAppearance(), overworlds, factory, null, null, 0);
     run.room.enemies = [];
     const shot = new BoulderProjectile(run.player.getCenter().x, run.player.getCenter().y, new p5.Vector(-1, 0), 1, 3);
     run.enemyProjectiles.push(shot);

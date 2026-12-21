@@ -184,21 +184,29 @@ function startEditorTest(template, loadout = null) {
     freeEditorTestPicture(editorTest.room);
   }
   const room = buildEditorTestRoom(template, ROOM_X, ROOM_Y);
-  const mageClass = loadout && EDITOR_TEST_CLASSES.includes(loadout.mageClass) ? loadout.mageClass : "Fire";
   const testRun = new Run(
     { start: room, rooms: [room], entryPoint: () => room.getPlayerSpawn(), name: "Play Test" },
-    mageClass, game.selectedModel || PLAYER_MODEL_NAMES[0], game.appearance || makeAppearance(),
-    null, null, null, new Profile(), 0
+    game.selectedModel || PLAYER_MODEL_NAMES[0], game.appearance || makeAppearance(),
+    null, null, null, new Profile()
   );
-  if (loadout && Object.hasOwn(WEAPON_DEFS, loadout.weapon)) {
-    const weapon = createWeapon(loadout.weapon);
-    testRun.player.inventory.replaceEquipped(weapon);
-    testRun.player.activeSlot = weapon instanceof MeleeWeapon ? "melee" : "projectile";
-  }
-  if (loadout && loadout.allSkills) {
-    for (const skillId of SKILL_IDS) {
-      learnSkill(testRun.player.profile, skillId);
+  const party = testRun.player.party;
+  // Brings a character out, taking the last team slot first if they were on the bench.
+  const bringOut = (member) => {
+    if (!party.members.includes(member)) {
+      party.replace(party.members.length - 1, member.id);
     }
+    party.activeIndex = party.members.indexOf(member);
+  };
+  if (loadout && party.member(loadout.character)) {
+    bringOut(party.member(loadout.character));
+  }
+  if (loadout && Object.hasOwn(WEAPON_DEFS, loadout.weapon)) {
+    // The weapon goes to the chosen character, or to one who can use it, who then steps out.
+    const weapon = createWeapon(loadout.weapon);
+    const wielder = party.wielderFor(weapon);
+    wielder.equip(weapon);
+    bringOut(wielder);
+    testRun.player.resetAttack();
   }
   if (template.role === "chest") {
     testRun.player.inventory.add(createKey("red")); // so the chest can be opened
@@ -229,10 +237,13 @@ function endEditorTest() {
   clearDyingEnemies();
 }
 
-// The keys of Play Test: Esc goes back to the editor, Enter tries again after dying, and the weapon,
-// skill and jump keys work as in the game.
+// The keys of Play Test: Esc goes back to the editor, Enter tries again after dying, and the swap,
+// jump and dodge keys work as in the game.
 function editorTestKey(key, keyCode) {
   const testRun = editorTest.run;
+  if (keyCode === 9) {
+    return true; // the browser would move the focus off the game
+  }
   if (keyCode === ESCAPE) {
     endEditorTest();
     return true;
@@ -245,14 +256,12 @@ function editorTestKey(key, keyCode) {
     return false;
   }
   const action = bindings.getAction(keyCode);
-  if (isWeaponSwitchKey(key, bindings)) {
-    testRun.player.switchWeapon();
-  } else if (action === "skill") {
-    testRun.player.useSkill(testRun.room);
-  } else if (action === "switchSkill") {
-    testRun.player.switchSkill();
+  if (MEMBER_ACTIONS.includes(action)) {
+    testRun.player.swapCharacter(MEMBER_ACTIONS.indexOf(action));
   } else if (action === "jump") {
     testRun.player.jump();
+  } else if (action === "dodge") {
+    testRun.player.dodge(getMoveDirection(keyIsDown, bindings));
   } else {
     return false;
   }
@@ -271,6 +280,8 @@ function updateEditorTest() {
         fire: getFireDirection(keyIsDown, bindings, facing),
         melee: isAnyKeyDown(keyIsDown, bindings.keys.melee),
         strafe: isAnyKeyDown(keyIsDown, bindings.keys.strafe),
+        skill: isAnyKeyDown(keyIsDown, bindings.keys.elementalSkill),
+        burst: isAnyKeyDown(keyIsDown, bindings.keys.elementalBurst),
         frozen: false,
         halted: false
       }));
@@ -300,10 +311,10 @@ function drawEditorTestOverlay(testRun) {
   noStroke();
   textAlign(CENTER, CENTER);
   fill(...PALETTE.black, 170);
-  rect(width / 2 - 250, height - 36, 500, 28, 4); // at the bottom, clear of the HUD
+  rect(width / 2 - 250, HUD.strip.y - 36, 500, 28, 4); // just over the strip
   fill(PALETTE.hint);
   textSize(16);
-  text("PLAY TEST   Esc: back to the editor", width / 2, height - 22);
+  text("PLAY TEST   Esc: back to the editor", width / 2, HUD.strip.y - 22);
   if (testRun.player.showDeathScreen()) {
     fill(...PALETTE.black, 170);
     rect(0, height / 2 - 60, width, 120);

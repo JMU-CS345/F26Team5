@@ -11,19 +11,10 @@ function makeChoiceDrop(x, y, item) {
 
 // The weapon drop the player is standing on, or null.
 function findChoiceDrop(player, room) {
-  const drop = room.items.find((d) => (d.item instanceof Weapon || d.item instanceof Armor) && d.collectible === false
+  const drop = room.items.find((d) => (d.item instanceof Weapon || d.item instanceof ArtifactItem)
+    && d.collectible === false
     && rectsOverlap(player.getBounds(), d.getBounds()));
   return drop || null;
-}
-
-function equipSlotName(item) {
-  if (item instanceof Armor) {
-    return equipmentNameForItem(item); // head, body or legs
-  }
-  if (item instanceof MeleeWeapon) {
-    return "melee";
-  }
-  return "projectile";
 }
 
 // A number as the player reads it: one decimal at most, so 4.4799999999999995 is 4.5 and 4 stays 4.
@@ -34,12 +25,15 @@ function formatStat(value) {
   return String(Math.round(value * 10) / 10);
 }
 
-// What one hit of the weapon does in this player's hands: its damage with the player's stats and class
-// bonus for its element (see Player.getDamage), before a charge or a spin. Without a player that can
-// work it out, the weapon's own (base) damage.
-function weaponDamageFor(player, weapon) {
-  if (player !== null && player !== undefined && typeof player.getDamage === "function") {
-    return player.getDamage(weapon.damage, weapon.element);
+// What one hit of the weapon does in the hands of the party member who would hold it (see
+// Player.getWeaponDamage), before a charge or a spin. Without a player that can work it out, the
+// weapon's own (base) damage.
+function weaponDamageFor(player, weapon, member = null) {
+  if (player !== null && player !== undefined && typeof player.getWeaponDamage === "function") {
+    const wielder = member !== null && member.canEquip(weapon)
+      ? member
+      : player.party.wielderFor(weapon);
+    return player.getWeaponDamage(weapon, wielder);
   }
   return weapon.damage;
 }
@@ -66,14 +60,14 @@ function weaponDamagePerSecond(weapon, damage) {
 
 // The weapon's damage lines for an info box: what it does for this player, with the base in
 // brackets when the player's stats change it, and the damage a second.
-function weaponDamageLines(weapon, player = null) {
+function weaponDamageLines(weapon, player = null, member = null) {
   const base = formatStat(weapon.damage);
   const lines = [];
-  if (player === null || player === undefined || typeof player.getDamage !== "function") {
+  if (player === null || player === undefined || typeof player.getWeaponDamage !== "function") {
     lines.push("Damage: " + base);
     return lines;
   }
-  const damage = weaponDamageFor(player, weapon);
+  const damage = weaponDamageFor(player, weapon, member);
   const actual = formatStat(damage);
   lines.push("Damage: " + (actual === base ? base : actual + " (base " + base + ")"));
   lines.push("Damage/sec: " + formatStat(weaponDamagePerSecond(weapon, damage)));
@@ -138,15 +132,27 @@ function compareWeapons(candidate, equipped, player = null) {
   });
 }
 
-// Like compareWeapons, for a piece of gear against the one worn in its slot.
-function compareArmor(candidate, equipped) {
-  const list = (piece) => piece === null ? [0, 0, 0, 0, 0] : [piece.defense,
-    ...["resolve", "constitution", "intelligence", "speed"].map((s) => piece.statBonuses[s] || 0)];
-  const old = list(equipped);
-  const labels = ["Defense", "Resolve", "Constitution", "Intelligence", "Speed"];
-  return list(candidate).map((value, i) => (
-    { label: labels[i], value, change: Math.sign(value - old[i]) }
-  ));
+// Like compareWeapons, for an artifact against the one worn in its slot: one row per stat either
+// of them gives.
+function compareArtifacts(candidate, equipped) {
+  const totals = (item) => {
+    const result = {};
+    if (item !== null) {
+      const artifact = item.artifact;
+      result[artifact.main] = getMainStatValue(artifact);
+      for (const sub of artifact.subs) {
+        result[sub.stat] = sub.value;
+      }
+    }
+    return result;
+  };
+  const mine = totals(candidate);
+  const old = totals(equipped);
+  return ARTIFACT_SUBSTATS.filter((stat) => stat in mine || stat in old).map((stat) => ({
+    label: ARTIFACT_STAT_LABELS[stat],
+    value: mine[stat] || 0,
+    change: Math.sign((mine[stat] || 0) - (old[stat] || 0))
+  }));
 }
 
 // Stores a choice drop in the bag without changing equipped gear.

@@ -5,136 +5,89 @@
 describe("Game state", function () {
   let game;
 
-  // A game that has already picked a model, so it is on the class menu.
-  function gameAtClassMenu() {
+  // A game that has already picked a model, so it is in the character creator.
+  function gameAtCreator() {
     const g = newGameAtModel();
     g.selectModel("Tall");
     return g;
   }
 
   beforeEach(function () {
-    game = gameAtClassMenu();
+    game = gameAtCreator();
   });
 
-  it("is on the class menu with no class chosen once a model is picked", function () {
-    expect(game.state).toBe(GAME_STATES.MENU);
-    expect(game.isMenu()).toBe(true);
-    expect(game.selectedClass).toBeNull();
-  });
-
-  it("offers Fire, Ice and Mind as the classes", function () {
-    expect(MAGE_CLASSES).toEqual(["Fire", "Ice", "Mind"]);
-  });
-
-  it("saves the chosen class and moves on to customization", function () {
-    for (const mageClass of MAGE_CLASSES) {
-      const fresh = gameAtClassMenu();
-      expect(fresh.selectClass(mageClass)).toBe(true);
-      expect(fresh.selectedClass).toBe(mageClass);
-      expect(fresh.isCustomizing()).toBe(true);
-    }
+  it("goes from the model screen straight to customization", function () {
+    expect(game.state).toBe(GAME_STATES.CUSTOMIZE);
+    expect(game.isCustomizing()).toBe(true);
   });
 
   it("starts the run once customization is finished", function () {
-    game.selectClass("Fire");
     expect(game.finishCustomization()).toBe(true);
     expect(game.isPlaying()).toBe(true);
   });
 
-  it("ignores a class that does not exist", function () {
-    expect(game.selectClass("Lightning")).toBe(false);
-    expect(game.selectClass(null)).toBe(false);
-    expect(game.isMenu()).toBe(true);
-    expect(game.selectedClass).toBeNull();
-  });
-
-  it("cannot change class once the run has started", function () {
-    game.selectClass("Fire");
-    game.finishCustomization();
-    expect(game.selectClass("Ice")).toBe(false);
-    expect(game.selectedClass).toBe("Fire");
-  });
-
-  it("opens and closes the inventory menu only during a run", function () {
-    expect(game.openInventory()).toBe(false);
-    game.selectClass("Fire");
+  it("opens and closes the game menu only during a run", function () {
+    expect(game.openMenu("inventory")).toBe(false);
     game.finishCustomization();
 
-    expect(game.openInventory()).toBe(true);
-    expect(game.isInventory()).toBe(true);
+    expect(game.openMenu("party", 2)).toBe(true);
+    expect(game.isMenuOpen()).toBe(true);
+    expect(game.ui.isOpen).toBe(true);
+    expect([game.ui.tab, game.ui.member]).toEqual(["party", 2]);
     expect(game.isPlaying()).toBe(false);
-    expect(game.closeInventory()).toBe(true);
+    expect(game.openMenu("map")).toBe(false);
+    expect(game.closeMenu()).toBe(true);
+    expect(game.ui.isOpen).toBe(false);
     expect(game.isPlaying()).toBe(true);
-  });
-
-  it("toggles between playing and the paused inventory state", function () {
-    game.selectClass("Ice");
-    game.finishCustomization();
-    expect(game.toggleInventory()).toBe(true);
-    expect(game.state).toBe(GAME_STATES.INVENTORY);
-    expect(game.toggleInventory()).toBe(true);
-    expect(game.state).toBe(GAME_STATES.PLAYING);
+    expect(game.closeMenu()).toBe(false);
   });
 
   it("moves to dead when the player dies during a run", function () {
-    game.selectClass("Ice");
     game.finishCustomization();
     expect(game.playerDied()).toBe(true);
     expect(game.isDead()).toBe(true);
   });
 
-  it("cannot die from the menu", function () {
+  it("cannot die from the creator", function () {
     expect(game.playerDied()).toBe(false);
-    expect(game.isMenu()).toBe(true);
+    expect(game.isCustomizing()).toBe(true);
   });
 
-  it("goes back to the title screen when a new run starts", function () {
-    game.selectClass("Fire");
+  it("fades for a moment after dying, then carries on with the same model", function () {
     game.finishCustomization();
+    expect(game.updateDefeat()).toBe(false);
     game.playerDied();
-    expect(game.newRun()).toBe(true);
-    expect(game.isTitle()).toBe(true);
-    expect(game.selectedClass).toBeNull();
-  });
-
-  it("restarts with the same class after dying", function () {
-    game.selectClass("Fire");
-    game.finishCustomization();
-    expect(game.restartAfterDeath()).toBe(false);
-    game.playerDied();
-    expect(game.restartAfterDeath()).toBe(true);
-    expect(game.isPlaying()).toBe(true);
-    expect(game.selectedClass).toBe("Fire");
-  });
-
-  it("only starts a new run after dying", function () {
-    expect(game.newRun()).toBe(false);
-    game.selectClass("Mind");
-    game.finishCustomization();
-    expect(game.newRun()).toBe(false);
+    let respawns = 0;
+    for (let frame = 0; frame < DEFEAT_FADE_FRAMES - 1; frame++) {
+      if (game.updateDefeat()) respawns++;
+      expect(game.isDead()).toBe(true);
+    }
+    expect(respawns).toBe(1);
+    game.updateDefeat();
     expect(game.isPlaying()).toBe(true);
   });
 
-  it("lets the player pick a different class on the next run", function () {
-    game.selectClass("Fire");
+  it("is darkest halfway through the fade, when the player respawns", function () {
     game.finishCustomization();
     game.playerDied();
-    game.newRun();
-    game.startNewRun();
-    game.selectModel("Tall");
-    expect(game.selectClass("Mind")).toBe(true);
-    expect(game.selectedClass).toBe("Mind");
-  });
-});
-
-describe("Player class", function () {
-  it("keeps the class it was made with", function () {
-    expect(new Player(50, 50, "Ice").mageClass).toBe("Ice");
+    expect(game.getDefeatDarkness()).toBe(0);
+    while (!game.updateDefeat()) {
+      // on to the respawn frame
+    }
+    expect(game.getDefeatDarkness()).toBe(1);
   });
 
-  it("has no class when none is given", function () {
-    expect(new Player(50, 50).mageClass).toBeNull();
+  it("opens and closes waypoint travel only during play", function () {
+    expect(game.openTravel()).toBe(false);
+    game.finishCustomization();
+    expect(game.closeTravel()).toBe(false);
+    expect(game.openTravel()).toBe(true);
+    expect(game.isTravel()).toBe(true);
+    expect(game.openMenu("system")).toBe(false);
+    expect(game.closeTravel()).toBe(true);
+    expect(game.isPlaying()).toBe(true);
   });
+
 });
 
 
@@ -142,50 +95,46 @@ describe("Player class", function () {
 // Basic smoke specs: the main pieces of a run still work together.
 // They use the model classes only, so no sketch or canvas is needed.
 
-// A run the way the menu starts it: a class, a small room and a player.
-function makeRun(mageClass, modelName = "Tall") {
+// A run the way the menu starts it: a model, a small room and a player.
+function makeRun(modelName = "Tall") {
   const game = newGameAtModel();
   game.selectModel(modelName);
-  game.selectClass(mageClass);
   game.finishCustomization();
   const room = new NormalRoom(0, 0, 160, 160);
-  const player = new Player(80, 80, game.selectedClass, game.selectedModel);
+  const player = new Player(80, 80, game.selectedModel);
   return { game, room, player };
 }
 
 describe("game flow", function () {
-  it("continues a saved game from the title, with its model, class and look", function () {
+  it("continues a saved game from the title, with its model and look", function () {
     const game = new Game();
     const look = setAppearanceColor(makeAppearance(), "pants", "#0a0b0c");
-    const save = { player: { modelName: PLAYER_MODEL_NAMES[1], mageClass: "Mind", appearance: look } };
+    const save = { player: { modelName: PLAYER_MODEL_NAMES[1], appearance: look } };
     expect(game.continueRun(save)).toBe(true);
     expect(game.isPlaying()).toBe(true);
     expect(game.selectedModel).toBe(PLAYER_MODEL_NAMES[1]);
-    expect(game.selectedClass).toBe("Mind");
     expect(game.appearance).toEqual(look);
   });
 
-  it("continues only from the title, and only a save with a real model and class", function () {
-    const good = { player: { modelName: "Tall", mageClass: "Fire", appearance: {} } };
+  it("continues only from the title, and only a save with a real model", function () {
+    const good = { player: { modelName: "Tall", appearance: {} } };
     expect(new Game().continueRun(null)).toBe(false);
     expect(new Game().continueRun({})).toBe(false);
-    expect(new Game().continueRun({ player: { ...good.player, mageClass: "Wind" } })).toBe(false);
     expect(new Game().continueRun({ player: { ...good.player, modelName: "Robot" } })).toBe(false);
     const playing = newGameAtModel();
     expect(playing.continueRun(good)).toBe(false);
     expect(playing.isModelSelect()).toBe(true);
   });
 
-  it("starts a run when a model and a class are picked", function () {
+  it("starts a run when a model and a look are picked", function () {
     const game = newGameAtModel();
     game.selectModel("Tall");
-    game.selectClass("Fire");
     game.finishCustomization();
     expect(game.isPlaying()).toBe(true);
   });
 
   it("lets an enemy hurt the player", function () {
-    const { room, player } = makeRun("Fire");
+    const { room, player } = makeRun();
     const enemy = new Enemy(120, 80);
     for (let frame = 0; frame < 200; frame++) {
       enemy.update(player, room);
@@ -194,17 +143,16 @@ describe("game flow", function () {
     expect(player.health).toBeLessThan(player.maxHealth);
   });
 
-  it("ends the run when the player dies and allows a new one", function () {
-    const { game, player } = makeRun("Mind");
-    player.takeDamage(player.maxHealth);
+  it("shows the party as down when the player dies", function () {
+    const { game, player } = makeRun();
+    loneMember(player).takeDamage(100);
+    expect(player.isDead()).toBe(true);
     game.playerDied();
     expect(game.isDead()).toBe(true);
-    game.newRun();
-    expect(game.isTitle()).toBe(true);
   });
 
   it("lets projectiles kill an enemy", function () {
-    const { room } = makeRun("Fire");
+    const { room } = makeRun();
     const enemy = new Enemy(120, 80);
     for (let shot = 0; shot < 20; shot++) {
       const proj = new Projectile(90, 88, new p5.Vector(1, 0));
@@ -217,7 +165,7 @@ describe("game flow", function () {
   });
 
   it("keeps the player inside the room", function () {
-    const { room, player } = makeRun("Ice");
+    const { room, player } = makeRun();
     for (let frame = 0; frame < 200; frame++) {
       player.move(new p5.Vector(-1, 0), room);
     }
@@ -236,10 +184,10 @@ describe("character creator", () => {
     expect(game.selectedModel).toBeNull();
   });
 
-  it("moves to the class menu once a model is picked", () => {
+  it("moves to the character creator once a model is picked", () => {
     expect(game.selectModel("Short")).toBe(true);
     expect(game.selectedModel).toBe("Short");
-    expect(game.isMenu()).toBe(true);
+    expect(game.isCustomizing()).toBe(true);
   });
 
   it("ignores unknown models", () => {
@@ -247,35 +195,26 @@ describe("character creator", () => {
     expect(game.isModelSelect()).toBe(true);
   });
 
-  it("does not allow picking a class before a model", () => {
-    expect(game.selectClass("Fire")).toBe(false);
-    expect(game.isModelSelect()).toBe(true);
-  });
-
-  it("does not allow changing the model from the class menu", () => {
+  it("does not allow changing the model from the character creator", () => {
     game.selectModel("Tall");
     expect(game.selectModel("Short")).toBe(false);
     expect(game.selectedModel).toBe("Tall");
   });
 
-  it("keeps the picked model when a class is picked", () => {
+  it("keeps the picked model once the run starts", () => {
     game.selectModel("Short");
-    game.selectClass("Ice");
     game.finishCustomization();
     expect(game.isPlaying()).toBe(true);
     expect(game.selectedModel).toBe("Short");
-    expect(game.selectedClass).toBe("Ice");
   });
 
-  it("goes back to the title and clears both choices on a new run", () => {
+  it("goes back to the title and clears the choice on a new run", () => {
     game.selectModel("Short");
-    game.selectClass("Ice");
     game.finishCustomization();
-    game.playerDied();
-    expect(game.newRun()).toBe(true);
+    game.openMenu("system");
+    expect(game.quitToTitle()).toBe(true);
     expect(game.isTitle()).toBe(true);
     expect(game.selectedModel).toBeNull();
-    expect(game.selectedClass).toBeNull();
   });
 });
 
@@ -307,11 +246,11 @@ describe("PLAYER_ART", () => {
 
 describe("Player model name", () => {
   it("defaults to the tall model", () => {
-    expect(new Player(0, 0, "Fire").modelName).toBe("Tall");
+    expect(new Player(0, 0).modelName).toBe("Tall");
   });
 
   it("uses the model it is given", () => {
-    expect(new Player(0, 0, "Fire", "Short").modelName).toBe("Short");
+    expect(new Player(0, 0, "Short").modelName).toBe("Short");
   });
 });
 
@@ -335,7 +274,7 @@ describe("Run", function () {
 
   beforeEach(function () {
     dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[0], makeAppearance());
+    run = new Run(dungeon, PLAYER_MODEL_NAMES[0], makeAppearance());
   });
 
   it("starts in the start room with the player at its spawn point", function () {
@@ -452,7 +391,7 @@ describe("Run", function () {
       e.spawnTimer = 0;
       e.wakeTimer = 0;
     }
-    run.player.health = 0;
+    loneMember(run.player).health = 0;
     const where = target.enemies.map((e) => e.pos.copy());
     for (let i = 0; i < 20; i++) {
       frame();
@@ -512,56 +451,42 @@ describe("Choosing with the highlight", function () {
     expect(game.getHighlightedChoice()).toBe(PLAYER_MODEL_NAMES[PLAYER_MODEL_NAMES.length - 1]);
   });
 
-  it("picks the highlighted model and moves on to the class menu with the first class highlighted", function () {
+  it("picks the highlighted model and moves on to the character creator", function () {
     game.moveMenuCursor(1);
     expect(game.confirmMenuChoice()).toBe(true);
     expect(game.selectedModel).toBe(PLAYER_MODEL_NAMES[1]);
-    expect(game.isMenu()).toBe(true);
-    expect(game.getMenuChoices()).toEqual(MAGE_CLASSES);
-    expect(game.getHighlightedChoice()).toBe(MAGE_CLASSES[0]);
-  });
-
-  it("picks the highlighted class and moves on to the customization screen", function () {
-    game.confirmMenuChoice();
-    game.moveMenuCursor(-1); // wraps to the last class
-    expect(game.getHighlightedChoice()).toBe(MAGE_CLASSES[MAGE_CLASSES.length - 1]);
-    expect(game.confirmMenuChoice()).toBe(true);
-    expect(game.selectedClass).toBe(MAGE_CLASSES[MAGE_CLASSES.length - 1]);
     expect(game.isCustomizing()).toBe(true);
   });
 
   it("has the parts of the look as its rows in the character creator, and nothing to pick there", function () {
     game.confirmMenuChoice();
-    game.confirmMenuChoice();
     expect(game.isCustomizing()).toBe(true);
-    expect(game.getMenuChoices()).toEqual(APPEARANCE_PARTS);
-    expect(game.getHighlightedChoice()).toBe(APPEARANCE_PARTS[0]);
+    expect(game.getMenuChoices()).toEqual(CUSTOMIZE_PARTS);
+    expect(game.getHighlightedChoice()).toBe(CUSTOMIZE_PARTS[0]);
     expect(game.confirmMenuChoice()).toBe(false);
     expect(game.isCustomizing()).toBe(true);
   });
 
   it("moves between the rows of the character creator, wrapping round", function () {
     game.confirmMenuChoice();
-    game.confirmMenuChoice();
     game.moveMenuCursor(1);
-    expect(game.getHighlightedChoice()).toBe(APPEARANCE_PARTS[1]);
+    expect(game.getHighlightedChoice()).toBe(CUSTOMIZE_PARTS[1]);
     game.moveMenuCursor(-1);
     game.moveMenuCursor(-1);
-    expect(game.getHighlightedChoice()).toBe(APPEARANCE_PARTS[APPEARANCE_PARTS.length - 1]);
+    expect(game.getHighlightedChoice()).toBe(CUSTOMIZE_PARTS[CUSTOMIZE_PARTS.length - 1]);
   });
 
   it("steps the highlighted part's color, and only that part", function () {
     game.confirmMenuChoice();
-    game.confirmMenuChoice();
-    game.moveMenuCursor(2); // shirt
+    game.moveMenuCursor(2); // pants
     const before = { ...game.appearance };
     expect(game.cycleHighlightedColor(1)).toBe(true);
-    expect(game.appearance.shirt).toBe(APPEARANCE_PALETTES.shirt[(getPaletteIndex(before, "shirt") + 1) % APPEARANCE_PALETTES.shirt.length]);
-    for (const part of ["body", "eyes", "pants"]) {
+    expect(game.appearance.pants).toBe(APPEARANCE_PALETTES.pants[(getPaletteIndex(before, "pants") + 1) % APPEARANCE_PALETTES.pants.length]);
+    for (const part of ["body", "eyes", "shirt"]) {
       expect(game.appearance[part]).toBe(before[part]);
     }
     game.cycleHighlightedColor(-1);
-    expect(game.appearance.shirt).toBe(before.shirt);
+    expect(game.appearance.pants).toBe(before.pants);
   });
 
   it("does not change colors anywhere but the character creator", function () {
@@ -572,19 +497,16 @@ describe("Choosing with the highlight", function () {
 
   it("starts each visit to the character creator on the first row", function () {
     game.confirmMenuChoice();
-    game.confirmMenuChoice();
     game.moveMenuCursor(1);
     game.finishCustomization();
-    game.playerDied();
-    game.newRun();
+    game.openMenu("system");
+    game.quitToTitle();
     game.startNewRun();
-    game.confirmMenuChoice();
     game.confirmMenuChoice();
     expect(game.menuIndex).toBe(0);
   });
 
   it("has no choices once the run has started", function () {
-    game.confirmMenuChoice();
     game.confirmMenuChoice();
     game.finishCustomization();
     expect(game.getMenuChoices()).toEqual([]);
@@ -596,117 +518,29 @@ describe("Choosing with the highlight", function () {
     game.moveMenuCursor(1);
     game.confirmMenuChoice();
     game.moveMenuCursor(1);
-    game.confirmMenuChoice();
     game.finishCustomization();
-    game.playerDied();
-    game.newRun();
+    game.openMenu("system");
+    game.quitToTitle();
     expect(game.isTitle()).toBe(true);
     expect(game.menuIndex).toBe(0);
   });
 });
 
-describe("Menu backdrop tint", function () {
-  it("is white on the playermodel screen, where no class is highlighted", function () {
-    expect(getMenuTintTarget(null)).toEqual([255, 255, 255]);
-    expect(getMenuTintTarget(undefined)).toEqual([255, 255, 255]);
-  });
-
-  it("is a light wash of the highlighted class's colour on the class screen", function () {
-    for (const mageClass of MAGE_CLASSES) {
-      const tint = getMenuTintTarget(mageClass);
-      expect(tint).not.toEqual([255, 255, 255]);
-      tint.forEach((channel, i) => {
-        expect(channel).toBeGreaterThanOrEqual(CLASS_COLORS[mageClass][i]); // lighter than the class colour
-        expect(channel).toBeLessThanOrEqual(255);
-      });
-    }
-  });
-
-  it("is different for every class", function () {
-    const tints = MAGE_CLASSES.map((c) => getMenuTintTarget(c).join(","));
-    expect(new Set(tints).size).toBe(MAGE_CLASSES.length);
-  });
-
+describe("Menu colours", function () {
   it("blends part of the way from one colour to another", function () {
     expect(blendToward([0, 100, 200], [100, 200, 0], 0)).toEqual([0, 100, 200]);
     expect(blendToward([0, 100, 200], [100, 200, 0], 1)).toEqual([100, 200, 0]);
     expect(blendToward([0, 100, 200], [100, 200, 0], 0.5)).toEqual([50, 150, 100]);
   });
 
-  it("eases from white into a class colour a little each frame, then settles on it", function () {
-    const target = getMenuTintTarget("Fire");
-    let tint = [255, 255, 255];
-    const first = stepMenuTint(tint, target);
-    expect(first[2]).toBeLessThan(255); // moving
-    expect(first[2]).toBeGreaterThan(target[2]); // but not there yet
-    for (let i = 0; i < 120; i++) {
-      tint = stepMenuTint(tint, target);
-    }
-    expect(tint).toEqual(target);
-  });
-
-  it("changes direction when a different class is highlighted, and goes back to white", function () {
-    let tint = getMenuTintTarget("Fire");
-    const toIce = getMenuTintTarget("Ice");
-    const before = Math.abs(tint[0] - toIce[0]);
-    tint = stepMenuTint(tint, toIce);
-    expect(Math.abs(tint[0] - toIce[0])).toBeLessThan(before);
-    for (let i = 0; i < 120; i++) {
-      tint = stepMenuTint(tint, getMenuTintTarget(null));
-    }
-    expect(tint).toEqual([255, 255, 255]);
-  });
-});
-
-describe("Menu accent colours", function () {
-  it("are a neutral slate on the playermodel screen and the class's own colour on the class screen", function () {
-    expect(getMenuAccentTarget(null)).toEqual(MENU_ACCENT);
-    for (const mageClass of MAGE_CLASSES) {
-      expect(getMenuAccentTarget(mageClass)).toEqual(CLASS_COLORS[mageClass]);
-    }
-  });
-
-  it("are no longer purple on the playermodel screen", function () {
-    const [r, g, b] = MENU_ACCENT;
-    expect(b - Math.max(r, g)).toBeLessThan(60); // the old purple was [160, 140, 255]
-    expect(MENU_ACCENT).not.toEqual([160, 140, 255]);
-  });
-
-  it("hands out copies, so easing one cannot change the table", function () {
-    const target = getMenuAccentTarget("Fire");
-    target[0] = 0;
-    expect(CLASS_COLORS.Fire[0]).toBe(230);
-    getMenuAccentTarget(null)[0] = 0;
-    expect(MENU_ACCENT[0]).toBe(100);
-  });
-
   it("make the cards a dark version of the accent, more tinted when selected", function () {
-    for (const mageClass of MAGE_CLASSES) {
-      const accent = CLASS_COLORS[mageClass];
-      const plain = getCardFill(accent, false);
-      const selected = getCardFill(accent, true);
-      for (let i = 0; i < 3; i++) {
-        expect(plain[i]).toBeGreaterThanOrEqual(MENU_CARD_BASE[i]);
-        expect(selected[i]).toBeGreaterThanOrEqual(plain[i]);
-        expect(selected[i]).toBeLessThan(accent[i] + 1); // always darker than the accent itself
-      }
+    const plain = getCardFill(MENU_ACCENT, false);
+    const selected = getCardFill(MENU_ACCENT, true);
+    for (let i = 0; i < 3; i++) {
+      expect(plain[i]).toBeGreaterThanOrEqual(MENU_CARD_BASE[i]);
+      expect(selected[i]).toBeGreaterThanOrEqual(plain[i]);
+      expect(selected[i]).toBeLessThan(MENU_ACCENT[i]);
     }
-  });
-
-  it("give cards a different colour for every class", function () {
-    const fills = MAGE_CLASSES.map((c) => getCardFill(CLASS_COLORS[c], true).join(","));
-    expect(new Set(fills).size).toBe(MAGE_CLASSES.length);
-  });
-
-  it("fade from slate to a class colour a little each frame", function () {
-    const target = getMenuAccentTarget("Ice");
-    let accent = MENU_ACCENT.slice();
-    const first = stepMenuTint(accent, target);
-    expect(first).not.toEqual(accent);
-    for (let i = 0; i < 120; i++) {
-      accent = stepMenuTint(accent, target);
-    }
-    expect(accent).toEqual(target);
   });
 });
 
@@ -844,8 +678,8 @@ describe("Typing a hex code in the character creator", function () {
     game.startHexEntry();
     game.finishCustomization();
     expect(game.isEnteringHex()).toBe(false);
-    game.playerDied();
-    game.newRun();
+    game.openMenu("system");
+    game.quitToTitle();
     game.startNewRun();
     expect(game.isEnteringHex()).toBe(false);
   });
@@ -856,7 +690,6 @@ describe("Title, pause, settings and credits states", function () {
   function playingGame() {
     const game = newGameAtModel();
     game.selectModel("Tall");
-    game.selectClass("Ice");
     game.finishCustomization();
     return game;
   }
@@ -870,51 +703,37 @@ describe("Title, pause, settings and credits states", function () {
     expect(game.startNewRun()).toBe(false);
   });
 
-  it("goes back from the class menu to the model screen, then to the title", function () {
+  it("goes back from the model screen to the title", function () {
     const game = newGameAtModel();
-    game.selectModel("Tall");
-    expect(game.menuBack()).toBe(true);
-    expect(game.isModelSelect()).toBe(true);
-    expect(game.selectedModel).toBeNull();
     expect(game.menuBack()).toBe(true);
     expect(game.isTitle()).toBe(true);
     expect(game.menuBack()).toBe(false);
   });
 
-  it("pauses and resumes only a run", function () {
-    expect(new Game().pause()).toBe(false);
+  it("holds the run while the menu is open", function () {
     const game = playingGame();
-    expect(game.resume()).toBe(false);
-    expect(game.pause()).toBe(true);
-    expect(game.isPaused()).toBe(true);
-    expect(game.pause()).toBe(false);
+    expect(game.isRunOnHold()).toBe(false);
+    game.openMenu("system");
+    expect(game.isRunOnHold()).toBe(true);
     expect(game.playerDied()).toBe(false);
-    expect(game.resume()).toBe(true);
-    expect(game.isPlaying()).toBe(true);
   });
 
-  it("restarts with the same picks, or quits to the title, from the pause menu", function () {
+  it("quits to the title from the game menu, forgetting the picks", function () {
     const game = playingGame();
-    expect(game.restartRun()).toBe(false);
     expect(game.quitToTitle()).toBe(false);
-    game.pause();
-    expect(game.restartRun()).toBe(true);
-    expect(game.isPlaying()).toBe(true);
-    expect(game.selectedClass).toBe("Ice");
-    game.pause();
+    game.openMenu("system");
     expect(game.quitToTitle()).toBe(true);
     expect(game.isTitle()).toBe(true);
-    expect(game.selectedClass).toBeNull();
   });
 
   it("returns from Settings to wherever it was opened", function () {
     const game = playingGame();
     expect(game.openSettings()).toBe(false);
-    game.pause();
+    game.openMenu("system");
     game.openSettings();
     expect(game.isSettings()).toBe(true);
     game.closeSettings();
-    expect(game.isPaused()).toBe(true);
+    expect(game.isMenuOpen()).toBe(true);
     const fresh = new Game();
     fresh.openSettings();
     fresh.closeSettings();

@@ -21,6 +21,7 @@ let walkAxis=null,frameAxis=null;
    retract:'retract',chargeWindup:'dash_windup',charge:'dash',
    fireWindup:'fire_windup',fireRepeat:'fire_windup',fireBurst:'furnace_explosion',dead:'death'};
 const LEG_HP=16,CORE_HP=32;
+const ATTACK_ELEMENT=Object.freeze({fire:'Fire',meltdownFire:'Fire',trail:'Fire'});
 const ATTACK_DAMAGE=Object.freeze({grapple:4,grappleImpact:1,sweep:2,charge:2,fire:2,meltdownFire:3,trail:1});
 let particles=[],pressureClock=0,steam=[],lastVent=-1,fireTrail=[];
 const PRESSURE_PERIOD=1.38,PRESSURE_TRAVEL=.56,PRESSURE_START=.12;
@@ -195,10 +196,10 @@ function unit(a,b){let dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1;return pt(dx
 function segmentDistance(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
 const PLAYER_R=6;
 function hurt(attack){
- if(!nativePlayer||nativePlayer.isDead()||nativePlayer.isFalling()||nativePlayer.isUntouchable()||nativePlayer.z>=8)return false;
+ if(!nativePlayer||nativePlayer.isDead()||nativePlayer.isFalling()||nativePlayer.z>=8)return false;
  const before=nativePlayer.health;
  const dir=unit(body,player);
- nativePlayer.takeDamage(ATTACK_DAMAGE[attack],new p5.Vector(dir.x,dir.y),{bypassArmor:true});
+ nativePlayer.takeDamage(ATTACK_DAMAGE[attack],new p5.Vector(dir.x,dir.y),{bypassArmor:true,element:ATTACK_ELEMENT[attack]});
  return nativePlayer.health<before;
 }
 function setState(state){ai.state=state;ai.time=0;if(stateSounds[state])emitSound(stateSounds[state]);}
@@ -247,6 +248,11 @@ function applyPartDamage(part,point,amount,element=null,options={}){
  if((isCore&&(phase()!==3||ai.won))||(leg&&leg.broken))return 0;
  amount=Math.max(0,amount*getElementMultiplier(enemy.type,element));
  if(amount<=0)return 0;
+ const status=options.statusElement===undefined?element:options.statusElement,duration=options.duration??1;
+ // The furnace chassis resists direct Fire damage and cannot acquire burning.
+ const reaction=enemy.statuses.apply(status==='Ice'?status:null,duration,element);
+ if(reaction){amount*=reaction.multiplier;enemy.lastReaction=reaction;}
+ if(reaction&&reaction.reaction==='freeze'){enemy.freezeSolid();}
  if(leg){
    leg.hp=Math.max(0,leg.hp-amount);leg.flash=.16;leg.hurtFlash=ENEMY_HURT_FRAMES/60;
    burst(point,'#fff096',14);burst(point,'#ff8c28',8);
@@ -261,10 +267,7 @@ function applyPartDamage(part,point,amount,element=null,options={}){
  syncHealth();const dealt=oldHealth-enemy.health;
  if(dealt>0){
    enemy.hurtTimer=ENEMY_HURT_FRAMES;
-   const status=options.statusElement===undefined?element:options.statusElement,duration=options.duration??1;
-   // The furnace chassis resists direct Fire damage and cannot acquire burning.
-   if(status==='Mind'){enemy.stun(Math.max(1,Math.round(STATUS_EFFECTS.Mind.frames*duration)));}
-   else if(status==='Ice')enemy.statuses.apply(status,duration);
+   if(status==='Electric'&&!reaction){enemy.stun(Math.max(1,Math.round(STATUS_EFFECTS.Electric.frames*duration)));}
  }
  if(phase()!==oldPhase){
    enemy.phaseFlashTimer=ENEMY_PHASE_FLASH_FRAMES;

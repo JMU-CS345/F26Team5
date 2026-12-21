@@ -1,9 +1,7 @@
 // A treasure chest standing in a room (a C in its template). It opens once, throwing out gold and
-// a weapon and a piece of gear. A locked chest (a red, blue or green one: 1, 2 or 3 in a template) opens only for a key
-// of its color from the player's bag, uses the key up, and offers a choice of skills to learn
-// instead of a weapon. No p5 drawing calls.
-// Load after money.js, weapon-gen.js, armor-gen.js, compare.js and locks.js. (It also uses skills.js, but only
-// when a chest is opened, so that can load later.)
+// a weapon and an artifact. A locked chest (a red, blue or green one: 1, 2 or 3 in a template) opens only for a key
+// of its color from the player's bag, uses the key up, and holds better treasure. No p5 drawing calls.
+// Load after money.js, weapon-gen.js, artifact-system.js, compare.js and locks.js.
 
 const CHEST_SIZE = 14; // pixels, the size of its art
 const CHEST_REACH = 28; // pixels between middles within which the player can open it
@@ -12,8 +10,7 @@ const CHEST_MIN_COINS = 4;
 const CHEST_MAX_COINS = 10;
 // After this many chests in a row with nothing rare or better, the next is at least rare.
 const BAD_LUCK_CHESTS = 4;
-// A locked chest opened by a player who already knows every skill pays out in treasure instead:
-// a weapon that is at least rare, and this many times the gold of a plain chest.
+// A locked chest pays out a weapon that is at least rare, and this many times the gold of a plain chest.
 const LOCKED_CHEST_GOLD_FACTOR = 2;
 
 class Chest {
@@ -30,8 +27,6 @@ class Chest {
     this.opened = false;
     this.openFrames = 0; // frames since it was opened, for the animation
     this.rarity = null; // of the weapon inside, once opened: the color of the light beam
-    this.skillChoices = []; // a locked chest, once opened: the ids of the skills it offers
-    this.learnedSkill = null; // and the one the player picked from them, once they have
   }
 
   // True for a chest that is still shut and needs a key.
@@ -62,9 +57,8 @@ class Chest {
     }
   }
 
-  // Opens it. An ordinary chest throws its loot into the run's room. A locked one uses up the
-  // player's key and offers skills to pick from (skillChoices; see chooseSkill), or throws treasure
-  // out when there is no skill left to learn. Returns false when nothing was opened: it was already
+  // Opens it, throwing its loot into the run's room. A locked one uses up the player's key and
+  // throws out better treasure. Returns false when nothing was opened: it was already
   // open, or it is locked and the player has no key for it (then nothing is used up).
   open(run, rng = Math.random) {
     if (this.opened) {
@@ -84,28 +78,9 @@ class Chest {
       return false;
     }
     this.opened = true;
-    this.skillChoices = rollSkillChoices(run.player.profile, rng);
-    if (this.skillChoices.length === 0) {
-      const weapon = generateWeapon(rng, { depth: run.stage + 1, source: "chest", floor: "rare" });
-      this.dropLoot(run, rng, weapon, LOCKED_CHEST_GOLD_FACTOR);
-    }
+    const weapon = generateWeapon(rng, { depth: run.stage + 1, source: "chest", floor: "rare" });
+    this.dropLoot(run, rng, weapon, LOCKED_CHEST_GOLD_FACTOR);
     return true;
-  }
-
-  // The player's pick from skillChoices: teaches the profile the skill. Returns false for a skill
-  // the chest did not offer, or when one has been picked already.
-  chooseSkill(profile, skillId) {
-    if (this.learnedSkill !== null || !this.skillChoices.includes(skillId)
-        || !learnSkill(profile, skillId)) {
-      return false;
-    }
-    this.learnedSkill = skillId;
-    return true;
-  }
-
-  // True from the moment a locked chest is opened until the player has picked a skill from it.
-  isOfferingSkills() {
-    return this.opened && this.skillChoices.length > 0 && this.learnedSkill === null;
   }
 
   // Throws gold (this many times a plain chest's) and the weapon out of the chest.
@@ -122,8 +97,8 @@ class Chest {
       y = this.y;
     }
     run.room.items.push(makeChoiceDrop(x, y, weapon));
-    // Gear is rolled with the same odds and lands beside the weapon, or on it if there is no room.
-    const gear = generateArmor(rng, { depth, source: "chest" });
+    // An artifact lands beside the weapon, or on it if there is no room.
+    const gear = new ArtifactItem(rollArtifact(rng));
     let gearX = x + ITEM_DROP_SIZE + 4;
     if (!moneyFitsAt(run.room, gearX, y, ITEM_DROP_SIZE, ITEM_DROP_SIZE)) {
       gearX = x - ITEM_DROP_SIZE - 4;

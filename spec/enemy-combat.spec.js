@@ -17,7 +17,7 @@ describe("Line of sight", function () {
 
   it("makes canSee false behind a wall even inside detection range", function () {
     const enemy = createEnemy("Skeleton", 250, 200);
-    const player = new Player(0, 0);
+    const player = noDefense(new Player(0, 0));
     placePlayerRightOf(enemy, player, 120);
     expect(enemy.canSee(player, room)).toBe(true);
     wallDownTheMiddle(room);
@@ -27,7 +27,7 @@ describe("Line of sight", function () {
 
   it("stops shooters firing through a wall", function () {
     const skeleton = createEnemy("Skeleton", 250, 200);
-    const player = new Player(0, 0);
+    const player = noDefense(new Player(0, 0));
     placePlayerRightOf(skeleton, player, 120);
     skeleton.attackTimer = 0;
     wallDownTheMiddle(room);
@@ -41,7 +41,7 @@ describe("Line of sight", function () {
     const enemy = new Enemy(240, 192);
     enemy.type = { ...ENEMY_TYPES.Jelly, move: "chase" };
     enemy.speed = 1;
-    const player = new Player(0, 0);
+    const player = noDefense(new Player(0, 0));
     placePlayerRightOf(enemy, player, 120);
     wallDownTheMiddle(room); // no gap at all
     for (let i = 0; i < 10; i++) {
@@ -62,7 +62,7 @@ describe("Hunting the last known spot", function () {
     enemy = new Enemy(96, 192); // on the tile grid
     enemy.type = { ...ENEMY_TYPES.Jelly, move: "chase" };
     enemy.speed = 1;
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
     placePlayerRightOf(enemy, player, 150);
   });
 
@@ -114,7 +114,7 @@ describe("Knockback on contact", function () {
     room = new NormalRoom(0, 0, 640, 400);
     enemy = new Enemy(200, 200);
     enemy.type = { ...ENEMY_TYPES.Jelly, move: "none" };
-    player = new Player(210, 200); // overlapping, to the right of the enemy
+    player = noDefense(new Player(210, 200)); // overlapping, to the right of the enemy
   });
 
   it("shoves the player and the enemy apart when contact damage lands", function () {
@@ -163,7 +163,7 @@ describe("Knockback on contact", function () {
   });
 
   it("does not shove a dead player", function () {
-    player.health = 1;
+    loneMember(player).health = 1;
     enemy.contactDamage = 5;
     enemy.damagePlayer(player);
     expect(player.isDead()).toBe(true);
@@ -217,7 +217,7 @@ describe("Hit pause", function () {
     const enemy = new Enemy(192, 192); // on the tile grid
     enemy.type = { ...ENEMY_TYPES.Jelly, move: "chase" };
     enemy.speed = 1;
-    const player = new Player(197, 192);
+    const player = noDefense(new Player(197, 192));
     expect(enemy.damagePlayer(player)).toBe(true);
     expect(enemy.recoverTimer).toBe(ENEMY_HIT_PAUSE_FRAMES);
     player.pos.set(330, 192); // out of reach, in range, in the same row
@@ -263,7 +263,7 @@ describe("Interrupts", function () {
   it("cancels a telegraphed shot and delays the next one", function () {
     const room = new NormalRoom(0, 0, 640, 400);
     const skeleton = createEnemy("Skeleton", 100, 200);
-    const player = new Player(0, 0);
+    const player = noDefense(new Player(0, 0));
     placePlayerRightOf(skeleton, player, 100);
     skeleton.attackTimer = 0;
     expect(skeleton.tryAttack(player, room)).toEqual([]);
@@ -295,7 +295,7 @@ describe("A phase swapping the move behavior", function () {
 
   it("resets the state instead of leaving it stuck", function () {
     const room = new NormalRoom(0, 0, 640, 400);
-    const player = new Player(500, 350);
+    const player = noDefense(new Player(500, 350));
     const enemy = phasedEnemy();
     enemy.setState("windup", 10);
     enemy.update(player, room);
@@ -308,7 +308,7 @@ describe("A phase swapping the move behavior", function () {
 
   it("leaves the state alone while the move stays the same", function () {
     const room = new NormalRoom(0, 0, 640, 400);
-    const player = new Player(500, 350);
+    const player = noDefense(new Player(500, 350));
     const enemy = phasedEnemy();
     enemy.setState("windup", 10);
     enemy.update(player, room);
@@ -323,7 +323,7 @@ describe("Melee cooldown", function () {
     const room = new NormalRoom(0, 0, 640, 400);
     const enemy = new Enemy(100, 200);
     enemy.type = meleeType();
-    const player = new Player(0, 0);
+    const player = noDefense(new Player(0, 0));
     placePlayerRightOf(enemy, player, 20);
     let swings = 0;
     let wasSwinging = false;
@@ -356,7 +356,7 @@ describe("Separation", function () {
     const a = chaser(200, 200);
     const b = chaser(204, 200);
     room.enemies = [a, b];
-    const player = new Player(600, 360); // out of range, so only separation moves them
+    const player = noDefense(new Player(600, 360)); // out of range, so only separation moves them
     for (let i = 0; i < 60; i++) {
       a.update(player, room);
       b.update(player, room);
@@ -369,7 +369,7 @@ describe("Separation", function () {
     const a = chaser(200, 200);
     const b = chaser(200, 200);
     room.enemies = [a, b];
-    const player = new Player(600, 360);
+    const player = noDefense(new Player(600, 360));
     for (let i = 0; i < 60; i++) {
       a.update(player, room);
       b.update(player, room);
@@ -384,7 +384,7 @@ describe("Separation", function () {
     eye.spawnTimer = 0;
     const walker = chaser(202, 200);
     room.enemies = [eye, walker];
-    const player = new Player(600, 360);
+    const player = noDefense(new Player(600, 360));
     for (let i = 0; i < 30; i++) {
       eye.update(player, room);
       walker.update(player, room);
@@ -399,7 +399,7 @@ describe("Separation", function () {
     const b = chaser(202, 200);
     b.takeDamage(b.maxHealth);
     room.enemies = [a, b];
-    a.update(new Player(600, 360), room);
+    a.update(noDefense(new Player(600, 360)), room);
     expect(a.pos.x).toBe(200);
   });
 });
@@ -412,7 +412,7 @@ describe("Telegraphed shots", function () {
   beforeEach(function () {
     room = new NormalRoom(0, 0, 640, 400);
     skeleton = createEnemy("Skeleton", 100, 200);
-    player = new Player(0, 0);
+    player = noDefense(new Player(0, 0));
     placePlayerRightOf(skeleton, player, 100);
     skeleton.attackTimer = 0;
   });
@@ -470,7 +470,7 @@ describe("Telegraphed shots", function () {
 
   it("alternates its existing shot with a targeted slam from above", function () {
     const demon = createEnemy("DemonKnight", 96, 96);
-    const player = new Player(144, 120);
+    const player = noDefense(new Player(144, 120));
     demon.attackTimer = 0;
     demon.memory.nextAttack = "slam";
 
@@ -500,7 +500,7 @@ describe("Telegraphed shots", function () {
 
   it("locks onto the slam spot early enough for the player to dodge", function () {
     const demon = createEnemy("DemonKnight", 96, 96);
-    const player = new Player(144, 120);
+    const player = noDefense(new Player(144, 120));
     demon.attackTimer = 0;
     demon.memory.nextAttack = "slam";
     demon.tryAttack(player, room);
@@ -524,7 +524,7 @@ describe("Telegraphed shots", function () {
 
   it("keeps its normal shot as the first attack in the sequence", function () {
     const demon = createEnemy("DemonKnight", 96, 96);
-    const player = new Player(144, 120);
+    const player = noDefense(new Player(144, 120));
     demon.attackTimer = 0;
 
     expect(tryAttackThroughWindup(demon, player, room).length).toBe(1);
@@ -534,7 +534,7 @@ describe("Telegraphed shots", function () {
   it("slams only after slam.every shots, so shooting comes more often than pounding", function () {
     for (const health of [80, 20]) { // the first phase, then the second
       const demon = createEnemy("DemonKnight", 96, 96);
-      const player = new Player(144, 120);
+      const player = noDefense(new Player(144, 120));
       demon.health = health;
       const every = demon.getAttack().slam.every;
       expect(every).toBeGreaterThan(1);
@@ -557,7 +557,7 @@ describe("Telegraphed shots", function () {
   it("goes back to shooting after a pound, even when the pound outlasts its cooldown", function () {
     // phase 2: windup 28 + air 40 + recover 18 is longer than the 75 frame cooldown
     const demon = createEnemy("DemonKnight", 200, 150);
-    const player = new Player(330, 170);
+    const player = noDefense(new Player(330, 170));
     demon.health = 20;
     const attack = demon.getAttack();
     expect(attack.slam.windup + attack.slam.air + attack.slam.recover).toBeGreaterThan(attack.slam.cooldown);
@@ -613,7 +613,7 @@ describe("Delay after the player walks in", function () {
 
   beforeEach(function () {
     room = new NormalRoom(0, 0, 640, 400);
-    player = new Player(200, 200);
+    player = noDefense(new Player(200, 200));
   });
 
   it("keeps an enemy from hurting the player until the delay is over", function () {
@@ -709,7 +709,7 @@ describe("Enemy knockback", function () {
   });
 
   it("pushes the enemy along the hit direction over several updates", function () {
-    const player = new Player(200, 60);
+    const player = noDefense(new Player(200, 60));
     enemy.takeDamage(1, right);
     enemy.update(player, room);
     const afterOne = enemy.pos.x;
@@ -722,7 +722,7 @@ describe("Enemy knockback", function () {
   });
 
   it("stops after the knockback frames are used up", function () {
-    const player = new Player(200, 60);
+    const player = noDefense(new Player(200, 60));
     enemy.takeDamage(1, right);
     for (let i = 0; i < ENEMY_KNOCKBACK_FRAMES; i++) {
       enemy.update(player, room);
@@ -733,7 +733,7 @@ describe("Enemy knockback", function () {
   });
 
   it("stops at a wall", function () {
-    const player = new Player(200, 60);
+    const player = noDefense(new Player(200, 60));
     enemy.pos.set(room.x + room.width - 16 - enemy.length - 1, 60);
     enemy.takeDamage(1, right);
     for (let i = 0; i < ENEMY_KNOCKBACK_FRAMES; i++) {
@@ -746,7 +746,7 @@ describe("Enemy knockback", function () {
   });
 
   it("does not move the enemy when no direction is given", function () {
-    const player = new Player(200, 60);
+    const player = noDefense(new Player(200, 60));
     enemy.takeDamage(1);
     enemy.update(player, room);
     expect(enemy.pos.x).toBe(100);
@@ -754,14 +754,14 @@ describe("Enemy knockback", function () {
   });
 
   it("does not move the enemy when the damage is 0", function () {
-    const player = new Player(200, 60);
+    const player = noDefense(new Player(200, 60));
     enemy.takeDamage(0, right);
     enemy.update(player, room);
     expect(enemy.pos.x).toBe(100);
   });
 
   it("moves a boss half as far", function () {
-    const player = new Player(200, 60);
+    const player = noDefense(new Player(200, 60));
     const boss = new Enemy(100, 60, "DemonKnight");
     boss.type = { ...boss.type, noKnockback: false }; // the Demon Knight itself is never shoved
     boss.speed = 0;
@@ -775,7 +775,7 @@ describe("Enemy knockback", function () {
   });
 
   it("is applied when a projectile hits, along the projectile's direction", function () {
-    const player = new Player(200, 60);
+    const player = noDefense(new Player(200, 60));
     const center = enemy.getCenter();
     const shot = new Projectile(center.x, center.y, right);
     expect(enemy.damageFromProjectile(shot)).toBe(true);
@@ -790,7 +790,7 @@ describe("Enemy spawn-in", function () {
 
   beforeEach(function () {
     room = new NormalRoom(0, 0, 320, 160);
-    player = new Player(100, 60);
+    player = noDefense(new Player(100, 60));
   });
 
   it("starts at zero for an enemy made with new", function () {

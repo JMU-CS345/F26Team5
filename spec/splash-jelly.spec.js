@@ -7,8 +7,8 @@ describe("Splash Jelly", () => {
     expect(ENEMY_TYPES.SplashJelly.move).toBe("hop");
   });
 
-  it("freezes when an Ice hit leaves it alive, and not for Fire or Mind", () => {
-    for (const element of ["Fire", "Mind", null]) {
+  it("freezes when an Ice hit leaves it alive, and not for Fire or Electric", () => {
+    for (const element of ["Fire", "Electric", null]) {
       const j = jelly();
       j.takeDamage(1, new p5.Vector(1, 0), element);
       expect(j.isFrozen()).toBeFalse();
@@ -29,7 +29,7 @@ describe("Splash Jelly", () => {
 
   it("does nothing and cannot hurt the player while frozen", () => {
     const room = open();
-    const player = new Player(100, 80, "Fire");
+    const player = new Player(100, 80);
     const j = jelly(100, 80);
     j.takeDamage(1, new p5.Vector(1, 0), "Ice");
     const at = j.pos.copy();
@@ -45,7 +45,7 @@ describe("Splash Jelly", () => {
 
   it("thaws after a while", () => {
     const room = open();
-    const player = new Player(10, 10, "Fire");
+    const player = new Player(10, 10);
     const j = jelly();
     j.takeDamage(1, new p5.Vector(1, 0), "Ice");
     for (let i = 0; i < FROZEN_FRAMES; i++) {
@@ -78,7 +78,7 @@ describe("Splash Jelly", () => {
 
   it("icicles damage enemies without hurting the player", () => {
     const dungeon = generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(dungeon, "Fire", PLAYER_MODEL_NAMES[1], makeAppearance());
+    const run = new Run(dungeon, PLAYER_MODEL_NAMES[1], makeAppearance());
     run.room = open();
     run.player.pos.set(60, 72);
     run.player.vel.set(0, 0);
@@ -102,7 +102,7 @@ describe("Splash Jelly", () => {
 
   it("slides when pushed and shatters on a wall", () => {
     const room = open();
-    const player = new Player(10, 10, "Fire");
+    const player = new Player(10, 10);
     const j = jelly(100, 80);
     j.takeDamage(1, new p5.Vector(1, 0), "Ice");
     j.pushFrozen(new p5.Vector(1, 0));
@@ -145,7 +145,7 @@ describe("Splash Jelly", () => {
   it("is shoved along by the player in a run, shatters on a wall, and the run throws the icicles", () => {
     const overworlds = createOverworlds(320, 160);
     const factory = () => generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(null, "Fire", PLAYER_MODEL_NAMES[1], makeAppearance(), overworlds, factory, null, null, 0);
+    const run = new Run(null, PLAYER_MODEL_NAMES[1], makeAppearance(), overworlds, factory, null, null, 0);
     const player = run.player;
     const j = createEnemy("SplashJelly", player.pos.x + player.length + 1, player.pos.y);
     j.takeDamage(1, new p5.Vector(1, 0), "Ice");

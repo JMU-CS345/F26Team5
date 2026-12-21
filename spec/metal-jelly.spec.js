@@ -16,7 +16,7 @@ describe("Metal Jelly", () => {
   });
 
   it("shrugs off the same share of every element's hit", () => {
-    for (const element of ["Fire", "Ice", "Mind", null]) {
+    for (const element of ["Fire", "Ice", "Electric", null]) {
       const enemy = metal();
       enemy.takeDamage(1, null, element);
       expect(enemy.health).toBeCloseTo(enemy.type.maxHealth - (1 - enemy.type.damageResist));
@@ -31,7 +31,7 @@ describe("Metal Jelly", () => {
     burning.statuses.apply("Fire");
     let burned = 0;
     for (let i = 0; i < BURN_INTERVAL; i++) {
-      burning.update(new Player(10, 10, "Fire"), open());
+      burning.update(new Player(10, 10), open());
       burned += burning.burnTick;
     }
     expect(burned).toBe(BURN_DAMAGE);
@@ -61,7 +61,7 @@ describe("Metal Jelly", () => {
   it("hunches when it sees the player, then jumps high and comes down on them", () => {
     const room = open();
     const enemy = metal();
-    const player = new Player(enemy.getCenter().x + 60 - 8, enemy.getCenter().y - 8, "Fire");
+    const player = new Player(enemy.getCenter().x + 60 - 8, enemy.getCenter().y - 8);
     enemy.tryAttack(player, room);
     expect(enemy.state).toBe("windup");
     const attack = enemy.type.attack;
@@ -80,7 +80,7 @@ describe("Metal Jelly", () => {
   it("hurts a player it lands on, but not one that jumps over it", () => {
     const room = open();
     const enemy = metal();
-    const player = new Player(enemy.getCenter().x + 60 - 8, enemy.getCenter().y - 8, "Fire");
+    const player = new Player(enemy.getCenter().x + 60 - 8, enemy.getCenter().y - 8);
     enemy.tryAttack(player, room);
     const { shots } = play(enemy, player, room, (current, projectiles) => projectiles.length > 0);
     const zone = shots.find((shot) => shot instanceof StompZone);
@@ -89,7 +89,7 @@ describe("Metal Jelly", () => {
     expect(projectileHitsPlayer(zone, player)).toBeTrue();
     expect(player.health).toBeLessThan(health);
 
-    const high = new Player(player.pos.x, player.pos.y, "Fire");
+    const high = new Player(player.pos.x, player.pos.y);
     high.z = 20;
     const highZone = new StompZone(player.getCenter().x, player.getCenter().y, 2, 36);
     expect(projectileHitsPlayer(highZone, high)).toBeFalse();
@@ -98,7 +98,7 @@ describe("Metal Jelly", () => {
   it("stops following the player for the last frames, so they can step away", () => {
     const room = open();
     const enemy = metal();
-    const player = new Player(enemy.getCenter().x + 60 - 8, enemy.getCenter().y - 8, "Fire");
+    const player = new Player(enemy.getCenter().x + 60 - 8, enemy.getCenter().y - 8);
     enemy.tryAttack(player, room);
     const attack = enemy.type.attack;
     play(enemy, player, room,
@@ -113,7 +113,7 @@ describe("Metal Jelly", () => {
   it("flies to where the player stood at takeoff and does not home in on them", () => {
     const room = open();
     const enemy = metal();
-    const player = new Player(enemy.getCenter().x + 60 - 8, enemy.getCenter().y - 8, "Fire");
+    const player = new Player(enemy.getCenter().x + 60 - 8, enemy.getCenter().y - 8);
     enemy.tryAttack(player, room);
     play(enemy, player, room, (current) => current.state === "attack");
     const spot = player.getCenter();
@@ -136,7 +136,7 @@ describe("Metal Jelly", () => {
       room.setTile(9, row, TILE.PIT); // a pit column between them
     }
     const enemy = metal(100, 80);
-    const player = new Player(190, 72, "Fire");
+    const player = new Player(190, 72);
     enemy.tryAttack(player, room);
     let biggestStep = 0;
     for (let frame = 0; frame < 400 && enemy.state !== "recover"; frame++) {
@@ -155,7 +155,7 @@ describe("Metal Jelly", () => {
     const room = open();
     room.setTile(10, 5, TILE.PIT);
     const enemy = metal(100, 80);
-    const player = new Player(160 + 4, 80 + 4, "Fire"); // over the pit tile
+    const player = new Player(160 + 4, 80 + 4); // over the pit tile
     enemy.tryAttack(player, room);
     for (let frame = 0; frame < 400 && enemy.state !== "recover"; frame++) {
       enemy.update(player, room);
@@ -169,7 +169,7 @@ describe("Metal Jelly", () => {
   it("is not interrupted by a hit while it hunches", () => {
     const room = open();
     const enemy = metal();
-    const player = new Player(enemy.getCenter().x + 60 - 8, enemy.getCenter().y - 8, "Fire");
+    const player = new Player(enemy.getCenter().x + 60 - 8, enemy.getCenter().y - 8);
     enemy.tryAttack(player, room);
     enemy.takeDamage(1, new p5.Vector(1, 0), null);
     expect(enemy.state).toBe("windup");
@@ -187,7 +187,7 @@ describe("Metal Jelly", () => {
   it("shows dust and shakes the screen when it lands in a run", () => {
     const overworlds = createOverworlds(320, 160);
     const factory = () => generateDungeon({ seed: 3, roomCount: 8, screenX: 320, screenY: 160 });
-    const run = new Run(null, "Fire", PLAYER_MODEL_NAMES[1], makeAppearance(), overworlds, factory, null, null, 0);
+    const run = new Run(null, PLAYER_MODEL_NAMES[1], makeAppearance(), overworlds, factory, null, null, 0);
     const enemy = metal(run.player.pos.x + 60, run.player.pos.y);
     run.room.enemies = [enemy];
     let shook = false;

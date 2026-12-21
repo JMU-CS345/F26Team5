@@ -1,4 +1,4 @@
-// Drawing code for the title, pause, settings and credits screens. Reads the model, never changes
+// Drawing code for the title, waypoint, settings and credits screens. Reads the model, never changes
 // it.
 
 // A dark sheet over whatever is behind, with a heading near the top.
@@ -31,20 +31,10 @@ function drawTitleScreen(menu) {
   drawScreenHint("Up/Down: choose   Enter: confirm");
 }
 
-// message is a line under the menu, such as how the last Save Game went.
-function drawPauseScreen(menu, message = "") {
-  drawScreenHeading("Paused");
+function drawTravelScreen(menu) {
+  drawScreenHeading(menu.heading || "Waypoint"); // the Chaos Spire's floor list shares this screen
   drawMenu(menu, width / 2, 300);
-  if (message !== "") {
-    push();
-    noStroke();
-    fill(PALETTE.hint);
-    textAlign(CENTER, CENTER);
-    textSize(22);
-    text(message, width / 2, 300 + menu.items.length * MENU_ROW_HEIGHT + 24);
-    pop();
-  }
-  drawScreenHint("Up/Down: choose   Enter: confirm   Esc: resume");
+  drawScreenHint(menu.hint || "Up/Down: choose   Enter: travel   Esc: stay");
 }
 
 // The tab names across the top, the shown one in the highlight color.

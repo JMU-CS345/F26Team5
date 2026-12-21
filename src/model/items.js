@@ -139,33 +139,21 @@ class ProjectileWeapon extends Weapon {
   }
 }
 
-class Armor extends Item {
-  constructor(options = {}) {
-    const resolved = { ...options, maxStackSize: 1 };
-    super(resolved);
-    const defense = options.defense === undefined ? 0 : options.defense;
-    requireNonNegativeNumber(defense, "defense");
-    this.defense = defense;
-    // Stats this armor adds while it is worn, like { resolve: 1 }. The names are the stats in
-    // player-stats.js (BASE_STATS); the player adds them up (see applyStatBonuses).
-    const statBonuses = options.statBonuses === undefined ? {} : options.statBonuses;
-    if (statBonuses === null || typeof statBonuses !== "object" || Array.isArray(statBonuses)) {
-      throw new TypeError("statBonuses must be an object like { resolve: 1 }");
-    }
-    for (const [statName, amount] of Object.entries(statBonuses)) {
-      if (!Number.isFinite(amount)) {
-        throw new TypeError("the " + statName + " bonus must be a number");
-      }
-    }
-    this.statBonuses = Object.freeze({ ...statBonuses });
+// An artifact as something to carry or wear. artifact is the plain data of artifact-system.js
+// (which has to be loaded by the time one is made).
+class ArtifactItem extends Item {
+  constructor(artifact) {
+    const level = artifact.level > 0 ? " +" + artifact.level : "";
+    super({
+      id: "artifact-" + artifact.slot,
+      name: "Relic " + ARTIFACT_SLOT_DEFS[artifact.slot].name + level,
+      maxStackSize: 1,
+      description: ARTIFACT_SET_NAME
+    });
+    this.artifact = artifact;
+    this.rarity = artifact.subs.length > 2 ? "rare" : "uncommon"; // for the colour and the beam
   }
 }
-
-class Helmet extends Armor {}
-
-class ChestArmor extends Armor {}
-
-class LegArmor extends Armor {}
 
 class Consumable extends Item {
   constructor(options = {}) {
@@ -181,6 +169,7 @@ class Consumable extends Item {
       && typeof target === "object"
       && typeof target.health === "number"
       && typeof target.maxHealth === "number"
+      && target.health > 0 // the dead stay dead
       && target.health < target.maxHealth;
   }
 

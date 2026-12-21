@@ -14,6 +14,22 @@ const PLAYER_ART = Object.freeze({
       shirt: "assets/player/customization/16x32 Shirt.png",
       pants: "assets/player/customization/16x32 Pants.png"
     },
+    // What sets each party member apart, drawn untinted over the shirt and under the eyes. Laid
+    // out like the body sheet; written by tools/make-party-art.mjs.
+    partySheets: {
+      pyra: "assets/player/party/pyra-tall.png",
+      frost: "assets/player/party/frost-tall.png",
+      volt: "assets/player/party/volt-tall.png",
+      marin: "assets/player/party/marin-tall.png",
+      zephra: "assets/player/party/zephra-tall.png",
+      aerin: "assets/player/party/aerin-tall.png",
+      terrak: "assets/player/party/terrak-tall.png",
+      onyxa: "assets/player/party/onyxa-tall.png",
+      ashka: "assets/player/party/ashka-tall.png",
+      nivara: "assets/player/party/nivara-tall.png",
+      brontel: "assets/player/party/brontel-tall.png",
+      merrow: "assets/player/party/merrow-tall.png"
+    },
     spriteW: 16,
     spriteH: 32,
     // Where the hand that holds a weapon is, in pixels from the middle of the player's 16x16
@@ -47,6 +63,20 @@ const PLAYER_ART = Object.freeze({
       eyes: "assets/player/customization/16x16 Eyes.png",
       shirt: "assets/player/customization/16x16 Shirt.png",
       pants: "assets/player/customization/16x16 Pants.png"
+    },
+    partySheets: {
+      pyra: "assets/player/party/pyra-short.png",
+      frost: "assets/player/party/frost-short.png",
+      volt: "assets/player/party/volt-short.png",
+      marin: "assets/player/party/marin-short.png",
+      zephra: "assets/player/party/zephra-short.png",
+      aerin: "assets/player/party/aerin-short.png",
+      terrak: "assets/player/party/terrak-short.png",
+      onyxa: "assets/player/party/onyxa-short.png",
+      ashka: "assets/player/party/ashka-short.png",
+      nivara: "assets/player/party/nivara-short.png",
+      brontel: "assets/player/party/brontel-short.png",
+      merrow: "assets/player/party/merrow-short.png"
     },
     spriteW: 16,
     spriteH: 16,

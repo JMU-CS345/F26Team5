@@ -26,13 +26,13 @@ describe("Shopkeeper", function () {
   describe("stock", function () {
     it("lists one row per kind of item, in stock-list order, with the default prices", function () {
       const keeper = makeShopkeeper([
-        { item: "ApprenticeRobe" },
+        { item: "RelicBrush" },
         { item: "HealthPotion", quantity: 3 }
       ]);
       const rows = keeper.getForSale();
-      expect(rows.map((r) => r.item.id)).toEqual(["apprentice-robe", "health-potion"]);
+      expect(rows.map((r) => r.item.id)).toEqual(["artifact-brush", "health-potion"]);
       expect(rows.map((r) => r.quantity)).toEqual([1, 3]);
-      expect(rows[0].price).toBe(ITEM_CATALOG.ApprenticeRobe.price);
+      expect(rows[0].price).toBe(ITEM_CATALOG.RelicBrush.price);
       expect(rows[1].price).toBe(ITEM_CATALOG.HealthPotion.price);
     });
 
@@ -127,12 +127,12 @@ describe("Shopkeeper", function () {
       expect(buyer.gold).toBe(80);
     });
 
-    it("gives a buyer the actual armor or weapon, ready to equip", function () {
-      const keeper = makeShopkeeper([{ item: "ApprenticeRobe" }, { item: "Freezer" }]);
+    it("gives a buyer the actual relic or weapon, ready to equip", function () {
+      const keeper = makeShopkeeper([{ item: "RelicBrush" }, { item: "Freezer" }]);
       const buyer = bagWithGold(2000);
-      keeper.buy(buyer, "apprentice-robe");
+      keeper.buy(buyer, "artifact-brush");
       keeper.buy(buyer, "freezer");
-      expect(buyer.findById("apprentice-robe")[0].item instanceof ChestArmor).toBe(true);
+      expect(buyer.findById("artifact-brush")[0].item instanceof ArtifactItem).toBe(true);
       expect(buyer.findById("freezer")[0].item instanceof ProjectileWeapon).toBe(true);
     });
 
@@ -309,7 +309,7 @@ describe("ShopMenu", function () {
     menu = new ShopMenu();
     keeper = makeShopkeeper([
       { item: "HealthPotion", quantity: 2, price: 10 },
-      { item: "ApprenticeRobe", price: 20 },
+      { item: "RelicBrush", price: 20 },
       { item: "Freezer", price: 30 }
     ]);
   });
@@ -347,7 +347,7 @@ describe("ShopMenu", function () {
   it("moves the highlight and wraps round at both ends", function () {
     menu.open(keeper);
     menu.moveCursor(1);
-    expect(menu.getHighlightedRow().item.id).toBe("apprentice-robe");
+    expect(menu.getHighlightedRow().item.id).toBe("artifact-brush");
     menu.moveCursor(1);
     menu.moveCursor(1);
     expect(menu.getHighlightedRow().item.id).toBe("health-potion");
@@ -366,8 +366,8 @@ describe("ShopMenu", function () {
     const result = menu.buyHighlighted(buyer);
     expect(result.success).toBe(true);
     expect(buyer.gold).toBe(30);
-    expect(buyer.quantityOf("apprentice-robe")).toBe(1);
-    expect(menu.message).toBe("Bought Apprentice Robe for 20 gold.");
+    expect(buyer.quantityOf("artifact-brush")).toBe(1);
+    expect(menu.message).toBe("Bought Relic Brush for 20 gold.");
   });
 
   it("says when the player cannot afford it, and when the bag is full", function () {
@@ -400,7 +400,7 @@ describe("ShopMenu", function () {
     menu.buyHighlighted(buyer);
     expect(menu.getRows().length).toBe(2);
     expect(menu.index).toBe(1);
-    expect(menu.getHighlightedRow().item.id).toBe("apprentice-robe");
+    expect(menu.getHighlightedRow().item.id).toBe("artifact-brush");
   });
 
   it("has nothing to buy once everything has sold", function () {
@@ -492,8 +492,8 @@ describe("selling to a Shopkeeper", function () {
     const seller = bagWithGold(0);
     const sword = createWeapon("DefaultSword");
     seller.add(sword);
-    seller.equip(sword);
-    expect(keeper.getBuyable(seller)).toEqual([]);
+    seller.equip(sword, new PartyManager().member("frost"));
+    expect(keeper.getBuyable(seller).map((row) => row.item)).not.toContain(sword);
   });
 
   it("takes one item, pays for it and puts it on the shelf", function () {

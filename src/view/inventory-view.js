@@ -1,4 +1,5 @@
-// Slot-based inventory overlay. Reads inventory and drag state without changing them.
+// The inventory tab of the game menu (menu-overlay-view.js). Reads inventory and drag state without
+// changing them.
 
 function drawInventorySlot(slot, drag, selection = null) {
   const isDragged = drag !== null
@@ -43,8 +44,8 @@ function drawDraggedInventoryItem(drag, pointerX, pointerY) {
   );
 }
 
-function drawInventoryContextMenu(inventory, player, selection) {
-  const menu = inventoryContextMenuLayout(inventory, player, selection);
+function drawInventoryContextMenu(inventory, player, selection, member) {
+  const menu = inventoryContextMenuLayout(inventory, player, selection, member);
   if (menu === null) {
     return;
   }
@@ -71,7 +72,7 @@ function drawInventoryInformation(infoLines) {
   if (infoLines.length === 0) {
     return;
   }
-  const box = { x: 210, y: 500, w: 316, h: 140 };
+  const box = { x: 210, y: 470, w: 380, h: 200 };
   push();
   fill(0);
   stroke(255);
@@ -80,85 +81,122 @@ function drawInventoryInformation(infoLines) {
   noStroke();
   fill(255);
   textAlign(LEFT, TOP);
-  textSize(16);
+  textSize(15);
   for (let index = 0; index < infoLines.length; index++) {
-    text(infoLines[index], box.x + 12, box.y + 12 + index * 24, box.w - 24);
+    text(infoLines[index], box.x + 12, box.y + 10 + index * 20, box.w - 24);
   }
   pop();
 }
 
-function drawInventoryMenu(
-  inventory,
-  player,
-  drag = null,
-  selection = null,
-  infoLines = [],
-  pointerX = 0,
-  pointerY = 0,
-  cursorSlot = null
-) {
+// The tabs for whose gear shows, and that member's stats under them.
+function drawInventoryMembers(player, member) {
+  push();
+  for (const tab of inventoryMemberTabs(player.party)) {
+    const shown = tab.member === member;
+    fill(shown ? 40 : 0);
+    stroke(...getElementColor(tab.member.element));
+    strokeWeight(shown ? 3 : 1);
+    rect(tab.x, tab.y, tab.w, tab.h, 4);
+    noStroke();
+    fill(tab.member.isDown() ? 110 : 255);
+    textAlign(CENTER, CENTER);
+    textSize(18);
+    text(tab.member.name, tab.x + tab.w / 2, tab.y + tab.h / 2);
+  }
+  const stats = member.stats;
+  const worn = getSetBonus(member.loadout);
   noStroke();
-  fill(0, 0, 0, 210);
-  rect(0, 0, width, height);
-
-  const panelX = INVENTORY_PANEL.x;
-  const panelY = INVENTORY_PANEL.y;
-  const panelWidth = INVENTORY_PANEL.w;
-  const panelHeight = INVENTORY_PANEL.h;
-  fill(0);
-  stroke(255);
-  strokeWeight(1);
-  rect(panelX, panelY, panelWidth, panelHeight);
-  noStroke();
-
   fill(255);
   textAlign(LEFT, TOP);
-  textSize(42);
-  text("Inventory", panelX + 40, panelY + 28);
   textSize(18);
-  fill(255);
-  text("Arrows/WASD: move   Enter: equip or use   X: drop   I or Esc: close",
-    panelX + 40, panelY + 82);
+  text("HP " + formatStat(member.health) + "/" + formatStat(stats.hp) + "   ATK " + formatStat(stats.atk)
+    + "   DEF " + formatStat(stats.def), 300, 272);
+  fill(...PALETTE.lightGrey);
+  textSize(15);
+  text(member.element + ", " + (member.weaponType === "melee" ? "melee weapons" : "staffs"), 300, 298);
+  let set = "Relic set " + worn.pieces + "/4";
+  if (worn.pieces >= 2) {
+    set += ": ATK +" + worn.atkPercent + "%";
+  }
+  if (worn.ancestralEcho) {
+    set += ", Ancestral Echo";
+  }
+  text(set, 300, 320);
+  pop();
+}
 
-  fill(255);
+// The tooltip beside the slot under the mouse.
+function drawInventoryTooltip(slot, player, member) {
+  if (!slot || slot.item === null) {
+    return;
+  }
+  const lines = inventoryTooltipLines(slot.item, player, member);
+  const box = tooltipRect(slot, lines.length);
+  push();
+  drawWoodBox(box, false);
+  noStroke();
+  textAlign(LEFT, TOP);
+  textSize(15);
+  lines.forEach((line, i) => {
+    fill(...(i === 0 ? PALETTE.highlight : PALETTE.parchment));
+    text(line, box.x + TOOLTIP.padding, box.y + TOOLTIP.padding + i * TOOLTIP.line);
+  });
+  pop();
+}
+
+// view is { ui, drag, selection, infoLines, pointerX, pointerY }.
+function drawInventoryTab(inventory, player, view) {
+  const { ui, drag, selection, infoLines, pointerX, pointerY } = view;
+  const member = player.party.members[ui.member];
+  const right = MENU_PANEL.x + MENU_PANEL.w - 40;
+  push();
+  noStroke();
+  fill(...PALETTE.parchment);
+  textAlign(LEFT, TOP);
+  textSize(16);
+  text("Arrows/WASD: move   Enter: equip or use   X: drop   U: level relic   1-3: member",
+    MENU_PANEL.x + 40, 122);
   textAlign(RIGHT, TOP);
-  textSize(24);
-  text(`Gold: ${inventory.gold}`, panelX + panelWidth - 40, panelY + 42);
-
-  fill(255);
+  textSize(22);
+  text(`Gold: ${inventory.gold}`, right, 150);
   textAlign(LEFT, TOP);
   textSize(26);
-  text("Equipment", 210, panelY + 138);
+  text("Party", 210, 168);
+  pop();
+  drawInventoryMembers(player, member);
 
-  const layout = inventoryUiLayout(inventory);
+  const layout = inventoryUiLayout(inventory, member);
   const visibleDrag = inventoryDragMoved(drag, pointerX, pointerY) ? drag : null;
+  push();
+  noStroke();
+  textSize(14);
+  textAlign(CENTER, BOTTOM);
   for (const slot of layout.equipmentSlots) {
-    fill(255);
-    textAlign(CENTER, BOTTOM);
-    textSize(18);
-    text(slot.label, slot.x + slot.w / 2, slot.y - 12);
+    noStroke();
+    fill(...PALETTE.parchment);
+    text(slot.label, slot.x + slot.w / 2, slot.y - 6);
     drawInventorySlot(slot, visibleDrag, selection);
   }
-
-  fill(255);
+  noStroke();
+  fill(...PALETTE.parchment);
   textAlign(LEFT, TOP);
   textSize(26);
-  text("Bag", 650, panelY + 138);
-  fill(255);
+  text("Bag", 650, 196);
   textSize(16);
-  text("Drag to equip, or click for options", 650, panelY + 176);
+  text("Drag to equip, or click for options", 650, 234);
   for (const slot of layout.bagSlots) {
     drawInventorySlot(slot, visibleDrag, selection);
   }
-  if (cursorSlot !== null) {
-    push();
-    noFill();
-    stroke(255, 220, 80);
-    strokeWeight(3);
-    rect(cursorSlot.x - 4, cursorSlot.y - 4, cursorSlot.w + 8, cursorSlot.h + 8);
-    pop();
-  }
+  const cursorSlot = inventoryCursorSlot(inventory, member, ui.cursor);
+  noFill();
+  stroke(...PALETTE.highlight);
+  strokeWeight(3);
+  rect(cursorSlot.x - 4, cursorSlot.y - 4, cursorSlot.w + 8, cursorSlot.h + 8);
+  pop();
   drawInventoryInformation(infoLines);
-  drawInventoryContextMenu(inventory, player, selection);
+  if (selection === null && visibleDrag === null && ui.hovered !== -1) {
+    drawInventoryTooltip(inventoryCursorSlot(inventory, member, ui.hovered), player, member);
+  }
+  drawInventoryContextMenu(inventory, player, selection, member);
   drawDraggedInventoryItem(visibleDrag, pointerX, pointerY);
 }

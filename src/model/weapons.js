@@ -1,6 +1,6 @@
-// The weapons the game ships with, and which ones each class starts with. Model code: no p5
+// The weapons the game ships with. Who starts with which is in party-manager.js. Model code: no p5
 // drawing calls. The pictures are in src/view/weapon-art.js, looked up by each weapon's `art`.
-// Load this after items.js and player-inventory.js, before player.js.
+// Load this after items.js and player-inventory.js, before party-manager.js.
 
 // How the sword swings. A swing has three parts, counted in frames, matching the player sheet:
 //   windup   the "turning before attack" frame for the way the player faces, sword already out.
@@ -93,7 +93,7 @@ const WEAPON_DEFS = Object.freeze({
       swing: SWORD_SWING,
       spin: SWORD_SPIN,
       ram: SWORD_RAM,
-      description: "A plain sword. Every mage starts with one."
+      description: "A plain sword. Frost starts with one."
     }
   },
   IceSpike: {
@@ -159,7 +159,7 @@ const WEAPON_DEFS = Object.freeze({
       id: "brainstorm-fist",
       name: "Brainstorm Fist",
       damage: 1,
-      element: "Mind",
+      element: "Electric",
       art: "brainstormFist",
       swing: Object.freeze({
         windup: 0,
@@ -170,7 +170,7 @@ const WEAPON_DEFS = Object.freeze({
       spin: null,
       ram: null,
       repeatWhileHeld: true,
-      description: "A quick, low-damage psychic punch. Keep attacking to throw a flurry of punches."
+      description: "A quick, low-damage shock punch. Keep attacking to throw a flurry of punches."
     }
   },
   Fireballer: {
@@ -184,7 +184,7 @@ const WEAPON_DEFS = Object.freeze({
       projectileSpeed: 5,
       cooldown: 32,
       charge: { frames: 50, delay: 15, effect: "power" },
-      description: "Throws fireballs. Hold on after shooting to charge a bigger, harder hitting one. The Fire mage's starting weapon."
+      description: "Throws fireballs. Hold on after shooting to charge a bigger, harder hitting one. Pyra's starting staff."
     }
   },
   Freezer: {
@@ -198,7 +198,21 @@ const WEAPON_DEFS = Object.freeze({
       projectileSpeed: 5,
       cooldown: 32,
       charge: { frames: 50, delay: 15, effect: "pierce" },
-      description: "Shoots icy sparks. Hold on after shooting to charge a faster spark that pierces enemies. The Ice mage's starting weapon."
+      description: "Shoots icy sparks. Hold on after shooting to charge a faster spark that pierces enemies. A frosty staff."
+    }
+  },
+  Tidecaller: {
+    type: ProjectileWeapon,
+    options: {
+      id: "tidecaller",
+      name: "Tidecaller",
+      damage: 2,
+      element: "Water",
+      art: "freezer", // shares the Freezer's look; its shots are drawn as drops of water
+      projectileSpeed: 5,
+      cooldown: 32,
+      charge: { frames: 50, delay: 15, effect: "pierce" },
+      description: "Shoots drops of water. Hold on after shooting to charge a faster one that pierces enemies. Marin's starting staff."
     }
   },
   Dreamcatcher: {
@@ -207,23 +221,15 @@ const WEAPON_DEFS = Object.freeze({
       id: "dreamcatcher",
       name: "Dreamcatcher",
       damage: 2,
-      element: "Mind",
+      element: "Electric",
       art: "dreamcatcher",
       projectileSpeed: 5,
       cooldown: 32,
       charge: { frames: 50, delay: 15, effect: "seek" },
-      description: "Sends out pulsing psychic rings. Hold on after shooting to charge rings that seek out enemies. The Mind mage's starting weapon."
+      description: "Sends out pulsing lightning rings. Hold on after shooting to charge rings that seek out enemies. Volt's starting staff."
     }
   }
 });
-
-// Every class starts with the default sword plus this ranged weapon.
-const STARTING_RANGED_WEAPON = Object.freeze({
-  Fire: "Fireballer",
-  Ice: "Freezer",
-  Mind: "Dreamcatcher"
-});
-const STARTING_MELEE_WEAPON = "DefaultSword";
 
 // Makes a new copy of a weapon from WEAPON_DEFS.
 function createWeapon(name) {
@@ -232,29 +238,6 @@ function createWeapon(name) {
     throw new RangeError("unknown weapon: " + name);
   }
   return new def.type({ ...def.options });
-}
-
-// Puts a class's starting weapons in the bag and equips them. A player with no class (or an
-// unknown one) gets nothing.
-function giveStartingWeapons(inventory, mageClass) {
-  const ranged = STARTING_RANGED_WEAPON[mageClass];
-  if (ranged === undefined) {
-    return;
-  }
-  for (const name of [STARTING_MELEE_WEAPON, ranged]) {
-    const weapon = createWeapon(name);
-    inventory.add(weapon);
-    inventory.equip(weapon);
-  }
-}
-
-// What the weapon HUD shows: the melee slot then the projectile slot, each with its weapon (or
-// null when empty) and whether it is the one out. Model code, so Jasmine can check it.
-function getWeaponHudSlots(player) {
-  return [
-    { slot: "melee", item: player.getMeleeWeapon(), active: player.isMeleeActive() },
-    { slot: "projectile", item: player.getRangedWeapon(), active: !player.isMeleeActive() }
-  ];
 }
 
 // The weapon to draw in the player's hand right now, or null. The sword is in hand for the whole

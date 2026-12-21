@@ -11,14 +11,21 @@ const KEY_PRESETS = Object.freeze({
     moveRight: [68],
     melee: [74], // J
     fire: [75], // K, shoots the way the player faces
-    strafe: [16],
+    strafe: [76], // L
     interact: [70], // F
-    inventory: [73],
-    pause: [27],
-    switchWeapon: [81], // Q
-    skill: [69], // E, uses the equipped skill
-    switchSkill: [82], // R, moves on to the next skill the player knows. Not Shift: that strafes here
-    jump: [32] // Space
+    menu: [9], // Tab, the game menu on its inventory tab
+    pause: [27], // Esc, the game menu on its system tab
+    member1: [49], // 1
+    member2: [50], // 2
+    member3: [51], // 3
+    quick1: [52], // 4
+    quick2: [53], // 5
+    quick3: [54], // 6
+    elementalSkill: [69], // E
+    elementalBurst: [81], // Q
+    jump: [32], // Space
+    dodge: [16], // Shift
+    wish: [80] // P, the wish screen
   }),
   twinStick: Object.freeze({
     moveUp: [87],
@@ -30,14 +37,26 @@ const KEY_PRESETS = Object.freeze({
     fireLeft: [37],
     fireRight: [39],
     interact: [70], // F
-    inventory: [73],
-    pause: [27],
-    switchWeapon: [81], // Q
-    skill: [69], // E
-    switchSkill: [16], // Shift, which nothing else uses in this preset
-    jump: [32] // Space
+    menu: [9], // Tab, the game menu on its inventory tab
+    pause: [27], // Esc, the game menu on its system tab
+    member1: [49], // 1
+    member2: [50], // 2
+    member3: [51], // 3
+    quick1: [52], // 4
+    quick2: [53], // 5
+    quick3: [54], // 6
+    elementalSkill: [69], // E
+    elementalBurst: [81], // Q
+    jump: [32], // Space
+    dodge: [16], // Shift
+    wish: [80] // P, the wish screen
   })
 });
+
+// The party actions, in the order of the party: member1 brings out the first member.
+const MEMBER_ACTIONS = Object.freeze(["member1", "member2", "member3"]);
+// The quick slot actions, in the order of the hotbar.
+const QUICK_ACTIONS = Object.freeze(["quick1", "quick2", "quick3"]);
 
 // How a key that is not a letter is named in a prompt.
 const KEY_NAMES = Object.freeze({

@@ -5,9 +5,9 @@ function makeTrainer() {
   return new Trainer(10, 20, "Mentor", ["Hello"]);
 }
 
-// A player of the given class with this much XP, and a profile of their own.
-function playerWithXp(xp, mageClass = "Fire") {
-  const player = new Player(0, 0, mageClass);
+// A player with this much XP, and a profile of their own.
+function playerWithXp(xp) {
+  const player = new Player(0, 0);
   if (xp > 0) {
     player.gainXp(xp);
   }
@@ -37,11 +37,11 @@ describe("levelUpCost", function () {
 
 describe("stat levels: caps, labels and effects", function () {
   it("have a cap and a label for every stat", function () {
-    for (const stat of Object.keys(BASE_STATS)) {
+    for (const stat of STAT_NAMES) {
       expect(STAT_LEVEL_CAP[stat]).toBeGreaterThan(0);
       expect(STAT_LABELS[stat].length).toBeGreaterThan(0);
     }
-    expect(Object.keys(STAT_LEVEL_CAP).sort()).toEqual(Object.keys(BASE_STATS).sort());
+    expect(Object.keys(STAT_LEVEL_CAP).sort()).toEqual([...STAT_NAMES].sort());
   });
 
   it("cap speed so that it stays a gentle change", function () {
@@ -49,11 +49,10 @@ describe("stat levels: caps, labels and effects", function () {
   });
 
   it("describe what one level does", function () {
-    expect(describeStatLevel("health")).toBe("+1 max health");
+    expect(describeStatLevel("hp")).toBe("+1 max HP");
     expect(describeStatLevel("speed")).toBe("+5% walking speed");
-    expect(describeStatLevel("resolve")).toBe("+15% Fire damage");
-    expect(describeStatLevel("constitution")).toBe("+15% Ice damage");
-    expect(describeStatLevel("intelligence")).toBe("+15% Mind damage");
+    expect(describeStatLevel("atk")).toBe("+1 ATK (+10% damage)");
+    expect(describeStatLevel("def")).toBe("+1 DEF (less damage taken)");
   });
 });
 
@@ -68,35 +67,34 @@ describe("Trainer", function () {
   describe("getRows", function () {
     it("has one row for each stat, in order, all at the first price for a new player", function () {
       const rows = makeTrainer().getRows(playerWithXp(0));
-      expect(rows.map((r) => r.stat)).toEqual(Object.keys(BASE_STATS));
-      expect(rows.map((r) => r.label)).toEqual(Object.keys(BASE_STATS).map((s) => STAT_LABELS[s]));
+      expect(rows.map((r) => r.stat)).toEqual(STAT_NAMES);
+      expect(rows.map((r) => r.label)).toEqual(STAT_NAMES.map((s) => STAT_LABELS[s]));
       expect(rows.every((r) => r.level === 0 && !r.maxed && r.cost === levelUpCost(0))).toBe(true);
     });
 
-    it("shows the stat now (with armor) and what one more level would make it", function () {
-      const player = playerWithXp(0, "Fire");
-      const resolve = makeTrainer().getRows(player).find((r) => r.stat === "resolve");
-      expect(resolve.current).toBe(player.stats.resolve); // 3 from the class, 3 from the set
-      expect(resolve.next).toBe(resolve.current + STAT_LEVEL_BONUS.resolve);
-      expect(resolve.cap).toBe(STAT_LEVEL_CAP.resolve);
-      expect(resolve.effect).toBe("+15% Fire damage");
+    it("shows the stat of the member who is out and what one more level would make it", function () {
+      const player = playerWithXp(0);
+      const atk = makeTrainer().getRows(player).find((r) => r.stat === "atk");
+      expect(atk.current).toBe(player.stats.atk);
+      expect(atk.next).toBe(atk.current + STAT_LEVEL_BONUS.atk);
+      expect(atk.cap).toBe(STAT_LEVEL_CAP.atk);
     });
 
     it("charges the same for every stat, and more for every level already bought in any of them", function () {
       const player = playerWithXp(1000);
       const trainer = makeTrainer();
-      trainer.train(player, "health");
-      trainer.train(player, "resolve");
+      trainer.train(player, "hp");
+      trainer.train(player, "atk");
       const rows = trainer.getRows(player);
       expect(rows.every((r) => r.cost === levelUpCost(2))).toBe(true);
-      expect(rows.find((r) => r.stat === "health").level).toBe(1);
+      expect(rows.find((r) => r.stat === "hp").level).toBe(1);
       expect(rows.find((r) => r.stat === "speed").level).toBe(0);
     });
 
     it("shows a stat at its cap as maxed, with no cost", function () {
       const player = playerWithXp(0);
-      player.profile.statLevels.health = STAT_LEVEL_CAP.health;
-      const health = makeTrainer().getRows(player).find((r) => r.stat === "health");
+      player.profile.statLevels.hp = STAT_LEVEL_CAP.hp;
+      const health = makeTrainer().getRows(player).find((r) => r.stat === "hp");
       expect(health.maxed).toBe(true);
       expect(health.cost).toBe(null);
     });
@@ -105,40 +103,38 @@ describe("Trainer", function () {
   describe("train", function () {
     it("takes the XP and raises the level", function () {
       const player = playerWithXp(100);
-      const result = makeTrainer().train(player, "resolve");
-      expect(result).toEqual({ success: true, reason: "ok", stat: "resolve", cost: 20, level: 1 });
+      const result = makeTrainer().train(player, "atk");
+      expect(result).toEqual({ success: true, reason: "ok", stat: "atk", cost: 20, level: 1 });
       expect(player.xp).toBe(80);
-      expect(player.profile.statLevels.resolve).toBe(1);
+      expect(player.profile.statLevels.atk).toBe(1);
     });
 
-    it("makes the player stronger straight away", function () {
+    it("makes the whole party stronger straight away", function () {
       const player = playerWithXp(500);
       const trainer = makeTrainer();
-      const damage = player.getDamage(1, "Fire");
-      const health = player.maxHealth;
-      const speed = player.speed;
-      trainer.train(player, "resolve");
-      trainer.train(player, "health");
+      const before = player.party.members.map((m) => ({ ...m.stats }));
+      trainer.train(player, "atk");
+      trainer.train(player, "hp");
       trainer.train(player, "speed");
-      expect(player.getDamage(1, "Fire")).toBeCloseTo(
-        damage + DAMAGE_PER_STAT_POINT * CLASS_DAMAGE_BONUS
-      );
-      expect(player.maxHealth).toBe(health + 1);
-      expect(player.speed).toBeCloseTo(speed + STAT_LEVEL_BONUS.speed);
+      player.party.members.forEach((member, i) => {
+        expect(member.stats.atk).toBe(before[i].atk + 1);
+        expect(member.maxHealth).toBe(before[i].hp + 1);
+        expect(member.stats.speed).toBeCloseTo(before[i].speed + STAT_LEVEL_BONUS.speed);
+      });
     });
 
     it("gets dearer with every level: 20, then 30, then 40", function () {
       const player = playerWithXp(90);
       const trainer = makeTrainer();
-      expect(trainer.train(player, "health").cost).toBe(20);
+      expect(trainer.train(player, "hp").cost).toBe(20);
       expect(trainer.train(player, "speed").cost).toBe(30);
-      expect(trainer.train(player, "resolve").cost).toBe(40);
+      expect(trainer.train(player, "atk").cost).toBe(40);
       expect(player.xp).toBe(0);
     });
 
     it("says \"xp\" and changes nothing when the player cannot pay", function () {
       const player = playerWithXp(19);
-      const result = makeTrainer().train(player, "health");
+      const result = makeTrainer().train(player, "hp");
       expect(result.success).toBe(false);
       expect(result.reason).toBe("xp");
       expect(result.cost).toBe(20);
@@ -148,7 +144,7 @@ describe("Trainer", function () {
 
     it("lets the player spend every last point", function () {
       const player = playerWithXp(20);
-      expect(makeTrainer().train(player, "health").success).toBe(true);
+      expect(makeTrainer().train(player, "hp").success).toBe(true);
       expect(player.xp).toBe(0);
     });
 
@@ -170,7 +166,7 @@ describe("Trainer", function () {
         bought++;
       }
       expect(bought).toBe(STAT_LEVEL_CAP.speed);
-      expect(player.speed).toBeCloseTo(BASE_STATS.speed + STAT_LEVEL_CAP.speed * STAT_LEVEL_BONUS.speed);
+      expect(player.speed).toBeCloseTo(BASE_SPEED + STAT_LEVEL_CAP.speed * STAT_LEVEL_BONUS.speed);
     });
 
     it("says \"unknown\" for a stat that does not exist, or one every object has", function () {
@@ -185,19 +181,19 @@ describe("Trainer", function () {
       const storage = fakeStorage();
       const player = playerWithXp(100);
       player.profile.onChange = () => saveProfile(player.profile, storage);
-      makeTrainer().train(player, "intelligence");
+      makeTrainer().train(player, "def");
       const saved = loadProfile(storage);
-      expect(saved.statLevels.intelligence).toBe(1);
+      expect(saved.statLevels.def).toBe(1);
       expect(saved.xp).toBe(80);
     });
 
     it("keeps the levels for the next run, with the same profile", function () {
       const profile = new Profile();
       profile.gainXp(100);
-      const first = new Player(0, 0, "Fire", "Tall", undefined, profile);
-      makeTrainer().train(first, "health");
-      const second = new Player(0, 0, "Ice", "Short", undefined, profile);
-      expect(second.maxHealth).toBe(BASE_STATS.health + 1);
+      const first = new Player(0, 0, "Tall", undefined, profile);
+      makeTrainer().train(first, "hp");
+      const second = new Player(0, 0, "Short", undefined, profile);
+      expect(second.maxHealth).toBe(second.active.base.hp + 1);
       expect(second.xp).toBe(80);
     });
   });
@@ -253,8 +249,8 @@ describe("TrainingMenu", function () {
     expect(menu.open(trainer)).toBe(true);
     expect(menu.isActive()).toBe(true);
     expect(menu.getSpeakerName()).toBe("Mentor");
-    expect(menu.getRows(player).length).toBe(Object.keys(BASE_STATS).length);
-    expect(menu.getHighlightedRow(player).stat).toBe("health");
+    expect(menu.getRows(player).length).toBe(STAT_NAMES.length);
+    expect(menu.getHighlightedRow(player).stat).toBe("hp");
   });
 
   it("will not open for a shopkeeper, an ordinary NPC or nothing", function () {
@@ -275,11 +271,11 @@ describe("TrainingMenu", function () {
   it("moves the highlight and wraps round at both ends", function () {
     menu.open(trainer);
     menu.moveCursor(1, player);
-    expect(menu.getHighlightedRow(player).stat).toBe("speed");
+    expect(menu.getHighlightedRow(player).stat).toBe("atk");
     menu.moveCursor(-2, player);
-    expect(menu.getHighlightedRow(player).stat).toBe("intelligence");
+    expect(menu.getHighlightedRow(player).stat).toBe("speed");
     menu.moveCursor(1, player);
-    expect(menu.getHighlightedRow(player).stat).toBe("health");
+    expect(menu.getHighlightedRow(player).stat).toBe("hp");
   });
 
   it("cannot move when closed", function () {
@@ -288,12 +284,12 @@ describe("TrainingMenu", function () {
 
   it("buys a level in the highlighted stat, and says so", function () {
     menu.open(trainer);
-    menu.moveCursor(2, player); // resolve
+    menu.moveCursor(1, player); // atk
     const result = menu.trainHighlighted(player);
     expect(result.success).toBe(true);
-    expect(player.profile.statLevels.resolve).toBe(1);
+    expect(player.profile.statLevels.atk).toBe(1);
     expect(player.xp).toBe(180);
-    expect(menu.message).toBe("Resolve is now level 1.");
+    expect(menu.message).toBe("ATK is now level 1.");
   });
 
   it("keeps the highlight on the same stat after buying, so the player can buy again", function () {
@@ -301,8 +297,8 @@ describe("TrainingMenu", function () {
     menu.moveCursor(3, player);
     menu.trainHighlighted(player);
     menu.trainHighlighted(player);
-    expect(menu.getHighlightedRow(player).stat).toBe("constitution");
-    expect(player.profile.statLevels.constitution).toBe(2);
+    expect(menu.getHighlightedRow(player).stat).toBe("speed");
+    expect(player.profile.statLevels.speed).toBe(2);
   });
 
   it("says when the player cannot afford it, and when a stat is at its cap", function () {
@@ -311,9 +307,9 @@ describe("TrainingMenu", function () {
     menu.trainHighlighted(poor);
     expect(menu.message).toBe("Not enough XP. The next level costs 20.");
     const strong = playerWithXp(500);
-    strong.profile.statLevels.health = STAT_LEVEL_CAP.health;
+    strong.profile.statLevels.hp = STAT_LEVEL_CAP.hp;
     menu.trainHighlighted(strong);
-    expect(menu.message).toBe("Health cannot go any higher.");
+    expect(menu.message).toBe("HP cannot go any higher.");
   });
 
   it("clears the message when the highlight moves", function () {
@@ -336,9 +332,9 @@ describe("training keys", function () {
     const player = playerWithXp(100);
     menu.open(makeTrainer());
     expect(performTrainingAction(menu, player, getShopAction("s", 83))).toBe(true);
-    expect(menu.getHighlightedRow(player).stat).toBe("speed");
+    expect(menu.getHighlightedRow(player).stat).toBe("atk");
     expect(performTrainingAction(menu, player, getShopAction(" ", 32))).toBe(true);
-    expect(player.profile.statLevels.speed).toBe(1);
+    expect(player.profile.statLevels.atk).toBe(1);
     expect(performTrainingAction(menu, player, getShopAction("Escape", 27))).toBe(true);
     expect(menu.isActive()).toBe(false);
   });

@@ -284,20 +284,16 @@ describe("EditorSession", function () {
     it("configures a throwaway Play Test loadout", function () {
       session.handleWidget("test-loadout");
       expect(session.testLoadoutOpen).toBe(true);
-      session.handleWidget("test-class:Ice");
+      session.handleWidget("test-character:frost");
       session.handleWidget("test-weapon:Freezer");
-      session.handleWidget("test-all-skills");
-      session.handleWidget("test-all-skills");
-      expect(session.testClass).toBe("Ice");
+      expect(session.testCharacter).toBe("frost");
       expect(session.testWeapon).toBe("Freezer");
-      expect(session.testAllSkills).toBe(true);
       session.handleWidget("test-loadout-close");
       expect(session.testLoadoutOpen).toBe(false);
       const effect = session.handleWidget("test");
       expect(effect.loadout).toEqual({
-        mageClass: "Ice",
-        weapon: "Freezer",
-        allSkills: true
+        character: "frost",
+        weapon: "Freezer"
       });
     });
 
@@ -339,9 +335,8 @@ describe("EditorSession", function () {
         type: "test",
         template: session.editor.toTemplate(),
         loadout: jasmine.objectContaining({
-          mageClass: "Fire",
-          weapon: "Fireballer",
-          allSkills: true
+          character: "pyra",
+          weapon: "Fireballer"
         })
       }));
       session.editor.paint(23, 6, "#");
@@ -585,5 +580,23 @@ describe("The editor in the game", function () {
     expect(item.disabled).not.toBe(true);
     item.action();
     expect(opened).toBe(1);
+  });
+
+  it("keeps Tab from moving the browser's focus away during Play Test", function () {
+    const escape = window.ESCAPE;
+    window.ESCAPE = 27; // p5 only defines it while a sketch runs
+    editorTest = { run: { player: new Player(0, 0) } };
+    bindings = new KeyBindings();
+    expect(editorTestKey("Tab", 9)).toBe(true);
+    editorTest = null;
+    delete window.bindings;
+    window.ESCAPE = escape;
+  });
+
+  it("shows the hotbar in Play Test, for the skill and burst it plays with", function () {
+    const game = new Game();
+    expect(game.showsHotbar()).toBe(false);
+    game.openEditor();
+    expect(game.showsHotbar()).toBe(true);
   });
 });
