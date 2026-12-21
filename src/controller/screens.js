@@ -68,15 +68,22 @@ function buildCloudMenu(question, answer, signOut) {
   return new Menu(rows, later);
 }
 
-// actions is { resume, save, canSave, settings, quit }. Save Game is greyed out unless
-// canSave is true (see canSaveRun in save-game.js). Back resumes.
+// actions is { resume, save, canSave, wish, worldMap, settings, quit }. Save Game is greyed out unless
+// canSave is true (see canSaveRun in save-game.js). Wish and World Map rows show only when their
+// action is given. Back resumes.
 function buildPauseMenu(actions) {
-  return new Menu([
+  const rows = [
     { label: "Resume", action: actions.resume },
-    { label: "Save Game", action: actions.save, disabled: actions.canSave !== true },
-    { label: "Settings", action: actions.settings },
-    { label: "Quit to Title", action: actions.quit }
-  ], actions.resume);
+    { label: "Save Game", action: actions.save, disabled: actions.canSave !== true }
+  ];
+  if (actions.wish) {
+    rows.push({ label: "Wish", action: actions.wish });
+  }
+  if (actions.worldMap) {
+    rows.push({ label: "World Map", action: actions.worldMap });
+  }
+  rows.push({ label: "Settings", action: actions.settings }, { label: "Quit to Title", action: actions.quit });
+  return new Menu(rows, actions.resume);
 }
 
 // The waypoint's menu: a row for each region (see Run.getRegions), greyed out when it is locked or
