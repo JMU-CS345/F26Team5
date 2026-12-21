@@ -20,7 +20,8 @@ describe("KeyBindings", function () {
     quick3: [54],
     elementalSkill: [69],
     elementalBurst: [81],
-    jump: [32], dodge: [16]
+    jump: [32], dodge: [16],
+    wish: [80]
   };
 
   it("has the Classic keys", function () {
