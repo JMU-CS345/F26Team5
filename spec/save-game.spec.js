@@ -392,7 +392,7 @@ describe("Saved game", function () {
       (d) => { d.player.facing = "sideways"; },
       (d) => { d.party = null; },
       (d) => { d.party.active = 3; },
-      (d) => { d.party.members.pop(); },
+      (d) => { d.party.members[0].id = "nobody"; },
       (d) => { d.party.members[0].id = "frost"; },
       (d) => { d.party.members[0].health = 0; },
       (d) => { d.party.members[1].health = -1; },

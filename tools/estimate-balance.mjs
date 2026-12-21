@@ -33,7 +33,7 @@ const game = vm.runInContext(`({ ENEMY_TYPES, CHARACTER_DEFS, WEAPON_DEFS, STAFF
 
 // Damage per second of the three party members' starting weapons, averaged.
 function partyDps(atkBonus) {
-  const each = game.CHARACTER_DEFS.map((member) => {
+  const each = game.CHARACTER_DEFS.filter((member) => member.unlock === "starter").map((member) => {
     const weapon = game.WEAPON_DEFS[member.weapon].options;
     const atk = (member.base.atk + atkBonus) / game.ATK_BASE;
     if (member.weaponType === "staff") {

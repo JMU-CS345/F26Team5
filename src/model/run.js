@@ -574,7 +574,10 @@ class Run {
     if (reaction) {
       this.player.party.addEchoStack();
       this.showReaction(center, reaction);
-      this.burstReaction(enemy.getCenter(), reaction);
+      if (reaction.reaction === "crystallize") {
+        this.player.partyBuffs.grantShield();
+      }
+      this.burstReaction(enemy.getCenter(), reaction, enemy);
     }
   }
 
@@ -589,8 +592,9 @@ class Run {
   }
 
   // The part of a reaction on an enemy that reaches further than the hit: damage and a shove to
-  // every enemy around it, and Superconduct's buff for the party.
-  burstReaction(at, reaction) {
+  // every enemy around it, Superconduct's buff for the party, and Swirl's spread: the aura it took up
+  // lands on the others (not on `source`, the enemy it was taken from).
+  burstReaction(at, reaction, source = null) {
     const aoe = reaction.aoe;
     if (!aoe) {
       return;
@@ -604,6 +608,14 @@ class Run {
       }
       const center = e.getCenter();
       const before = e.health;
+      if (aoe.spreads) {
+        if (e !== source) {
+          e.takeDamage(aoe.damage, new p5.Vector(center.x - at.x, center.y - at.y), aoe.spreads,
+            { push: aoe.knockback });
+          this.recordHit(e, before - e.health, false); // it may set off a reaction of its own
+        }
+        continue;
+      }
       e.takeDamage(aoe.damage, new p5.Vector(center.x - at.x, center.y - at.y), null,
         { push: aoe.knockback });
       if (before > e.health) {
@@ -712,11 +724,12 @@ class Run {
     }
   }
 
-  // Puts the benched character in a team slot, from the menu out in the overworld. Returns false
-  // anywhere else, so a team cannot change in the middle of a fight.
-  swapTeamMember(slot) {
+  // Puts a benched character in a team slot, from the menu out in the overworld. Returns false
+  // anywhere else, so a team cannot change in the middle of a fight. id is who comes in (an owned
+  // character off the team); left out, it is the first on the bench.
+  swapTeamMember(slot, id = null) {
     const party = this.player.party;
-    const [benched] = party.bench();
+    const benched = id === null ? party.bench()[0] : party.bench().find((m) => m.id === id);
     if (!this.inOverworld() || this.player.isDead() || !benched
         || !party.replace(slot, benched.id)) {
       return false;

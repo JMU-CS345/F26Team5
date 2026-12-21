@@ -114,6 +114,9 @@ describe("Sprint 7 end to end", function () {
         if (first === second) {
           continue;
         }
+        if (!AURA_ELEMENTS.includes(first)) {
+          continue; // Wind and Earth leave no aura, so nothing reacts with them second
+        }
         const result = ElementalSystem.react(first, second);
         expect(result.reaction).withContext(first + " then " + second).not.toBeNull();
         expect(REACTION_LABELS[result.reaction]).toBeDefined();

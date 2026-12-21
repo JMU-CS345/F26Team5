@@ -20,7 +20,15 @@ const PLAYER_ART = Object.freeze({
       pyra: "assets/player/party/pyra-tall.png",
       frost: "assets/player/party/frost-tall.png",
       volt: "assets/player/party/volt-tall.png",
-      marin: "assets/player/party/marin-tall.png"
+      marin: "assets/player/party/marin-tall.png",
+      zephra: "assets/player/party/zephra-tall.png",
+      aerin: "assets/player/party/aerin-tall.png",
+      terrak: "assets/player/party/terrak-tall.png",
+      onyxa: "assets/player/party/onyxa-tall.png",
+      ashka: "assets/player/party/ashka-tall.png",
+      nivara: "assets/player/party/nivara-tall.png",
+      brontel: "assets/player/party/brontel-tall.png",
+      merrow: "assets/player/party/merrow-tall.png"
     },
     spriteW: 16,
     spriteH: 32,
@@ -60,7 +68,15 @@ const PLAYER_ART = Object.freeze({
       pyra: "assets/player/party/pyra-short.png",
       frost: "assets/player/party/frost-short.png",
       volt: "assets/player/party/volt-short.png",
-      marin: "assets/player/party/marin-short.png"
+      marin: "assets/player/party/marin-short.png",
+      zephra: "assets/player/party/zephra-short.png",
+      aerin: "assets/player/party/aerin-short.png",
+      terrak: "assets/player/party/terrak-short.png",
+      onyxa: "assets/player/party/onyxa-short.png",
+      ashka: "assets/player/party/ashka-short.png",
+      nivara: "assets/player/party/nivara-short.png",
+      brontel: "assets/player/party/brontel-short.png",
+      merrow: "assets/player/party/merrow-short.png"
     },
     spriteW: 16,
     spriteH: 16,

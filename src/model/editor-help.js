@@ -219,7 +219,8 @@ const EDITOR_ENEMY_HELP = Object.freeze({
 });
 
 const EDITOR_ELEMENT_NAMES = Object.freeze({
-  Fire: "Fire", Ice: "Ice", Electric: "Electric", Water: "Water"
+  Fire: "Fire", Ice: "Ice", Electric: "Electric", Water: "Water",
+  Wind: "Wind", Earth: "Earth"
 });
 
 // A number of frames as seconds, like "1.8 s".

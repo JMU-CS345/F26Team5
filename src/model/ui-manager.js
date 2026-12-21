@@ -74,6 +74,46 @@ const PARTY_COLUMN = Object.freeze({ x: 170, y: 126, w: 300, h: 460, gap: 20 });
 
 const QUICK_SLOT_COUNT = 3;
 
+// The roster picker on the party tab: a grid of the owned characters off the team, in pages, so it
+// works for four characters or sixty. Cells are numbered across and then down, page by page.
+const ROSTER_PICKER = Object.freeze({ x: 190, y: 150, cols: 6, rows: 3, w: 140, h: 110, gap: 10 });
+const ROSTER_PER_PAGE = ROSTER_PICKER.cols * ROSTER_PICKER.rows;
+
+// How many pages a roster of this many characters takes (at least 1).
+function rosterPageCount(count) {
+  return Math.max(1, Math.ceil(count / ROSTER_PER_PAGE));
+}
+
+// The page a character (by its place in the list) is on.
+function rosterPageOf(index) {
+  return Math.floor(index / ROSTER_PER_PAGE);
+}
+
+// Where cell `cell` (0 up to ROSTER_PER_PAGE) of a page sits.
+function rosterCellRect(cell) {
+  const { x, y, cols, w, h, gap } = ROSTER_PICKER;
+  return { x: x + (cell % cols) * (w + gap), y: y + Math.floor(cell / cols) * (h + gap), w, h };
+}
+
+// The place in the list of the character whose cell is at (x, y) on a page, or -1. count is how
+// many characters the list has.
+function rosterIndexAt(x, y, page, count) {
+  for (let cell = 0; cell < ROSTER_PER_PAGE; cell++) {
+    const index = page * ROSTER_PER_PAGE + cell;
+    if (index < count && uiPointInRect(x, y, rosterCellRect(cell))) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+// The page buttons of the picker: { prev, next }.
+function rosterPageButtons() {
+  const { x, y, rows, h, gap } = ROSTER_PICKER;
+  const top = y + rows * (h + gap) + 4;
+  return { prev: { x, y: top, w: 110, h: 34 }, next: { x: x + 6 * 150 - 10 - 110, y: top, w: 110, h: 34 } };
+}
+
 class UIManager {
   constructor() {
     this.isOpen = false;
@@ -82,6 +122,41 @@ class UIManager {
     this.cursor = 0; // the inventory slot the keyboard is on
     this.hovered = -1; // the inventory slot under the mouse, or -1
     this.teamSlot = 0; // the team slot the party tab's cursor is on
+    this.picker = null; // the roster picker, when open: { slot, cursor }, cursor a place in the bench list
+  }
+
+  // Opens the roster picker for a team slot. count is how many can be picked; false when none.
+  openPicker(slot, count) {
+    if (count <= 0) {
+      return false;
+    }
+    this.picker = { slot, cursor: 0 };
+    return true;
+  }
+
+  closePicker() {
+    this.picker = null;
+  }
+
+  // Moves the picker's cursor by columns and rows, staying inside the list (it turns the page when
+  // it crosses one). count is the length of the list.
+  movePicker(dx, dy, count) {
+    if (this.picker === null || count <= 0) {
+      return;
+    }
+    const next = this.picker.cursor + dx + dy * ROSTER_PICKER.cols;
+    this.picker.cursor = Math.max(0, Math.min(count - 1, next));
+  }
+
+  // Turns the picker a page (1 or -1), keeping the cursor on the same cell where there is one.
+  turnPickerPage(step, count) {
+    if (this.picker === null) {
+      return;
+    }
+    const pages = rosterPageCount(count);
+    const page = Math.max(0, Math.min(pages - 1, rosterPageOf(this.picker.cursor) + step));
+    const cell = this.picker.cursor % ROSTER_PER_PAGE;
+    this.picker.cursor = Math.min(count - 1, page * ROSTER_PER_PAGE + cell);
   }
 
   open(tab = MENU_TABS[0].id, member = 0) {
@@ -92,6 +167,7 @@ class UIManager {
 
   close() {
     this.isOpen = false;
+    this.picker = null;
     this.hovered = -1;
   }
 
@@ -102,6 +178,7 @@ class UIManager {
     }
     this.tab = id;
     this.hovered = -1;
+    this.picker = null;
     return true;
   }
 

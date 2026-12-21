@@ -506,6 +506,7 @@ const FILES_ADDED_BY_UPDATES = [
   { file: "src/model/skull-domain.js", exists: () => typeof createSkullDomain !== "undefined" },
   { file: "src/model/chaos-spire.js", exists: () => typeof createSpireChamber !== "undefined" },
   { file: "src/view/spire-view.js", exists: () => typeof drawSpireHud !== "undefined" },
+  { file: "src/model/character-looks.js", exists: () => typeof CHARACTER_LOOKS !== "undefined" },
   { file: "src/model/party-manager.js", exists: () => typeof PartyManager !== "undefined" },
   { file: "src/view/party-hud-view.js (the newest one)", exists: () => typeof drawMemberPortrait !== "undefined" },
   { file: "src/view/hud-party-view.js", exists: () => typeof drawPartyList !== "undefined" },
@@ -1297,6 +1298,11 @@ function useQuickSlotAt(index) {
 
 // A key while the game menu is open: close it, change tab, or act on the tab that shows.
 function handleGameMenuKey(keyCode, menuKey) {
+  if (game.ui.picker !== null && game.ui.tab === "party") {
+    // the roster picker owns the keys (arrows, Q/E pages) until it closes
+    teamChanged(menuKey ? handleTeamKey(27, game.ui, run) : handleTeamKey(keyCode, game.ui, run));
+    return;
+  }
   if (menuKey) {
     closeGameMenu();
     return;
@@ -1441,10 +1447,26 @@ function mousePressed() {
     return false;
   }
   if (game.ui.tab === "party") {
+    const bench = run.player.party.bench();
+    if (game.ui.picker !== null) {
+      const picked = rosterIndexAt(pointer.x, pointer.y, rosterPageOf(game.ui.picker.cursor), bench.length);
+      const buttons = rosterPageButtons();
+      if (picked !== -1) {
+        game.ui.picker.cursor = picked;
+        teamChanged(handleTeamKey(13, game.ui, run));
+      } else if (uiPointInRect(pointer.x, pointer.y, buttons.prev)) {
+        teamChanged(handleTeamKey(81, game.ui, run));
+      } else if (uiPointInRect(pointer.x, pointer.y, buttons.next)) {
+        teamChanged(handleTeamKey(69, game.ui, run));
+      } else {
+        game.ui.closePicker();
+      }
+      return false;
+    }
     const slot = teamSwapAt(pointer.x, pointer.y);
     if (slot !== -1) {
       game.ui.teamSlot = slot;
-      teamChanged(run.swapTeamMember(slot) ? "swap" : null);
+      teamChanged(handleTeamKey(13, game.ui, run));
     }
     return false;
   }

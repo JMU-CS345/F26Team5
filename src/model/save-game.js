@@ -20,7 +20,11 @@
 //                   player; a spot outside the room falls back to entrySpot.
 //   party           { active, team, members }: team is the ids of the three on the team, active the
 //                   index in it of the member who is out, and members has one { id, health, energy,
-//                   weapon, artifacts } for each of CHARACTER_DEFS in order. weapon is an item
+//                   weapon, artifacts } for each of CHARACTER_DEFS. On load they are matched by id,
+//                   so a save from before more characters came (four of them) still loads: whoever
+//                   is not in it starts fresh. Who the player owns is not here but in the profile
+//                   (Profile.ownedCharacters); a team member the profile does not list is granted.
+//                   weapon is an item
 //                   (below); artifacts is { trowel, brush, lantern, skull }, each an artifact entry
 //                   or null.
 //   entrySpot       { x, y }, where a fall into a pit puts the player back
@@ -400,22 +404,31 @@ function inventoryFromSave(data) {
 function partyFromSave(data, profile = new Profile()) {
   const saved = data.party;
   if (saved === null || typeof saved !== "object" || !Array.isArray(saved.members)
-      || saved.members.length !== CHARACTER_DEFS.length
+      || saved.members.length > CHARACTER_DEFS.length
       || !isWholeNumber(saved.active) || saved.active >= TEAM_SIZE) {
     return null;
   }
   const party = new PartyManager(profile);
+  if (Array.isArray(saved.team)) {
+    // the profile and the save can come apart (cloud sync, a cleared profile): the team wins
+    for (const id of saved.team) {
+      if (party.member(id) !== null) {
+        profile.grantCharacter(id);
+      }
+    }
+  }
   if (!party.setTeam(saved.team)) {
     return null;
   }
-  for (let i = 0; i < party.roster.length; i++) {
-    const member = party.roster[i];
-    const entry = saved.members[i];
-    if (entry === null || typeof entry !== "object" || entry.id !== member.id
+  const seen = new Set();
+  for (const entry of saved.members) {
+    const member = entry === null || typeof entry !== "object" ? null : party.member(entry.id);
+    if (member === null || seen.has(member.id)
         || !Number.isFinite(entry.health) || entry.health < 0
         || !Number.isFinite(entry.energy) || entry.energy < 0) {
       return null;
     }
+    seen.add(member.id);
     const weapon = itemFromSave(entry.weapon);
     const loadout = loadoutFromSave(entry.artifacts);
     if (!(weapon instanceof Weapon) || !member.canEquip(weapon) || loadout === null) {
