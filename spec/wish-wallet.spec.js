@@ -88,6 +88,7 @@ describe("Starlight sources", function () {
   it("spendStarlight takes Starlight and asks for a save", function () {
     const run = makeRun();
     run.wishWallet.add(200);
+    run.autosavePending = false;
     expect(run.spendStarlight(500)).toBe(false);
     expect(run.autosavePending).toBe(false);
     expect(run.spendStarlight(160)).toBe(true);
